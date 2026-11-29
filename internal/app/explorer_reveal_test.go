@@ -40,6 +40,8 @@ func TestRevealCommands(t *testing.T) {
 	windowsFile := `C:\Users\me\project\a.go`
 	windowsDir := `C:\Users\me\project`
 	wslWindowsFile := `\\wsl$\Ubuntu\home\me\project\a.go`
+	wslLocalhostFile := `\\wsl.localhost\Ubuntu\home\me\project\a.go`
+	wslLocalhostDir := `\\wsl.localhost\Ubuntu\home\me\project`
 
 	dbusSelect := revealCommand{
 		name: "dbus-send",
@@ -79,12 +81,33 @@ func TestRevealCommands(t *testing.T) {
 		{
 			name: "windows file",
 			goos: "windows", path: windowsFile,
-			want: []revealCommand{{name: "explorer.exe", args: []string{"/select,", windowsFile}}},
+			want: []revealCommand{{
+				name:            "explorer.exe",
+				args:            []string{"/select," + windowsFile},
+				windowsExplorer: true,
+				targetPath:      windowsFile,
+			}},
 		},
 		{
 			name: "windows folder",
 			goos: "windows", path: windowsDir, isDir: true,
-			want: []revealCommand{{name: "explorer.exe", args: []string{windowsDir}}},
+			want: []revealCommand{{
+				name:            "explorer.exe",
+				args:            []string{windowsDir},
+				windowsExplorer: true,
+				targetPath:      windowsDir,
+				isDir:           true,
+			}},
+		},
+		{
+			name: "windows wsl unc file normalizes to wsl.localhost",
+			goos: "windows", path: wslWindowsFile,
+			want: []revealCommand{{
+				name:            "explorer.exe",
+				args:            []string{"/select," + wslLocalhostFile},
+				windowsExplorer: true,
+				targetPath:      wslLocalhostFile,
+			}},
 		},
 		{
 			name: "linux file selects then reveals folder",
@@ -100,8 +123,8 @@ func TestRevealCommands(t *testing.T) {
 			name: "wsl file uses windows explorer first",
 			goos: "linux", wsl: true, path: linuxFile, windowsPath: wslWindowsFile,
 			want: []revealCommand{
-				{name: "explorer.exe", args: []string{"/select,", wslWindowsFile}},
-				{name: wslExplorerPath, args: []string{"/select,", wslWindowsFile}},
+				{name: "explorer.exe", args: []string{"/select," + wslLocalhostFile}, windowsExplorer: true, targetPath: wslLocalhostFile},
+				{name: wslExplorerPath, args: []string{"/select," + wslLocalhostFile}, windowsExplorer: true, targetPath: wslLocalhostFile},
 				dbusSelect,
 				{name: "xdg-open", args: []string{linuxDir}},
 			},
@@ -110,8 +133,8 @@ func TestRevealCommands(t *testing.T) {
 			name: "wsl folder uses windows explorer first",
 			goos: "linux", wsl: true, path: linuxDir, windowsPath: `\\wsl$\Ubuntu\home\me\project`, isDir: true,
 			want: []revealCommand{
-				{name: "explorer.exe", args: []string{`\\wsl$\Ubuntu\home\me\project`}},
-				{name: wslExplorerPath, args: []string{`\\wsl$\Ubuntu\home\me\project`}},
+				{name: "explorer.exe", args: []string{wslLocalhostDir}, windowsExplorer: true, targetPath: wslLocalhostDir, isDir: true},
+				{name: wslExplorerPath, args: []string{wslLocalhostDir}, windowsExplorer: true, targetPath: wslLocalhostDir, isDir: true},
 				{name: "xdg-open", args: []string{linuxDir}},
 			},
 		},
@@ -250,5 +273,38 @@ func TestRevealOpenFailureShowsToast(t *testing.T) {
 
 	if toast := app.View().Toast; !toast.Show || toast.Kind != "error" || toast.Title != "Cannot reveal" {
 		t.Fatalf("toast = %+v, want a reveal error", toast)
+	}
+}
+
+func TestNormalizeWindowsExplorerPath(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{`\\wsl$\Ubuntu\home\me\a.go`, `\\wsl.localhost\Ubuntu\home\me\a.go`},
+		{`//wsl$/Ubuntu/home/me/a.go`, `\\wsl.localhost\Ubuntu\home\me\a.go`},
+		{`\\WSL$\Ubuntu\home\me`, `\\wsl.localhost\Ubuntu\home\me`},
+		{`\\wsl.localhost\Ubuntu\home\me`, `\\wsl.localhost\Ubuntu\home\me`},
+		{`C:\Users\me\my project\a.go`, `C:\Users\me\my project\a.go`},
+	}
+
+	for _, tc := range cases {
+		if got := normalizeWindowsExplorerPath(tc.in); got != tc.want {
+			t.Errorf("normalizeWindowsExplorerPath(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestWindowsExplorerCmdLine(t *testing.T) {
+	exe := `C:\Windows\explorer.exe`
+	filePath := `\\wsl.localhost\Ubuntu\home\me\my project\a.go`
+	dirPath := `\\wsl.localhost\Ubuntu\home\me\my project`
+
+	if got, want := windowsExplorerCmdLine(exe, filePath, false), `"C:\Windows\explorer.exe" /select,"\\wsl.localhost\Ubuntu\home\me\my project\a.go"`; got != want {
+		t.Fatalf("file cmdline = %q, want %q", got, want)
+	}
+
+	if got, want := windowsExplorerCmdLine(exe, dirPath, true), `"C:\Windows\explorer.exe" "\\wsl.localhost\Ubuntu\home\me\my project"`; got != want {
+		t.Fatalf("dir cmdline = %q, want %q", got, want)
 	}
 }
