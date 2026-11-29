@@ -3,12 +3,14 @@ module github.com/chinmay-sawant/own-code
 go 1.26.11
 
 require (
-	github.com/chinmay-sawant/ownframe v0.0.12-0.20261129095224-cb44a282c8cd
+	github.com/chinmay-sawant/blinkless v0.1.13-0.20261129110159-ff0226c154e0
+	github.com/chinmay-sawant/ownframe v0.0.12-0.20261129113445-68b46ea4735c
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.63.0
+	mvdan.cc/sh/v3 v3.13.1
 )
 
 require (
@@ -21,7 +23,6 @@ require (
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/benoitkugler/textlayout v0.3.2 // indirect
 	github.com/benoitkugler/textprocessing v0.0.6 // indirect
-	github.com/chinmay-sawant/blinkless v0.1.13-0.20261129094428-0ab76227f2ce // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
@@ -52,10 +53,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/token v1.1.0 // indirect
-	mvdan.cc/sh/v3 v3.13.1 // indirect
 	star-tex.org/x/tex v0.7.1 // indirect
 )
-
-replace github.com/chinmay-sawant/ownframe => ../ownframe
-
-replace github.com/chinmay-sawant/blinkless => ../blinkless
