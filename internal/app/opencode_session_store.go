@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
@@ -71,9 +72,37 @@ type openCodeTranscriptMessage struct {
 	Detail string
 }
 
+// canonicalRootTTL bounds how long a resolved workspace root is reused. The
+// panel asks for the same few roots on every refresh, and resolving one
+// follows the symlinks with filesystem calls (a round trip to the WSL host for
+// a WSL path). Measured on Windows, that was 60% of the UI thread's update
+// time. A symlink changed under a root is picked up after this long.
+const canonicalRootTTL = 5 * time.Second
+
+// canonicalRootMax keeps the cache from growing with every directory a long
+// session list has ever named; past it the whole cache starts over.
+const canonicalRootMax = 512
+
+type canonicalRootEntry struct {
+	root    string
+	expires time.Time
+}
+
+var canonicalRoots = struct {
+	sync.Mutex
+	byInput map[string]canonicalRootEntry
+}{byInput: map[string]canonicalRootEntry{}}
+
 func canonicalWorkspaceRoot(root string) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", errors.New("workspace root is required for OpenCode session history")
+	}
+	now := time.Now()
+	canonicalRoots.Lock()
+	entry, ok := canonicalRoots.byInput[root]
+	canonicalRoots.Unlock()
+	if ok && now.Before(entry.expires) {
+		return entry.root, nil
 	}
 	absolute, err := filepath.Abs(root)
 	if err != nil {
@@ -83,6 +112,12 @@ func canonicalWorkspaceRoot(root string) (string, error) {
 	if resolved, err := remote.EvalSymlinks(absolute); err == nil {
 		absolute = filepath.Clean(resolved)
 	}
+	canonicalRoots.Lock()
+	if len(canonicalRoots.byInput) >= canonicalRootMax {
+		clear(canonicalRoots.byInput)
+	}
+	canonicalRoots.byInput[root] = canonicalRootEntry{root: absolute, expires: now.Add(canonicalRootTTL)}
+	canonicalRoots.Unlock()
 	return absolute, nil
 }
 
