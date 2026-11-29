@@ -58,6 +58,29 @@ why the CPU painter had to learn the same overflow scissor as the GPU renderer.
 lists every non-deactivated op (including ones that paint nothing, like links), so it can be
 longer; its `counts` field is the dock's tally.
 
+## Taking a screenshot of the running app from WSL
+
+Start the Windows build with `-dev -perf` (the debug build, `-tags ownframe_debug`). The debug server
+listens on `127.0.0.1:8145` unless `-addr` says otherwise; the app prints the address at startup.
+WSL reaches it on the same loopback address:
+
+```sh
+curl -s -D- -o /tmp/shot.png http://127.0.0.1:8145/debug/frame.png   # PNG; X-Sample-Age-Ms = frame age
+curl -s http://127.0.0.1:8145/debug/state                            # window/page size, boxes, op counts, dock values
+curl -s http://127.0.0.1:8145/debug/devtools                         # dock tab, picked element, pacing, rendering
+curl -s http://127.0.0.1:8145/debug/ops/all                          # full display list
+```
+
+Use the IP and port exactly as printed; a sandboxed agent shell may block the call, in which case run
+it outside the sandbox with the user's approval. Read `/tmp/shot.png` before calling a UI change done.
+
+## Git for WSL workspaces on Windows
+
+A workspace root under `\\wsl$\<distro>\...` is read by the Windows binary over the share, but git
+runs inside the distro (`wsl.exe -d <distro> --exec env ... git -C <posix path>`, `gitCommand` in
+`internal/app/git.go`), as an editor's WSL mode does. Windows git on the share fails its ownership
+check or is missing. When a WSL host (`-wsl`) owns the root, the host runs git instead.
+
 ## Case study: a text line painted outside its clip
 
 Symptom: in the chat transcript the last visible line of a long tool result painted over the
