@@ -215,3 +215,28 @@ func TestDragMoveAccumulatesThumbTravel(t *testing.T) {
 		t.Fatalf("drag end left travel %v", a.thumbDy)
 	}
 }
+
+// The rail is placed from the viewport's x, y and width. A viewport that only
+// moves sideways, such as when the dock opens or closes, has the same heights,
+// so place must report the move or the rail keeps its old position.
+func TestTranscriptPlaceReportsAHorizontalMove(t *testing.T) {
+	t.Parallel()
+
+	var s openCodeTranscriptScroll
+
+	if !s.place(1448, 124, 471) {
+		t.Fatal("first placement must report a change")
+	}
+
+	if s.place(1448, 124, 471) {
+		t.Fatal("an unchanged viewport reported a move")
+	}
+
+	if !s.place(1216, 124, 363) {
+		t.Fatal("a viewport that moved and narrowed was not reported")
+	}
+
+	if !s.place(1216, 140, 363) {
+		t.Fatal("a vertical move was not reported")
+	}
+}
