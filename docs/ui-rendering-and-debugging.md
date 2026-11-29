@@ -37,7 +37,8 @@ remote opt-in. Started by own-code when `-dev` and `-perf` are set (`cmd/own-cod
 
 | Route | Purpose |
 |---|---|
-| `/debug/state` | snapshot JSON: size, scroll, boxes, op counts, frame timing |
+| `/debug/state` | snapshot JSON: size, scroll, boxes, op counts, frame timing, and the dock Frame/Elements values (`window_info`, `rendering`, `pacing`, `devtools`) |
+| `/debug/devtools` | dock state (tab, picker, pinned/hovered element, selected op) plus window, rendering and pacing numbers |
 | `/debug/frame.png` | PNG of the current page |
 | `/debug/ops` | filtered op list (`contains`, `y0`/`y1`), capped at 200 |
 | `/debug/ops/all` | every op, optional `limit`, `noop=1`; returns `counts` and `total_ops` |
