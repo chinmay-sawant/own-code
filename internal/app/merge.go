@@ -3,10 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/merge"
@@ -76,7 +77,7 @@ func (a *App) openMergeConflict(ctx context.Context, path string) {
 		oversized  bool
 	)
 
-	info, statErr := os.Stat(full)
+	info, statErr := remote.Stat(full)
 	switch {
 	case statErr == nil && info.IsDir():
 		directory = true
@@ -88,7 +89,7 @@ func (a *App) openMergeConflict(ctx context.Context, path string) {
 	case statErr == nil:
 		stamp = mergeFileStamp{exists: true, size: info.Size(), mod: info.ModTime().UnixNano()}
 
-		raw, statErr = os.ReadFile(full) //nolint:gosec // path came from git status under the scanned root
+		raw, statErr = remote.ReadFile(full) //nolint:gosec // path came from git status under the scanned root
 		if statErr != nil {
 			unreadable = true
 			note = "The working file could not be read: " + statErr.Error()
@@ -489,7 +490,7 @@ func (a *App) toggleMergeCompare() {
 // mergeChangedOnDisk reports whether the working file moved since the merge
 // editor captured its stamp.
 func (a *App) mergeChangedOnDisk(path string) bool {
-	info, err := os.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path)))
+	info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path)))
 	if err != nil {
 		return a.mergeStamp.exists
 	}
@@ -525,7 +526,7 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 		return false
 	}
 
-	if info, err := os.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path))); err == nil {
+	if info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path))); err == nil {
 		a.mergeStamp = mergeFileStamp{exists: true, size: info.Size(), mod: info.ModTime().UnixNano()}
 	}
 
@@ -609,8 +610,8 @@ func (a *App) stageConflictPath(ctx context.Context, path string) {
 	}
 
 	full := filepath.Join(a.ws.Root, filepath.FromSlash(clean))
-	if info, err := os.Stat(full); err == nil && info.Size() <= mergeReadLimit {
-		if raw, err := os.ReadFile(full); err == nil && !isBinary(raw) && merge.HasMarkers(string(raw)) { //nolint:gosec // path came from git status under the scanned root
+	if info, err := remote.Stat(full); err == nil && info.Size() <= mergeReadLimit {
+		if raw, err := remote.ReadFile(full); err == nil && !isBinary(raw) && merge.HasMarkers(string(raw)) { //nolint:gosec // path came from git status under the scanned root
 			a.showToast("error", "Unresolved conflicts", clean+" still contains conflict markers. Resolve it in the merge editor first.")
 			a.refresh()
 

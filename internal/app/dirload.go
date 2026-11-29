@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // dirChildCap caps one async directory expansion.
@@ -42,7 +44,7 @@ type dirLoadReply struct {
 func scanDirEntries(root, rel string, ignored map[string]bool, parentIgnored bool) ([]*fileNode, []*fileMeta, int, error) {
 	started := time.Now()
 	dir := filepath.Join(root, filepath.FromSlash(rel))
-	entries, err := os.ReadDir(dir)
+	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -509,7 +511,7 @@ func (a *App) refreshRoot() {
 	if a.ws == nil || a.ws.Sample || a.ws.Root == "" {
 		return
 	}
-	entries, err := os.ReadDir(a.ws.Root)
+	entries, err := remote.ReadDir(a.ws.Root)
 	if err != nil {
 		return
 	}

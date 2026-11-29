@@ -26,21 +26,17 @@ func TestEditUndoRedoHistory(t *testing.T) {
 	}
 	assertText("ab" + initial)
 
-	for range 2 {
-		if err := edit.Undo(ctx); err != nil {
-			t.Fatal(err)
-		}
+	// "a" and "b" were typed together, so one undo takes back both.
+	if err := edit.Undo(ctx); err != nil {
+		t.Fatal(err)
 	}
 	assertText(initial)
 	if err := edit.Redo(ctx); err != nil {
 		t.Fatal(err)
 	}
-	assertText("a" + initial)
-	if err := edit.Redo(ctx); err != nil {
-		t.Fatal(err)
-	}
 	assertText("ab" + initial)
 
+	// A new edit after an undo drops the redo history.
 	if err := edit.Undo(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -50,5 +46,5 @@ func TestEditUndoRedoHistory(t *testing.T) {
 	if err := edit.Redo(ctx); err != nil {
 		t.Fatal(err)
 	}
-	assertText("ac" + initial)
+	assertText("c" + initial)
 }

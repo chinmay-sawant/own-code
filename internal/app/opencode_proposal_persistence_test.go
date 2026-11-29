@@ -42,7 +42,7 @@ func TestOpenCodeProposalPersistenceRestoresHunkStateWithoutApplying(t *testing.
 	}
 	e2eGit(t, repo, "add", ".")
 	e2eGit(t, repo, "commit", "-qm", "init")
-	configDir := t.TempDir()
+	configDir := filepath.Join(repo, ".own-code")
 	settingsPath := filepath.Join(configDir, "settings.json")
 	first := newProposalApp(t, repo)
 	first.settingsPath = settingsPath
@@ -117,7 +117,7 @@ func TestOpenCodeProposalPersistenceSkipsMissingStagedContent(t *testing.T) {
 	}
 	e2eGit(t, repo, "add", ".")
 	e2eGit(t, repo, "commit", "-qm", "init")
-	configDir := t.TempDir()
+	configDir := filepath.Join(repo, ".own-code")
 	first := newProposalApp(t, repo)
 	first.settingsPath = filepath.Join(configDir, "settings.json")
 	proposal := e2eProposal(t, repo, "f.txt", "agent\n")
@@ -159,7 +159,7 @@ func TestOpenCodeProposalPersistenceSkipsChangedStagedContent(t *testing.T) {
 	}
 	e2eGit(t, repo, "add", ".")
 	e2eGit(t, repo, "commit", "-qm", "init")
-	configDir := t.TempDir()
+	configDir := filepath.Join(repo, ".own-code")
 	first := newProposalApp(t, repo)
 	first.settingsPath = filepath.Join(configDir, "settings.json")
 	proposal := e2eProposal(t, repo, "f.txt", "agent\n")
@@ -195,7 +195,7 @@ func TestOpenCodeProposalPersistenceRestoresDeleteAndRename(t *testing.T) {
 	}
 	e2eGit(t, repo, "add", ".")
 	e2eGit(t, repo, "commit", "-qm", "init")
-	configDir := t.TempDir()
+	configDir := filepath.Join(repo, ".own-code")
 	first := newProposalApp(t, repo)
 	first.settingsPath = filepath.Join(configDir, "settings.json")
 	deleteProposal := e2eWholeProposal(t, repo, "delete_file", map[string]string{"path": "delete.txt"})
@@ -245,7 +245,7 @@ func TestOpenCodeProposalPersistenceSkipsDiffManifestTampering(t *testing.T) {
 	}
 	e2eGit(t, repo, "add", ".")
 	e2eGit(t, repo, "commit", "-qm", "init")
-	configDir := t.TempDir()
+	configDir := filepath.Join(repo, ".own-code")
 	app := newProposalApp(t, repo)
 	app.settingsPath = filepath.Join(configDir, "settings.json")
 	proposal := e2eProposal(t, repo, "f.txt", "agent\n")

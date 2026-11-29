@@ -3,11 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/lsp"
 )
@@ -219,12 +220,12 @@ func (a *App) lspFileLines(path, abs string) []string {
 		return doc.Lines
 	}
 
-	info, err := os.Stat(abs)
+	info, err := remote.Stat(abs)
 	if err != nil || info.IsDir() || info.Size() > maxFileBytes {
 		return nil
 	}
 
-	data, err := os.ReadFile(abs)
+	data, err := remote.ReadFile(abs)
 	if err != nil || isBinary(data) {
 		return nil
 	}

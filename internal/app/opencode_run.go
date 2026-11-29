@@ -1,12 +1,13 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,13 +17,13 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
 	openCodeApprovalTimeout = 5 * time.Minute
 	openCodeApprovalNotice  = "This command runs with your user's filesystem and network access. The worktree directory is not a sandbox."
-	openCodeSystemPrompt    = "You are a coding assistant working in an isolated Git worktree of the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the checkout until the user accepts. Shell commands require the user's approval and may be denied."
-	openCodeToolTextLimit   = 2000
+	openCodeSystemPrompt    = "You are a coding assistant working in the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the project until the user accepts. Shell commands require the user's approval and may be denied."
 )
 
 type openCodeRunEventKind uint8
@@ -50,6 +51,7 @@ type openCodeRunEvent struct {
 	proposal          *agenttools.Proposal
 	baseline          *agentreview.Baseline
 	toolID, toolName  string // tool events; text carries the status on done
+	toolArgs          string // tool-start arguments (JSON), shown only when expanded
 }
 
 // openCodeRun is the per-session, per-turn run context owned by the UI thread.
@@ -72,6 +74,7 @@ type openCodeRun struct {
 // openCodeLiveSeg is one streamed text run or one tool call row.
 type openCodeLiveSeg struct {
 	toolID, toolName, status string // tool rows only (toolID != "")
+	toolArgs                 string
 	text                     string
 }
 
@@ -95,13 +98,13 @@ func (r *openCodeRun) appendDelta(delta string) bool {
 	return true
 }
 
-func (r *openCodeRun) toolStart(id, name string) {
+func (r *openCodeRun) toolStart(id, name, args string) {
 	for _, s := range r.segs {
 		if s.toolID == id {
 			return
 		}
 	}
-	r.segs = append(r.segs, openCodeLiveSeg{toolID: id, toolName: name, status: "running"})
+	r.segs = append(r.segs, openCodeLiveSeg{toolID: id, toolName: name, status: "running", toolArgs: args})
 }
 
 func (r *openCodeRun) toolDone(id, name, status string) {
@@ -217,6 +220,9 @@ type openCodeTurnParams struct {
 	sessionID string
 	turnID    string
 	directory string
+	// autopilot runs tools without prompts: shell commands are screened and
+	// sandboxed instead.
+	autopilot bool
 	prompt    string
 	// client, when set, replaces the Console client built from the saved key.
 	client agent.Provider
@@ -267,10 +273,9 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 	if err != nil {
 		return fail("Could not resolve the selected workspace.")
 	}
-	manager, err := a.openCodeWorktreeManager()
-	if err != nil {
-		return fail("The private OpenCode worktree directory could not be opened.")
-	}
+	// The worktree manager is only needed for sessions the user isolated;
+	// without it the agent works on the project and only proposes changes.
+	manager, _ := a.openCodeWorktreeManager()
 	turnID, err := newOpenCodeTurnID()
 	if err != nil {
 		return fail(err.Error())
@@ -284,6 +289,14 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		a.openCode.runs = map[string]*openCodeRun{}
 	}
 	a.openCode.runs[sessionID] = run
+	// Name a fresh chat after its first message so chats can be told apart.
+	if title := openCodeTitleFromPrompt(typed); title != "" {
+		for i := range a.openCode.sessions {
+			if a.openCode.sessions[i].ID == sessionID && a.openCode.sessions[i].Title == openCodeDefaultTitle {
+				a.openCode.sessions[i].Title = title
+			}
+		}
+	}
 	a.openCode.retryText = ""
 	a.clearOpenCodeComposer()
 	a.openCode.panelStatus = "Sending to OpenCode Console…"
@@ -294,7 +307,8 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		models:  append([]opencode.ConsoleModel(nil), a.openCode.consoleModels...),
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
-		client: a.openCode.testProvider, configDir: filepath.Dir(a.settingsPath),
+		autopilot: !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
+		client:    a.openCode.testProvider, configDir: a.openCodeStateDir(),
 		dirty:   a.dirtyRelPaths(directory),
 		recheck: recheck, typedPrompt: typed,
 	}
@@ -342,25 +356,36 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		finish("Could not load the local session.")
 		return
 	}
+	if local.Title == openCodeDefaultTitle {
+		if title := openCodeTitleFromPrompt(p.typedPrompt); title != "" {
+			tctx, tcancel := context.WithTimeout(ctx, 3*time.Second)
+			_ = p.store.RenameSession(tctx, p.sessionID, title, time.Now().UTC())
+			tcancel()
+		}
+	}
 	target, err := resolveOpenCodeSessionModel(p.models, local)
 	if err != nil {
 		finish("Model rejected: " + err.Error())
 		return
 	}
-	if local.WorktreeRoot == "" {
-		finish("This session has no isolated worktree. Create a new session in a Git repository to run the agent.")
-		return
+	workRoot := p.directory
+	if local.WorktreeRoot != "" {
+		if p.manager == nil {
+			finish("The isolated worktree could not be verified.")
+			return
+		}
+		wctx, wcancel := context.WithTimeout(ctx, 30*time.Second)
+		worktree, err := p.manager.OpenExisting(wctx, p.directory, local.WorktreeRoot, local.BaselineCommit)
+		wcancel()
+		if err != nil {
+			finish("The isolated worktree could not be verified.")
+			return
+		}
+		workRoot = worktree.WorkspaceRoot()
 	}
-	wctx, wcancel := context.WithTimeout(ctx, 30*time.Second)
-	worktree, err := p.manager.OpenExisting(wctx, p.directory, local.WorktreeRoot, local.BaselineCommit)
-	wcancel()
+	root, err := remote.EvalSymlinks(workRoot)
 	if err != nil {
-		finish("The isolated worktree could not be verified.")
-		return
-	}
-	root, err := filepath.EvalSymlinks(worktree.WorkspaceRoot())
-	if err != nil {
-		finish("The isolated worktree could not be resolved.")
+		finish("The agent workspace could not be resolved.")
 		return
 	}
 	proposalDir, err := openCodeProposalDir(p.configDir, p.sessionID)
@@ -370,6 +395,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 	}
 	registry, err := agentbridge.NewRegistryWith(root,
 		agenttools.WithProposalRoot(proposalDir),
+		agenttools.SandboxedShellIf(p.autopilot),
 		agenttools.WithProposalSink(func(sctx context.Context, prop agenttools.Proposal) error {
 			if !send(sctx, openCodeRunEvent{kind: openCodeRunProposal, proposal: &prop}) {
 				return errors.New("proposal could not be delivered")
@@ -399,6 +425,12 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	ask := func(actx context.Context, req agent.ApprovalRequest) (bool, error) {
+		if p.autopilot {
+			// Autopilot: no prompts. File tools only stage proposals for the
+			// user's Accept, and run_shell is screened and sandboxed inside
+			// the registry (it refuses anything unsafe on its own).
+			return true, nil
+		}
 		ap := &openCodeApproval{req: req, decide: make(chan bool, 1)}
 		tctx, tcancel := context.WithTimeout(context.WithoutCancel(actx), 3*time.Second)
 		rows, _, _ := loadOpenCodeTranscript(tctx, p.store, p.sessionID)
@@ -452,7 +484,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 				if e.Kind == agent.EventToolDone {
 					kind = openCodeRunToolDone
 				}
-				send(ctx, openCodeRunEvent{kind: kind, toolID: e.ToolCall.ID, toolName: e.ToolCall.Name, text: e.Text})
+				send(ctx, openCodeRunEvent{kind: kind, toolID: e.ToolCall.ID, toolName: e.ToolCall.Name, toolArgs: string(e.ToolCall.Arguments), text: e.Text})
 			}
 		},
 	})
@@ -526,7 +558,7 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 			a.openCode.panelStatus = "Streaming response…"
 		}
 	case openCodeRunToolStart:
-		run.toolStart(ev.toolID, ev.toolName)
+		run.toolStart(ev.toolID, ev.toolName, ev.toolArgs)
 		if selected {
 			a.openCode.panelStatus = "Running tool: " + ev.toolName
 		}
@@ -573,7 +605,30 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 
 // loadOpenCodeTranscript projects the persisted history into panel rows,
 // including tool activity, interrupted turns, and calls needing inspection.
-func loadOpenCodeTranscript(ctx context.Context, store *agentstore.Store, sessionID string) ([]openCodeTranscriptMessage, string, error) {
+// transcriptSource is what a transcript needs from a store: the local SQLite
+// store, or a snapshot fetched from a WSL distro's own profile.
+type transcriptSource interface {
+	LoadHistory(ctx context.Context, sessionID string) ([]agentstore.HistoryMessage, error)
+	ListTurns(ctx context.Context, sessionID string) ([]agentstore.Turn, error)
+	ListCallsNeedingInspection(ctx context.Context, sessionID string) ([]agentstore.ToolCall, error)
+}
+
+// hostTranscript serves a transcript fetched from a WSL host.
+type hostTranscript remote.HistoryData
+
+func (h hostTranscript) LoadHistory(context.Context, string) ([]agentstore.HistoryMessage, error) {
+	return h.History, nil
+}
+
+func (h hostTranscript) ListTurns(context.Context, string) ([]agentstore.Turn, error) {
+	return h.Turns, nil
+}
+
+func (h hostTranscript) ListCallsNeedingInspection(context.Context, string) ([]agentstore.ToolCall, error) {
+	return h.Inspect, nil
+}
+
+func loadOpenCodeTranscript(ctx context.Context, store transcriptSource, sessionID string) ([]openCodeTranscriptMessage, string, error) {
 	if store == nil {
 		return nil, "", errors.New("OpenCode local session store is unavailable")
 	}
@@ -721,22 +776,112 @@ func openCodeHistoryText(m agentstore.HistoryMessage) string {
 }
 
 func openCodeToolRow(call agentstore.ToolCall, needsInspection bool, at time.Time) openCodeTranscriptMessage {
+	// One short line only; the full input and result are shown on click.
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s [%s]", call.ToolName, call.Status)
-	if call.Approval != "" {
-		fmt.Fprintf(&b, " approval: %s", call.Approval)
-	}
-	if call.Input != "" {
-		b.WriteString("\n" + truncateOpenCodeText(call.Input, openCodeToolTextLimit))
+	if hint := openCodeToolArgHint(call.Input); hint != "" {
+		b.WriteString(" " + hint)
 	}
 	if call.Result != "" {
-		b.WriteString("\n---\n" + truncateOpenCodeText(call.Result, openCodeToolTextLimit))
+		fmt.Fprintf(&b, " · %d\u00a0lines · %s", strings.Count(call.Result, "\n")+1, openCodeByteSize(len(call.Result)))
 	}
-	row := openCodeTranscriptMessage{ID: call.ID, Role: "tool", Text: b.String(), CreatedAt: at, TurnID: call.TurnID, Kind: "tool"}
+	// "approved" is the normal case and not worth a word; show only the
+	// unusual decisions.
+	if call.Approval != "" && call.Approval != agentstore.ApprovalApproved {
+		fmt.Fprintf(&b, " · %s", call.Approval)
+	}
+	row := openCodeTranscriptMessage{ID: call.ID, Role: "tool", Text: b.String(), Detail: openCodeToolDetail(call.Input, call.Result), CreatedAt: at, TurnID: call.TurnID, Kind: "tool"}
 	if needsInspection {
 		row.Note = "Needs inspection: the outcome is not certain. Check the worktree before trusting it. It will not be retried; a retry needs a new request and fresh approval."
 	}
 	return row
+}
+
+// openCodeToolSectionSep separates the Input and Result sections of a detail.
+const openCodeToolSectionSep = "\x00"
+
+const (
+	openCodeToolInputLines   = 20
+	openCodeToolInputBytes   = 1500
+	openCodeToolResultLines  = 30
+	openCodeToolResultBytes  = 3000
+	openCodeToolLineMaxBytes = 240
+)
+
+// openCodeToolDetail is the expanded view of a tool call: the exact input
+// (pretty-printed JSON, so the command or path is visible) and a bounded
+// preview of the result. A file read or a long listing is never dumped into
+// the panel; the preview says how much was left out.
+func openCodeToolDetail(input, result string) string {
+	var b strings.Builder
+	if strings.TrimSpace(input) != "" {
+		if len(input) <= 64*1024 {
+			var buf bytes.Buffer
+			if json.Indent(&buf, []byte(input), "", "  ") == nil {
+				input = buf.String()
+			}
+		}
+		b.WriteString("Input:\n" + openCodeClip(input, openCodeToolInputLines, openCodeToolInputBytes))
+	}
+	if result != "" {
+		if b.Len() > 0 {
+			b.WriteString(openCodeToolSectionSep)
+		}
+		b.WriteString("Result:\n" + openCodeClip(result, openCodeToolResultLines, openCodeToolResultBytes))
+	}
+	return b.String()
+}
+
+// openCodeClip keeps at most maxLines lines and maxBytes bytes (each line also
+// capped), and appends a note counting what was omitted. It scans only as far
+// as it needs to, apart from a final newline count for the note.
+func openCodeClip(s string, maxLines, maxBytes int) string {
+	var b strings.Builder
+	rest, lines := s, 0
+	for rest != "" && lines < maxLines && b.Len() < maxBytes {
+		line := rest
+		if n := strings.IndexByte(rest, '\n'); n >= 0 {
+			line, rest = rest[:n], rest[n+1:]
+		} else {
+			rest = ""
+		}
+		if len(line) > openCodeToolLineMaxBytes {
+			line = truncateOpenCodeText(line, openCodeToolLineMaxBytes)
+		}
+		if room := maxBytes - b.Len(); len(line) > room {
+			line = truncateOpenCodeText(line, room)
+		}
+		b.WriteString(line + "\n")
+		lines++
+	}
+	if rest == "" {
+		return strings.TrimRight(b.String(), "\n")
+	}
+	more := strings.Count(rest, "\n") + 1
+	return fmt.Sprintf("%s\n… %d more lines (%s) not shown", strings.TrimRight(b.String(), "\n"), more, openCodeByteSize(len(rest)))
+}
+
+func openCodeByteSize(n int) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d\u00a0B", n)
+	}
+	return fmt.Sprintf("%.1f\u00a0KB", float64(n)/1024)
+}
+
+// openCodeToolArgHint extracts the one argument worth showing (path, pattern,
+// command, query) from a tool's JSON input, or "" when none is present.
+func openCodeToolArgHint(input string) string {
+	var args map[string]any
+	if json.Unmarshal([]byte(input), &args) != nil {
+		return ""
+	}
+	for _, key := range []string{"path", "pattern", "query", "command"} {
+		if v, ok := args[key].(string); ok && strings.TrimSpace(v) != "" {
+			v = strings.Join(strings.Fields(v), " ")
+			return truncateOpenCodeText(v, 80)
+		}
+	}
+	return ""
 }
 
 func truncateOpenCodeText(s string, limit int) string {
@@ -760,4 +905,20 @@ func openCodePanelApprovalFor(run *openCodeRun) *openCodePanelApproval {
 		CallID: req.CallID, Tool: req.Name, Command: req.Summary,
 		Directory: req.WorktreeRoot, Notice: openCodeApprovalNotice,
 	}
+}
+
+const openCodeDefaultTitle = "New OpenCode session"
+
+// openCodeTitleFromPrompt makes a short chat title from the first line of the
+// user's message. It returns "" when there is nothing to name it by.
+func openCodeTitleFromPrompt(prompt string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(prompt), "\n", 2)[0])
+	if line == "" {
+		return ""
+	}
+	r := []rune(line)
+	if len(r) > 60 {
+		line = strings.TrimSpace(string(r[:60])) + "…"
+	}
+	return line
 }

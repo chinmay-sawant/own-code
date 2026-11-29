@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/ownframe"
+
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/merge"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/terminal"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
-	"github.com/chinmay-sawant/ownframe"
-	"github.com/fsnotify/fsnotify"
 )
 
 // shellViewportPinZ is the lowest z-index pinned to the viewport. It sits on
@@ -138,10 +139,12 @@ type App struct {
 	// explSel is the explorer multi-select: Ctrl+click toggles a row,
 	// Shift+click extends the range, and Copy/Cut stage every selected row.
 	// explAnchor is the range start.
-	explSel        map[string]bool
-	explAnchor     string
-	treeDrag       bool
-	treeDragAt     int
+	explSel    map[string]bool
+	explAnchor string
+	treeDrag   bool
+	treeDragAt int
+	// thumbDy is the total pointer travel of the current drag (see onDragMove).
+	thumbDy        float64
 	treeScale      float64
 	treeWheelAccum float64
 
@@ -201,6 +204,7 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
+	editRun      editRun // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk
@@ -520,10 +524,12 @@ type App struct {
 	settingsDragAt    int
 	settingsDragScale float64
 	fileAlert         string
-	paletteOpen       bool
-	recent            []string
-	paletteQuery      string
-	paletteIndex      int
+	// wslNote explains why a WSL folder fell back to the Windows share.
+	wslNote      string
+	paletteOpen  bool
+	recent       []string
+	paletteQuery string
+	paletteIndex int
 	// paletteMode is the quick-open overlay mode: files, symbols, recent,
 	// or goto. The input box is shared; symbolQuery mirrors the query while
 	// the overlay is in symbols mode, and symbolScope pins Ctrl+Shift+O to
@@ -569,7 +575,7 @@ type App struct {
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
-	watch        *fsnotify.Watcher
+	watch        *remote.Watcher
 	watchCancel  context.CancelFunc
 	watchUpdates chan watchUpdate
 	watchNote    string
@@ -1227,74 +1233,76 @@ func (a *App) buildView() View {
 	workspace := baseName(a.ws.Root)
 	opencodeSettings := a.openCodeSettingsView()
 	v := View{
-		Mode:              a.mode,
-		Filter:            clipFilterDisplay(clampFieldLen(a.filter)),
-		Details:           a.details,
-		DevOn:             a.devOn,
-		MenuOpen:          a.menuOpen,
-		MenuX:             a.menuX,
-		MenuY:             a.menuY,
-		MenuRows:          append([]menuViewRow(nil), a.menuItems...),
-		Modal:             a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen || a.commitDialogOpen || a.fileMenu || a.browseOpen || a.termFocus || a.popupTrapsFocus(),
-		SettingsOpen:      a.settingsOpen,
-		FileMenu:          a.fileMenu,
-		ProjectOpen:       a.projectOpen,
-		ProjectQuery:      clampFieldLen(a.projectQuery),
-		RecentOpen:        a.recentOpen,
-		BrowseOpen:        a.browseOpen,
-		IsWSL:             isWSL(),
-		IsWindows:         runtime.GOOS == "windows",
-		HasWSL:            wsl.Available(),
-		Alert:             a.fileAlert,
-		ThumbColor:        thumbColorFor(a.theme),
-		PanelColor:        panelColorFor(a.theme),
-		AutoSave:          validAutoSave(a.autoSave),
-		AutoSaveDelay:     clampAutoSaveDelay(firstNonZero(a.autoSaveDelayMs, autoSaveDefaultDelay)),
-		MaxFPS:            a.EffectiveMaxFPS(),
-		FPSLabel:          FPSLabel(a.EffectiveMaxFPS()),
-		SettingsTab:       a.settingsTabName(),
-		FontLabel:         a.fontLabel(),
-		AppName:           appName,
-		AppVersion:        appVersion,
-		AppScope:          appScope,
-		UseGitignore:      a.scanFilterAllowsGitignore(),
-		SearchIgnored:     a.scanFilterAllowsSearchIgnored(),
-		SettingsNote:      a.settingsNote,
-		OpenCodePanel:     a.openCodePanelView(),
-		OpenCodePrompt:    a.openCode.composer.text,
-		OpenCodeConnected: a.openCode.connected,
-		OpenCodeStatus:    a.openCode.status,
-		Workspace:         workspace,
-		WorkspaceLabel:    clipRunes(workspace, 20),
-		GitRoot:           a.ws.Root,
-		Branch:            a.changes.Branch,
-		NoGit:             a.changes.Branch == "no git",
-		Changed:           len(a.changes.Files) + len(a.changes.Conflicts),
-		DevNote:           a.changes.Note,
-		ScanBudget:        a.ws.ScanBudget(),
-		WatchNote:         a.watchNote,
-		FilterNote:        a.filterNote(),
-		DirLoadNote:       a.dirLoadNote,
-		HoverPath:         a.hoverPath,
-		Dirty:             a.dirtyCount(),
-		Toast:             a.toast,
-		LSP:               a.lspViewData(),
-		Wrap:              a.wrap,
-		ScrollX:           0,
-		FindQuery:         clampFieldLen(a.findQuery),
-		FindOpen:          a.findOpen,
-		FindCase:          a.findCase,
-		FindCurrent:       a.findCurrent(),
-		FindTotal:         len(a.findHits),
-		ReplaceOpen:       a.replaceOpen,
-		ReplaceQuery:      clampFieldLen(a.replaceQuery),
-		ReplaceRegex:      a.replaceRegex,
-		ReplaceWholeWord:  a.replaceWholeWord,
-		FindError:         a.findError,
-		BranchQuery:       clampFieldLen(a.branchQuery),
-		Split:             a.split && a.mode == "explorer",
-		FocusGroup:        a.focusGroup,
-		FocusedPane:       0,
+		Mode:                 a.mode,
+		Filter:               clipFilterDisplay(clampFieldLen(a.filter)),
+		Details:              a.details,
+		DevOn:                a.devOn,
+		MenuOpen:             a.menuOpen,
+		MenuX:                a.menuX,
+		MenuY:                a.menuY,
+		MenuRows:             append([]menuViewRow(nil), a.menuItems...),
+		Modal:                a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen || a.commitDialogOpen || a.fileMenu || a.browseOpen || a.termFocus || a.popupTrapsFocus(),
+		SettingsOpen:         a.settingsOpen,
+		FileMenu:             a.fileMenu,
+		ProjectOpen:          a.projectOpen,
+		ProjectQuery:         clampFieldLen(a.projectQuery),
+		RecentOpen:           a.recentOpen,
+		BrowseOpen:           a.browseOpen,
+		IsWSL:                isWSL(),
+		IsWindows:            runtime.GOOS == "windows",
+		HasWSL:               wsl.Available(),
+		Alert:                a.fileAlert,
+		ThumbColor:           thumbColorFor(a.theme),
+		PanelColor:           panelColorFor(a.theme),
+		AutoSave:             validAutoSave(a.autoSave),
+		AutoSaveDelay:        clampAutoSaveDelay(firstNonZero(a.autoSaveDelayMs, autoSaveDefaultDelay)),
+		MaxFPS:               a.EffectiveMaxFPS(),
+		FPSLabel:             FPSLabel(a.EffectiveMaxFPS()),
+		SettingsTab:          a.settingsTabName(),
+		FontLabel:            a.fontLabel(),
+		AppName:              appName,
+		AppVersion:           appVersion,
+		AppScope:             appScope,
+		UseGitignore:         a.scanFilterAllowsGitignore(),
+		SearchIgnored:        a.scanFilterAllowsSearchIgnored(),
+		SettingsNote:         a.settingsNote,
+		OpenCodePanel:        a.openCodePanelView(),
+		OpenCodePrompt:       a.openCode.composer.text,
+		OpenCodeConnected:    a.openCode.connected,
+		OpenCodeStatus:       a.openCode.status,
+		OpenCodeAutopilot:    !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
+		OpenCodePanelOnStart: !openCodeSettingsValue(a.settings.OpenCode).PanelStartHidden,
+		Workspace:            workspace,
+		WorkspaceLabel:       clipRunes(workspace, 20),
+		GitRoot:              a.ws.Root,
+		Branch:               a.changes.Branch,
+		NoGit:                a.changes.Branch == "no git",
+		Changed:              len(a.changes.Files) + len(a.changes.Conflicts),
+		DevNote:              a.changes.Note,
+		ScanBudget:           a.ws.ScanBudget(),
+		WatchNote:            a.watchNote,
+		FilterNote:           a.filterNote(),
+		DirLoadNote:          a.dirLoadNote,
+		HoverPath:            a.hoverPath,
+		Dirty:                a.dirtyCount(),
+		Toast:                a.toast,
+		LSP:                  a.lspViewData(),
+		Wrap:                 a.wrap,
+		ScrollX:              0,
+		FindQuery:            clampFieldLen(a.findQuery),
+		FindOpen:             a.findOpen,
+		FindCase:             a.findCase,
+		FindCurrent:          a.findCurrent(),
+		FindTotal:            len(a.findHits),
+		ReplaceOpen:          a.replaceOpen,
+		ReplaceQuery:         clampFieldLen(a.replaceQuery),
+		ReplaceRegex:         a.replaceRegex,
+		ReplaceWholeWord:     a.replaceWholeWord,
+		FindError:            a.findError,
+		BranchQuery:          clampFieldLen(a.branchQuery),
+		Split:                a.split && a.mode == "explorer",
+		FocusGroup:           a.focusGroup,
+		FocusedPane:          0,
 	}
 	if a.fileMenu || a.projectOpen || a.recentOpen {
 		v.RecentFlyX = a.recentFlyoutX()

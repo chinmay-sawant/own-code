@@ -123,6 +123,56 @@ type Store struct {
 	profileLock *profileLock
 }
 
+// DataDir is where the chat database lives: the user's data home, like
+// OpenCode (~/.local/share/<app>), on every platform. A fixed per-user
+// location outside the project and outside the app config keeps the file easy
+// to find from Windows (\\wsl$\<distro>\home\<user>\.local\share\own-code).
+func DataDir() (string, error) {
+	if x := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(x) {
+		return filepath.Join(x, "own-code"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("agent store: home directory: %w", err)
+	}
+	return filepath.Join(home, ".local", "share", "own-code"), nil
+}
+
+// LegacyPath is the database location older builds used below the app config
+// directory.
+func LegacyPath(configDir string) string {
+	return filepath.Join(configDir, "agent-workbench", "sessions.sqlite")
+}
+
+// OpenDataDir opens the database in DataDir. When it does not exist yet and a
+// legacy database does, the legacy file is copied over once so chats carry on.
+func OpenDataDir(ctx context.Context, legacyConfigDir string) (*Store, error) {
+	dir, err := DataDir()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("agent store: create data directory: %w", err)
+	}
+	dbPath := filepath.Join(dir, "sessions.sqlite")
+	if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) && legacyConfigDir != "" {
+		if raw, rerr := os.ReadFile(LegacyPath(legacyConfigDir)); rerr == nil {
+			_ = os.WriteFile(dbPath, raw, 0o600)
+		}
+	}
+	lock, err := acquireProfileLock(filepath.Join(dir, "runtime.lock"))
+	if err != nil {
+		return nil, err
+	}
+	store, err := Open(ctx, dbPath)
+	if err != nil {
+		_ = lock.Close()
+		return nil, err
+	}
+	store.profileLock = lock
+	return store, nil
+}
+
 // OpenUserConfig stores the workbench database below a private child directory
 // of the user's application config directory.
 func OpenUserConfig(ctx context.Context, configDir string) (*Store, error) {
@@ -342,6 +392,22 @@ func (s *Store) UpdateSessionMetadata(ctx context.Context, session Session) (Ses
 		return Session{}, fmt.Errorf("agent store: commit session metadata: %w", err)
 	}
 	return stored, nil
+}
+
+// SetSessionWorktree records an isolated worktree for a session that was
+// created without one. It refuses to replace an existing worktree.
+func (s *Store) SetSessionWorktree(ctx context.Context, sessionID, workspaceRoot, worktreeRoot, baseline string) error {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE agent_sessions SET worktree_root = ?, baseline_commit = ?
+		WHERE id = ? AND workspace_root = ? AND worktree_root = ''`,
+		worktreeRoot, baseline, sessionID, workspaceRoot)
+	if err != nil {
+		return fmt.Errorf("agent store: set session worktree: %w", err)
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ListSessions returns sessions for one workspace. An empty root lists all

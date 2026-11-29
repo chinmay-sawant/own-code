@@ -67,6 +67,12 @@
           {{range .OpenCodeModels}}<option value="{{.Value}}"{{if eq .Value $.OpenCodeModelSelection}} selected{{end}}>{{.Label}} — {{.Details}}</option>{{end}}
         </select></label>
         <div class="settings-foot"><button class="settings-btn" id="opencode-model-save" data-action="opencode-model-save" type="button"{{if not .OpenCodeModels}} disabled{{end}}>Save model</button><span class="settings-foot-note">The catalog reflects models and providers enabled for this workspace key.</span></div>
+        <div class="settings-title">Chat sidebar</div>
+        <div class="settings-caption">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>
+        <div class="settings-foot"><button class="settings-toggle" id="opencode-panel-start" data-action="opencode-panel-start-toggle" type="button" aria-pressed="{{if .OpenCodePanelOnStart}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodePanelOnStart}}✓{{end}}</span>Open the chat sidebar at startup</button></div>
+        <div class="settings-title">Autopilot</div>
+        <div class="settings-caption">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>
+        <div class="settings-foot"><button class="settings-toggle" id="opencode-autopilot" data-action="opencode-autopilot-toggle" type="button" aria-pressed="{{if .OpenCodeAutopilot}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodeAutopilot}}✓{{end}}</span>Autopilot (sandboxed)</button></div>
         {{else if eq .SettingsTab "help"}}
         <div class="settings-title">Help</div>
         <div class="settings-caption">Every shortcut in one place. Bindings follow your Keyboard rebinds — a customized row names its default. Editing stays in the Keyboard tab.</div>

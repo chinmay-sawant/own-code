@@ -2,9 +2,10 @@ package app
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // createDir makes one new directory under the root. It refuses the sample
@@ -27,11 +28,11 @@ func (w *workspace) createDir(path string) error {
 	}
 
 	target := filepath.Join(w.Root, clean)
-	if _, err := os.Stat(target); err == nil {
+	if _, err := remote.Stat(target); err == nil {
 		return fmt.Errorf("file exists %s", path)
 	}
 
-	if err := os.MkdirAll(target, workspaceDirMode); err != nil {
+	if err := remote.MkdirAll(target, workspaceDirMode); err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}
 
@@ -61,12 +62,12 @@ func (w *workspace) renamePath(oldRel, newRel string) error {
 	}
 
 	oldTarget := filepath.Join(w.Root, oldClean)
-	if _, err := os.Stat(oldTarget); err != nil {
+	if _, err := remote.Stat(oldTarget); err != nil {
 		return fmt.Errorf("rename %s: %w", oldRel, err)
 	}
 
 	newTarget := filepath.Join(w.Root, newClean)
-	if _, err := os.Stat(newTarget); err == nil {
+	if _, err := remote.Stat(newTarget); err == nil {
 		return fmt.Errorf("file exists %s", newRel)
 	}
 
@@ -74,7 +75,7 @@ func (w *workspace) renamePath(oldRel, newRel string) error {
 		return fmt.Errorf("file exists %s", newRel)
 	}
 
-	if err := os.Rename(oldTarget, newTarget); err != nil {
+	if err := remote.Rename(oldTarget, newTarget); err != nil {
 		return fmt.Errorf("rename %s: %w", oldRel, err)
 	}
 
@@ -95,11 +96,11 @@ func (w *workspace) removePath(rel string) error {
 	}
 
 	target := filepath.Join(w.Root, clean)
-	if _, err := os.Stat(target); err != nil {
+	if _, err := remote.Stat(target); err != nil {
 		return fmt.Errorf("remove %s: %w", rel, err)
 	}
 
-	if err := os.RemoveAll(target); err != nil {
+	if err := remote.RemoveAll(target); err != nil {
 		return fmt.Errorf("remove %s: %w", rel, err)
 	}
 
@@ -115,7 +116,7 @@ func (w *workspace) addDiskDir(candidate string) error {
 		return fmt.Errorf("path escapes workspace: %s", candidate)
 	}
 
-	info, err := os.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
+	info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
 	if err != nil {
 		return err
 	}

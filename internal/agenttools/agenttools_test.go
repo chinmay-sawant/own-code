@@ -324,3 +324,27 @@ func TestCanonicalHashStable(t *testing.T) {
 		t.Fatal("specs")
 	}
 }
+
+func TestProposalRootInsideStateFolderIsAllowedAndHidden(t *testing.T) {
+	root := t.TempDir()
+	state := filepath.Join(root, ".own-code", "proposals", "s1")
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "secret.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := NewRegistry(root, WithProposalRoot(state))
+	if err != nil {
+		t.Fatalf("proposal root in .own-code must be accepted: %v", err)
+	}
+	r := reg.(*registry)
+	if _, err := r.resolve(filepath.Join(".own-code", "proposals", "s1", "secret.txt")); !errors.Is(err, ErrSensitive) {
+		t.Fatalf("state folder must be hidden from tools, got %v", err)
+	}
+	other := t.TempDir()
+	if _, err := NewRegistry(root, WithProposalRoot(filepath.Join(root, "src"))); err == nil {
+		_ = other
+		t.Fatal("a proposal root elsewhere inside the project must still be refused")
+	}
+}

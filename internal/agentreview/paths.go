@@ -8,12 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // MaxReviewBytes is the largest file the hunk model will review.
@@ -45,7 +46,7 @@ func MapPath(root, agentPath string) (abs, rel string, err error) {
 	if rel == "." {
 		return "", "", fmt.Errorf("%w: no file", ErrOutside)
 	}
-	realRoot, err := filepath.EvalSymlinks(root)
+	realRoot, err := remote.EvalSymlinks(root)
 	if err != nil {
 		return "", "", err
 	}
@@ -53,7 +54,7 @@ func MapPath(root, agentPath string) (abs, rel string, err error) {
 	cur := realRoot
 	for _, seg := range strings.Split(rel, "/") {
 		cur = filepath.Join(cur, seg)
-		st, lerr := os.Lstat(cur)
+		st, lerr := remote.Lstat(cur)
 		if errors.Is(lerr, os.ErrNotExist) {
 			continue
 		}
@@ -144,7 +145,7 @@ func CaptureBaseline(ctx context.Context, root string, dirty []string) (*Baselin
 	b := &Baseline{Files: map[string]FileState{}}
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, "git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all").Output()
+	out, err := remote.CommandContext(cctx, "git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all").Output()
 	if err == nil {
 		recs := strings.Split(string(out), "\x00")
 		for i := 0; i < len(recs); i++ {
@@ -169,7 +170,7 @@ func CaptureBaseline(ctx context.Context, root string, dirty []string) (*Baselin
 		if merr != nil {
 			continue
 		}
-		if data, rerr := os.ReadFile(abs); rerr == nil {
+		if data, rerr := remote.ReadFile(abs); rerr == nil {
 			sum := sha256.Sum256(data)
 			s.Exists, s.Hash = true, hex.EncodeToString(sum[:])
 		}
@@ -186,7 +187,7 @@ func (b *Baseline) RecordFile(root, rel string) error {
 		return err
 	}
 	s := b.Files[rel]
-	if data, rerr := os.ReadFile(abs); rerr == nil {
+	if data, rerr := remote.ReadFile(abs); rerr == nil {
 		sum := sha256.Sum256(data)
 		s.Exists, s.Hash = true, hex.EncodeToString(sum[:])
 	} else {

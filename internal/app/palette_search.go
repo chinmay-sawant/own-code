@@ -7,9 +7,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // diskFileSearcher is an optional hook for testing disk file search.
@@ -43,7 +44,7 @@ func skipDirGlobs() []string {
 // streamCommandLines runs cmd streaming stdout lines via Scanner with ctx
 // cancellation, applying post-hoc skipExt/dotfile/size parity. It is
 // version-tolerant: unknown rg flags fall back to plain --files.
-func streamCommandLines(ctx context.Context, cmd *exec.Cmd, root string) ([]string, error) {
+func streamCommandLines(ctx context.Context, cmd *remote.Cmd, root string) ([]string, error) {
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -57,7 +58,7 @@ func streamCommandLines(ctx context.Context, cmd *exec.Cmd, root string) ([]stri
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		if ctx.Err() != nil {
-			_ = cmd.Process.Kill()
+			_ = cmd.Kill()
 			break
 		}
 		line := strings.TrimSpace(scanner.Text())
@@ -80,7 +81,7 @@ func streamCommandLines(ctx context.Context, cmd *exec.Cmd, root string) ([]stri
 		}
 		// Post-hoc size guard mirrors maxFileBytes when --max-filesize is
 		// unavailable on old rg; stat is cheap for candidate hits only.
-		if info, statErr := os.Stat(filepath.Join(root, filepath.FromSlash(slash))); statErr == nil {
+		if info, statErr := remote.Stat(filepath.Join(root, filepath.FromSlash(slash))); statErr == nil {
 			if !info.IsDir() && info.Size() > maxFileBytes {
 				// Keep big files out of Quick Open streaming; open-by-path still works.
 				continue
@@ -110,7 +111,7 @@ func defaultDiskSearchFiles(ctx context.Context, root string) ([]string, error) 
 	}
 
 	// 1. Try ripgrep if available (streaming, cancellable).
-	if rgPath, err := exec.LookPath("rg"); err == nil {
+	if rgPath, err := remote.LookPath(root, "rg"); err == nil {
 		args := []string{"--files", "--hidden"}
 		for _, g := range skipDirGlobs() {
 			args = append(args, "--glob", g)
@@ -118,26 +119,26 @@ func defaultDiskSearchFiles(ctx context.Context, root string) ([]string, error) 
 		// --max-filesize mirrors maxFileBytes; older rg ignores unknown
 		// flags, so try with it and fall back to plain --files on failure.
 		// Version-tolerant: attempt sized run, else plain.
-		cmd := exec.CommandContext(ctx, rgPath, append(args, "--max-filesize", "512K")...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
+		cmd := remote.CommandContext(ctx, rgPath, append(args, "--max-filesize", "512K")...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
 		cmd.Dir = root
-		hideConsoleWindow(cmd)
+		hideConsoleWindow(cmd.Cmd)
 		if paths, streamErr := streamCommandLines(ctx, cmd, root); streamErr == nil && len(paths) > 0 {
 			return paths, nil
 		}
 		// Fallback without --max-filesize for old rg.
-		cmd2 := exec.CommandContext(ctx, rgPath, args...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
+		cmd2 := remote.CommandContext(ctx, rgPath, args...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
 		cmd2.Dir = root
-		hideConsoleWindow(cmd2)
+		hideConsoleWindow(cmd2.Cmd)
 		if paths, streamErr := streamCommandLines(ctx, cmd2, root); streamErr == nil && len(paths) > 0 {
 			return paths, nil
 		}
 	}
 
 	// 2. Fall back to git ls-files (streaming).
-	if gitPath, err := exec.LookPath("git"); err == nil {
-		cmd := exec.CommandContext(ctx, gitPath, "ls-files", "--cached", "--others", "--exclude-standard") //nolint:gosec // git path from LookPath with fixed ls-files flags, Dir pinned to the scanned root
+	if gitPath, err := remote.LookPath(root, "git"); err == nil {
+		cmd := remote.CommandContext(ctx, gitPath, "ls-files", "--cached", "--others", "--exclude-standard") //nolint:gosec // git path from LookPath with fixed ls-files flags, Dir pinned to the scanned root
 		cmd.Dir = root
-		hideConsoleWindow(cmd)
+		hideConsoleWindow(cmd.Cmd)
 		if paths, streamErr := streamCommandLines(ctx, cmd, root); streamErr == nil && len(paths) > 0 {
 			return paths, nil
 		}
@@ -145,7 +146,7 @@ func defaultDiskSearchFiles(ctx context.Context, root string) ([]string, error) 
 
 	// 3. Fall back to bounded directory walk if neither command succeeded.
 	var paths []string
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	_ = remote.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || ctx.Err() != nil {
 			return fs.SkipAll
 		}

@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -55,7 +56,7 @@ func (m *openCodeWorktreeManager) snapshotProposal(ctx context.Context, worktree
 	if err := ctx.Err(); err != nil {
 		return openCodeProposalSnapshot{}, err
 	}
-	path, err := filepath.EvalSymlinks(worktree.path)
+	path, err := remote.EvalSymlinks(worktree.path)
 	if err != nil || !isContainedPath(m.root, path) || !sameWorkspacePath(path, worktree.path) {
 		return openCodeProposalSnapshot{}, errOpenCodeWorktreeScope
 	}
@@ -329,7 +330,7 @@ func inspectOpenCodeProposalPath(root, relative string) (int64, bool, error) {
 	if err := validateOpenCodeProposalPath(relative); err != nil {
 		return 0, false, err
 	}
-	root, err := filepath.EvalSymlinks(root)
+	root, err := remote.EvalSymlinks(root)
 	if err != nil {
 		return 0, false, errOpenCodeWorktreeScope
 	}
@@ -341,7 +342,7 @@ func inspectOpenCodeProposalPath(root, relative string) (int64, bool, error) {
 	current := root
 	for index, segment := range segments {
 		current = filepath.Join(current, segment)
-		info, err := os.Lstat(current)
+		info, err := remote.Lstat(current)
 		if errors.Is(err, os.ErrNotExist) {
 			return 0, false, nil
 		}
@@ -409,14 +410,17 @@ func supportedProposalMode(mode string) bool { return mode == "100644" || mode =
 func (m *openCodeWorktreeManager) proposalFileDiff(ctx context.Context, directory, baseCommit, relative string, untracked bool) ([]byte, error) {
 	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--unified=3"}
 	if untracked {
-		args = append(args, "--no-index", "--", os.DevNull, relative)
+		devNull := os.DevNull
+		if remote.IsRemotePath(directory) {
+			devNull = "/dev/null"
+		}
+		args = append(args, "--no-index", "--", devNull, relative)
 	} else {
 		args = append(args, baseCommit, "--", ":(literal)"+relative)
 	}
 	data, err := m.proposalGitOutput(ctx, directory, openCodeProposalMaxDiffBytes, args...)
 	if err != nil && untracked {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+		if code, ok := remote.ExitCode(err); ok && code == 1 {
 			return data, nil
 		}
 	}
@@ -444,9 +448,9 @@ func (m *openCodeWorktreeManager) proposalGitOutput(ctx context.Context, directo
 		limit = openCodeProposalMaxGitOutput
 	}
 	full := append([]string{"-C", directory, "-c", "core.hooksPath=" + m.hooksPath, "-c", "core.fsmonitor=false"}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // fixed executable and subcommands; file paths remain isolated arguments
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed executable and subcommands; file paths remain isolated arguments
 	cmd.Env = openCodeGitEnvironment()
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 	stdout := &worktreeOutputBuffer{limit: limit}
 	cmd.Stdout = stdout
 	cmd.Stderr = io.Discard

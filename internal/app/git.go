@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/merge"
 )
@@ -151,7 +152,7 @@ func scanConflicts(ctx context.Context, root string) []changedFile {
 
 		full := filepath.Join(root, filepath.FromSlash(path))
 
-		info, statErr := os.Stat(full)
+		info, statErr := remote.Stat(full)
 		if statErr != nil {
 			out = append(out, file)
 
@@ -165,7 +166,7 @@ func scanConflicts(ctx context.Context, root string) []changedFile {
 			continue
 		}
 
-		text, readErr := os.ReadFile(full) //nolint:gosec // path came from git status under the scanned root
+		text, readErr := remote.ReadFile(full) //nolint:gosec // path came from git status under the scanned root
 		if readErr != nil {
 			out = append(out, file)
 
@@ -228,12 +229,12 @@ func sortChangeFiles(files []changedFile) {
 func untrackedChange(root, path string) (changedFile, bool) {
 	full := filepath.Join(root, filepath.FromSlash(path))
 
-	info, err := os.Stat(full)
+	info, err := remote.Stat(full)
 	if err != nil || info.Size() > untrackedLimit {
 		return changedFile{}, false
 	}
 
-	raw, err := os.ReadFile(full) //nolint:gosec // path came from git ls-files under the scanned root
+	raw, err := remote.ReadFile(full) //nolint:gosec // path came from git ls-files under the scanned root
 	if err != nil {
 		return changedFile{}, false
 	}
@@ -299,9 +300,9 @@ func (b *cappedBuffer) Write(p []byte) (int, error) {
 // gitBytesCapped runs one git command and caps its stdout.
 func gitBytesCapped(ctx context.Context, root string, limit int, args ...string) ([]byte, bool, error) {
 	full := append([]string{"-C", root}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
 	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 
 	buf := &cappedBuffer{limit: limit}
 	cmd.Stdout = buf
@@ -317,9 +318,9 @@ func gitBytesCapped(ctx context.Context, root string, limit int, args ...string)
 // -C carries the operator-selected workspace root.
 func gitBytes(ctx context.Context, root string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", root}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
 	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 
 	out, err := cmd.Output()
 	if err != nil {
@@ -333,10 +334,10 @@ func gitBytes(ctx context.Context, root string, args ...string) ([]byte, error) 
 // check-ignore batches, where one process answers for every scanned directory.
 func gitBytesStdin(ctx context.Context, root, input string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", root}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
 	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 	cmd.Stdin = strings.NewReader(input)
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 
 	out, err := cmd.Output()
 	if err != nil {

@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // searchRipgrep streams content hits from disk via ripgrep, covering
@@ -26,7 +27,7 @@ func searchRipgrep(ctx context.Context, root, query string, caseSensitive bool, 
 	if limit <= 0 {
 		limit = workspaceSearchLimit
 	}
-	rgPath, err := exec.LookPath("rg")
+	rgPath, err := remote.LookPath(root, "rg")
 	if err != nil {
 		return result, false
 	}
@@ -49,9 +50,9 @@ func rgBaseArgs(query string, caseSensitive bool) []string {
 func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	args := append(rgBaseArgs(query, caseSensitive), "--json", "--max-count", "8", "--max-filesize", "512K", "--", query, ".")
-	cmd := exec.CommandContext(ctx, rgPath, args...)
+	cmd := remote.CommandContext(ctx, rgPath, args...)
 	cmd.Dir = root
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return result, false
@@ -66,7 +67,7 @@ func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSens
 	sawMatch := false
 	for scanner.Scan() {
 		if ctx.Err() != nil {
-			_ = cmd.Process.Kill()
+			_ = cmd.Kill()
 			result.Truncated = false
 			result.Note = workspaceSearchCancelNote
 			_ = cmd.Wait()
@@ -114,7 +115,7 @@ func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSens
 			continue
 		}
 		// Post-hoc size guard for old rg without --max-filesize.
-		if info, statErr := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); statErr == nil {
+		if info, statErr := remote.Stat(filepath.Join(root, filepath.FromSlash(rel))); statErr == nil {
 			if info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > maxFileBytes {
 				continue
 			}
@@ -202,9 +203,9 @@ func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSens
 func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	args := append(rgBaseArgs(query, caseSensitive), "--vimgrep", "--max-count", "8", "--max-filesize", "512K", "--", query, ".")
-	cmd := exec.CommandContext(ctx, rgPath, args...)
+	cmd := remote.CommandContext(ctx, rgPath, args...)
 	cmd.Dir = root
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return result, false
@@ -219,7 +220,7 @@ func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseS
 	scanner.Buffer(make([]byte, 256*1024), 2*1024*1024)
 	for scanner.Scan() {
 		if ctx.Err() != nil {
-			_ = cmd.Process.Kill()
+			_ = cmd.Kill()
 			result.Note = workspaceSearchCancelNote
 			_ = cmd.Wait()
 			return finishWorkspaceSearch(result), true
@@ -242,7 +243,7 @@ func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseS
 		if perFile[rel] >= workspaceSearchFileHits {
 			continue
 		}
-		if info, statErr := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); statErr == nil {
+		if info, statErr := remote.Stat(filepath.Join(root, filepath.FromSlash(rel))); statErr == nil {
 			if info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > maxFileBytes {
 				continue
 			}

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // Explorer file/folder operations: New, Rename, Delete, Duplicate.
@@ -154,7 +156,7 @@ func (a *App) createExplorerFile(dir, name string) (string, error) {
 			if !isDir {
 				return "", fmt.Errorf("%s is a file, not a folder", clean)
 			}
-		} else if info, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
+		} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
 			return "", fmt.Errorf("folder %q is not in this workspace", dir)
 		}
 
@@ -201,7 +203,7 @@ func (a *App) createExplorerDir(dir, name string) (string, error) {
 			if !isDir {
 				return "", fmt.Errorf("%s is a file, not a folder", clean)
 			}
-		} else if info, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
+		} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
 			return "", fmt.Errorf("folder %q is not in this workspace", dir)
 		}
 
@@ -246,7 +248,7 @@ func (a *App) renameExplorerPath(oldRel, newName string) (string, error) {
 	next := explorerJoin(dirName(old), newName)
 
 	if _, found := a.lookupTreePath(old); !found {
-		if _, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(old))); err != nil {
+		if _, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(old))); err != nil {
 			return "", fmt.Errorf("no file %s", old)
 		}
 	}
@@ -282,7 +284,7 @@ func (a *App) deleteExplorerPaths(rels []string) ([]string, error) {
 		}
 
 		if _, found := a.lookupTreePath(clean); !found {
-			if _, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil {
+			if _, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil {
 				continue
 			}
 		}
@@ -325,7 +327,7 @@ func (a *App) duplicateExplorerPath(rel string) (string, error) {
 	isDir := false
 	if dir, found := a.lookupTreePath(clean); found {
 		isDir = dir
-	} else if info, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err == nil {
+	} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err == nil {
 		isDir = info.IsDir()
 	} else {
 		return "", fmt.Errorf("no file %s", clean)
@@ -343,7 +345,7 @@ func (a *App) duplicateExplorerPath(rel string) (string, error) {
 		dst := filepath.Join(ws.Root, filepath.FromSlash(next))
 		from := filepath.Join(ws.Root, filepath.FromSlash(clean))
 
-		if err := os.MkdirAll(dst, workspaceDirMode); err != nil {
+		if err := remote.MkdirAll(dst, workspaceDirMode); err != nil {
 			return "", fmt.Errorf("duplicate %s: %w", clean, err)
 		}
 
@@ -595,7 +597,7 @@ func (a *App) refreshExplorerAfterMutation(minted, removed []string, renames map
 		}
 
 		for _, rel := range minted {
-			if info, err := os.Stat(filepath.Join(ws.Root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+			if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
 				_ = ws.addDiskDir(rel)
 				_ = ws.loadDir(rel)
 			} else {
@@ -964,7 +966,7 @@ func (a *App) openExplorerDeleteConfirm(rels []string) {
 		seen[clean] = true
 
 		if _, found := a.lookupTreePath(clean); !found {
-			if _, err := os.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err != nil {
+			if _, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err != nil {
 				continue
 			}
 		}

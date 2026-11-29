@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"path/filepath"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 type openCodePanelView struct {
@@ -30,13 +32,19 @@ type openCodePanelView struct {
 	Chips           []openCodeChipRow
 	ComposerPreview string
 	CanReview       bool
-	Proposals       []openCodePanelProposalRow
-	AgentProposals  []openCodePanelAgentProposalRow
-	Inline          *openCodeInlineCard
-	InlineChips     []openCodeChipRow
-	Running         bool
-	CanRetry        bool
-	Approval        *openCodePanelApproval
+	CanIsolate      bool
+	// CanReviewChanges enables the Review action: an isolated worktree to
+	// diff, or changes the agent proposed in this chat.
+	CanReviewChanges bool
+	HasActions       bool
+	Isolated         bool
+	Proposals        []openCodePanelProposalRow
+	AgentProposals   []openCodePanelAgentProposalRow
+	Inline           *openCodeInlineCard
+	InlineChips      []openCodeChipRow
+	Running          bool
+	CanRetry         bool
+	Approval         *openCodePanelApproval
 	// Notice is the offline / missing credential or model indicator for new
 	// requests; cached history stays visible regardless.
 	Notice        string
@@ -52,17 +60,23 @@ type openCodePanelView struct {
 	HistoryOpen   bool
 	HistoryTop    int
 	ModelMenuOpen bool
-	ModelMenuTop  int
-	ModelScroll   bool
-	ModelRailLeft int
-	ModelRailTop  int
-	ModelTrackH   int
-	ModelThumbTop int
-	ModelThumbH   int
-	ModelLabel    string
-	ModelState    string
-	ModelNote     string
-	ModelGroups   []openCodeModelGroupRow
+	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
+	// its two choices inline (no popover, no shadow).
+	Autopilot      bool
+	ModeMenuOpen   bool
+	ModelMenuTop   int
+	ModelScroll    bool
+	TranscriptRail openCodeRailView
+	HistoryRail    openCodeRailView
+	ModelRailLeft  int
+	ModelRailTop   int
+	ModelTrackH    int
+	ModelThumbTop  int
+	ModelThumbH    int
+	ModelLabel     string
+	ModelState     string
+	ModelNote      string
+	ModelGroups    []openCodeModelGroupRow
 }
 
 // openCodePanelOtherRow is a saved session from a different workspace.
@@ -96,6 +110,8 @@ type openCodePanelSessionRow struct {
 	// Continue says whether a new turn can use the current key and model.
 	Continue    string
 	CanContinue bool
+	// When is the last-updated time, so same-titled chats can be told apart.
+	When string
 }
 
 type openCodePanelMessageRow struct {
@@ -106,6 +122,43 @@ type openCodePanelMessageRow struct {
 	// Body is the escaped HTML for the message (Markdown subset for the
 	// assistant, preformatted text otherwise). Produced by this package only.
 	Body template.HTML
+}
+
+// openCodeToolBody renders a tool row as a one-line toggle; the detail is
+// emitted only while expanded.
+func openCodeToolBody(id, summary, detail string, open bool) template.HTML {
+	mark := "▸ "
+	if open {
+		mark = "▾ "
+	}
+	eid := html.EscapeString(id)
+	var b strings.Builder
+	// A wrapping block, not a <button>: buttons do not wrap their text here.
+	b.WriteString(`<div class="opencode-tool-toggle" id="opencode-tool-` + eid + `" data-action="opencode-panel-tool-toggle:` + eid + `" role="button" aria-expanded="` + strconv.FormatBool(open) + `">`)
+	b.WriteString(mark + html.EscapeString(summary) + `</div>`)
+	if !open {
+		return template.HTML(b.String())
+	}
+	if strings.TrimSpace(detail) == "" {
+		detail = "Details\n(none recorded)"
+	}
+	// Each section (Input, Result) gets its own box. Paragraphs, not <pre>: the
+	// pre-wrap path wraps per word here. Indentation is kept with no-break spaces.
+	for _, section := range strings.Split(detail, openCodeToolSectionSep) {
+		label, body, _ := strings.Cut(section, "\n")
+		b.WriteString(`<div class="opencode-tool-detail"><div class="opencode-tool-label">` + html.EscapeString(label) + `</div>`)
+		for _, line := range strings.Split(strings.ToValidUTF8(strings.ReplaceAll(body, "\r\n", "\n"), "\ufffd"), "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			trimmed := strings.TrimLeft(line, " \t")
+			lead := line[:len(line)-len(trimmed)]
+			indent := strings.Count(lead, " ") + 2*strings.Count(lead, "\t")
+			b.WriteString(`<p class="md-p">` + strings.Repeat("\u00a0", indent) + html.EscapeString(trimmed) + `</p>`)
+		}
+		b.WriteString(`</div>`)
+	}
+	return template.HTML(b.String())
 }
 
 type openCodePanelProposalRow struct {
@@ -124,6 +177,12 @@ func (a *App) openCodePanelView() openCodePanelView {
 		SelectedID:         a.openCode.selectedSessionID,
 		CanReview:          a.openCode.reviewable && a.openCode.selectedSessionID != "" && a.openCode.operation == openCodeOperationNone,
 	}
+	v.Isolated = a.openCode.reviewable
+	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && a.ws != nil && !a.ws.Sample
+	v.Autopilot = !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals
+	v.ModeMenuOpen = a.openCode.modeMenuOpen
+	v.CanReviewChanges = v.SelectedID != "" && !v.Busy && (v.CanReview || len(a.agentProposalRows(v.SelectedID)) > 0)
+	v.HasActions = v.SelectedID != "" && (v.CanReviewChanges || v.CanIsolate)
 	run := a.openCodeRunFor(v.SelectedID)
 	v.Running = run != nil
 	v.CanInterrupt = v.Running
@@ -172,6 +231,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 			State:    state,
 			Renaming: session.ID == a.openCode.renamingID,
 			Continue: cont, CanContinue: strings.HasPrefix(cont, "Can "),
+			When: openCodeSessionWhen(session.Time.Updated),
 		})
 	}
 	v.OtherSessions = a.openCodeOtherWorkspaceSessions()
@@ -195,6 +255,9 @@ func (a *App) openCodePanelView() openCodePanelView {
 		body := openCodePlainBody(displayText)
 		if message.Role == "assistant" {
 			body = renderOpenCodeMarkdown(displayText)
+		}
+		if message.Role == "tool" {
+			body = openCodeToolBody(message.ID, displayText, message.Detail, a.openCode.expandedTools[message.ID])
 		}
 		v.Messages = append(v.Messages, openCodePanelMessageRow{
 			ID:   message.ID,
@@ -241,7 +304,11 @@ func openCodeVisibleMessages(persisted []openCodeTranscriptMessage, run *openCod
 	}
 	for i, seg := range run.segs {
 		if seg.toolID != "" {
-			out = append(out, openCodeTranscriptMessage{ID: "live-tool-" + seg.toolID, Role: "tool", Text: seg.toolName + " [" + seg.status + "]", TurnID: run.turnID, Kind: "tool"})
+			text := seg.toolName + " [" + seg.status + "]"
+			if hint := openCodeToolArgHint(seg.toolArgs); hint != "" {
+				text += " " + hint
+			}
+			out = append(out, openCodeTranscriptMessage{ID: "live-tool-" + seg.toolID, Role: "tool", Text: text, Detail: openCodeToolDetail(seg.toolArgs, ""), TurnID: run.turnID, Kind: "tool"})
 			continue
 		}
 		out = append(out, openCodeTranscriptMessage{ID: fmt.Sprintf("live-%s-%d", run.turnID, i), Role: "assistant", Text: seg.text, TurnID: run.turnID, Kind: "text"})
@@ -308,9 +375,34 @@ func (a *App) currentOpenCodeContext() (agentContextSnapshot, error) {
 
 func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	if strings.HasPrefix(action, "opencode-session-pick:") || action == "opencode-session-new" || action == "opencode-panel-hide" {
-		a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false
+		a.openCode.historyOpen, a.openCode.modelMenuOpen, a.openCode.modeMenuOpen = false, false, false
 	}
 	switch {
+	case strings.HasPrefix(action, "opencode-panel-tool-toggle:"):
+		id := strings.TrimPrefix(action, "opencode-panel-tool-toggle:")
+		if a.openCode.expandedTools == nil {
+			a.openCode.expandedTools = map[string]bool{}
+		}
+		if a.openCode.expandedTools[id] {
+			delete(a.openCode.expandedTools, id)
+		} else {
+			a.openCode.expandedTools[id] = true
+		}
+		a.refresh()
+		return nil
+	case action == "opencode-panel-mode-toggle":
+		a.openCode.modeMenuOpen = !a.openCode.modeMenuOpen
+		a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false
+		a.refresh()
+		return nil
+	case strings.HasPrefix(action, "opencode-panel-mode-pick:"):
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		settings.ManualApprovals = strings.TrimPrefix(action, "opencode-panel-mode-pick:") == "ask"
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		a.openCode.modeMenuOpen = false
+		a.refresh()
+		return nil
 	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-history-"):
 		return a.openCodeChromeAction(action)
 	case action == "opencode-panel-toggle":
@@ -341,7 +433,9 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	case action == "opencode-panel-refresh":
 		return a.loadOpenCodeSessions()
 	case action == "opencode-session-new":
-		return a.createOpenCodeSession()
+		return a.startOpenCodeDraft(ctx)
+	case action == "opencode-session-isolate":
+		return a.isolateOpenCodeSession()
 	case action == "opencode-session-review":
 		return a.reviewOpenCodeProposal()
 	case strings.HasPrefix(action, "opencode-session-pick:"):
@@ -433,6 +527,14 @@ func (a *App) openOpenCodePanel(ctx context.Context) error {
 		a.refresh()
 		return nil
 	}
+	if a.openCode.operation == openCodeOperationCheck {
+		// A connection check is in flight (startup auto-connect). Starting a
+		// session load would cancel it and leave the panel offline; the check's
+		// completion loads the sessions itself.
+		a.openCode.panelStatus = "Connecting to OpenCode Console…"
+		a.refresh()
+		return nil
+	}
 	return a.loadOpenCodeSessions()
 }
 
@@ -449,7 +551,16 @@ func (a *App) ensureOpenCodeStore() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	store, err := agentstore.OpenUserConfig(ctx, filepath.Dir(a.settingsPath))
+	// The database lives in the user's data home (like OpenCode's), so it is
+	// easy to reach from Windows. A settings file at a custom location keeps
+	// its database beside it instead.
+	var store *agentstore.Store
+	var err error
+	if def, derr := defaultSettingsPath(); derr == nil && def == a.settingsPath {
+		store, err = agentstore.OpenDataDir(ctx, filepath.Dir(a.settingsPath))
+	} else {
+		store, err = agentstore.OpenUserConfig(ctx, filepath.Dir(a.settingsPath))
+	}
 	if err != nil {
 		return err
 	}
@@ -479,6 +590,9 @@ func openCodeRecoveryNote(r agentstore.RecoveryReport) string {
 }
 
 func (a *App) loadOpenCodeSessions() error {
+	if a != nil && a.openCode.operation == openCodeOperationCheck {
+		return nil // never cancel an in-flight connection check
+	}
 	if a.ws == nil || a.ws.Sample {
 		a.openCode.sessions = nil
 		a.openCode.selectedSessionID = ""
@@ -534,6 +648,32 @@ func (a *App) restorePendingOpenCodePrompt() {
 	a.openCode.pendingPrompt = ""
 }
 
+// startOpenCodeDraft clears the panel for a new chat. Nothing is saved yet:
+// the session is created, already named after its first message, when that
+// message is sent. This keeps empty "New OpenCode session" rows out of the
+// history.
+func (a *App) startOpenCodeDraft(ctx context.Context) error {
+	if a.ws == nil || a.ws.Sample {
+		a.openCode.panelStatus = "Open a project folder to create an OpenCode session."
+		a.refresh()
+		return nil
+	}
+	if !a.openCode.connected || a.openCode.consoleClient == nil {
+		a.openCode.panelStatus = "Connect to OpenCode Console in Settings before creating a session."
+		a.refresh()
+		return nil
+	}
+	a.openCode.selectedSessionID = ""
+	a.openCode.messages = nil
+	a.openCode.reviewable = false
+	a.openCode.proposals = nil
+	a.openCode.retryText = ""
+	a.openCode.historyOpen = false
+	a.openCode.panelStatus = "New chat. Type a message to start."
+	a.refresh()
+	return a.focusOpenCodePrompt(ctx)
+}
+
 func (a *App) createOpenCodeSession() error {
 	if a.ws == nil || a.ws.Sample {
 		a.restorePendingOpenCodePrompt()
@@ -576,7 +716,10 @@ func (a *App) createOpenCodeSession() error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationCreateSession)
 	store, result := a.openCode.store, a.openCode.results
-	manager, _ := a.openCodeWorktreeManager()
+	title := openCodeTitleFromPrompt(a.openCode.pendingPrompt)
+	if title == "" {
+		title = openCodeDefaultTitle
+	}
 	a.openCode.retryText = ""
 	a.openCode.reviewable = false
 	a.openCode.proposals = nil
@@ -585,18 +728,10 @@ func (a *App) createOpenCodeSession() error {
 	a.openCode.panelStatus = "Saving a local session to SQLite…"
 	a.refresh()
 	go func() {
-		// Each session gets its own isolated worktree; agent tools never touch
-		// the user's checkout. Non-Git folders still get a (history-only) session.
+		// A new session never creates a worktree on its own: the agent works
+		// on the project and only proposes changes. An isolated worktree is
+		// created when the user asks for one (the Isolate button).
 		worktreePath, baseline, worktreeNote := "", "", ""
-		if manager != nil {
-			wctx, wcancel := context.WithTimeout(baseCtx, 60*time.Second)
-			if wt, werr := manager.Create(wctx, directory); werr == nil {
-				worktreePath, baseline = wt.Path(), wt.baseCommit
-			} else {
-				worktreeNote = " No isolated worktree could be created, so the agent cannot run in this session."
-			}
-			wcancel()
-		}
 		ctx, cancel := context.WithTimeout(baseCtx, 3*time.Second)
 		defer cancel()
 		local, err := store.CreateSession(ctx, agentstore.Session{
@@ -606,7 +741,7 @@ func (a *App) createOpenCodeSession() error {
 			BaselineCommit: baseline,
 			ProviderID:     settings.ProviderID,
 			ModelID:        settings.ModelID,
-			Title:          "New OpenCode session",
+			Title:          title,
 			Agent:          "opencode",
 			Model:          settings.ProviderID + "/" + settings.ModelID,
 			Status:         agentstore.SessionQueued,
@@ -665,10 +800,7 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationLoadMessages)
 	store := a.openCode.store
-	configDir := ""
-	if a.settingsPath != "" {
-		configDir = filepath.Dir(a.settingsPath)
-	}
+	configDir := a.openCodeStateDir()
 	var worktreeManager *openCodeWorktreeManager
 	var worktreeManagerErr error
 	worktreeManager, worktreeManagerErr = a.openCodeWorktreeManager()
@@ -698,6 +830,14 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 				err = agentstore.ErrNotFound
 			}
 		}
+		// Not in this window's store: it may be a chat saved in the WSL
+		// distro's own profile. Load it read-only through the host.
+		var hostData *remote.HistoryData
+		if errors.Is(err, agentstore.ErrNotFound) {
+			if data, found, herr := remote.HistoryLoad(directory, sessionID); herr == nil && found {
+				hostData, err = &data, nil
+			}
+		}
 		var messages []openCodeTranscriptMessage
 		retry := ""
 		reviewStatus := ""
@@ -709,7 +849,11 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 				reviewStatus = "The isolated worktree could not be verified for proposal review."
 			}
 		}
-		if err == nil {
+		if err == nil && hostData != nil {
+			// A WSL host session keeps no retry text, so the one loaded is discarded.
+			messages, _, err = loadOpenCodeTranscript(ctx, hostTranscript(*hostData), sessionID)
+			retry = ""
+		} else if err == nil {
 			messages, retry, err = loadOpenCodeTranscript(ctx, store, local.ID)
 		}
 		var proposalRestore *openCodeProposalRestore
@@ -722,6 +866,8 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 		status := "Local session ready."
 		if err != nil {
 			status = "Could not load the local session transcript."
+		} else if hostData != nil {
+			status = "History from this folder's WSL profile (read-only). Start a new chat to continue."
 		} else if reviewStatus != "" {
 			status = reviewStatus
 		}
@@ -916,4 +1062,67 @@ func (a *App) receiveOpenCodePanelReply(reply openCodeReply) {
 		a.openCode.pendingPrompt = ""
 		_ = a.submitOpenCodePrompt(pending)
 	}
+}
+
+// isolateOpenCodeSession creates an isolated Git worktree for the selected
+// session. It only runs when the user clicks Isolate.
+func (a *App) isolateOpenCodeSession() error {
+	if a.ws == nil || a.ws.Sample || a.openCode.selectedSessionID == "" {
+		return nil
+	}
+	if err := a.ensureOpenCodeStore(); err != nil {
+		a.openCode.panelStatus = "Local session history is unavailable."
+		a.refresh()
+		return nil
+	}
+	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	if err != nil {
+		a.openCode.panelStatus = "Could not resolve the selected workspace."
+		a.refresh()
+		return nil
+	}
+	manager, err := a.openCodeWorktreeManager()
+	if err != nil {
+		a.openCode.panelStatus = "The private OpenCode worktree directory could not be opened."
+		a.refresh()
+		return nil
+	}
+	sessionID, store := a.openCode.selectedSessionID, a.openCode.store
+	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationLoadMessages)
+	a.openCode.panelStatus = "Creating an isolated worktree…"
+	a.refresh()
+	result := a.openCode.results
+	go func() {
+		wctx, wcancel := context.WithTimeout(baseCtx, 60*time.Second)
+		defer wcancel()
+		status, reviewable := "Isolated worktree ready. Agent changes are reviewed from it.", false
+		wt, werr := manager.Create(wctx, directory)
+		if werr != nil {
+			status = "Could not create an isolated worktree: " + werr.Error()
+		} else if serr := store.SetSessionWorktree(wctx, sessionID, directory, wt.Path(), wt.baseCommit); serr != nil {
+			status = "Could not attach the worktree to this session."
+		} else {
+			reviewable = true
+		}
+		ctx, cancel := context.WithTimeout(baseCtx, 3*time.Second)
+		defer cancel()
+		messages, retry, _ := loadOpenCodeTranscript(ctx, store, sessionID)
+		if messages == nil {
+			messages = make([]openCodeTranscriptMessage, 0)
+		}
+		a.sendOpenCodeReply(baseCtx, result, openCodeReply{
+			token: token, operation: openCodeOperationLoadMessages,
+			selectedSessionID: sessionID, reviewable: reviewable,
+			messages: messages, retryText: retry, panelStatus: status,
+		})
+	}()
+	return nil
+}
+
+// openCodeSessionWhen formats a session's last-updated time (Unix millis).
+func openCodeSessionWhen(millis float64) string {
+	if millis <= 0 {
+		return ""
+	}
+	return time.UnixMilli(int64(millis)).Local().Format("Jan 2, 15:04")
 }

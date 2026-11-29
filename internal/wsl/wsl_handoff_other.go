@@ -2,8 +2,6 @@
 
 package wsl
 
-import "errors"
-
 // Available is always false outside Windows; only a Windows host can hand
 // off into WSL.
 func Available() bool {
@@ -24,9 +22,4 @@ func ListDistros() []string {
 // CompanionBin has no companion outside Windows.
 func CompanionBin() (string, bool) {
 	return "", false
-}
-
-// SpawnHandoff never runs outside Windows.
-func SpawnHandoff(_, _ string) error {
-	return errors.New("wsl handoff requires Windows")
 }

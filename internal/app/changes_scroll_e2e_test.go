@@ -109,7 +109,7 @@ func TestChangesScrollE2E(t *testing.T) {
 		t.Fatalf("thumb drag past the end = %d, want clamped %d", got, maxOffset)
 	}
 
-	if err := app.onDragMove(ctx, 0, -100000); err != nil {
+	if err := app.onDragMove(ctx, 0, -1000000); err != nil {
 		t.Fatalf("drag changes-thumb past the start: %v", err)
 	}
 

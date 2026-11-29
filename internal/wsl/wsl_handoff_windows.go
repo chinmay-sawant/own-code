@@ -82,31 +82,3 @@ func CompanionBin() (string, bool) {
 	}
 	return bin, true
 }
-
-// SpawnHandoff launches the Linux companion inside distro for linuxPath and
-// returns without waiting, so the caller can close its Windows window. It
-// rebuilds argv from the current launch (dropping -wsl/-wsl-bin, pointing
-// -root at linuxPath) to mirror MaybeReexecInWSL without exiting itself.
-func SpawnHandoff(distro, linuxPath string) error {
-	if !wslEnabled || !wslAvailable() {
-		return ErrHandoffDisabled
-	}
-	bin, ok := CompanionBin()
-	if !ok {
-		return ErrHandoffNoBinary
-	}
-	launcher, err := exec.LookPath("wsl.exe")
-	if err != nil {
-		return err
-	}
-	childArgs := append([]string{"-d", distro, "--", bin}, wslRebuildArgs(os.Args[1:], linuxPath)...)
-	cmd := exec.Command(launcher, childArgs...) //nolint:gosec // launcher resolved by LookPath; distro, binary, and args are the operator's own launch
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if cmd.SysProcAttr == nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{}
-	}
-	cmd.SysProcAttr.HideWindow = true
-	return cmd.Start()
-}

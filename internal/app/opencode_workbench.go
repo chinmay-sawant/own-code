@@ -35,6 +35,9 @@ type openCodeRuntime struct {
 	consoleModels []opencode.ConsoleModel
 	store         *agentstore.Store
 	worktrees     *openCodeWorktreeManager
+	worktreesDir  string
+	modeMenuOpen  bool
+	railDrag      *openCodeRailDrag
 	status        string
 	connected     bool
 	token         uint64
@@ -44,6 +47,7 @@ type openCodeRuntime struct {
 	lifeCancel    context.CancelFunc
 	results       chan openCodeReply
 	panelOpen     bool
+	expandedTools map[string]bool // tool rows the user expanded, by row ID
 	// Docked chat chrome (see opencode_model_menu.go).
 	registry                   *agent.ProviderRegistry
 	modelMenuOpen, historyOpen bool
@@ -259,7 +263,8 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 			a.openCode.operation = openCodeOperationNone
 			a.cancelOpenCodeOperation()
 			a.refresh()
-			if a.openCode.panelOpen && a.openCode.connected {
+			if a.openCode.panelOpen {
+				// Saved history loads whether or not the connection worked.
 				_ = a.loadOpenCodeSessions()
 			}
 			changed = true

@@ -5,11 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/chinmay-sawant/own-code/internal/sensitive"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
+	"github.com/chinmay-sawant/own-code/internal/sensitive"
 )
 
 const (
@@ -138,11 +140,11 @@ func validateAgentContextPath(workspaceRoot, relativePath string) (string, strin
 	if err != nil {
 		return "", "", errInvalidAgentContextPath
 	}
-	root, err := filepath.EvalSymlinks(rootAbs)
+	root, err := remote.EvalSymlinks(rootAbs)
 	if err != nil {
 		return "", "", errInvalidAgentContextPath
 	}
-	rootInfo, err := os.Stat(root)
+	rootInfo, err := remote.Stat(root)
 	if err != nil || !rootInfo.IsDir() {
 		return "", "", errInvalidAgentContextPath
 	}
@@ -171,7 +173,7 @@ func validateAgentContextPath(workspaceRoot, relativePath string) (string, strin
 	current := root
 	for _, part := range strings.Split(rel, string(filepath.Separator)) {
 		current = filepath.Join(current, part)
-		info, statErr := os.Lstat(current)
+		info, statErr := remote.Lstat(current)
 		if statErr != nil {
 			if errors.Is(statErr, os.ErrNotExist) {
 				break
@@ -182,7 +184,7 @@ func validateAgentContextPath(workspaceRoot, relativePath string) (string, strin
 			return "", "", errInvalidAgentContextPath
 		}
 	}
-	info, err := os.Stat(target)
+	info, err := remote.Stat(target)
 	if err != nil || !info.Mode().IsRegular() {
 		return "", "", errInvalidAgentContextPath
 	}

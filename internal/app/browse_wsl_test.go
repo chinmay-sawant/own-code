@@ -4,18 +4,19 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
 func stubWSLHandoff(goos string, avail, enabled bool, spawnErr error) func() {
-	oldGOOS, oldAvail, oldEnabled, oldSpawn := wslHandoffGOOS, wslHandoffAvailable, wslHandoffEnabled, wslHandoffSpawn
+	oldGOOS, oldAvail, oldEnabled, oldSpawn := wslHandoffGOOS, wslHandoffAvailable, wslHandoffEnabled, wslHostConnect
 	oldList := listWSLDistros
 	wslHandoffGOOS = goos
 	wslHandoffAvailable = func() bool { return avail }
 	wslHandoffEnabled = func() bool { return enabled }
-	wslHandoffSpawn = func(_, _ string) error { return spawnErr }
+	wslHostConnect = func(string) error { return spawnErr }
 	return func() {
-		wslHandoffGOOS, wslHandoffAvailable, wslHandoffEnabled, wslHandoffSpawn = oldGOOS, oldAvail, oldEnabled, oldSpawn
+		wslHandoffGOOS, wslHandoffAvailable, wslHandoffEnabled, wslHostConnect = oldGOOS, oldAvail, oldEnabled, oldSpawn
 		listWSLDistros = oldList
 	}
 }
@@ -124,39 +125,39 @@ func TestWSLHandoffGating(t *testing.T) {
 	}
 }
 
-func TestTryHandoffSpawnsAndHandlesSpawnError(t *testing.T) {
+func TestEnsureWSLHost(t *testing.T) {
 	restore := stubWSLHandoff("windows", true, true, nil)
 	defer restore()
 	called := ""
-	wslHandoffSpawn = func(distro, linuxPath string) error {
-		called = distro + ":" + linuxPath
+	wslHostConnect = func(distro string) error {
+		called = distro
 		return nil
 	}
 	a := &App{}
-	if !a.tryHandoffToWSL(`\\wsl$\Ubuntu\home\user`) {
-		t.Fatal("tryHandoff = false, want true")
+	if a.ensureWSLHost(`\\wsl$\Ubuntu\home\user`) {
+		t.Fatal("a started host must let the project open in this window (handled=false)")
 	}
-	if called != "Ubuntu:/home/user" {
-		t.Fatalf("spawn called with %q", called)
+	if called != "Ubuntu" {
+		t.Fatalf("connect called with %q", called)
 	}
-	wslHandoffSpawn = func(_, _ string) error { return wsl.ErrHandoffNoBinary }
+	wslHostConnect = func(string) error { return remote.ErrNoHost }
 	a = &App{}
-	if a.tryHandoffToWSL(`\\wsl$\Ubuntu\home\user`) {
+	if a.ensureWSLHost(`\\wsl$\Ubuntu\home\user`) {
 		t.Fatal("missing companion binary should fall back to native open (handled=false)")
 	}
-	if a.fileAlert != "" {
-		t.Fatalf("missing companion binary should not set fileAlert, got %q", a.fileAlert)
+	if a.fileAlert != "" || a.wslNote == "" {
+		t.Fatalf("missing host: alert=%q note=%q", a.fileAlert, a.wslNote)
 	}
-	wslHandoffSpawn = func(_, _ string) error { return errors.New("boom") }
+	wslHostConnect = func(string) error { return errors.New("boom") }
 	a = &App{}
-	if !a.tryHandoffToWSL(`\\wsl$\Ubuntu\home\user`) {
-		t.Fatal("spawn-error should still report handled")
+	if !a.ensureWSLHost(`\\wsl$\Ubuntu\home\user`) {
+		t.Fatal("a hard start error should report handled")
 	}
 	if a.fileAlert == "" {
-		t.Fatal("spawn-error should set fileAlert")
+		t.Fatal("start error should set fileAlert")
 	}
 	a = &App{}
-	if a.tryHandoffToWSL(`C:\Users\name`) {
-		t.Fatal("native path should not handoff")
+	if a.ensureWSLHost(`C:\Users\name`) {
+		t.Fatal("native path should not start a host")
 	}
 }

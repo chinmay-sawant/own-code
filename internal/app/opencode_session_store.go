@@ -12,6 +12,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 func newOpenCodeLocalSessionID() (string, error) {
@@ -66,6 +67,8 @@ type openCodeTranscriptMessage struct {
 	TurnID string
 	Kind   string
 	Note   string
+	// Detail is the full tool input/result, rendered only when expanded.
+	Detail string
 }
 
 func canonicalWorkspaceRoot(root string) (string, error) {
@@ -77,7 +80,7 @@ func canonicalWorkspaceRoot(root string) (string, error) {
 		return "", errors.New("could not resolve the OpenCode workspace root")
 	}
 	absolute = filepath.Clean(absolute)
-	if resolved, err := filepath.EvalSymlinks(absolute); err == nil {
+	if resolved, err := remote.EvalSymlinks(absolute); err == nil {
 		absolute = filepath.Clean(resolved)
 	}
 	return absolute, nil

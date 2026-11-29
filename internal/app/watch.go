@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -64,7 +66,7 @@ func (a *App) StartWatcher(ctx context.Context) error {
 
 	// Use a large userspace queue so a burst of filesystem activity during
 	// setup does not fill the queue before the loop drains it.
-	watcher, err := fsnotify.NewBufferedWatcher(watchEventBuffer)
+	watcher, err := remote.NewWatcher(root, watchEventBuffer)
 	if err != nil {
 		return NewWatchError(WatchOpStartup, root, err)
 	}
@@ -157,7 +159,7 @@ func (a *App) StopWatcher() {
 // are counted and, when at least one directory was watched, reported as a
 // degraded WatchOpAdd warning. A walk failure or zero watched directories is
 // a *AppError the caller must treat as fatal.
-func (a *App) addWatchTree(watcher *fsnotify.Watcher, root string) (int, *AppError) {
+func (a *App) addWatchTree(watcher *remote.Watcher, root string) (int, *AppError) {
 	if a.ws != nil && a.ws.Lazy {
 		return a.addWatchTreeLazy(watcher, root)
 	}
@@ -166,7 +168,7 @@ func (a *App) addWatchTree(watcher *fsnotify.Watcher, root string) (int, *AppErr
 
 	var firstAddErr error
 
-	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+	err := remote.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			if entry != nil && entry.IsDir() {
 				return filepath.SkipDir
@@ -250,7 +252,7 @@ func (a *App) addWatchTree(watcher *fsnotify.Watcher, root string) (int, *AppErr
 // Newly loaded dirs get handles via watchDirLoaded (off-loop,
 // drain-before-Add). Under maxWatchDirs pressure collapsed dirs are evicted
 // first; handles stay a backstop, not routine truncation.
-func (a *App) addWatchTreeLazy(watcher *fsnotify.Watcher, root string) (int, *AppError) {
+func (a *App) addWatchTreeLazy(watcher *remote.Watcher, root string) (int, *AppError) {
 	count := 0
 	var firstAddErr error
 	addOne := func(path string) bool {
@@ -331,10 +333,10 @@ func skipWatchDir(name string) bool {
 // .git/objects is deliberately left out: object churn is not a branch change.
 // Missing git metadata is not an error; a git dir that exists but cannot be
 // watched is a degraded WatchOpGit warning.
-func (a *App) addGitWatches(watcher *fsnotify.Watcher, root string) *AppError {
+func (a *App) addGitWatches(watcher *remote.Watcher, root string) *AppError {
 	gitDir := filepath.Join(root, ".git")
 
-	if _, err := os.Stat(gitDir); err != nil {
+	if _, err := remote.Stat(gitDir); err != nil {
 		return nil
 	}
 
@@ -350,7 +352,7 @@ func (a *App) addGitWatches(watcher *fsnotify.Watcher, root string) *AppError {
 		filepath.Join(gitDir, "refs", "remotes"),
 		filepath.Join(gitDir, "logs"),
 	} {
-		info, err := os.Stat(path)
+		info, err := remote.Stat(path)
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -378,7 +380,7 @@ func (a *App) addGitWatches(watcher *fsnotify.Watcher, root string) *AppError {
 }
 
 // watchLoop debounces events and sends one update back to the UI loop.
-func (a *App) watchLoop(ctx context.Context, watcher *fsnotify.Watcher, root string, limit int, start *workspace, startChanges changeSet) {
+func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root string, limit int, start *workspace, startChanges changeSet) {
 	timer := time.NewTimer(time.Hour)
 	if !timer.Stop() {
 		<-timer.C
@@ -497,7 +499,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *fsnotify.Watcher, root str
 				// drains Events and the Windows backend deadlocks. Queue the
 				// subtree in the background; the debounce below already
 				// coalesces the storm into one rescan.
-				if info, err := os.Lstat(event.Name); err == nil && info.IsDir() &&
+				if info, err := remote.Lstat(event.Name); err == nil && info.IsDir() &&
 					info.Mode()&os.ModeSymlink == 0 &&
 					!skipDir(filepath.Base(event.Name)) &&
 					!skipWatchDir(filepath.Base(event.Name)) {
@@ -531,7 +533,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *fsnotify.Watcher, root str
 					slash := filepath.ToSlash(rel)
 					// If the event names a dir, reload it; else reload its parent.
 					dir := slash
-					if info, statErr := os.Lstat(event.Name); statErr != nil || !info.IsDir() {
+					if info, statErr := remote.Lstat(event.Name); statErr != nil || !info.IsDir() {
 						if i := len(slash) - len(filepath.Base(slash)) - 1; i >= 0 {
 							dir = slash[:i]
 						} else {

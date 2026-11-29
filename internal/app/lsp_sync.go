@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/lsp"
@@ -37,7 +37,7 @@ type lspMissingError struct{ Command string }
 func (e *lspMissingError) Error() string { return e.Command + " not found on PATH" }
 
 func defaultLSPConnect(cfg lsp.ServerConfig, root string, opt lsp.Options) (*lsp.Client, error) {
-	if _, err := exec.LookPath(cfg.Command); err != nil {
+	if _, err := remote.LookPath(root, cfg.Command); err != nil {
 		return nil, &lspMissingError{Command: cfg.Command}
 	}
 
@@ -408,7 +408,7 @@ func (m *lspManager) rootFor(abs string, cfg lsp.ServerConfig) string {
 	}
 
 	root := lsp.FindRoot(filepath.Dir(abs), cfg.RootMarkers, wsRoot, func(p string) bool {
-		_, err := os.Stat(p)
+		_, err := remote.Stat(p)
 
 		return err == nil
 	})
@@ -917,7 +917,7 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 		text := op.text
 
 		if op.fromDisk {
-			data, err := os.ReadFile(op.abs)
+			data, err := remote.ReadFile(op.abs)
 			if err != nil || len(data) > maxFileBytes {
 				logf("[%s] skip %s: unreadable or over %d KB", s.cfg.Name, op.abs, maxFileBytes>>10)
 

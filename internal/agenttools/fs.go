@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/sensitive"
 )
@@ -62,12 +61,17 @@ func within(root, target string) bool {
 // resolve joins rel to the captured root, resolves symlinks, and rechecks
 // containment. Called immediately before every filesystem access.
 func (r *registry) resolve(rel string) (string, error) {
-	real, err := filepath.EvalSymlinks(filepath.Join(r.root, rel))
+	real, err := remote.EvalSymlinks(filepath.Join(r.root, rel))
 	if err != nil {
 		return "", err
 	}
 	if !within(r.root, real) {
 		return "", fmt.Errorf("%w: %q resolves outside the worktree", ErrOutside, rel)
+	}
+	if r.hideState != "" {
+		if state, err := remote.EvalSymlinks(r.hideState); err == nil && within(state, real) {
+			return "", fmt.Errorf("%w: %q is the app's private folder", ErrSensitive, rel)
+		}
 	}
 	return real, nil
 }
@@ -80,7 +84,7 @@ var ErrSensitive = errors.New("agenttools: path is sensitive or git-ignored and 
 func ignoredSet(ctx context.Context, root string) []string {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	cmd := remote.CommandContext(cctx, "git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil
@@ -146,24 +150,23 @@ func readFileTool() tool {
 				if rr, e := filepath.Rel(r.root, real); blocked(set, rel) || (e == nil && blocked(set, rr)) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
-				f, err := os.Open(real)
-				if err != nil {
-					return Output{}, err
-				}
-				defer func() { _ = f.Close() }()
-				st, err := f.Stat()
+				st, err := remote.Stat(real)
 				if err != nil {
 					return Output{}, err
 				}
 				if !st.Mode().IsRegular() {
 					return Output{}, fmt.Errorf("%w: not a regular file", ErrInvalidArgs)
 				}
-				if _, err := f.Seek(a.Offset, io.SeekStart); err != nil {
-					return Output{}, err
+				if a.Offset < 0 {
+					return Output{}, fmt.Errorf("%w: negative offset", ErrInvalidArgs)
 				}
-				buf, err := io.ReadAll(io.LimitReader(f, maxReadBytes+1))
+				all, err := remote.ReadFileCapped(real, a.Offset+maxReadBytes+1)
 				if err != nil {
 					return Output{}, err
+				}
+				var buf []byte
+				if a.Offset < int64(len(all)) {
+					buf = all[a.Offset:]
 				}
 				trunc := len(buf) > maxReadBytes
 				if trunc {
@@ -214,7 +217,7 @@ func listFilesTool() tool {
 				if blocked(set, rel) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
-				ents, err := os.ReadDir(real)
+				ents, err := remote.ReadDir(real)
 				if err != nil {
 					return Output{}, err
 				}
@@ -285,7 +288,7 @@ func searchFilesTool() tool {
 				n := 0
 				trunc := false
 				errStop := fmt.Errorf("stop")
-				walkErr := filepath.WalkDir(real, func(p string, d fs.DirEntry, err error) error {
+				walkErr := remote.WalkDir(real, func(p string, d fs.DirEntry, err error) error {
 					if err != nil {
 						return nil
 					}
@@ -310,7 +313,7 @@ func searchFilesTool() tool {
 					if info, err := d.Info(); err != nil || info.Size() > maxSearchFile {
 						return nil
 					}
-					data, err := os.ReadFile(p)
+					data, err := remote.ReadFile(p)
 					if err != nil || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 						return nil
 					}

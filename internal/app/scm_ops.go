@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/ownframe"
 )
 
@@ -276,7 +278,7 @@ func (a *App) discardPaths(ctx context.Context, paths []string) error {
 
 		if file.Status == "U" {
 			full := filepath.Join(a.ws.Root, filepath.FromSlash(file.Path))
-			if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
+			if err := remote.Remove(full); err != nil && !os.IsNotExist(err) {
 				failed = append(failed, file.Path)
 			}
 

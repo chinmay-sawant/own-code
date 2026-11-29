@@ -275,6 +275,10 @@ func (a *App) onUndo(ctx context.Context) error {
 		return nil
 	}
 
+	if !a.editing && a.composerFocused() {
+		return a.stepOpenCodeComposer(ctx, true)
+	}
+
 	if a.editing {
 		if len(a.editUndo) == 0 {
 			return nil
@@ -288,7 +292,7 @@ func (a *App) onUndo(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	if a.confirmOpen || a.settingsOpen || a.paletteOpen || a.branchOpen || a.searchOpen {
+	if a.confirmOpen || a.settingsOpen || a.paletteOpen || a.branchOpen || a.searchOpen || a.textFieldHasFocus() {
 		return nil
 	}
 
@@ -310,6 +314,10 @@ func (a *App) onRedo(ctx context.Context) error {
 		return nil
 	}
 
+	if !a.editing && a.composerFocused() {
+		return a.stepOpenCodeComposer(ctx, false)
+	}
+
 	if a.editing {
 		if len(a.editRedo) == 0 {
 			return nil
@@ -325,7 +333,7 @@ func (a *App) onRedo(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	if a.confirmOpen || a.settingsOpen || a.paletteOpen || a.branchOpen || a.searchOpen {
+	if a.confirmOpen || a.settingsOpen || a.paletteOpen || a.branchOpen || a.searchOpen || a.textFieldHasFocus() {
 		return nil
 	}
 
@@ -544,7 +552,11 @@ func (a *App) replaceEditRange(ctx context.Context, text string, start, end int,
 		start, end = end, start
 	}
 
-	a.pushUndo()
+	// One undo record per run of typing or deleting, not per character.
+	join, kind := a.joinsEditRun(start, end, insert)
+	if !join {
+		a.pushUndo()
+	}
 	a.editRedo = nil
 	a.clearBracket()
 
@@ -561,6 +573,7 @@ func (a *App) replaceEditRange(ctx context.Context, text string, start, end int,
 	a.setDirty(a.edit.Path, a.edit.Dirty)
 	a.editCaret = start + utf8.RuneCountInString(insert)
 	a.editAnchor = a.editCaret
+	a.noteEditRun(kind, insert)
 	line, _ := a.editDisplayLineCol()
 	if doc := a.docs[a.edit.Path]; doc != nil && doc.Syntax != nil {
 		doc.Syntax.markDirty(line)
@@ -597,6 +610,8 @@ func (a *App) pushUndo() {
 	if a.edit == nil {
 		return
 	}
+
+	a.resetEditRun()
 
 	cur := a.edit.Text()
 	if n := len(a.editUndo); n > 0 {
@@ -646,6 +661,8 @@ func (a *App) restoreEdit(text string, caret, anchor int) {
 	if a.edit == nil {
 		return
 	}
+
+	a.resetEditRun()
 
 	a.edit.SetText(text)
 	a.setDirty(a.edit.Path, a.edit.Dirty)

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // quickRootMaxRows caps the locations card. The card stays user-dirs only,
@@ -86,6 +88,6 @@ func dirChildRows(dir string) []recentRootRow {
 }
 
 func isDir(path string) bool {
-	st, err := os.Stat(path)
+	st, err := remote.Stat(path)
 	return err == nil && st.IsDir()
 }

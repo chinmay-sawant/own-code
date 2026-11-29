@@ -3,11 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/lsp"
@@ -284,7 +285,7 @@ func (m *lspManager) resolveDefinitionTargets(locs []lsp.Location) []resolvedDef
 		path := abs
 		if rel, err := filepath.Rel(root, abs); err == nil && rel != "." && filepath.IsLocal(rel) {
 			path = filepath.ToSlash(rel)
-		} else if info, err := os.Stat(abs); err != nil || info.IsDir() {
+		} else if info, err := remote.Stat(abs); err != nil || info.IsDir() {
 			continue
 		}
 

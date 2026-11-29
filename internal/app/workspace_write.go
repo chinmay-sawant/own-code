@@ -3,9 +3,10 @@ package app
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -50,15 +51,15 @@ func (w *workspace) createFile(path string, data []byte) error {
 	}
 
 	target := filepath.Join(w.Root, clean)
-	if _, err := os.Stat(target); err == nil {
+	if _, err := remote.Stat(target); err == nil {
 		return fmt.Errorf("file exists %s", path)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(target), workspaceDirMode); err != nil {
+	if err := remote.MkdirAll(filepath.Dir(target), workspaceDirMode); err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}
 
-	if err := os.WriteFile(target, data, workspaceFileMode); err != nil {
+	if err := remote.WriteFile(target, data, workspaceFileMode); err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}
 
@@ -89,11 +90,11 @@ func (w *workspace) writeFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(target), workspaceDirMode); err != nil {
+	if err := remote.MkdirAll(filepath.Dir(target), workspaceDirMode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 
-	if err := os.WriteFile(target, data, workspaceFileMode); err != nil {
+	if err := remote.WriteFile(target, data, workspaceFileMode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
+	"os"
 	"strings"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -75,7 +77,16 @@ func runShellTool() tool {
 			}
 			summary := fmt.Sprintf("Run shell command:\n%s\n\nWorking directory: %s\nTime limit: %ds\nThis runs with your user's filesystem and network access; the working directory does not restrict it.",
 				a.Command, r.root, a.TimeoutSeconds)
+			if r.sandboxShell {
+				if v := ClassifyShell(a.Command); !v.Allowed {
+					return nil, "", nil, fmt.Errorf("%w: autopilot refused this command: %s", ErrInvalidArgs, v.Reason)
+				}
+				summary = "Sandboxed (autopilot): " + summary
+			}
 			run := func(ctx context.Context) (Output, error) {
+				if r.sandboxShell {
+					return runSandboxedShell(ctx, r.root, a)
+				}
 				return runShell(ctx, r.root, a)
 			}
 			return a, summary, run, nil
@@ -88,20 +99,28 @@ func runShell(ctx context.Context, dir string, a shellArgs) (Output, error) {
 	tctx, cancel := context.WithTimeout(ctx, time.Duration(a.TimeoutSeconds)*time.Second)
 	defer cancel()
 
-	cmd := shellCommand(tctx, a.Command)
-	cmd.Dir = dir
-	configureProcessGroup(cmd)
-	cmd.Cancel = func() error { return killProcessTree(cmd) }
-	cmd.WaitDelay = 2 * time.Second
 	stdout := &boundedBuffer{limit: maxStreamBytes}
 	stderr := &boundedBuffer{limit: maxStreamBytes}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-
-	err := cmd.Run()
+	var err error
+	if remote.IsRemotePath(dir) {
+		// A WSL workspace runs its commands in the distro, not on Windows.
+		rc := remote.CommandContext(tctx, "/bin/sh", "-c", a.Command)
+		rc.Dir = dir
+		rc.Stdout, rc.Stderr = stdout, stderr
+		err = rc.Run()
+	} else {
+		cmd := shellCommand(tctx, a.Command)
+		cmd.Dir = dir
+		configureProcessGroup(cmd)
+		cmd.Cancel = func() error { return killProcessTree(cmd) }
+		cmd.WaitDelay = 2 * time.Second
+		cmd.Stdout, cmd.Stderr = stdout, stderr
+		err = cmd.Run()
+	}
 	out := Output{Duration: time.Since(start), Truncated: stdout.dropped > 0 || stderr.dropped > 0}
 	var sb strings.Builder
 	sb.WriteString("stdout:\n" + stdout.text() + "\nstderr:\n" + stderr.text() + "\n")
-	var exitErr *exec.ExitError
+	exitCode, isExit := remote.ExitCode(err)
 	switch {
 	case ctx.Err() != nil:
 		sb.WriteString("[canceled]\n")
@@ -113,9 +132,8 @@ func runShell(ctx context.Context, dir string, a shellArgs) (Output, error) {
 		code := -1
 		out.ExitCode = &code
 		return out, nil
-	case errors.As(err, &exitErr):
-		code := exitErr.ExitCode()
-		out.ExitCode = &code
+	case isExit:
+		out.ExitCode = &exitCode
 	case err != nil:
 		out.Text = sb.String()
 		return out, err
@@ -124,6 +142,78 @@ func runShell(ctx context.Context, dir string, a shellArgs) (Output, error) {
 		out.ExitCode = &code
 	}
 	fmt.Fprintf(&sb, "exit status: %d\n", *out.ExitCode)
+	out.Text = sb.String()
+	return out, nil
+}
+
+// runSandboxedShell runs the command under bubblewrap, on the machine that owns
+// dir (the WSL host for a WSL project). No sandbox, no run.
+func runSandboxedShell(ctx context.Context, dir string, a shellArgs) (Output, error) {
+	start := time.Now()
+	tctx, cancel := context.WithTimeout(ctx, time.Duration(a.TimeoutSeconds)*time.Second)
+	defer cancel()
+
+	bwrap, err := remote.LookPath(dir, "bwrap")
+	if err != nil {
+		return Output{}, fmt.Errorf("%w: autopilot needs bubblewrap (bwrap) to sandbox shell commands, and it was not found. Install it (for example `sudo apt install bubblewrap`) or turn autopilot off in Settings > OpenCode", ErrInvalidArgs)
+	}
+	hostDir, home, resolve := dir, "", localResolve
+	if remote.IsRemotePath(dir) {
+		hp, _ := remote.HostPath(dir)
+		hostDir = hp
+		if h, herr := remote.HomeDir(dir); herr == nil {
+			if hh, ok := remote.HostPath(h); ok {
+				home = hh
+			}
+		}
+		resolve = func(p string) (string, bool, bool) {
+			real, err := remote.EvalSymlinks(remote.UIPathFor(dir, p))
+			if err != nil {
+				return "", false, false
+			}
+			st, err := remote.Stat(real)
+			if err != nil {
+				return "", false, false
+			}
+			hp, ok := remote.HostPath(real)
+			return hp, st.IsDir(), ok
+		}
+
+	} else {
+		home, _ = os.UserHomeDir()
+	}
+	cmd := remote.CommandContext(tctx, bwrap, sandboxArgs(hostDir, home, resolve, a.Command)...)
+	cmd.Dir = dir
+	stdout := &boundedBuffer{limit: maxStreamBytes}
+	stderr := &boundedBuffer{limit: maxStreamBytes}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	err = cmd.Run()
+
+	out := Output{Duration: time.Since(start), Truncated: stdout.dropped > 0 || stderr.dropped > 0}
+	var sb strings.Builder
+	sb.WriteString("stdout:\n" + stdout.text() + "\nstderr:\n" + stderr.text() + "\n")
+	code, isExit := remote.ExitCode(err)
+	switch {
+	case ctx.Err() != nil:
+		sb.WriteString("[canceled]\n")
+		out.Text = sb.String()
+		return out, ctx.Err()
+	case errors.Is(tctx.Err(), context.DeadlineExceeded):
+		fmt.Fprintf(&sb, "[timed out after %ds; sandbox killed]\n", a.TimeoutSeconds)
+		out.Text = sb.String()
+		c := -1
+		out.ExitCode = &c
+		return out, nil
+	case isExit:
+		out.ExitCode = &code
+	case err != nil:
+		out.Text = sb.String()
+		return out, err
+	default:
+		c := 0
+		out.ExitCode = &c
+	}
+	fmt.Fprintf(&sb, "exit status: %d\n(ran in a sandbox: read-only system, writable project, no network)\n", *out.ExitCode)
 	out.Text = sb.String()
 	return out, nil
 }

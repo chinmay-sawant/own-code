@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(109827)
+	b.Grow(113248)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4310,7 +4310,27 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if !(len(v.OpenCodeModels) > 0) {
 				b.WriteString(" disabled")
 			}
-			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        ")
+			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Chat sidebar</div>\n        <div class=\"settings-caption\">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
+			if v.OpenCodePanelOnStart {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.OpenCodePanelOnStart {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Open the chat sidebar at startup</button></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
+			if v.OpenCodeAutopilot {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.OpenCodeAutopilot {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Autopilot (sandboxed)</button></div>\n        ")
 		} else if v.SettingsTab == "help" {
 			b.WriteString("\n        <div class=\"settings-title\">Help</div>\n        <div class=\"settings-caption\">Every shortcut in one place. Bindings follow your Keyboard rebinds — a customized row names its default. Editing stays in the Keyboard tab.</div>\n        <div class=\"settings-help-list\" id=\"settings-help-list\">\n        ")
 			for i82 := range v.HelpRows {
@@ -5147,7 +5167,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.DockWidth), 10))
 		b.WriteString("px\" aria-label=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.ProviderName))
-		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <div class=\"opencode-panel-heading\" id=\"opencode-panel-heading\"><b title=\"")
+		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <div class=\"opencode-panel-heading\" id=\"opencode-panel-heading\" data-action=\"opencode-panel-history-toggle\" role=\"button\" title=\"Show earlier chats\" aria-label=\"Show earlier chats\"><b title=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
 		b.WriteString("\">")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
@@ -5167,25 +5187,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">&#9662;</button>\n      <button class=\"term-tool\" id=\"opencode-session-review\" data-action=\"opencode-session-review\" type=\"button\" title=\"")
-		if v.OpenCodePanel.CanReview {
-			b.WriteString("Review isolated changes")
-		} else if v.OpenCodePanel.Busy {
-			b.WriteString("OpenCode is busy")
-		} else if v.OpenCodePanel.SelectedID != "" {
-			b.WriteString("This session has no verified isolated changes to review")
-		} else {
-			b.WriteString("Select or create a chat before reviewing isolated changes")
-		}
-		b.WriteString("\" aria-label=\"Review isolated changes\"")
-		if v.OpenCodePanel.Busy {
-			b.WriteString(" disabled")
-		}
-		b.WriteString(">Review</button>\n      <button class=\"term-tool\" id=\"opencode-session-refresh\" data-action=\"opencode-panel-refresh\" type=\"button\" title=\"Refresh local sessions\" aria-label=\"Refresh sessions\"")
+		b.WriteString("\">&#9662;</button>\n      <button class=\"term-tool\" id=\"opencode-session-refresh\" data-action=\"opencode-panel-refresh\" type=\"button\" title=\"Refresh local sessions\" aria-label=\"Refresh sessions\"")
 		if !(v.OpenCodePanel.WorkspaceAvailable) {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">&#8635;</button>\n      <button class=\"term-tool\" id=\"opencode-panel-hide\" data-action=\"opencode-panel-hide\" type=\"button\" title=\"Close chat\" aria-label=\"Close chat panel\">&times;</button>\n    </div>\n  </header>\n  ")
+		if v.OpenCodePanel.HasActions {
+			b.WriteString("\n  <div class=\"opencode-actions\" id=\"opencode-actions\">\n    ")
+			if v.OpenCodePanel.CanReviewChanges {
+				b.WriteString("<button class=\"opencode-action\" id=\"opencode-session-review\" data-action=\"opencode-session-review\" type=\"button\" title=\"Open the changes this chat proposed so you can accept or reject them\" aria-label=\"Review proposed changes\">Review changes</button>")
+			}
+			b.WriteString("\n    ")
+			if v.OpenCodePanel.CanIsolate {
+				b.WriteString("<button class=\"opencode-action\" id=\"opencode-session-isolate\" data-action=\"opencode-session-isolate\" type=\"button\" title=\"Optional: make this chat work in its own Git worktree instead of your project folder\" aria-label=\"Run this chat in an isolated worktree\">Use isolated worktree</button>")
+			}
+			b.WriteString("\n  </div>\n  ")
+		}
+		b.WriteString("\n  ")
 		if v.OpenCodePanel.HistoryOpen {
 			b.WriteString("\n  <div class=\"opencode-history-menu\" id=\"opencode-history-menu\" role=\"menu\" aria-label=\"Session history\">\n    <div class=\"opencode-history-inner\" id=\"opencode-history-menu-inner\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.HistoryTop), 10))
@@ -5228,6 +5246,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(html.EscapeString(item113.State))
 						b.WriteString("\">")
 						b.WriteString(html.EscapeString(item113.Status))
+						if item113.When != "" {
+							b.WriteString(" · ")
+							b.WriteString(html.EscapeString(item113.When))
+						}
 						b.WriteString("</span><span class=\"opencode-continue")
 						if item113.CanContinue {
 							b.WriteString(" ok")
@@ -5638,10 +5660,52 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    <div class=\"opencode-guidance\">")
 		if (v.OpenCodePanel.Busy) || (v.OpenCodePanel.Running) {
 			b.WriteString("Working&hellip;")
+		} else if v.OpenCodePanel.Autopilot {
+			b.WriteString("Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.")
 		} else {
-			b.WriteString("Shell commands require approval and run in a private worktree, not your terminal.")
+			b.WriteString("Ask mode: you approve every tool call.")
 		}
-		b.WriteString("</div>\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
+		b.WriteString("</div>\n    ")
+		if v.OpenCodePanel.ModeMenuOpen {
+			b.WriteString("\n    <div class=\"opencode-mode-menu\" id=\"opencode-mode-menu\" role=\"listbox\" aria-label=\"Approval mode\">\n      <button class=\"opencode-mode-item")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString(" active")
+			}
+			b.WriteString("\" id=\"opencode-mode-autopilot\" data-action=\"opencode-panel-mode-pick:autopilot\" type=\"button\" role=\"option\" aria-selected=\"")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><b>Autopilot</b><span>Runs tools without asking. Shell is sandboxed; deletes and scripts are refused.</span></button>\n      <button class=\"opencode-mode-item")
+			if !(v.OpenCodePanel.Autopilot) {
+				b.WriteString(" active")
+			}
+			b.WriteString("\" id=\"opencode-mode-ask\" data-action=\"opencode-panel-mode-pick:ask\" type=\"button\" role=\"option\" aria-selected=\"")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString("false")
+			} else {
+				b.WriteString("true")
+			}
+			b.WriteString("\"><b>Ask each time</b><span>You approve every tool call before it runs.</span></button>\n    </div>\n    ")
+		}
+		b.WriteString("\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn opencode-mode-btn\" id=\"opencode-mode-btn\" data-action=\"opencode-panel-mode-toggle\" type=\"button\" title=\"Approval mode\" aria-haspopup=\"listbox\" aria-expanded=\"")
+		if v.OpenCodePanel.ModeMenuOpen {
+			b.WriteString("true")
+		} else {
+			b.WriteString("false")
+		}
+		b.WriteString("\"")
+		if v.OpenCodePanel.Running {
+			b.WriteString(" disabled")
+		}
+		b.WriteString(">")
+		if v.OpenCodePanel.Autopilot {
+			b.WriteString("Autopilot")
+		} else {
+			b.WriteString("Ask each time")
+		}
+		b.WriteString(" &#9662;</button>\n      <button class=\"settings-btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
 		if !(v.OpenCodePanel.CanRetry) {
 			b.WriteString(" disabled")
 		}
@@ -5656,6 +5720,50 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(">Send</button>")
 		}
 		b.WriteString("\n    </div>\n  </footer>\n</section>\n")
+		if w135 := v.OpenCodePanel.TranscriptRail; true {
+			if w135.Show {
+				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-transcript-rail\" type=\"button\" title=\"Scroll chat\" aria-label=\"Scroll chat\" tabindex=\"-1\" style=\"left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.Left), 10))
+				b.WriteString("px;top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.Top), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.TrackH), 10))
+				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-transcript-thumb\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbTop), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("px\"><svg width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("\" fill=\"")
+				b.WriteString(html.EscapeString(v.ThumbColor))
+				b.WriteString("\"/></svg></span>\n</button>\n")
+			}
+		}
+		b.WriteString("\n")
+		if w136 := v.OpenCodePanel.HistoryRail; true {
+			if w136.Show {
+				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-history-rail\" type=\"button\" title=\"Scroll chats\" aria-label=\"Scroll chats\" tabindex=\"-1\" style=\"left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.Left), 10))
+				b.WriteString("px;top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.Top), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.TrackH), 10))
+				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-history-thumb\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbTop), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("px\"><svg width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("\" fill=\"")
+				b.WriteString(html.EscapeString(v.ThumbColor))
+				b.WriteString("\"/></svg></span>\n</button>\n")
+			}
+		}
+		b.WriteString("\n")
 		if (v.OpenCodePanel.ModelMenuOpen) && (v.OpenCodePanel.ModelScroll) {
 			b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-model-rail\" type=\"button\" title=\"Scroll models\" aria-label=\"Scroll models\" tabindex=\"-1\" style=\"left:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.ModelRailLeft), 10))

@@ -3,14 +3,16 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
 
-	"github.com/chinmay-sawant/own-code/internal/wsl"
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/ownframe"
+
+	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
 // PendingCopy stages files for a later Paste. SrcPaths holds every staged
@@ -610,7 +612,7 @@ func (w *workspace) addDiskFile(candidate string) error {
 		return fmt.Errorf("path escapes workspace: %s", candidate)
 	}
 
-	info, err := os.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
+	info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
 	if err != nil {
 		return err
 	}
