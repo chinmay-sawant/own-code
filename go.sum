@@ -32,6 +32,8 @@ github.com/chinmay-sawant/blinkless v0.1.12 h1:ddS5M9xpz2HHX4d6+o7I5IDVRf0sqF2Q9
 github.com/chinmay-sawant/blinkless v0.1.12/go.mod h1:AndgpwyhPKxh9/YXVvSwYbirByQzQrikZI/xchqeC18=
 github.com/chinmay-sawant/ownframe v0.0.11 h1:K0ZXgKJCwUXTDnoO37Mupm1AtTq4icOGSV2hNhgXhXo=
 github.com/chinmay-sawant/ownframe v0.0.11/go.mod h1:qxjdJ52j5DaAtAGXXCZ6XLvRyRHAdbLyUEw3hhTDPs0=
+github.com/chinmay-sawant/ownframe v0.0.12-0.20261129071113-2407ce2bff9a h1:m2g39TUocLh1QzRds5Xx7lMj2UF1g9oWg9qCI271G34=
+github.com/chinmay-sawant/ownframe v0.0.12-0.20261129071113-2407ce2bff9a/go.mod h1:qxjdJ52j5DaAtAGXXCZ6XLvRyRHAdbLyUEw3hhTDPs0=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=

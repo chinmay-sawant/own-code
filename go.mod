@@ -3,7 +3,7 @@ module github.com/chinmay-sawant/own-code
 go 1.26.11
 
 require (
-	github.com/chinmay-sawant/ownframe v0.0.11
+	github.com/chinmay-sawant/ownframe v0.0.12-0.20261129071113-2407ce2bff9a
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
