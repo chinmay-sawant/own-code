@@ -1,9 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,7 +24,6 @@ const (
 	openCodeApprovalTimeout = 5 * time.Minute
 	openCodeApprovalNotice  = "This command runs with your user's filesystem and network access. The worktree directory is not a sandbox."
 	openCodeSystemPrompt    = "You are a coding assistant working in the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the project until the user accepts. Shell commands require the user's approval and may be denied."
-	openCodeToolTextLimit   = 2000
 )
 
 type openCodeRunEventKind uint8
@@ -50,6 +51,7 @@ type openCodeRunEvent struct {
 	proposal          *agenttools.Proposal
 	baseline          *agentreview.Baseline
 	toolID, toolName  string // tool events; text carries the status on done
+	toolArgs          string // tool-start arguments (JSON), shown only when expanded
 }
 
 // openCodeRun is the per-session, per-turn run context owned by the UI thread.
@@ -72,6 +74,7 @@ type openCodeRun struct {
 // openCodeLiveSeg is one streamed text run or one tool call row.
 type openCodeLiveSeg struct {
 	toolID, toolName, status string // tool rows only (toolID != "")
+	toolArgs                 string
 	text                     string
 }
 
@@ -95,13 +98,13 @@ func (r *openCodeRun) appendDelta(delta string) bool {
 	return true
 }
 
-func (r *openCodeRun) toolStart(id, name string) {
+func (r *openCodeRun) toolStart(id, name, args string) {
 	for _, s := range r.segs {
 		if s.toolID == id {
 			return
 		}
 	}
-	r.segs = append(r.segs, openCodeLiveSeg{toolID: id, toolName: name, status: "running"})
+	r.segs = append(r.segs, openCodeLiveSeg{toolID: id, toolName: name, status: "running", toolArgs: args})
 }
 
 func (r *openCodeRun) toolDone(id, name, status string) {
@@ -481,7 +484,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 				if e.Kind == agent.EventToolDone {
 					kind = openCodeRunToolDone
 				}
-				send(ctx, openCodeRunEvent{kind: kind, toolID: e.ToolCall.ID, toolName: e.ToolCall.Name, text: e.Text})
+				send(ctx, openCodeRunEvent{kind: kind, toolID: e.ToolCall.ID, toolName: e.ToolCall.Name, toolArgs: string(e.ToolCall.Arguments), text: e.Text})
 			}
 		},
 	})
@@ -555,7 +558,7 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 			a.openCode.panelStatus = "Streaming response…"
 		}
 	case openCodeRunToolStart:
-		run.toolStart(ev.toolID, ev.toolName)
+		run.toolStart(ev.toolID, ev.toolName, ev.toolArgs)
 		if selected {
 			a.openCode.panelStatus = "Running tool: " + ev.toolName
 		}
@@ -773,22 +776,112 @@ func openCodeHistoryText(m agentstore.HistoryMessage) string {
 }
 
 func openCodeToolRow(call agentstore.ToolCall, needsInspection bool, at time.Time) openCodeTranscriptMessage {
+	// One short line only; the full input and result are shown on click.
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s [%s]", call.ToolName, call.Status)
-	if call.Approval != "" {
-		fmt.Fprintf(&b, " approval: %s", call.Approval)
-	}
-	if call.Input != "" {
-		b.WriteString("\n" + truncateOpenCodeText(call.Input, openCodeToolTextLimit))
+	if hint := openCodeToolArgHint(call.Input); hint != "" {
+		b.WriteString(" " + hint)
 	}
 	if call.Result != "" {
-		b.WriteString("\n---\n" + truncateOpenCodeText(call.Result, openCodeToolTextLimit))
+		fmt.Fprintf(&b, " · %d\u00a0lines · %s", strings.Count(call.Result, "\n")+1, openCodeByteSize(len(call.Result)))
 	}
-	row := openCodeTranscriptMessage{ID: call.ID, Role: "tool", Text: b.String(), CreatedAt: at, TurnID: call.TurnID, Kind: "tool"}
+	// "approved" is the normal case and not worth a word; show only the
+	// unusual decisions.
+	if call.Approval != "" && call.Approval != agentstore.ApprovalApproved {
+		fmt.Fprintf(&b, " · %s", call.Approval)
+	}
+	row := openCodeTranscriptMessage{ID: call.ID, Role: "tool", Text: b.String(), Detail: openCodeToolDetail(call.Input, call.Result), CreatedAt: at, TurnID: call.TurnID, Kind: "tool"}
 	if needsInspection {
 		row.Note = "Needs inspection: the outcome is not certain. Check the worktree before trusting it. It will not be retried; a retry needs a new request and fresh approval."
 	}
 	return row
+}
+
+// openCodeToolSectionSep separates the Input and Result sections of a detail.
+const openCodeToolSectionSep = "\x00"
+
+const (
+	openCodeToolInputLines   = 20
+	openCodeToolInputBytes   = 1500
+	openCodeToolResultLines  = 30
+	openCodeToolResultBytes  = 3000
+	openCodeToolLineMaxBytes = 240
+)
+
+// openCodeToolDetail is the expanded view of a tool call: the exact input
+// (pretty-printed JSON, so the command or path is visible) and a bounded
+// preview of the result. A file read or a long listing is never dumped into
+// the panel; the preview says how much was left out.
+func openCodeToolDetail(input, result string) string {
+	var b strings.Builder
+	if strings.TrimSpace(input) != "" {
+		if len(input) <= 64*1024 {
+			var buf bytes.Buffer
+			if json.Indent(&buf, []byte(input), "", "  ") == nil {
+				input = buf.String()
+			}
+		}
+		b.WriteString("Input:\n" + openCodeClip(input, openCodeToolInputLines, openCodeToolInputBytes))
+	}
+	if result != "" {
+		if b.Len() > 0 {
+			b.WriteString(openCodeToolSectionSep)
+		}
+		b.WriteString("Result:\n" + openCodeClip(result, openCodeToolResultLines, openCodeToolResultBytes))
+	}
+	return b.String()
+}
+
+// openCodeClip keeps at most maxLines lines and maxBytes bytes (each line also
+// capped), and appends a note counting what was omitted. It scans only as far
+// as it needs to, apart from a final newline count for the note.
+func openCodeClip(s string, maxLines, maxBytes int) string {
+	var b strings.Builder
+	rest, lines := s, 0
+	for rest != "" && lines < maxLines && b.Len() < maxBytes {
+		line := rest
+		if n := strings.IndexByte(rest, '\n'); n >= 0 {
+			line, rest = rest[:n], rest[n+1:]
+		} else {
+			rest = ""
+		}
+		if len(line) > openCodeToolLineMaxBytes {
+			line = truncateOpenCodeText(line, openCodeToolLineMaxBytes)
+		}
+		if room := maxBytes - b.Len(); len(line) > room {
+			line = truncateOpenCodeText(line, room)
+		}
+		b.WriteString(line + "\n")
+		lines++
+	}
+	if rest == "" {
+		return strings.TrimRight(b.String(), "\n")
+	}
+	more := strings.Count(rest, "\n") + 1
+	return fmt.Sprintf("%s\n… %d more lines (%s) not shown", strings.TrimRight(b.String(), "\n"), more, openCodeByteSize(len(rest)))
+}
+
+func openCodeByteSize(n int) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d\u00a0B", n)
+	}
+	return fmt.Sprintf("%.1f\u00a0KB", float64(n)/1024)
+}
+
+// openCodeToolArgHint extracts the one argument worth showing (path, pattern,
+// command, query) from a tool's JSON input, or "" when none is present.
+func openCodeToolArgHint(input string) string {
+	var args map[string]any
+	if json.Unmarshal([]byte(input), &args) != nil {
+		return ""
+	}
+	for _, key := range []string{"path", "pattern", "query", "command"} {
+		if v, ok := args[key].(string); ok && strings.TrimSpace(v) != "" {
+			v = strings.Join(strings.Fields(v), " ")
+			return truncateOpenCodeText(v, 80)
+		}
+	}
+	return ""
 }
 
 func truncateOpenCodeText(s string, limit int) string {

@@ -67,6 +67,8 @@ type openCodeTranscriptMessage struct {
 	TurnID string
 	Kind   string
 	Note   string
+	// Detail is the full tool input/result, rendered only when expanded.
+	Detail string
 }
 
 func canonicalWorkspaceRoot(root string) (string, error) {

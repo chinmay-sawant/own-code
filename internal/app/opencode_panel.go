@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"path/filepath"
 	"strconv"
@@ -123,6 +124,43 @@ type openCodePanelMessageRow struct {
 	Body template.HTML
 }
 
+// openCodeToolBody renders a tool row as a one-line toggle; the detail is
+// emitted only while expanded.
+func openCodeToolBody(id, summary, detail string, open bool) template.HTML {
+	mark := "▸ "
+	if open {
+		mark = "▾ "
+	}
+	eid := html.EscapeString(id)
+	var b strings.Builder
+	// A wrapping block, not a <button>: buttons do not wrap their text here.
+	b.WriteString(`<div class="opencode-tool-toggle" id="opencode-tool-` + eid + `" data-action="opencode-panel-tool-toggle:` + eid + `" role="button" aria-expanded="` + strconv.FormatBool(open) + `">`)
+	b.WriteString(mark + html.EscapeString(summary) + `</div>`)
+	if !open {
+		return template.HTML(b.String())
+	}
+	if strings.TrimSpace(detail) == "" {
+		detail = "Details\n(none recorded)"
+	}
+	// Each section (Input, Result) gets its own box. Paragraphs, not <pre>: the
+	// pre-wrap path wraps per word here. Indentation is kept with no-break spaces.
+	for _, section := range strings.Split(detail, openCodeToolSectionSep) {
+		label, body, _ := strings.Cut(section, "\n")
+		b.WriteString(`<div class="opencode-tool-detail"><div class="opencode-tool-label">` + html.EscapeString(label) + `</div>`)
+		for _, line := range strings.Split(strings.ToValidUTF8(strings.ReplaceAll(body, "\r\n", "\n"), "\ufffd"), "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			trimmed := strings.TrimLeft(line, " \t")
+			lead := line[:len(line)-len(trimmed)]
+			indent := strings.Count(lead, " ") + 2*strings.Count(lead, "\t")
+			b.WriteString(`<p class="md-p">` + strings.Repeat("\u00a0", indent) + html.EscapeString(trimmed) + `</p>`)
+		}
+		b.WriteString(`</div>`)
+	}
+	return template.HTML(b.String())
+}
+
 type openCodePanelProposalRow struct {
 	Path   string
 	Change string
@@ -218,6 +256,9 @@ func (a *App) openCodePanelView() openCodePanelView {
 		if message.Role == "assistant" {
 			body = renderOpenCodeMarkdown(displayText)
 		}
+		if message.Role == "tool" {
+			body = openCodeToolBody(message.ID, displayText, message.Detail, a.openCode.expandedTools[message.ID])
+		}
 		v.Messages = append(v.Messages, openCodePanelMessageRow{
 			ID:   message.ID,
 			Role: message.Role,
@@ -263,7 +304,11 @@ func openCodeVisibleMessages(persisted []openCodeTranscriptMessage, run *openCod
 	}
 	for i, seg := range run.segs {
 		if seg.toolID != "" {
-			out = append(out, openCodeTranscriptMessage{ID: "live-tool-" + seg.toolID, Role: "tool", Text: seg.toolName + " [" + seg.status + "]", TurnID: run.turnID, Kind: "tool"})
+			text := seg.toolName + " [" + seg.status + "]"
+			if hint := openCodeToolArgHint(seg.toolArgs); hint != "" {
+				text += " " + hint
+			}
+			out = append(out, openCodeTranscriptMessage{ID: "live-tool-" + seg.toolID, Role: "tool", Text: text, Detail: openCodeToolDetail(seg.toolArgs, ""), TurnID: run.turnID, Kind: "tool"})
 			continue
 		}
 		out = append(out, openCodeTranscriptMessage{ID: fmt.Sprintf("live-%s-%d", run.turnID, i), Role: "assistant", Text: seg.text, TurnID: run.turnID, Kind: "text"})
@@ -333,6 +378,18 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		a.openCode.historyOpen, a.openCode.modelMenuOpen, a.openCode.modeMenuOpen = false, false, false
 	}
 	switch {
+	case strings.HasPrefix(action, "opencode-panel-tool-toggle:"):
+		id := strings.TrimPrefix(action, "opencode-panel-tool-toggle:")
+		if a.openCode.expandedTools == nil {
+			a.openCode.expandedTools = map[string]bool{}
+		}
+		if a.openCode.expandedTools[id] {
+			delete(a.openCode.expandedTools, id)
+		} else {
+			a.openCode.expandedTools[id] = true
+		}
+		a.refresh()
+		return nil
 	case action == "opencode-panel-mode-toggle":
 		a.openCode.modeMenuOpen = !a.openCode.modeMenuOpen
 		a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false

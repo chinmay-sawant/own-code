@@ -47,6 +47,7 @@ type openCodeRuntime struct {
 	lifeCancel    context.CancelFunc
 	results       chan openCodeReply
 	panelOpen     bool
+	expandedTools map[string]bool // tool rows the user expanded, by row ID
 	// Docked chat chrome (see opencode_model_menu.go).
 	registry                   *agent.ProviderRegistry
 	modelMenuOpen, historyOpen bool
