@@ -28,22 +28,24 @@
   color: var(--thumb);
 }
 
-/* The 6 px hit target centers a 2 px divider on the drawer edge. */
+/* The 6 px hit target centers a 2 px divider on the drawer edge. Using
+   borders instead of a child hover selector keeps :hover on the fast patch path. */
 .drawer-resize {
   position: fixed;
   z-index: 27;
   width: 6px;
-  display: flex;
-  justify-content: center;
-  align-items: stretch;
+  box-sizing: border-box;
+  display: block;
   padding: 0;
   border: 0;
-  background-color: var(--panel-2);
+  border-left: 2px solid var(--panel-2);
+  border-right: 2px solid var(--panel-2);
+  background-color: var(--line);
   cursor: ew-resize;
 }
 
-.drawer-grip { width: 2px; background-color: var(--line); }
-.drawer-resize:hover .drawer-grip { background-color: var(--accent); }
+.drawer-resize:hover { background-color: var(--accent); }
+.drawer-grip { display: none; }
 
 .hist-graph {
   position: relative;
