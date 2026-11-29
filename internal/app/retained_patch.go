@@ -213,6 +213,11 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.SelectedID != next.SelectedID ||
 		!sameOpenCodeComposer(prev, next) ||
 		prev.CanReview != next.CanReview ||
+		prev.CanReviewChanges != next.CanReviewChanges ||
+		prev.CanIsolate != next.CanIsolate ||
+		prev.HasActions != next.HasActions ||
+		prev.Autopilot != next.Autopilot ||
+		prev.ModeMenuOpen != next.ModeMenuOpen ||
 		!sameOpenCodeInline(prev.Inline, next.Inline) ||
 		!slices.Equal(prev.InlineChips, next.InlineChips) ||
 		prev.Running != next.Running ||

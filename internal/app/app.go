@@ -1267,6 +1267,7 @@ func (a *App) buildView() View {
 		OpenCodePrompt:    a.openCode.composer.text,
 		OpenCodeConnected: a.openCode.connected,
 		OpenCodeStatus:    a.openCode.status,
+		OpenCodeAutopilot: !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
 		Workspace:         workspace,
 		WorkspaceLabel:    clipRunes(workspace, 20),
 		GitRoot:           a.ws.Root,

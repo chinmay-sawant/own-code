@@ -216,6 +216,7 @@ type View struct {
 	// OpenCode selection and status are safe to render. The API key stays in a
 	// native password input and never enters View.
 	OpenCodeModelSelection string
+	OpenCodeAutopilot      bool
 	OpenCodeModels         []openCodeModelRow
 	OpenCodeStatus         string
 	OpenCodeConnected      bool

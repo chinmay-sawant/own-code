@@ -52,5 +52,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/token v1.1.0 // indirect
+	mvdan.cc/sh/v3 v3.13.1 // indirect
 	star-tex.org/x/tex v0.7.1 // indirect
 )

@@ -59,6 +59,10 @@ type openCodePanelView struct {
 	HistoryOpen   bool
 	HistoryTop    int
 	ModelMenuOpen bool
+	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
+	// its two choices inline (no popover, no shadow).
+	Autopilot     bool
+	ModeMenuOpen  bool
 	ModelMenuTop  int
 	ModelScroll   bool
 	ModelRailLeft int
@@ -135,6 +139,8 @@ func (a *App) openCodePanelView() openCodePanelView {
 	}
 	v.Isolated = a.openCode.reviewable
 	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && a.ws != nil && !a.ws.Sample
+	v.Autopilot = !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals
+	v.ModeMenuOpen = a.openCode.modeMenuOpen
 	v.CanReviewChanges = v.SelectedID != "" && !v.Busy && (v.CanReview || len(a.agentProposalRows(v.SelectedID)) > 0)
 	v.HasActions = v.SelectedID != "" && (v.CanReviewChanges || v.CanIsolate)
 	run := a.openCodeRunFor(v.SelectedID)
@@ -322,9 +328,22 @@ func (a *App) currentOpenCodeContext() (agentContextSnapshot, error) {
 
 func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	if strings.HasPrefix(action, "opencode-session-pick:") || action == "opencode-session-new" || action == "opencode-panel-hide" {
-		a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false
+		a.openCode.historyOpen, a.openCode.modelMenuOpen, a.openCode.modeMenuOpen = false, false, false
 	}
 	switch {
+	case action == "opencode-panel-mode-toggle":
+		a.openCode.modeMenuOpen = !a.openCode.modeMenuOpen
+		a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false
+		a.refresh()
+		return nil
+	case strings.HasPrefix(action, "opencode-panel-mode-pick:"):
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		settings.ManualApprovals = strings.TrimPrefix(action, "opencode-panel-mode-pick:") == "ask"
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		a.openCode.modeMenuOpen = false
+		a.refresh()
+		return nil
 	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-history-"):
 		return a.openCodeChromeAction(action)
 	case action == "opencode-panel-toggle":
@@ -355,7 +374,7 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	case action == "opencode-panel-refresh":
 		return a.loadOpenCodeSessions()
 	case action == "opencode-session-new":
-		return a.createOpenCodeSession()
+		return a.startOpenCodeDraft(ctx)
 	case action == "opencode-session-isolate":
 		return a.isolateOpenCodeSession()
 	case action == "opencode-session-review":
@@ -559,6 +578,32 @@ func (a *App) restorePendingOpenCodePrompt() {
 	a.openCode.pendingPrompt = ""
 }
 
+// startOpenCodeDraft clears the panel for a new chat. Nothing is saved yet:
+// the session is created, already named after its first message, when that
+// message is sent. This keeps empty "New OpenCode session" rows out of the
+// history.
+func (a *App) startOpenCodeDraft(ctx context.Context) error {
+	if a.ws == nil || a.ws.Sample {
+		a.openCode.panelStatus = "Open a project folder to create an OpenCode session."
+		a.refresh()
+		return nil
+	}
+	if !a.openCode.connected || a.openCode.consoleClient == nil {
+		a.openCode.panelStatus = "Connect to OpenCode Console in Settings before creating a session."
+		a.refresh()
+		return nil
+	}
+	a.openCode.selectedSessionID = ""
+	a.openCode.messages = nil
+	a.openCode.reviewable = false
+	a.openCode.proposals = nil
+	a.openCode.retryText = ""
+	a.openCode.historyOpen = false
+	a.openCode.panelStatus = "New chat. Type a message to start."
+	a.refresh()
+	return a.focusOpenCodePrompt(ctx)
+}
+
 func (a *App) createOpenCodeSession() error {
 	if a.ws == nil || a.ws.Sample {
 		a.restorePendingOpenCodePrompt()
@@ -601,6 +646,10 @@ func (a *App) createOpenCodeSession() error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationCreateSession)
 	store, result := a.openCode.store, a.openCode.results
+	title := openCodeTitleFromPrompt(a.openCode.pendingPrompt)
+	if title == "" {
+		title = openCodeDefaultTitle
+	}
 	a.openCode.retryText = ""
 	a.openCode.reviewable = false
 	a.openCode.proposals = nil
@@ -622,7 +671,7 @@ func (a *App) createOpenCodeSession() error {
 			BaselineCommit: baseline,
 			ProviderID:     settings.ProviderID,
 			ModelID:        settings.ModelID,
-			Title:          "New OpenCode session",
+			Title:          title,
 			Agent:          "opencode",
 			Model:          settings.ProviderID + "/" + settings.ModelID,
 			Status:         agentstore.SessionQueued,

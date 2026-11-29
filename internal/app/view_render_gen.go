@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(110238)
+	b.Grow(112019)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4310,7 +4310,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if !(len(v.OpenCodeModels) > 0) {
 				b.WriteString(" disabled")
 			}
-			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        ")
+			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
+			if v.OpenCodeAutopilot {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.OpenCodeAutopilot {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Autopilot (sandboxed)</button></div>\n        ")
 		} else if v.SettingsTab == "help" {
 			b.WriteString("\n        <div class=\"settings-title\">Help</div>\n        <div class=\"settings-caption\">Every shortcut in one place. Bindings follow your Keyboard rebinds — a customized row names its default. Editing stays in the Keyboard tab.</div>\n        <div class=\"settings-help-list\" id=\"settings-help-list\">\n        ")
 			for i82 := range v.HelpRows {
@@ -5640,10 +5650,52 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    <div class=\"opencode-guidance\">")
 		if (v.OpenCodePanel.Busy) || (v.OpenCodePanel.Running) {
 			b.WriteString("Working&hellip;")
+		} else if v.OpenCodePanel.Autopilot {
+			b.WriteString("Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.")
 		} else {
-			b.WriteString("Shell commands require approval and run in a private worktree, not your terminal.")
+			b.WriteString("Ask mode: you approve every tool call.")
 		}
-		b.WriteString("</div>\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
+		b.WriteString("</div>\n    ")
+		if v.OpenCodePanel.ModeMenuOpen {
+			b.WriteString("\n    <div class=\"opencode-mode-menu\" id=\"opencode-mode-menu\" role=\"listbox\" aria-label=\"Approval mode\">\n      <button class=\"opencode-mode-item")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString(" active")
+			}
+			b.WriteString("\" id=\"opencode-mode-autopilot\" data-action=\"opencode-panel-mode-pick:autopilot\" type=\"button\" role=\"option\" aria-selected=\"")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><b>Autopilot</b><span>Runs tools without asking. Shell is sandboxed; deletes and scripts are refused.</span></button>\n      <button class=\"opencode-mode-item")
+			if !(v.OpenCodePanel.Autopilot) {
+				b.WriteString(" active")
+			}
+			b.WriteString("\" id=\"opencode-mode-ask\" data-action=\"opencode-panel-mode-pick:ask\" type=\"button\" role=\"option\" aria-selected=\"")
+			if v.OpenCodePanel.Autopilot {
+				b.WriteString("false")
+			} else {
+				b.WriteString("true")
+			}
+			b.WriteString("\"><b>Ask each time</b><span>You approve every tool call before it runs.</span></button>\n    </div>\n    ")
+		}
+		b.WriteString("\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn opencode-mode-btn\" id=\"opencode-mode-btn\" data-action=\"opencode-panel-mode-toggle\" type=\"button\" title=\"Approval mode\" aria-haspopup=\"listbox\" aria-expanded=\"")
+		if v.OpenCodePanel.ModeMenuOpen {
+			b.WriteString("true")
+		} else {
+			b.WriteString("false")
+		}
+		b.WriteString("\"")
+		if v.OpenCodePanel.Running {
+			b.WriteString(" disabled")
+		}
+		b.WriteString(">")
+		if v.OpenCodePanel.Autopilot {
+			b.WriteString("Autopilot")
+		} else {
+			b.WriteString("Ask each time")
+		}
+		b.WriteString(" &#9662;</button>\n      <button class=\"settings-btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
 		if !(v.OpenCodePanel.CanRetry) {
 			b.WriteString(" disabled")
 		}

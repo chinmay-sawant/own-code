@@ -217,6 +217,9 @@ type openCodeTurnParams struct {
 	sessionID string
 	turnID    string
 	directory string
+	// autopilot runs tools without prompts: shell commands are screened and
+	// sandboxed instead.
+	autopilot bool
 	prompt    string
 	// client, when set, replaces the Console client built from the saved key.
 	client agent.Provider
@@ -283,6 +286,14 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		a.openCode.runs = map[string]*openCodeRun{}
 	}
 	a.openCode.runs[sessionID] = run
+	// Name a fresh chat after its first message so chats can be told apart.
+	if title := openCodeTitleFromPrompt(typed); title != "" {
+		for i := range a.openCode.sessions {
+			if a.openCode.sessions[i].ID == sessionID && a.openCode.sessions[i].Title == openCodeDefaultTitle {
+				a.openCode.sessions[i].Title = title
+			}
+		}
+	}
 	a.openCode.retryText = ""
 	a.clearOpenCodeComposer()
 	a.openCode.panelStatus = "Sending to OpenCode Console…"
@@ -293,7 +304,8 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		models:  append([]opencode.ConsoleModel(nil), a.openCode.consoleModels...),
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
-		client: a.openCode.testProvider, configDir: a.openCodeStateDir(),
+		autopilot: !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
+		client:    a.openCode.testProvider, configDir: a.openCodeStateDir(),
 		dirty:   a.dirtyRelPaths(directory),
 		recheck: recheck, typedPrompt: typed,
 	}
@@ -341,6 +353,13 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		finish("Could not load the local session.")
 		return
 	}
+	if local.Title == openCodeDefaultTitle {
+		if title := openCodeTitleFromPrompt(p.typedPrompt); title != "" {
+			tctx, tcancel := context.WithTimeout(ctx, 3*time.Second)
+			_ = p.store.RenameSession(tctx, p.sessionID, title, time.Now().UTC())
+			tcancel()
+		}
+	}
 	target, err := resolveOpenCodeSessionModel(p.models, local)
 	if err != nil {
 		finish("Model rejected: " + err.Error())
@@ -373,6 +392,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 	}
 	registry, err := agentbridge.NewRegistryWith(root,
 		agenttools.WithProposalRoot(proposalDir),
+		agenttools.SandboxedShellIf(p.autopilot),
 		agenttools.WithProposalSink(func(sctx context.Context, prop agenttools.Proposal) error {
 			if !send(sctx, openCodeRunEvent{kind: openCodeRunProposal, proposal: &prop}) {
 				return errors.New("proposal could not be delivered")
@@ -402,6 +422,12 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	ask := func(actx context.Context, req agent.ApprovalRequest) (bool, error) {
+		if p.autopilot {
+			// Autopilot: no prompts. File tools only stage proposals for the
+			// user's Accept, and run_shell is screened and sandboxed inside
+			// the registry (it refuses anything unsafe on its own).
+			return true, nil
+		}
 		ap := &openCodeApproval{req: req, decide: make(chan bool, 1)}
 		tctx, tcancel := context.WithTimeout(context.WithoutCancel(actx), 3*time.Second)
 		rows, _, _ := loadOpenCodeTranscript(tctx, p.store, p.sessionID)
@@ -786,4 +812,20 @@ func openCodePanelApprovalFor(run *openCodeRun) *openCodePanelApproval {
 		CallID: req.CallID, Tool: req.Name, Command: req.Summary,
 		Directory: req.WorktreeRoot, Notice: openCodeApprovalNotice,
 	}
+}
+
+const openCodeDefaultTitle = "New OpenCode session"
+
+// openCodeTitleFromPrompt makes a short chat title from the first line of the
+// user's message. It returns "" when there is nothing to name it by.
+func openCodeTitleFromPrompt(prompt string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(prompt), "\n", 2)[0])
+	if line == "" {
+		return ""
+	}
+	r := []rune(line)
+	if len(r) > 60 {
+		line = strings.TrimSpace(string(r[:60])) + "…"
+	}
+	return line
 }

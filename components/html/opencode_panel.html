@@ -131,8 +131,15 @@
       </div>
     {{end}}
     {{if .OpenCodePanel.ModelNote}}<div class="opencode-model-note" id="opencode-model-note">{{.OpenCodePanel.ModelNote}}</div>{{end}}
-    <div class="opencode-guidance">{{if or .OpenCodePanel.Busy .OpenCodePanel.Running}}Working&hellip;{{else}}Shell commands require approval and run in a private worktree, not your terminal.{{end}}</div>
+    <div class="opencode-guidance">{{if or .OpenCodePanel.Busy .OpenCodePanel.Running}}Working&hellip;{{else if .OpenCodePanel.Autopilot}}Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.{{else}}Ask mode: you approve every tool call.{{end}}</div>
+    {{if .OpenCodePanel.ModeMenuOpen}}
+    <div class="opencode-mode-menu" id="opencode-mode-menu" role="listbox" aria-label="Approval mode">
+      <button class="opencode-mode-item{{if .OpenCodePanel.Autopilot}} active{{end}}" id="opencode-mode-autopilot" data-action="opencode-panel-mode-pick:autopilot" type="button" role="option" aria-selected="{{if .OpenCodePanel.Autopilot}}true{{else}}false{{end}}"><b>Autopilot</b><span>Runs tools without asking. Shell is sandboxed; deletes and scripts are refused.</span></button>
+      <button class="opencode-mode-item{{if not .OpenCodePanel.Autopilot}} active{{end}}" id="opencode-mode-ask" data-action="opencode-panel-mode-pick:ask" type="button" role="option" aria-selected="{{if .OpenCodePanel.Autopilot}}false{{else}}true{{end}}"><b>Ask each time</b><span>You approve every tool call before it runs.</span></button>
+    </div>
+    {{end}}
     <div class="opencode-prompt-tools">
+      <button class="settings-btn opencode-mode-btn" id="opencode-mode-btn" data-action="opencode-panel-mode-toggle" type="button" title="Approval mode" aria-haspopup="listbox" aria-expanded="{{if .OpenCodePanel.ModeMenuOpen}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}>{{if .OpenCodePanel.Autopilot}}Autopilot{{else}}Ask each time{{end}} &#9662;</button>
       <button class="settings-btn" id="opencode-retry" data-action="opencode-session-retry" type="button" title="Send the last message again as a new request"{{if not .OpenCodePanel.CanRetry}} disabled{{end}}>Retry</button>
       {{if .OpenCodePanel.Running}}<button class="settings-btn primary" id="opencode-interrupt" data-action="opencode-session-interrupt" type="button">Stop</button>
       {{else}}<button class="settings-btn primary" id="opencode-prompt-send" data-action="opencode-session-prompt" type="button"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>Send</button>{{end}}

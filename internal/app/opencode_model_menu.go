@@ -151,7 +151,15 @@ func sameOpenCodeModelGroups(a, b []openCodeModelGroupRow) bool {
 // lands outside them. Their own toggles, rows, and anything geometrically
 // inside an open menu are left to the normal action handlers.
 func (a *App) dismissOpenCodeDropdowns(box ownframe.Box) {
-	if a == nil || a.page == nil || (!a.openCode.historyOpen && !a.openCode.modelMenuOpen) {
+	if a == nil || a.page == nil {
+		return
+	}
+	// The approval-mode choices close on any click that is not on them.
+	if a.openCode.modeMenuOpen && !strings.HasPrefix(box.Action, "opencode-panel-mode-") {
+		a.openCode.modeMenuOpen = false
+		a.refresh()
+	}
+	if !a.openCode.historyOpen && !a.openCode.modelMenuOpen {
 		return
 	}
 	if box.ID == openCodeModelRailID || box.ID == openCodeModelThumbID ||

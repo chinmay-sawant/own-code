@@ -158,7 +158,7 @@ func (a *App) runOpenCodeAction(ctx context.Context, cmd string) error {
 	switch cmd {
 	case paletteCmdOCStartTask:
 		if a.openCode.selectedSessionID == "" && a.openCode.connected && a.ws != nil && !a.ws.Sample {
-			return a.createOpenCodeSession()
+			return a.startOpenCodeDraft(ctx)
 		}
 		a.openCode.panelStatus = firstNonEmpty(a.openCodeActionNotice(), "Describe the task, then press Send.")
 		a.refresh()

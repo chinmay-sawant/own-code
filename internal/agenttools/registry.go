@@ -95,6 +95,9 @@ type registry struct {
 	tools        map[string]tool
 	// hideState is the project .own-code folder the tools must never touch.
 	hideState string
+	// sandboxShell runs run_shell inside bubblewrap after the autopilot
+	// command policy approves it; without bubblewrap the tool refuses to run.
+	sandboxShell bool
 }
 
 // Option configures a registry.
@@ -132,6 +135,22 @@ func WithProposalRoot(dir string) Option {
 		r.proposalRoot = real
 		return nil
 	}
+}
+
+// WithSandboxedShell is autopilot: run_shell commands are screened by
+// ClassifyShell (no deletes, scripts, privilege changes) and then run inside a
+// bubblewrap sandbox that can write only the project. It fails closed when
+// bubblewrap is missing.
+func WithSandboxedShell() Option {
+	return func(r *registry) error { r.sandboxShell = true; return nil }
+}
+
+// SandboxedShellIf is WithSandboxedShell when on, and a no-op otherwise.
+func SandboxedShellIf(on bool) Option {
+	if on {
+		return WithSandboxedShell()
+	}
+	return func(*registry) error { return nil }
 }
 
 // WithProposalSink registers a callback that persists each Proposal before the

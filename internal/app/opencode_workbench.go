@@ -36,6 +36,7 @@ type openCodeRuntime struct {
 	store         *agentstore.Store
 	worktrees     *openCodeWorktreeManager
 	worktreesDir  string
+	modeMenuOpen  bool
 	status        string
 	connected     bool
 	token         uint64

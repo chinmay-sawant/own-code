@@ -227,3 +227,12 @@ func SoleHostUIPath(hostPath string) (string, bool) {
 	}
 	return found.UIPath(hostPath), true
 }
+
+// UIPathFor maps a host absolute path to the UI form for the host that owns
+// uiDir. For a local uiDir the path is returned unchanged.
+func UIPathFor(uiDir, hostPath string) string {
+	if cl, _, ok := routePath(uiDir); ok {
+		return cl.UIPath(hostPath)
+	}
+	return hostPath
+}
