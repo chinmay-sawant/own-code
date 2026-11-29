@@ -1703,6 +1703,7 @@ func (a *App) treeKeyDown(ctx context.Context, key string) (bool, error) {
 
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
+	a.thumbDy = 0
 	// The inline card roams by its header in every direction. Buttons inside
 	// carry their own ids, so they never reach this branch.
 	if box.ID == "inline-card" && a.inlineCard.Show {
@@ -1878,6 +1879,12 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 
 // onDragMove resizes the panes or moves the explorer thumb.
 func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
+	// The framework reports each move as a delta from the previous point. The
+	// scrollbar-thumb drags place the offset from where the drag began, so they
+	// need the total travelled: accumulate it here, reset on drag start and end.
+	a.thumbDy += dy
+	travel := a.thumbDy
+
 	if a.splitDrag.active {
 		a.splitDrag.dx += dx
 
@@ -1906,7 +1913,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.openCode.modelMenuDrag {
-		if !a.moveOpenCodeModelThumbDrag(dy) {
+		if !a.moveOpenCodeModelThumbDrag(travel) {
 			return nil
 		}
 		a.refresh()
@@ -1914,7 +1921,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.openCode.railDrag != nil {
-		if !a.moveOpenCodeRailDrag(dy) {
+		if !a.moveOpenCodeRailDrag(travel) {
 			return nil
 		}
 		a.refresh()
@@ -1948,7 +1955,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.searchDrag {
-		a.scrollSearchTo(a.searchDragAt + int(dy*a.searchDragScale+roundHalf))
+		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))
 		return a.page.Redraw(ctx)
 	}
 	if a.dragSelect {
@@ -1962,7 +1969,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	}
 
 	if a.historyListDrag {
-		offset := a.historyListAt + int(dy*a.historyListScale+roundHalf)
+		offset := a.historyListAt + int(travel*a.historyListScale+roundHalf)
 		total := len(a.commits.Commits)
 		visible := a.historyVisibleRows()
 		a.historyScroll.SetOffset(offset, total, visible)
@@ -1973,7 +1980,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	}
 
 	if a.changesDrag {
-		offset := a.changesDragAt + int(dy*a.changesScale+roundHalf)
+		offset := a.changesDragAt + int(travel*a.changesScale+roundHalf)
 		total := len(a.sidebarChangeFiles())
 		visible := a.changeVisibleRows()
 		a.changesScroll.SetOffset(offset, total, visible)
@@ -1983,7 +1990,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	}
 
 	if a.treeDrag {
-		offset := a.treeDragAt + int(dy*a.treeScale+roundHalf)
+		offset := a.treeDragAt + int(travel*a.treeScale+roundHalf)
 		maxOffset := a.view.TreeTotal - a.treeVisibleRows()
 		if maxOffset < 0 {
 			maxOffset = 0
@@ -2013,7 +2020,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		if maxOffset < 0 {
 			maxOffset = 0
 		}
-		offset := a.browseDragAt + int(dy*a.browseDragScale+roundHalf)
+		offset := a.browseDragAt + int(travel*a.browseDragScale+roundHalf)
 		if offset < 0 {
 			offset = 0
 		}
@@ -2031,7 +2038,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 	if a.settingsDrag {
 		before := a.settingsScrollOffset
-		a.moveSettingsThumbDrag(dy)
+		a.moveSettingsThumbDrag(travel)
 		if a.settingsScrollOffset == before {
 			return nil
 		}
@@ -2090,6 +2097,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 // onDragEnd releases the history divider.
 func (a *App) onDragEnd(ctx context.Context) error {
+	a.thumbDy = 0
 	if a.splitDrag.active {
 		a.splitDrag = splitDividerDrag{}
 		a.persistSession()

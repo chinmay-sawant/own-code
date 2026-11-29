@@ -197,3 +197,21 @@ func TestOpenCodeMarkdownInlineAndCode(t *testing.T) {
 		t.Errorf("raw URL or HTML leaked: %s", out)
 	}
 }
+
+// The framework sends drag moves as deltas; thumb drags need the running total.
+func TestDragMoveAccumulatesThumbTravel(t *testing.T) {
+	a := newRunTestApp(t)
+	ctx := context.Background()
+	for i := 0; i < 4; i++ {
+		if err := a.onDragMove(ctx, 0, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a.thumbDy != 20 {
+		t.Fatalf("thumb travel = %v, want 20", a.thumbDy)
+	}
+	_ = a.onDragEnd(ctx)
+	if a.thumbDy != 0 {
+		t.Fatalf("drag end left travel %v", a.thumbDy)
+	}
+}

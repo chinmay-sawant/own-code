@@ -139,10 +139,12 @@ type App struct {
 	// explSel is the explorer multi-select: Ctrl+click toggles a row,
 	// Shift+click extends the range, and Copy/Cut stage every selected row.
 	// explAnchor is the range start.
-	explSel        map[string]bool
-	explAnchor     string
-	treeDrag       bool
-	treeDragAt     int
+	explSel    map[string]bool
+	explAnchor string
+	treeDrag   bool
+	treeDragAt int
+	// thumbDy is the total pointer travel of the current drag (see onDragMove).
+	thumbDy        float64
 	treeScale      float64
 	treeWheelAccum float64
 

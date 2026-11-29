@@ -109,7 +109,7 @@ func TestHistoryScrollE2E(t *testing.T) {
 		t.Fatalf("offset at the end = %d, want %d", app.historyScroll.Offset, maxOffset)
 	}
 
-	if err := app.onDragMove(ctx, 0, -1e6); err != nil {
+	if err := app.onDragMove(ctx, 0, -3e6); err != nil {
 		t.Fatalf("thumb drag to the top: %v", err)
 	}
 
@@ -117,7 +117,7 @@ func TestHistoryScrollE2E(t *testing.T) {
 		t.Fatalf("offset at the top = %d, want 0", app.historyScroll.Offset)
 	}
 
-	if err := app.onDragMove(ctx, 0, 1e6); err != nil {
+	if err := app.onDragMove(ctx, 0, 4e6); err != nil {
 		t.Fatalf("thumb drag back to the end: %v", err)
 	}
 
