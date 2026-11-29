@@ -169,3 +169,31 @@ func TestPanelGapsRenameArchiveAndPanelRenders(t *testing.T) {
 	}
 	waitPanel(func() bool { v := a.openCodePanelView(); return len(v.Sessions) == 1 && len(v.Archived) == 0 })
 }
+
+// Opening the panel at startup must not cancel the auto-connect check, or the
+// panel stays offline even though an API key is configured.
+func TestOpeningPanelDoesNotCancelConnectionCheck(t *testing.T) {
+	a := newRunTestApp(t)
+	token, _ := a.beginOpenCodeOperation(openCodeOperationCheck)
+	if err := a.openOpenCodePanel(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if a.openCode.operation != openCodeOperationCheck || a.openCode.token != token {
+		t.Fatalf("connection check was replaced: op=%v token=%d want %d", a.openCode.operation, a.openCode.token, token)
+	}
+	if err := a.loadOpenCodeSessions(); err != nil || a.openCode.token != token {
+		t.Fatalf("refresh during a check replaced it: %v", err)
+	}
+}
+
+func TestOpenCodeMarkdownInlineAndCode(t *testing.T) {
+	out := string(renderOpenCodeMarkdown("**own-code** is a `Go` app, *fast*. [docs](http://x)\n\n1. one\n• dot\n> note\n\n```go\nfunc main() { return \"<b>\" }\n```"))
+	for _, want := range []string{`<span class="md-b">own-code</span>`, `<span class="md-ic">Go</span>`, `<span class="md-i">fast</span>`, `<span class="md-a">docs</span>`, `class="md-li">1.`, `&bull; dot`, `class="md-q">note`, `class="t-kw"`, `&lt;b&gt;`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %s", want, out)
+		}
+	}
+	if strings.Contains(out, "http://x") || strings.Contains(out, "<b>") {
+		t.Errorf("raw URL or HTML leaked: %s", out)
+	}
+}

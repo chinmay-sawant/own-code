@@ -88,6 +88,7 @@ func main() {
 
 	ctx := context.Background()
 	a.ReloadChanges(ctx, false)
+	a.OpenChatPanelOnStart(ctx)
 	// The dock stays hidden by default. A restored session that remembers an
 	// open dock must not reopen it unless the launch passed -dev=true;
 	// F12/Ctrl+Shift+I and SetDevTools still toggle it at runtime.

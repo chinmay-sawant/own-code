@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(112019)
+	b.Grow(113248)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4310,7 +4310,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if !(len(v.OpenCodeModels) > 0) {
 				b.WriteString(" disabled")
 			}
-			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
+			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Chat sidebar</div>\n        <div class=\"settings-caption\">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
+			if v.OpenCodePanelOnStart {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.OpenCodePanelOnStart {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Open the chat sidebar at startup</button></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
 			if v.OpenCodeAutopilot {
 				b.WriteString("true")
 			} else {
@@ -5157,13 +5167,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.DockWidth), 10))
 		b.WriteString("px\" aria-label=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.ProviderName))
-		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <button class=\"opencode-panel-heading\" id=\"opencode-panel-heading\" data-action=\"opencode-panel-history-toggle\" type=\"button\" title=\"Show earlier chats\" aria-label=\"Show earlier chats\"><b title=\"")
+		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <div class=\"opencode-panel-heading\" id=\"opencode-panel-heading\" data-action=\"opencode-panel-history-toggle\" role=\"button\" title=\"Show earlier chats\" aria-label=\"Show earlier chats\"><b title=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
 		b.WriteString("\">")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
 		b.WriteString("</b><span id=\"opencode-panel-status\">")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.Status))
-		b.WriteString("</span></button>\n    <div class=\"term-tools\">\n      <button class=\"term-tool term-add\" id=\"opencode-session-new\" data-action=\"opencode-session-new\" type=\"button\" title=\"New chat in this workspace\" aria-label=\"New chat\"")
+		b.WriteString("</span></div>\n    <div class=\"term-tools\">\n      <button class=\"term-tool term-add\" id=\"opencode-session-new\" data-action=\"opencode-session-new\" type=\"button\" title=\"New chat in this workspace\" aria-label=\"New chat\"")
 		if (!(v.OpenCodeConnected)) || (v.OpenCodePanel.Busy) || (!(v.OpenCodePanel.WorkspaceAvailable)) {
 			b.WriteString(" disabled")
 		}
@@ -5710,6 +5720,50 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(">Send</button>")
 		}
 		b.WriteString("\n    </div>\n  </footer>\n</section>\n")
+		if w135 := v.OpenCodePanel.TranscriptRail; true {
+			if w135.Show {
+				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-transcript-rail\" type=\"button\" title=\"Scroll chat\" aria-label=\"Scroll chat\" tabindex=\"-1\" style=\"left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.Left), 10))
+				b.WriteString("px;top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.Top), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.TrackH), 10))
+				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-transcript-thumb\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbTop), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("px\"><svg width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w135.ThumbH), 10))
+				b.WriteString("\" fill=\"")
+				b.WriteString(html.EscapeString(v.ThumbColor))
+				b.WriteString("\"/></svg></span>\n</button>\n")
+			}
+		}
+		b.WriteString("\n")
+		if w136 := v.OpenCodePanel.HistoryRail; true {
+			if w136.Show {
+				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-history-rail\" type=\"button\" title=\"Scroll chats\" aria-label=\"Scroll chats\" tabindex=\"-1\" style=\"left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.Left), 10))
+				b.WriteString("px;top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.Top), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.TrackH), 10))
+				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-history-thumb\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbTop), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("px\"><svg width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w136.ThumbH), 10))
+				b.WriteString("\" fill=\"")
+				b.WriteString(html.EscapeString(v.ThumbColor))
+				b.WriteString("\"/></svg></span>\n</button>\n")
+			}
+		}
+		b.WriteString("\n")
 		if (v.OpenCodePanel.ModelMenuOpen) && (v.OpenCodePanel.ModelScroll) {
 			b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-model-rail\" type=\"button\" title=\"Scroll models\" aria-label=\"Scroll models\" tabindex=\"-1\" style=\"left:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.ModelRailLeft), 10))

@@ -217,6 +217,7 @@ type View struct {
 	// native password input and never enters View.
 	OpenCodeModelSelection string
 	OpenCodeAutopilot      bool
+	OpenCodePanelOnStart   bool
 	OpenCodeModels         []openCodeModelRow
 	OpenCodeStatus         string
 	OpenCodeConnected      bool

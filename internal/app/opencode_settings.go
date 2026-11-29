@@ -21,6 +21,9 @@ type opencodeSettings struct {
 	// ManualApprovals turns autopilot off. Autopilot is the default: tool calls
 	// run without prompts, shell commands are screened and sandboxed.
 	ManualApprovals bool `json:"manualApprovals,omitempty"`
+	// PanelStartHidden keeps the chat sidebar closed at launch. The default is
+	// to open it, so a zero value means "open at startup".
+	PanelStartHidden bool `json:"panelStartHidden,omitempty"`
 }
 
 func defaultOpenCodeSettings() opencodeSettings { return opencodeSettings{} }
@@ -107,6 +110,12 @@ func (a *App) clearOpenCodeCredentialInputs() {
 // View or settings.json.
 func (a *App) opencodeAction(ctx context.Context, action string) error {
 	switch action {
+	case "opencode-panel-start-toggle":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		settings.PanelStartHidden = !settings.PanelStartHidden
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		return a.redrawSettings(ctx)
 	case "opencode-autopilot-toggle":
 		settings := openCodeSettingsValue(a.settings.OpenCode)
 		settings.ManualApprovals = !settings.ManualApprovals
@@ -200,4 +209,16 @@ func (a *App) startOpenCodeConnect(key string, save bool) error {
 		a.sendOpenCodeReply(baseCtx, result, reply)
 	}()
 	return nil
+}
+
+// OpenChatPanelOnStart opens the chat sidebar at launch unless the user turned
+// that off in Settings. It does nothing for the embedded sample workspace.
+func (a *App) OpenChatPanelOnStart(ctx context.Context) {
+	if a == nil || a.page == nil || a.ws == nil || a.ws.Sample || a.openCode.panelOpen {
+		return
+	}
+	if openCodeSettingsValue(a.settings.OpenCode).PanelStartHidden {
+		return
+	}
+	_ = a.openOpenCodePanel(ctx)
 }

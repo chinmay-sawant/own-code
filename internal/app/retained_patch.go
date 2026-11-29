@@ -232,6 +232,8 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.ModelMenuOpen != next.ModelMenuOpen ||
 		prev.ModelMenuTop != next.ModelMenuTop ||
 		prev.ModelScroll != next.ModelScroll ||
+		prev.TranscriptRail != next.TranscriptRail ||
+		prev.HistoryRail != next.HistoryRail ||
 		prev.ModelRailLeft != next.ModelRailLeft ||
 		prev.ModelRailTop != next.ModelRailTop ||
 		prev.ModelTrackH != next.ModelTrackH ||

@@ -1842,6 +1842,12 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		return a.startOpenCodeModelThumbDrag(), nil
 	}
 
+	if strings.HasPrefix(box.ID, "opencode-transcript-") || strings.HasPrefix(box.ID, "opencode-history-") {
+		if a.startOpenCodeRailDrag(box.ID) {
+			return true, nil
+		}
+	}
+
 	if box.ID == "drawer-resize" {
 		a.drawerDrag = true
 		a.drawerDragExtra = a.drawerExtra
@@ -1901,6 +1907,14 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	}
 	if a.openCode.modelMenuDrag {
 		if !a.moveOpenCodeModelThumbDrag(dy) {
+			return nil
+		}
+		a.refresh()
+
+		return a.page.Redraw(ctx)
+	}
+	if a.openCode.railDrag != nil {
+		if !a.moveOpenCodeRailDrag(dy) {
 			return nil
 		}
 		a.refresh()
@@ -2094,6 +2108,10 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	if a.openCode.modelMenuDrag {
 		a.openCode.modelMenuDrag = false
 		a.openCode.modelMenuDragScale = 0
+		return nil
+	}
+	if a.openCode.railDrag != nil {
+		a.openCode.railDrag = nil
 		return nil
 	}
 

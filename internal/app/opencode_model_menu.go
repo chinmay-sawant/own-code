@@ -94,6 +94,8 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	v.ModelMenuOpen = a.openCode.modelMenuOpen
 	v.ModelMenuTop = -a.openCode.modelScroll.offset()
 	a.fillOpenCodeModelRail(v)
+	v.TranscriptRail = a.openCodeRail(&a.openCode.scroll, openCodeTranscriptViewportID, a.openCode.panelOpen)
+	v.HistoryRail = a.openCodeRail(&a.openCode.historyScroll, openCodeHistoryMenuID, a.openCode.historyOpen)
 	v.SessionTitle = "New chat"
 	for _, s := range v.Sessions {
 		if s.Active {
@@ -448,4 +450,100 @@ func (a *App) persistOpenCodeDockWidth() {
 	st.DockWidth = a.openCode.dockWidth
 	a.settings.OpenCode = st.sanitize()
 	a.persistSettings()
+}
+
+// --- transcript and history scrollbars --------------------------------------
+
+const (
+	openCodeTranscriptRailID  = "opencode-transcript-rail"
+	openCodeTranscriptThumbID = "opencode-transcript-thumb"
+	openCodeHistoryRailID     = "opencode-history-rail"
+	openCodeHistoryThumbID    = "opencode-history-thumb"
+)
+
+// openCodeRailView places one scrollbar: a fixed 8px rail over the right edge
+// of a viewport with a thumb sized to the visible fraction.
+type openCodeRailView struct {
+	Show              bool
+	Left, Top, TrackH int
+	ThumbTop, ThumbH  int
+}
+
+// openCodeRail computes the rail for a scrolled viewport. It shows only when
+// the content is taller than the viewport.
+func (a *App) openCodeRail(sc *openCodeTranscriptScroll, viewportID string, open bool) openCodeRailView {
+	if !open || a.page == nil {
+		return openCodeRailView{}
+	}
+	viewH, contentH, maxOffset := sc.viewH, sc.contentH, sc.maxTop()
+	if contentH <= viewH || viewH <= 0 || maxOffset <= 0 {
+		return openCodeRailView{}
+	}
+	vp, ok := a.page.BoxByID(viewportID)
+	if !ok {
+		return openCodeRailView{}
+	}
+	pad := a.zx(openCodeModelRailPad)
+	track := viewH - 2*pad
+	if track <= 0 {
+		return openCodeRailView{}
+	}
+	thumb := min(max(track*viewH/contentH, a.zx(openCodeModelThumbMin)), track)
+	top := 0
+	if room := track - thumb; room > 0 {
+		top = sc.offset() * room / maxOffset
+	}
+	sx, sy := a.page.Scroll().ScrollOffset()
+	railW := a.zx(openCodeModelRailW)
+	return openCodeRailView{
+		Show: true, Left: int(vp.X) - sx + int(vp.W) - railW - pad, Top: int(vp.Y) - sy + pad,
+		TrackH: track, ThumbTop: top, ThumbH: thumb,
+	}
+}
+
+type openCodeRailDrag struct {
+	sc    *openCodeTranscriptScroll
+	at    int
+	scale float64
+}
+
+func (a *App) railFor(boxID string) (*openCodeTranscriptScroll, openCodeRailView, bool) {
+	switch boxID {
+	case openCodeTranscriptRailID, openCodeTranscriptThumbID:
+		return &a.openCode.scroll, a.view.OpenCodePanel.TranscriptRail, a.openCode.panelOpen
+	case openCodeHistoryRailID, openCodeHistoryThumbID:
+		return &a.openCode.historyScroll, a.view.OpenCodePanel.HistoryRail, a.openCode.historyOpen
+	}
+	return nil, openCodeRailView{}, false
+}
+
+// startOpenCodeRailDrag begins dragging a transcript or history thumb. It
+// reports false for any other box.
+func (a *App) startOpenCodeRailDrag(boxID string) bool {
+	sc, rail, open := a.railFor(boxID)
+	if sc == nil || !open || !rail.Show {
+		return false
+	}
+	a.updateOpenCodeTranscriptMetrics()
+	maxOffset, travel := sc.maxTop(), rail.TrackH-rail.ThumbH
+	if maxOffset <= 0 || travel <= 0 {
+		return false
+	}
+	a.openCode.railDrag = &openCodeRailDrag{sc: sc, at: sc.offset(), scale: float64(maxOffset) / float64(travel)}
+	return true
+}
+
+func (a *App) moveOpenCodeRailDrag(dy float64) bool {
+	d := a.openCode.railDrag
+	if d == nil {
+		return false
+	}
+	maxOffset := d.sc.maxTop()
+	next := min(max(d.at+int(dy*d.scale+roundHalf), 0), maxOffset)
+	if next == d.sc.offset() {
+		return false
+	}
+	d.sc.top = next
+	d.sc.detached = next < maxOffset
+	return true
 }

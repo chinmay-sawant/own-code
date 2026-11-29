@@ -2,7 +2,7 @@
 <section class="opencode-panel" id="opencode-panel" style="width:{{.OpenCodePanel.DockWidth}}px" aria-label="{{.OpenCodePanel.ProviderName}} chat">
   <button class="opencode-dock-resize" id="opencode-dock-resize" type="button" tabindex="-1" title="Drag to resize chat" aria-label="Drag to resize the chat panel"></button>
   <header class="opencode-head">
-    <button class="opencode-panel-heading" id="opencode-panel-heading" data-action="opencode-panel-history-toggle" type="button" title="Show earlier chats" aria-label="Show earlier chats"><b title="{{.OpenCodePanel.SessionTitle}}">{{.OpenCodePanel.SessionTitle}}</b><span id="opencode-panel-status">{{.OpenCodePanel.Status}}</span></button>
+    <div class="opencode-panel-heading" id="opencode-panel-heading" data-action="opencode-panel-history-toggle" role="button" title="Show earlier chats" aria-label="Show earlier chats"><b title="{{.OpenCodePanel.SessionTitle}}">{{.OpenCodePanel.SessionTitle}}</b><span id="opencode-panel-status">{{.OpenCodePanel.Status}}</span></div>
     <div class="term-tools">
       <button class="term-tool term-add" id="opencode-session-new" data-action="opencode-session-new" type="button" title="New chat in this workspace" aria-label="New chat"{{if or (not .OpenCodeConnected) .OpenCodePanel.Busy (not .OpenCodePanel.WorkspaceAvailable)}} disabled{{end}}>+</button>
       <button class="term-tool{{if .OpenCodePanel.HistoryOpen}} on{{end}}" id="opencode-history-toggle" data-action="opencode-panel-history-toggle" type="button" title="Session history" aria-label="Session history" aria-expanded="{{if .OpenCodePanel.HistoryOpen}}true{{else}}false{{end}}">&#9662;</button>
@@ -146,6 +146,16 @@
     </div>
   </footer>
 </section>
+{{with .OpenCodePanel.TranscriptRail}}{{if .Show}}
+<button class="opencode-model-rail" id="opencode-transcript-rail" type="button" title="Scroll chat" aria-label="Scroll chat" tabindex="-1" style="left:{{.Left}}px;top:{{.Top}}px;height:{{.TrackH}}px">
+  <span class="opencode-model-thumb" id="opencode-transcript-thumb" style="top:{{.ThumbTop}}px;height:{{.ThumbH}}px"><svg width="6" height="{{.ThumbH}}" aria-hidden="true"><rect width="6" height="{{.ThumbH}}" fill="{{$.ThumbColor}}"/></svg></span>
+</button>
+{{end}}{{end}}
+{{with .OpenCodePanel.HistoryRail}}{{if .Show}}
+<button class="opencode-model-rail" id="opencode-history-rail" type="button" title="Scroll chats" aria-label="Scroll chats" tabindex="-1" style="left:{{.Left}}px;top:{{.Top}}px;height:{{.TrackH}}px">
+  <span class="opencode-model-thumb" id="opencode-history-thumb" style="top:{{.ThumbTop}}px;height:{{.ThumbH}}px"><svg width="6" height="{{.ThumbH}}" aria-hidden="true"><rect width="6" height="{{.ThumbH}}" fill="{{$.ThumbColor}}"/></svg></span>
+</button>
+{{end}}{{end}}
 {{if and .OpenCodePanel.ModelMenuOpen .OpenCodePanel.ModelScroll}}
 <button class="opencode-model-rail" id="opencode-model-rail" type="button" title="Scroll models" aria-label="Scroll models" tabindex="-1" style="left:{{.OpenCodePanel.ModelRailLeft}}px;top:{{.OpenCodePanel.ModelRailTop}}px;height:{{.OpenCodePanel.ModelTrackH}}px">
   <span class="opencode-model-thumb" id="opencode-model-thumb" style="top:{{.OpenCodePanel.ModelThumbTop}}px;height:{{.OpenCodePanel.ModelThumbH}}px"><svg width="6" height="{{.OpenCodePanel.ModelThumbH}}" aria-hidden="true"><rect width="6" height="{{.OpenCodePanel.ModelThumbH}}" fill="{{.ThumbColor}}"/></svg></span>

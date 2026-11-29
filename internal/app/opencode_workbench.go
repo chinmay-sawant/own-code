@@ -37,6 +37,7 @@ type openCodeRuntime struct {
 	worktrees     *openCodeWorktreeManager
 	worktreesDir  string
 	modeMenuOpen  bool
+	railDrag      *openCodeRailDrag
 	status        string
 	connected     bool
 	token         uint64
@@ -261,7 +262,8 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 			a.openCode.operation = openCodeOperationNone
 			a.cancelOpenCodeOperation()
 			a.refresh()
-			if a.openCode.panelOpen && a.openCode.connected {
+			if a.openCode.panelOpen {
+				// Saved history loads whether or not the connection worked.
 				_ = a.loadOpenCodeSessions()
 			}
 			changed = true

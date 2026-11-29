@@ -61,19 +61,21 @@ type openCodePanelView struct {
 	ModelMenuOpen bool
 	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
 	// its two choices inline (no popover, no shadow).
-	Autopilot     bool
-	ModeMenuOpen  bool
-	ModelMenuTop  int
-	ModelScroll   bool
-	ModelRailLeft int
-	ModelRailTop  int
-	ModelTrackH   int
-	ModelThumbTop int
-	ModelThumbH   int
-	ModelLabel    string
-	ModelState    string
-	ModelNote     string
-	ModelGroups   []openCodeModelGroupRow
+	Autopilot      bool
+	ModeMenuOpen   bool
+	ModelMenuTop   int
+	ModelScroll    bool
+	TranscriptRail openCodeRailView
+	HistoryRail    openCodeRailView
+	ModelRailLeft  int
+	ModelRailTop   int
+	ModelTrackH    int
+	ModelThumbTop  int
+	ModelThumbH    int
+	ModelLabel     string
+	ModelState     string
+	ModelNote      string
+	ModelGroups    []openCodeModelGroupRow
 }
 
 // openCodePanelOtherRow is a saved session from a different workspace.
@@ -468,6 +470,14 @@ func (a *App) openOpenCodePanel(ctx context.Context) error {
 		a.refresh()
 		return nil
 	}
+	if a.openCode.operation == openCodeOperationCheck {
+		// A connection check is in flight (startup auto-connect). Starting a
+		// session load would cancel it and leave the panel offline; the check's
+		// completion loads the sessions itself.
+		a.openCode.panelStatus = "Connecting to OpenCode Console…"
+		a.refresh()
+		return nil
+	}
 	return a.loadOpenCodeSessions()
 }
 
@@ -523,6 +533,9 @@ func openCodeRecoveryNote(r agentstore.RecoveryReport) string {
 }
 
 func (a *App) loadOpenCodeSessions() error {
+	if a != nil && a.openCode.operation == openCodeOperationCheck {
+		return nil // never cancel an in-flight connection check
+	}
 	if a.ws == nil || a.ws.Sample {
 		a.openCode.sessions = nil
 		a.openCode.selectedSessionID = ""
