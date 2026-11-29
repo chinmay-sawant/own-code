@@ -93,6 +93,8 @@ type registry struct {
 	proposalRoot string // symlink-resolved proposal worktree; empty disables write tools
 	sink         func(ctx context.Context, p Proposal) error
 	tools        map[string]tool
+	// hideState is the project .own-code folder the tools must never touch.
+	hideState string
 }
 
 // Option configures a registry.
@@ -118,7 +120,13 @@ func WithProposalRoot(dir string) Option {
 		if st, err := remote.Stat(real); err != nil || !st.IsDir() {
 			return errors.New("agenttools: proposal root is not a directory")
 		}
-		if within(r.root, real) || within(real, r.root) {
+		state := filepath.Join(r.root, ".own-code")
+		switch {
+		case within(r.root, real) && within(state, real):
+			// The project's own .own-code folder holds proposals by default;
+			// the registry refuses every access to it (see resolve).
+			r.hideState = state
+		case within(r.root, real) || within(real, r.root):
 			return errors.New("agenttools: proposal root must be separate from the worktree root")
 		}
 		r.proposalRoot = real

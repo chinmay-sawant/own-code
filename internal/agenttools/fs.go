@@ -68,6 +68,11 @@ func (r *registry) resolve(rel string) (string, error) {
 	if !within(r.root, real) {
 		return "", fmt.Errorf("%w: %q resolves outside the worktree", ErrOutside, rel)
 	}
+	if r.hideState != "" {
+		if state, err := remote.EvalSymlinks(r.hideState); err == nil && within(state, real) {
+			return "", fmt.Errorf("%w: %q is the app's private folder", ErrSensitive, rel)
+		}
+	}
 	return real, nil
 }
 

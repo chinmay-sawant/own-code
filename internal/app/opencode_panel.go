@@ -36,14 +36,14 @@ type openCodePanelView struct {
 	// diff, or changes the agent proposed in this chat.
 	CanReviewChanges bool
 	HasActions       bool
-	Isolated        bool
-	Proposals       []openCodePanelProposalRow
-	AgentProposals  []openCodePanelAgentProposalRow
-	Inline          *openCodeInlineCard
-	InlineChips     []openCodeChipRow
-	Running         bool
-	CanRetry        bool
-	Approval        *openCodePanelApproval
+	Isolated         bool
+	Proposals        []openCodePanelProposalRow
+	AgentProposals   []openCodePanelAgentProposalRow
+	Inline           *openCodeInlineCard
+	InlineChips      []openCodeChipRow
+	Running          bool
+	CanRetry         bool
+	Approval         *openCodePanelApproval
 	// Notice is the offline / missing credential or model indicator for new
 	// requests; cached history stays visible regardless.
 	Notice        string

@@ -151,7 +151,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "":
 		if box.ID == "filter" || box.ID == "palette" || box.ID == "find" || box.ID == "find-replace" || box.ID == "branch-filter" ||
 			box.ID == "workspace-search" || box.ID == "workspace-replace" || box.ID == "editor" || box.ID == "edit-surface" || box.ID == "project-path" ||
-			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" {
+			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" ||
+			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" {
 			return nil
 		}
 
