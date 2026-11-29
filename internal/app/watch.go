@@ -41,6 +41,7 @@ type watchUpdate struct {
 	Git       bool
 	Branch    string
 	Branches  []branchRow
+	Commits   *commitLog
 	Dirs      []string
 	Err       *AppError
 }
@@ -987,9 +988,15 @@ func (a *App) applyGitRefresh(ctx context.Context, update watchUpdate) {
 		}
 	}
 
-	history, err := loadCommitLogLimit(ctx, a.ws.Root, a.historyRef, a.historyLimit)
-	if err != nil {
-		return
+	var history commitLog
+	if update.Commits != nil {
+		history = *update.Commits
+	} else {
+		var err error
+		history, err = loadCommitLogLimit(ctx, a.ws.Root, a.historyRef, a.historyLimit)
+		if err != nil {
+			return
+		}
 	}
 
 	if a.historyRef != "" {
@@ -1221,4 +1228,68 @@ func pollChangedDirs(prev, next changeSet) []string {
 	sort.Strings(dirs)
 
 	return dirs
+}
+
+// requestAsyncReloadChanges runs git status/branches/log off the UI thread and
+// delivers the result through watchUpdates so clicking Refresh never stalls
+// the desktop frame loop (especially over WSL interop). Falls back to the
+// synchronous path when no watcher loop is active (e.g. headless tests).
+func (a *App) requestAsyncReloadChanges(ctx context.Context, announce bool) {
+	if a.ws == nil || a.ws.Sample || a.watchUpdates == nil {
+		a.ReloadChanges(ctx, announce)
+
+		return
+	}
+	if !a.reloadChangesInFlight.CompareAndSwap(false, true) {
+		return
+	}
+
+	root := a.ws.Root
+	historyRef := a.historyRef
+	historyLimit := a.historyLimit
+	updates := a.watchUpdates
+
+	go func() {
+		defer a.reloadChangesInFlight.Store(false)
+
+		bgCtx := context.Background()
+		if ctx != nil && ctx.Err() == nil {
+			bgCtx = ctx
+		}
+
+		update := watchUpdate{Git: true}
+		changes, err := loadLiveChanges(bgCtx, root)
+		if err != nil {
+			update.Err = NewAppError(KindGit, WatchOpChanges, root, err)
+		} else {
+			update.Changes = changes
+			update.Branch = changes.Branch
+		}
+
+		if branches, head, branchErr := loadBranches(bgCtx, root); branchErr == nil {
+			update.Branches = branches
+			update.Branch = head
+		}
+
+		if history, histErr := loadCommitLogLimit(bgCtx, root, historyRef, historyLimit); histErr == nil {
+			update.Commits = &history
+		}
+
+		select {
+		case updates <- update:
+		default:
+			select {
+			case <-updates:
+			default:
+			}
+			select {
+			case updates <- update:
+			default:
+			}
+		}
+
+		if a.page != nil {
+			a.page.WantFrameIn(0)
+		}
+	}()
 }

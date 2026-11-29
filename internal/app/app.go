@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/chinmay-sawant/ownframe"
@@ -575,11 +576,12 @@ type App struct {
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
-	watch        *remote.Watcher
-	watchCancel  context.CancelFunc
-	watchUpdates chan watchUpdate
-	watchNote    string
-	watchErr     *AppError
+	watch                 *remote.Watcher
+	watchCancel           context.CancelFunc
+	watchUpdates          chan watchUpdate
+	watchNote             string
+	watchErr              *AppError
+	reloadChangesInFlight atomic.Bool
 
 	// Async directory loader: single background worker, per-path tokens.
 	// walkTree and onToggleDir enqueue only; receiveDirLoads installs.

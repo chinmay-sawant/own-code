@@ -689,7 +689,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "palette-close":
 		return a.closePalette(ctx)
 	case action == "diff-refresh":
-		a.ReloadChanges(ctx, true)
+		a.requestAsyncReloadChanges(ctx, true)
 	case strings.HasPrefix(action, "merge-open:"):
 		a.openMergeConflict(ctx, strings.TrimPrefix(action, "merge-open:"))
 	case action == "merge-close":
@@ -3067,7 +3067,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 			return nil
 		}
 		if a.mode == "changes" {
-			a.ReloadChanges(ctx, true)
+			a.requestAsyncReloadChanges(ctx, true)
 		} else {
 			a.reloadActive(ctx)
 		}
