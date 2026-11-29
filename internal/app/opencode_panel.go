@@ -850,7 +850,8 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 			}
 		}
 		if err == nil && hostData != nil {
-			messages, retry, err = loadOpenCodeTranscript(ctx, hostTranscript(*hostData), sessionID)
+			// A WSL host session keeps no retry text, so the one loaded is discarded.
+			messages, _, err = loadOpenCodeTranscript(ctx, hostTranscript(*hostData), sessionID)
 			retry = ""
 		} else if err == nil {
 			messages, retry, err = loadOpenCodeTranscript(ctx, store, local.ID)

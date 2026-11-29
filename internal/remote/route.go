@@ -37,10 +37,7 @@ type session struct {
 	cl      *Client
 	failAt  time.Time
 	failErr error
-	// uiHost is the \\wsl$ or \\wsl.localhost spelling the UI used, kept so
-	// host paths map back to the exact prefix the app compares against.
-	uiHost string
-	distro string
+	distro  string
 }
 
 // failBackoff stops every UI call from re-running wsl.exe while the host is

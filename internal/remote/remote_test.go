@@ -185,7 +185,7 @@ func TestWatcherOnHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer w.Close()
+	defer func() { _ = w.Close() }()
 	if err := w.Add(uiPath(dir)); err != nil {
 		t.Fatal(err)
 	}

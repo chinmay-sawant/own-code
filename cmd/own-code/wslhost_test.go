@@ -32,7 +32,7 @@ func TestWSLHostBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	dir := t.TempDir()
 	if err := cl.WriteFile(dir+"/a.txt", []byte("x"), 0o644); err != nil {
 		t.Fatal(err)

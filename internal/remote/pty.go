@@ -50,7 +50,7 @@ func StartPTY(dir string, argv, env []string, cols, rows int) (*PTY, error) {
 	p.pr, p.pw = io.Pipe()
 	go func() {
 		defer close(p.done)
-		defer p.pw.Close()
+		defer func() { _ = p.pw.Close() }()
 		for f := range c.ch {
 			switch f.Op {
 			case OpProcOut:

@@ -70,7 +70,8 @@ func (h *composerHistory) observe(old, next string) {
 	if join {
 		switch kind {
 		case editRunTyping:
-			join = pre == h.lastEnd && !(unicode.IsSpace(ins) && !unicode.IsSpace(h.lastRune))
+			// A space after a word closes that word's step.
+			join = pre == h.lastEnd && (!unicode.IsSpace(ins) || unicode.IsSpace(h.lastRune))
 		case editRunDeleting:
 			join = pre+deleted == h.lastEnd || pre == h.lastEnd
 		case editRunNone:

@@ -33,7 +33,7 @@ func ReadFileCapped(path string, max int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer fh.Close()
+	defer func() { _ = fh.Close() }()
 	return readAllLimit(fh, max)
 }
 

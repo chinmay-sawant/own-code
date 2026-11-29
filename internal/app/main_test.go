@@ -20,7 +20,7 @@ func TestMain(m *testing.M) {
 	// operator's real one.
 	if dir, err := os.MkdirTemp("", "own-code-test-data"); err == nil {
 		_ = os.Setenv("XDG_DATA_HOME", dir)
-		defer os.RemoveAll(dir)
+		defer func() { _ = os.RemoveAll(dir) }()
 	}
 
 	if os.Getenv("XDG_CONFIG_HOME") == "" {

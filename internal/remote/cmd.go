@@ -58,7 +58,6 @@ type remoteProc struct {
 	cl   *Client
 	id   uint64
 	call *call
-	pty  bool
 
 	done    chan struct{}
 	mu      sync.Mutex
@@ -114,9 +113,9 @@ func (c *Cmd) Start() error {
 	if !ok {
 		return c.Cmd.Start()
 	}
-	if c.Cmd.Err != nil && c.Cmd.Path == c.Cmd.Args[0] {
+	if c.Err != nil && c.Path == c.Args[0] {
 		// A bare name that the Windows PATH lacks is fine on the host.
-		c.Cmd.Err = nil
+		c.Err = nil
 	}
 	argv := make([]string, len(c.Args))
 	for i, a := range c.Args {
@@ -254,8 +253,8 @@ func (c *Cmd) Kill() error {
 	if c.rp != nil {
 		return c.rp.cl.send(c.rp.id, OpProcKill, nil, nil)
 	}
-	if c.Cmd.Process != nil {
-		return c.Cmd.Process.Kill()
+	if c.Process != nil {
+		return c.Process.Kill()
 	}
 	return nil
 }

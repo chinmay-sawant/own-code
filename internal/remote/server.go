@@ -219,7 +219,7 @@ func readCapped(path string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer fh.Close()
+	defer func() { _ = fh.Close() }()
 	return io.ReadAll(io.LimitReader(fh, limit))
 }
 

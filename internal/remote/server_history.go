@@ -58,7 +58,7 @@ func (s *server) history(f *Frame) {
 		s.reply(f.ID, nil, nil, err)
 		return
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	root := a.Root
 	if real, err := filepath.EvalSymlinks(root); err == nil {
