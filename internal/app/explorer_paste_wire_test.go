@@ -253,3 +253,55 @@ func TestPasteParsesClipboardFileList(t *testing.T) {
 		t.Fatalf("parsed = %q, want [%q]", got, abs)
 	}
 }
+
+// Pasting into the chat composer must not create paste.txt in the project:
+// the composer is a text field, so it keeps the chord.
+func TestPasteIntoChatComposerDoesNotCreateFile(t *testing.T) {
+	ownframe.UseMemory(true)
+	defer ownframe.UseMemory(false)
+	clearStagedCopy()
+	defer clearStagedCopy()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "hello.txt", "hello\n")
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app.openCode.panelOpen = true
+	app.openCode.connected = true // the composer is disabled until connected
+	app.refresh()
+
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.Page().Form().Focus(context.Background(), "opencode-prompt"); err != nil {
+		t.Fatalf("composer not focusable: %v", err)
+	}
+
+	if got := app.Page().Form().FocusID(); got != "opencode-prompt" {
+		t.Fatalf("focus = %q, want opencode-prompt", got)
+	}
+
+	// A real Ctrl+V reaches the app as a paste event; the key chord is the other route.
+	ownframe.Write("a long pasted message")
+
+	if err := app.onPaste(context.Background(), "a long pasted message"); err != nil {
+		t.Fatal(err)
+	}
+
+	pressCtrlV(t, app)
+
+	if _, err := os.Stat(filepath.Join(dir, "paste.txt")); err == nil {
+		t.Fatal("Ctrl+V in the chat composer created paste.txt in the project")
+	}
+
+	for _, id := range []string{"commit-message", "opencode-prompt", "opencode-rename", "opencode-api-key", "excludes-scan"} {
+		if !textFieldFocused(id) {
+			t.Fatalf("%q is not registered as a text field", id)
+		}
+	}
+}

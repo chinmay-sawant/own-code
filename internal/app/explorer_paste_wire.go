@@ -35,13 +35,24 @@ func (a *App) pasteTargetReady() bool {
 		return false
 	}
 
-	switch a.page.Form().FocusID() {
-	case "palette", "workspace-search", "workspace-replace", "find", "find-replace", "filter", "branch-filter", "project-path", "drawer-path", "browse-filter", "explorer-input":
-		return false
-	}
-
-	return true
+	return !textFieldFocused(a.page.Form().FocusID())
 }
+
+// textFieldIDs are the ids of every text input and textarea the UI renders. A
+// focused one keeps Ctrl+V for itself: pasting into the chat composer must not
+// fall through to explorer paste, which would write the clipboard into the
+// project as paste.txt. Add the id of any new text field here.
+var textFieldIDs = map[string]bool{
+	"palette": true, "workspace-search": true, "workspace-replace": true, "find": true,
+	"find-replace": true, "filter": true, "branch-filter": true, "project-path": true,
+	"drawer-path": true, "browse-filter": true, "explorer-input": true,
+	"commit-message": true, "excludes-scan": true, "excludes-search": true,
+	"opencode-prompt": true, "opencode-inline-instruction": true, "opencode-rename": true,
+	"opencode-api-key": true,
+}
+
+// textFieldFocused reports whether id names a text field.
+func textFieldFocused(id string) bool { return textFieldIDs[id] }
 
 // pasteTargetDir resolves where Ctrl+V lands: the focused tree-<path> row,
 // else the active file's folder, else the root. It validates through
