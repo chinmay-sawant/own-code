@@ -57,6 +57,23 @@ why the CPU painter had to learn the same overflow scissor as the GPU renderer.
 lists every non-deactivated op (including ones that paint nothing, like links), so it can be
 longer; its `counts` field is the dock's tally.
 
+## Benchmark recording (`-bench`, Windows only)
+
+`own-code -bench` (`internal/benchdump`) writes a timestamped folder
+`own-code-bench-YYYYMMDD-HHMMSS` inside the Windows **Downloads** folder (resolved with the
+known-folder API). Other platforms refuse the flag. It needs an `-tags ownframe_debug` build,
+because the display list is read from the loopback debug listener (the window thread's immutable
+snapshot; reading `Page.Display()` from another goroutine is not safe). It forces `-perf` on and
+starts the listener on `-addr` without opening the dock.
+
+| File | Content |
+|---|---|
+| `ops.jsonl` | one line per **distinct** display list (hash of the ops), with `seq`, `time`, `counts`, `ops`; capped at 1 GiB |
+| `cpu-NNN.pprof`, `heap-NNN.pprof` | 60 s CPU segments and the heap at each segment end (`go tool pprof`) |
+| `frames.jsonl` | every 5 s: frame timing, runtime memory/GC, layout stats |
+
+Build: `GOOS=windows CGO_ENABLED=0 go build -tags ownframe_debug -o own-code-bench.exe ./cmd/own-code`.
+
 ## Case study: a text line painted outside its clip
 
 Symptom: in the chat transcript the last visible line of a long tool result painted over the

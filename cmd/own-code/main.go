@@ -12,6 +12,7 @@ import (
 	"os"
 
 	"github.com/chinmay-sawant/own-code/internal/app"
+	"github.com/chinmay-sawant/own-code/internal/benchdump"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 	"github.com/chinmay-sawant/ownframe"
@@ -26,6 +27,8 @@ func main() {
 	files := flag.Int("files", app.MaxWorkspaceFiles, "explicit N runs a full scan up to N files; default is lazy (ReadDir root only, folders load on expand)")
 	dev := flag.Bool("dev", false, "open the developer tools dock at startup")
 	perf := flag.Bool("perf", true, "enable pipeline sampling for the devtools Frame tab")
+	bench := flag.Bool("bench", false, "record pprof profiles, frame samples and every changed display list into the Windows Downloads folder (Windows only; needs a build with -tags ownframe_debug)")
+	benchCPU := flag.Bool("bench-cpu", true, "with -bench: also record pprof CPU profiles (-bench-cpu=false records only heap profiles, display lists and frame samples)")
 	windowControl := flag.Bool("window-control", true, "draw custom minimize, maximize, and close controls in the titlebar")
 	fps := flag.Int("fps", 0, "desktop present cap: 60/120/144/240, -1/0 uncapped (default); Updates run at cap+20, idle still parks")
 	wslHost := flag.Bool("wsl-host", false, "run as a headless workspace host on stdio; started by the Windows UI through wsl.exe")
@@ -98,6 +101,9 @@ func main() {
 		a.SetDevTools(false)
 	}
 
+	if *bench {
+		*perf = true // the recorder reads the frame stats and debug listener
+	}
 	if *perf {
 		a.Page().Window().SetPerf(true)
 	}
@@ -121,20 +127,33 @@ func main() {
 			log.Printf("own-code: watcher unavailable: %v", err)
 		}
 	}
+	stopBenchFn := func() {}
 	options := ownframe.WindowOptions{
 		CustomHeader: a.WindowControl(),
 		PlacementID:  "own-code",
 		MaxFPS:       a.WindowMaxFPSValue(),
 		Perf:         *perf,
 	}
-	if *dev && *perf {
+	if *dev && *perf || *bench {
 		options.DebugAddr = *addr
+	}
+	if *bench {
+		dir, err := benchdump.DefaultDir()
+		if err != nil {
+			log.Fatal(err)
+		}
+		stopBench, err := benchdump.Start(ctx, benchdump.Config{Dir: dir, BaseURL: "http://" + *addr, NoCPU: !*benchCPU})
+		if err != nil {
+			log.Fatal(err)
+		}
+		stopBenchFn = stopBench
 	}
 	if a.WindowControl() {
 		options.Draggable = a.WindowControlDrag
 	}
 	runErr := ownframe.RunWithOptions(ctx, a.Page(), options)
 	a.StopWatcher()
+	stopBenchFn() // log.Fatal below skips defers; finish the profile first
 
 	if runErr != nil {
 		log.Fatal(runErr)
