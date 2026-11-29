@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
+	"github.com/chinmay-sawant/own-code/internal/wsl"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -55,7 +58,7 @@ func noteFullWalk() { fullWalkCounter++ }
 // instead of hitting the Windows backend deadlock
 // ("all goroutines are asleep - deadlock!").
 func (a *App) StartWatcher(ctx context.Context) error {
-	if a.ws.Sample || a.watch != nil {
+	if a.ws.Sample || a.watch != nil || a.watchCancel != nil {
 		return nil
 	}
 
@@ -94,6 +97,21 @@ func (a *App) StartWatcher(ctx context.Context) error {
 		_ = watcher.Close()
 		a.watch = nil
 		a.watchCancel = nil
+
+		// Windows ReadDirectoryChangesW does not support WSL 9P UNC shares
+		// (\\wsl$\... and \\wsl.localhost\...), returning ERROR_INVALID_FUNCTION.
+		// Fall back to the polling loop so git commits, branch switches, and
+		// working-tree edits still refresh automatically.
+		if wsl.IsWSLPath(wsRoot) {
+			pollCtx, pollCancel := context.WithCancel(ctx)
+			a.watchCancel = pollCancel
+			a.watchErr = nil
+			a.watchNote = ""
+			go a.watchLoop(pollCtx, nil, wsRoot, limit, start, startChanges)
+
+			return nil
+		}
+
 		a.watchErr = watchErr
 
 		return watchErr
@@ -118,7 +136,7 @@ func (a *App) StartWatcher(ctx context.Context) error {
 // closed" are recorded on the app so the next StartWatcher starts clean
 // instead of surfacing a stale failure.
 func (a *App) StopWatcher() {
-	if a.watch == nil {
+	if a.watch == nil && a.watchCancel == nil {
 		return
 	}
 
@@ -127,15 +145,17 @@ func (a *App) StopWatcher() {
 		a.watchCancel = nil
 	}
 
-	if err := a.watch.Close(); err != nil {
-		if appErr := AppErrorAt(err); appErr != nil {
-			a.watchErr = appErr
+	if a.watch != nil {
+		if err := a.watch.Close(); err != nil {
+			if appErr := AppErrorAt(err); appErr != nil {
+				a.watchErr = appErr
+			}
+			// fsnotify.ErrClosed and double-close races are benign: the watcher
+			// is gone either way.
 		}
-		// fsnotify.ErrClosed and double-close races are benign: the watcher
-		// is gone either way.
-	}
 
-	a.watch = nil
+		a.watch = nil
+	}
 
 	for {
 		select {
@@ -389,6 +409,15 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 	pollTicker := time.NewTicker(gitPollInterval)
 	defer pollTicker.Stop()
 
+	var (
+		watchEvents <-chan fsnotify.Event
+		watchErrors <-chan error
+	)
+	if watcher != nil {
+		watchEvents = watcher.Events
+		watchErrors = watcher.Errors
+	}
+
 	pending := false
 	rescan := false
 	gitChange := false
@@ -397,6 +426,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 	changedDirs := map[string]bool{}
 	last := start
 	lastChanges := startChanges
+	lastGitStamp := gitMetadataStamp(root)
 
 	pushUpdate := func(update watchUpdate) {
 		select {
@@ -474,6 +504,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 		}
 
 		pushUpdate(update)
+		lastGitStamp = gitMetadataStamp(root)
 
 		rescan = false
 		gitChange = false
@@ -488,7 +519,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 			timer.Stop()
 
 			return
-		case event, ok := <-watcher.Events:
+		case event, ok := <-watchEvents:
 			if !ok {
 				return
 			}
@@ -557,7 +588,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 				pending = true
 				timer.Reset(watchDebounce)
 			}
-		case watchErr, ok := <-watcher.Errors:
+		case watchErr, ok := <-watchErrors:
 			if !ok {
 				return
 			}
@@ -588,20 +619,48 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 				continue
 			}
 
+			gitStamp := gitMetadataStamp(root)
+			gitMoved := gitStamp != "" && gitStamp != lastGitStamp
+
 			changes, err := loadLiveChanges(ctx, root)
 			if err != nil {
+				if !gitMoved {
+					continue
+				}
+
+				lastGitStamp = gitStamp
+				update := watchUpdate{Git: true}
+				if branches, head, branchErr := loadBranches(ctx, root); branchErr == nil {
+					update.Branches = branches
+					update.Branch = head
+				}
+				pushUpdate(update)
+
 				continue
 			}
 
-			if !changeSetDelta(lastChanges, changes) {
+			changesMoved := changeSetDelta(lastChanges, changes)
+			if !changesMoved && !gitMoved {
 				continue
+			}
+
+			update := watchUpdate{
+				Changes: changes,
+				Branch:  changes.Branch,
+				Dirs:    pollChangedDirs(lastChanges, changes),
+			}
+
+			if gitMoved || changes.Branch != lastChanges.Branch {
+				update.Git = true
+				if branches, head, branchErr := loadBranches(ctx, root); branchErr == nil {
+					update.Branches = branches
+					update.Branch = head
+				}
 			}
 
 			lastChanges = changes
-			pushUpdate(watchUpdate{
-				Changes: changes,
-				Branch:  changes.Branch,
-			})
+			lastGitStamp = gitStamp
+			pushUpdate(update)
 		}
 	}
 }
@@ -1043,4 +1102,123 @@ func hunksEqual(a, b []hunk) bool {
 	}
 
 	return true
+}
+
+// gitMetadataStamp returns a cheap fingerprint of the repo's HEAD, active ref,
+// packed-refs, and index so periodic polling detects commits, amends, resets,
+// pulls, and branch switches even when the working tree stays clean.
+func gitMetadataStamp(root string) string {
+	gitDir := resolveGitDirPath(root)
+	if gitDir == "" {
+		return ""
+	}
+
+	headBytes, err := remote.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if err != nil {
+		return ""
+	}
+	head := strings.TrimSpace(string(headBytes))
+
+	refVal := ""
+	if strings.HasPrefix(head, "ref: ") {
+		refRel := strings.TrimSpace(strings.TrimPrefix(head, "ref: "))
+		if refBytes, err := remote.ReadFile(filepath.Join(gitDir, filepath.FromSlash(refRel))); err == nil {
+			refVal = strings.TrimSpace(string(refBytes))
+		}
+	}
+
+	return head + "|" + refVal + "|" +
+		statStamp(filepath.Join(gitDir, "packed-refs")) + "|" +
+		statStamp(filepath.Join(gitDir, "index"))
+}
+
+// resolveGitDirPath returns the .git directory for root, following a .git
+// worktree/submodule pointer file when present.
+func resolveGitDirPath(root string) string {
+	if root == "" {
+		return ""
+	}
+
+	dotGit := filepath.Join(root, ".git")
+	info, err := remote.Stat(dotGit)
+	if err != nil {
+		return ""
+	}
+	if info.IsDir() {
+		return dotGit
+	}
+
+	data, err := remote.ReadFile(dotGit)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(data))
+	if !strings.HasPrefix(line, "gitdir:") {
+		return ""
+	}
+	target := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if target == "" {
+		return ""
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(root, filepath.FromSlash(target))
+	}
+
+	return target
+}
+
+func statStamp(path string) string {
+	info, err := remote.Stat(path)
+	if err != nil {
+		return ""
+	}
+
+	return strconv.FormatInt(info.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(info.Size(), 10)
+}
+
+// pollChangedDirs collects parent directories of files whose status or
+// presence changed between two polled changeSets so the Explorer tree reloads
+// added or deleted entries without a full walk.
+func pollChangedDirs(prev, next changeSet) []string {
+	prevStatus := make(map[string]string, len(prev.Files))
+	for i := range prev.Files {
+		prevStatus[prev.Files[i].Path] = prev.Files[i].Status
+	}
+
+	nextStatus := make(map[string]string, len(next.Files))
+	for i := range next.Files {
+		nextStatus[next.Files[i].Path] = next.Files[i].Status
+	}
+
+	dirSet := map[string]struct{}{}
+	addParent := func(rel string) {
+		dir := dirName(filepath.ToSlash(rel))
+		if dir == "" {
+			dir = "."
+		}
+		dirSet[dir] = struct{}{}
+	}
+
+	for path, st := range nextStatus {
+		if prevSt, ok := prevStatus[path]; !ok || prevSt != st {
+			addParent(path)
+		}
+	}
+	for path := range prevStatus {
+		if _, ok := nextStatus[path]; !ok {
+			addParent(path)
+		}
+	}
+
+	if len(dirSet) == 0 {
+		return nil
+	}
+
+	dirs := make([]string, 0, len(dirSet))
+	for dir := range dirSet {
+		dirs = append(dirs, dir)
+	}
+	sort.Strings(dirs)
+
+	return dirs
 }
