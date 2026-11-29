@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
@@ -130,7 +132,7 @@ func (a *App) browseAllEntries() []recentRootRow {
 	// Windows hands out; filepath.Join would keep forward slashes on the
 	// Linux test host and break the round trip.
 	if wsl.IsWSLPath(a.browseRoot) {
-		ents, err := os.ReadDir(a.browseRoot)
+		ents, err := remote.ReadDir(a.browseRoot)
 		if err != nil {
 			return nil
 		}
@@ -146,7 +148,7 @@ func (a *App) browseAllEntries() []recentRootRow {
 		return rows
 	}
 
-	ents, err := os.ReadDir(a.browseRoot)
+	ents, err := remote.ReadDir(a.browseRoot)
 	if err != nil {
 		return nil
 	}

@@ -5,16 +5,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
 )
 
-const openCodeProposalDirectory = "agent-workbench/proposals"
+const openCodeProposalDirectory = "proposals"
 
 // openCodeAgentProposal is one write_file/edit_file/delete_file/move_file proposal awaiting a native
 // Accept or Reject. The app keeps its live view in memory, saves metadata and
@@ -53,7 +53,7 @@ func openCodeProposalDir(configDir, sessionID string) (string, error) {
 	if err := ensurePrivateDirectory(dir); err != nil {
 		return "", err
 	}
-	return filepath.EvalSymlinks(dir)
+	return remote.EvalSymlinks(dir)
 }
 
 // addAgentProposal records a proposal on the UI thread. A newer proposal for
@@ -132,7 +132,7 @@ func (a *App) discardStagedProposal(sid, rel string) {
 	if a.settingsPath == "" {
 		return
 	}
-	dir, err := openCodeProposalDir(filepath.Dir(a.settingsPath), sid)
+	dir, err := openCodeProposalDir(a.openCodeStateDir(), sid)
 	if err != nil {
 		return
 	}
@@ -140,8 +140,8 @@ func (a *App) discardStagedProposal(sid, rel string) {
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return
 	}
-	if st, err := os.Lstat(filepath.Join(dir, clean)); err == nil && st.Mode().IsRegular() {
-		_ = os.Remove(filepath.Join(dir, clean))
+	if st, err := remote.Lstat(filepath.Join(dir, clean)); err == nil && st.Mode().IsRegular() {
+		_ = remote.Remove(filepath.Join(dir, clean))
 	}
 }
 
@@ -180,7 +180,7 @@ func (a *App) dirtyBufferFor(root, rel string) bool {
 		if k == want {
 			return true
 		}
-		if real, err := filepath.EvalSymlinks(k); err == nil && real == want {
+		if real, err := remote.EvalSymlinks(k); err == nil && real == want {
 			return true
 		}
 	}
@@ -191,8 +191,8 @@ func (a *App) dirtyBufferFor(root, rel string) bool {
 func userChangesAt(ctx context.Context, root, rel string) (bool, error) {
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", "-C", root, "status", "--porcelain", "--untracked-files=all", "--", rel)
-	hideConsoleWindow(cmd)
+	cmd := remote.CommandContext(cctx, "git", "-C", root, "status", "--porcelain", "--untracked-files=all", "--", rel)
+	hideConsoleWindow(cmd.Cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return false, err

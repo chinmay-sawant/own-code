@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chinmay-sawant/own-code/internal/wsl"
 	"github.com/chinmay-sawant/ownframe"
+
+	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
 // doubleClickWindow is the max gap between two clicks on the same file or
@@ -429,7 +430,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 			a.refresh()
 			return nil
 		}
-		if a.tryHandoffToWSL(root) {
+		if a.ensureWSLHost(root) {
 			return nil
 		}
 		a.browseOpen = false
@@ -444,7 +445,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 			a.refresh()
 			return nil
 		}
-		if a.tryHandoffToWSL(root) {
+		if a.ensureWSLHost(root) {
 			return nil
 		}
 		a.browseOpen = false
@@ -545,7 +546,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 			a.refresh()
 			return nil
 		}
-		if a.tryHandoffToWSL(a.browseRoot) {
+		if a.ensureWSLHost(a.browseRoot) {
 			return nil
 		}
 		a.browseOpen = false
@@ -3179,7 +3180,7 @@ func (a *App) onSubmit(ctx context.Context) error {
 			a.refresh()
 			return nil
 		}
-		if a.tryHandoffToWSL(root) {
+		if a.ensureWSLHost(root) {
 			return nil
 		}
 		return a.switchProject(ctx, root)

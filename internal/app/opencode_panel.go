@@ -12,6 +12,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 type openCodePanelView struct {
@@ -30,6 +31,12 @@ type openCodePanelView struct {
 	Chips           []openCodeChipRow
 	ComposerPreview string
 	CanReview       bool
+	CanIsolate      bool
+	// CanReviewChanges enables the Review action: an isolated worktree to
+	// diff, or changes the agent proposed in this chat.
+	CanReviewChanges bool
+	HasActions       bool
+	Isolated        bool
 	Proposals       []openCodePanelProposalRow
 	AgentProposals  []openCodePanelAgentProposalRow
 	Inline          *openCodeInlineCard
@@ -96,6 +103,8 @@ type openCodePanelSessionRow struct {
 	// Continue says whether a new turn can use the current key and model.
 	Continue    string
 	CanContinue bool
+	// When is the last-updated time, so same-titled chats can be told apart.
+	When string
 }
 
 type openCodePanelMessageRow struct {
@@ -124,6 +133,10 @@ func (a *App) openCodePanelView() openCodePanelView {
 		SelectedID:         a.openCode.selectedSessionID,
 		CanReview:          a.openCode.reviewable && a.openCode.selectedSessionID != "" && a.openCode.operation == openCodeOperationNone,
 	}
+	v.Isolated = a.openCode.reviewable
+	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && a.ws != nil && !a.ws.Sample
+	v.CanReviewChanges = v.SelectedID != "" && !v.Busy && (v.CanReview || len(a.agentProposalRows(v.SelectedID)) > 0)
+	v.HasActions = v.SelectedID != "" && (v.CanReviewChanges || v.CanIsolate)
 	run := a.openCodeRunFor(v.SelectedID)
 	v.Running = run != nil
 	v.CanInterrupt = v.Running
@@ -172,6 +185,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 			State:    state,
 			Renaming: session.ID == a.openCode.renamingID,
 			Continue: cont, CanContinue: strings.HasPrefix(cont, "Can "),
+			When: openCodeSessionWhen(session.Time.Updated),
 		})
 	}
 	v.OtherSessions = a.openCodeOtherWorkspaceSessions()
@@ -342,6 +356,8 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		return a.loadOpenCodeSessions()
 	case action == "opencode-session-new":
 		return a.createOpenCodeSession()
+	case action == "opencode-session-isolate":
+		return a.isolateOpenCodeSession()
 	case action == "opencode-session-review":
 		return a.reviewOpenCodeProposal()
 	case strings.HasPrefix(action, "opencode-session-pick:"):
@@ -449,7 +465,16 @@ func (a *App) ensureOpenCodeStore() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	store, err := agentstore.OpenUserConfig(ctx, filepath.Dir(a.settingsPath))
+	// The database lives in the user's data home (like OpenCode's), so it is
+	// easy to reach from Windows. A settings file at a custom location keeps
+	// its database beside it instead.
+	var store *agentstore.Store
+	var err error
+	if def, derr := defaultSettingsPath(); derr == nil && def == a.settingsPath {
+		store, err = agentstore.OpenDataDir(ctx, filepath.Dir(a.settingsPath))
+	} else {
+		store, err = agentstore.OpenUserConfig(ctx, filepath.Dir(a.settingsPath))
+	}
 	if err != nil {
 		return err
 	}
@@ -576,7 +601,6 @@ func (a *App) createOpenCodeSession() error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationCreateSession)
 	store, result := a.openCode.store, a.openCode.results
-	manager, _ := a.openCodeWorktreeManager()
 	a.openCode.retryText = ""
 	a.openCode.reviewable = false
 	a.openCode.proposals = nil
@@ -585,18 +609,10 @@ func (a *App) createOpenCodeSession() error {
 	a.openCode.panelStatus = "Saving a local session to SQLite…"
 	a.refresh()
 	go func() {
-		// Each session gets its own isolated worktree; agent tools never touch
-		// the user's checkout. Non-Git folders still get a (history-only) session.
+		// A new session never creates a worktree on its own: the agent works
+		// on the project and only proposes changes. An isolated worktree is
+		// created when the user asks for one (the Isolate button).
 		worktreePath, baseline, worktreeNote := "", "", ""
-		if manager != nil {
-			wctx, wcancel := context.WithTimeout(baseCtx, 60*time.Second)
-			if wt, werr := manager.Create(wctx, directory); werr == nil {
-				worktreePath, baseline = wt.Path(), wt.baseCommit
-			} else {
-				worktreeNote = " No isolated worktree could be created, so the agent cannot run in this session."
-			}
-			wcancel()
-		}
 		ctx, cancel := context.WithTimeout(baseCtx, 3*time.Second)
 		defer cancel()
 		local, err := store.CreateSession(ctx, agentstore.Session{
@@ -665,10 +681,7 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationLoadMessages)
 	store := a.openCode.store
-	configDir := ""
-	if a.settingsPath != "" {
-		configDir = filepath.Dir(a.settingsPath)
-	}
+	configDir := a.openCodeStateDir()
 	var worktreeManager *openCodeWorktreeManager
 	var worktreeManagerErr error
 	worktreeManager, worktreeManagerErr = a.openCodeWorktreeManager()
@@ -698,6 +711,14 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 				err = agentstore.ErrNotFound
 			}
 		}
+		// Not in this window's store: it may be a chat saved in the WSL
+		// distro's own profile. Load it read-only through the host.
+		var hostData *remote.HistoryData
+		if errors.Is(err, agentstore.ErrNotFound) {
+			if data, found, herr := remote.HistoryLoad(directory, sessionID); herr == nil && found {
+				hostData, err = &data, nil
+			}
+		}
 		var messages []openCodeTranscriptMessage
 		retry := ""
 		reviewStatus := ""
@@ -709,7 +730,10 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 				reviewStatus = "The isolated worktree could not be verified for proposal review."
 			}
 		}
-		if err == nil {
+		if err == nil && hostData != nil {
+			messages, retry, err = loadOpenCodeTranscript(ctx, hostTranscript(*hostData), sessionID)
+			retry = ""
+		} else if err == nil {
 			messages, retry, err = loadOpenCodeTranscript(ctx, store, local.ID)
 		}
 		var proposalRestore *openCodeProposalRestore
@@ -722,6 +746,8 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 		status := "Local session ready."
 		if err != nil {
 			status = "Could not load the local session transcript."
+		} else if hostData != nil {
+			status = "History from this folder's WSL profile (read-only). Start a new chat to continue."
 		} else if reviewStatus != "" {
 			status = reviewStatus
 		}
@@ -916,4 +942,67 @@ func (a *App) receiveOpenCodePanelReply(reply openCodeReply) {
 		a.openCode.pendingPrompt = ""
 		_ = a.submitOpenCodePrompt(pending)
 	}
+}
+
+// isolateOpenCodeSession creates an isolated Git worktree for the selected
+// session. It only runs when the user clicks Isolate.
+func (a *App) isolateOpenCodeSession() error {
+	if a.ws == nil || a.ws.Sample || a.openCode.selectedSessionID == "" {
+		return nil
+	}
+	if err := a.ensureOpenCodeStore(); err != nil {
+		a.openCode.panelStatus = "Local session history is unavailable."
+		a.refresh()
+		return nil
+	}
+	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	if err != nil {
+		a.openCode.panelStatus = "Could not resolve the selected workspace."
+		a.refresh()
+		return nil
+	}
+	manager, err := a.openCodeWorktreeManager()
+	if err != nil {
+		a.openCode.panelStatus = "The private OpenCode worktree directory could not be opened."
+		a.refresh()
+		return nil
+	}
+	sessionID, store := a.openCode.selectedSessionID, a.openCode.store
+	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationLoadMessages)
+	a.openCode.panelStatus = "Creating an isolated worktree…"
+	a.refresh()
+	result := a.openCode.results
+	go func() {
+		wctx, wcancel := context.WithTimeout(baseCtx, 60*time.Second)
+		defer wcancel()
+		status, reviewable := "Isolated worktree ready. Agent changes are reviewed from it.", false
+		wt, werr := manager.Create(wctx, directory)
+		if werr != nil {
+			status = "Could not create an isolated worktree: " + werr.Error()
+		} else if serr := store.SetSessionWorktree(wctx, sessionID, directory, wt.Path(), wt.baseCommit); serr != nil {
+			status = "Could not attach the worktree to this session."
+		} else {
+			reviewable = true
+		}
+		ctx, cancel := context.WithTimeout(baseCtx, 3*time.Second)
+		defer cancel()
+		messages, retry, _ := loadOpenCodeTranscript(ctx, store, sessionID)
+		if messages == nil {
+			messages = make([]openCodeTranscriptMessage, 0)
+		}
+		a.sendOpenCodeReply(baseCtx, result, openCodeReply{
+			token: token, operation: openCodeOperationLoadMessages,
+			selectedSessionID: sessionID, reviewable: reviewable,
+			messages: messages, retryText: retry, panelStatus: status,
+		})
+	}()
+	return nil
+}
+
+// openCodeSessionWhen formats a session's last-updated time (Unix millis).
+func openCodeSessionWhen(millis float64) string {
+	if millis <= 0 {
+		return ""
+	}
+	return time.UnixMilli(int64(millis)).Local().Format("Jan 2, 15:04")
 }

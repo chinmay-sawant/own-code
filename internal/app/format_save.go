@@ -3,12 +3,12 @@ package app
 import (
 	"bytes"
 	"context"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 )
@@ -151,7 +151,7 @@ func runFormatter(ctx context.Context, spec formatterSpec, dir, file, text strin
 		return "", false
 	}
 
-	bin, err := exec.LookPath(spec.Command)
+	bin, err := remote.LookPath(dir, spec.Command)
 	if err != nil {
 		return "", false
 	}
@@ -164,8 +164,8 @@ func runFormatter(ctx context.Context, spec formatterSpec, dir, file, text strin
 	ctx, cancel := context.WithTimeout(ctx, formatTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // command comes from the user's own settings or the built-in defaults
-	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+	cmd := remote.CommandContext(ctx, bin, args...) //nolint:gosec // command comes from the user's own settings or the built-in defaults
+	if info, err := remote.Stat(dir); err == nil && info.IsDir() {
 		cmd.Dir = dir
 	}
 	cmd.Stdin = strings.NewReader(text)

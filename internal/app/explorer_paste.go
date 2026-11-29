@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
@@ -120,7 +122,7 @@ func (a *App) resolvePasteCandidate(path string) (string, bool) {
 		return "", false
 	}
 
-	if info, err := os.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err == nil && info.IsDir() {
+	if info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err == nil && info.IsDir() {
 		return clean, true
 	}
 
@@ -251,7 +253,7 @@ func (a *App) pasteOneSource(dir, src string) (string, error) {
 			from = filepath.Join(ws.Root, filepath.FromSlash(from))
 		}
 
-		if err := os.MkdirAll(dst, workspaceDirMode); err != nil {
+		if err := remote.MkdirAll(dst, workspaceDirMode); err != nil {
 			return "", fmt.Errorf("paste %s: %w", src, err)
 		}
 
@@ -328,7 +330,7 @@ func isPasteSourceDir(ws *workspace, src string) bool {
 		path = filepath.Join(ws.Root, filepath.FromSlash(src))
 	}
 
-	info, err := os.Stat(path)
+	info, err := remote.Stat(path)
 
 	return err == nil && info.IsDir()
 }
@@ -346,10 +348,10 @@ func (a *App) removeCutSources(srcs []string) {
 
 	for _, src := range srcs {
 		full := filepath.Join(ws.Root, filepath.FromSlash(src))
-		if info, err := os.Stat(full); err == nil && info.IsDir() {
-			_ = os.RemoveAll(full)
+		if info, err := remote.Stat(full); err == nil && info.IsDir() {
+			_ = remote.RemoveAll(full)
 		} else {
-			_ = os.Remove(full)
+			_ = remote.Remove(full)
 		}
 
 		parents[dirName(src)] = true
@@ -379,7 +381,7 @@ func (a *App) removeCutSources(srcs []string) {
 // aborts. Workspace-relative paths read through the workspace.
 func (a *App) readPasteSource(src string) ([]byte, error) {
 	if filepath.IsAbs(src) {
-		raw, err := os.ReadFile(src) //nolint:gosec // src is the user's own staged copy source, confirmed at paste time
+		raw, err := remote.ReadFile(src) //nolint:gosec // src is the user's own staged copy source, confirmed at paste time
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil, nil
@@ -423,7 +425,7 @@ const (
 
 // pastePathExists reports whether a slash-relative path exists on disk.
 func pastePathExists(root, rel string) bool {
-	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
+	_, err := remote.Stat(filepath.Join(root, filepath.FromSlash(rel)))
 
 	return err == nil
 }
@@ -500,7 +502,7 @@ func ParseClipboardFileList(text string) []string {
 
 		seen[path] = true
 
-		info, err := os.Stat(path)
+		info, err := remote.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}

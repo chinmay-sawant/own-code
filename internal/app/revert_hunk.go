@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // revertUndoLimit caps the hunk restore stack. Patches are small, so 50
@@ -61,9 +63,9 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 
 	if file.Status == "U" {
 		full := filepath.Join(a.ws.Root, filepath.FromSlash(file.Path))
-		raw, readErr := os.ReadFile(full) //nolint:gosec // path came from the scanned change list under ws.Root
+		raw, readErr := remote.ReadFile(full) //nolint:gosec // path came from the scanned change list under ws.Root
 		var mode os.FileMode
-		if info, statErr := os.Stat(full); statErr == nil {
+		if info, statErr := remote.Stat(full); statErr == nil {
 			mode = info.Mode()
 		}
 		if err := a.discardPaths(ctx, []string{file.Path}); err != nil {
@@ -352,13 +354,13 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 		if mode == 0 {
 			mode = workspaceFileMode
 		}
-		if err := os.MkdirAll(filepath.Dir(full), workspaceDirMode); err != nil {
+		if err := remote.MkdirAll(filepath.Dir(full), workspaceDirMode); err != nil {
 			a.showToast("error", "Restore failed", err.Error())
 			a.refresh()
 
 			return nil
 		}
-		if err := os.WriteFile(full, entry.DeletedBytes, mode); err != nil {
+		if err := remote.WriteFile(full, entry.DeletedBytes, mode); err != nil {
 			a.showToast("error", "Restore failed", err.Error())
 			a.refresh()
 
@@ -428,7 +430,7 @@ func (a *App) redoRevertHunk(ctx context.Context) error {
 
 	if entry.Status == "U" {
 		full := filepath.Join(a.ws.Root, filepath.FromSlash(entry.Path))
-		if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
+		if err := remote.Remove(full); err != nil && !os.IsNotExist(err) {
 			a.showToast("error", "Re-revert failed", err.Error())
 			a.refresh()
 

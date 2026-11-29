@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	"github.com/chinmay-sawant/own-code/internal/agentreview"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
 )
@@ -41,7 +43,7 @@ func (a *App) recordAgentReview(sid string, p agenttools.Proposal) string {
 	}
 	var data []byte
 	if p.BaselineExists {
-		data, err = os.ReadFile(abs)
+		data, err = remote.ReadFile(abs)
 		sum := sha256.Sum256(data)
 		if err != nil || hex.EncodeToString(sum[:]) != p.BaselineHash {
 			return "Hunk review unavailable: the file changed since the proposal was made."
@@ -72,7 +74,7 @@ func (a *App) recordWholeFileReview(sid, root, rel string, p agenttools.Proposal
 		}
 		src = srel
 	}
-	data, err := os.ReadFile(filepath.Join(root, src))
+	data, err := remote.ReadFile(filepath.Join(root, src))
 	sum := sha256.Sum256(data)
 	if err != nil || hex.EncodeToString(sum[:]) != p.BaselineHash {
 		a.agentReviewRegistry().Forget(sid, rel)
@@ -146,7 +148,7 @@ func (a *App) agentReviewText(abs, rel string) (string, bool, error) {
 	if a.edit != nil && a.editing && (a.edit.Path == rel || filepath.Clean(a.edit.Path) == filepath.Clean(filepath.FromSlash(rel))) {
 		return a.edit.Text(), true, nil
 	}
-	data, err := os.ReadFile(abs)
+	data, err := remote.ReadFile(abs)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
 	}
@@ -163,26 +165,14 @@ func (a *App) commitAgentHunkText(root, abs, rel, cur, next string, inBuffer boo
 	if a.dirtyBufferFor(root, filepath.FromSlash(rel)) {
 		return errors.New("file has unsaved edits in a background tab")
 	}
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+	if err := remote.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
 	mode := os.FileMode(0o644)
-	if st, err := os.Stat(abs); err == nil {
+	if st, err := remote.Stat(abs); err == nil {
 		mode = st.Mode().Perm()
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(abs), ".agent-hunk-*")
-	if err != nil {
-		return err
-	}
-	_, werr := tmp.WriteString(next)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		_ = os.Remove(tmp.Name())
-		return errors.Join(werr, cerr)
-	}
-	_ = os.Chmod(tmp.Name(), mode)
-	if err := os.Rename(tmp.Name(), abs); err != nil {
-		_ = os.Remove(tmp.Name())
+	if err := remote.WriteFileAtomic(abs, []byte(next), mode); err != nil {
 		return err
 	}
 	if a.ws != nil {

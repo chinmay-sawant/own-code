@@ -2,13 +2,18 @@ package app
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
+
+// taskMaxFileBytes caps how much of a Makefile or similar the task scan reads.
+const taskMaxFileBytes = 1 << 20
 
 const (
 	taskMaxPerSource = 30
@@ -58,7 +63,7 @@ func detectTasks(root string) []taskDef {
 }
 
 func fileExists(path string) bool {
-	info, err := os.Stat(path)
+	info, err := remote.Stat(path)
 
 	return err == nil && info.Mode().IsRegular()
 }
@@ -80,11 +85,11 @@ func makeTasks(root string) []taskDef {
 		return nil
 	}
 
-	f, err := os.Open(file)
+	raw, err := remote.ReadFileCapped(file, taskMaxFileBytes)
 	if err != nil {
 		return nil
 	}
-	defer func() { _ = f.Close() }()
+	f := bytes.NewReader(raw)
 
 	var out []taskDef
 
@@ -115,12 +120,12 @@ func makeTasks(root string) []taskDef {
 func npmTasks(root string) []taskDef {
 	path := filepath.Join(root, "package.json")
 
-	info, err := os.Stat(path)
+	info, err := remote.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > taskFileLimit {
 		return nil
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := remote.ReadFile(path)
 	if err != nil {
 		return nil
 	}

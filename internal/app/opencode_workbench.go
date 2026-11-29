@@ -35,6 +35,7 @@ type openCodeRuntime struct {
 	consoleModels []opencode.ConsoleModel
 	store         *agentstore.Store
 	worktrees     *openCodeWorktreeManager
+	worktreesDir  string
 	status        string
 	connected     bool
 	token         uint64

@@ -14,7 +14,8 @@ event to pixels. File names are accurate as of v0.0.1; grep them for detail.
 | `internal/edit/` | Text buffer and selection model (`edit_buffer.go`, `selection_model.go`). |
 | `internal/merge/` | Three-way merge conflict model for the resolver. |
 | `internal/terminal/`, `internal/termui/` | PTY manager, screen model, link detection and rendering for the embedded terminal. |
-| `internal/wsl/` | WSL detection, distro list, path translation, and re-exec handoff on Windows. |
+| `internal/wsl/` | WSL detection, distro list, and `\\wsl$` path translation on Windows. |
+| `internal/remote/` | WSL remote host: stdio protocol, `own-code -wsl-host` server, client, and os-compatible routing (files, exec, PTY, watch). |
 
 The UI toolkit is the module `ownframe` (and its dependency `blinkless`),
 fetched through the Go module proxy at the versions `go.mod` records.
@@ -158,3 +159,15 @@ Tests sit beside the code and drive `App` directly: build an app on
 (`renderAppHTML` in `hscroll_test.go`). `main_test.go` redirects
 `os.UserConfigDir` so tests never touch real user state. Run them serially,
 `go test -p 1 ./...`, under `xvfb-run -a` on headless Linux.
+
+## WSL remote host (Windows)
+
+Picking a folder under `\\wsl$\<distro>` keeps the window and rendering on
+Windows. `wsl.exe -d <distro> --exec <own-code> -wsl-host` starts a headless
+host in the distro (like VS Code Remote WSL); no WSLg is used. The UI keeps
+`\\wsl$` paths, and `internal/remote` routes each I/O primitive (read/write/
+stat/readdir, git/rg/formatter/LSP/agent-shell commands, terminal PTYs, file
+watching) to the host that owns the path; local paths pass straight to `os`.
+If the Linux companion binary is missing, the folder opens through the plain
+share as before. Known gaps: OpenCode worktrees still live under the Windows
+config dir, and the OpenCode server itself is not moved into the distro.

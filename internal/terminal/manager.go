@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // Session close waits this long for the reader goroutine to observe the killed
@@ -58,7 +60,7 @@ type Session struct {
 	id     int
 	title  string
 	note   string
-	cmd    *exec.Cmd
+	proc   procHandle
 	term   sessionIO
 	screen *Screen
 
@@ -114,16 +116,36 @@ func NewManager() *Manager {
 // Open starts a shell session and returns its 1-based id. The new session
 // becomes active.
 func (m *Manager) Open(cfg Config) (int, error) {
-	cfg = normalizeConfig(cfg)
+	var (
+		proc  procHandle
+		term  sessionIO
+		title string
+		note  = platformNote
+	)
+	if remote.IsRemotePath(cfg.Dir) {
+		// A WSL workspace gets its shell inside the distro through the
+		// host; the Windows window only draws it.
+		var err error
+		if proc, term, title, err = startRemote(cfg); err != nil {
+			return 0, fmt.Errorf("terminal: start wsl shell: %w", err)
+		}
+		note = ""
+	} else {
+		cfg = normalizeConfig(cfg)
 
-	cmd := exec.Command(cfg.Shell, cfg.Args...)
-	cmd.Dir = cfg.Dir
-	cmd.Env = cfg.Env
+		cmd := exec.Command(cfg.Shell, cfg.Args...)
+		cmd.Dir = cfg.Dir
+		cmd.Env = cfg.Env
 
-	term, err := startCommand(cmd, cfg.Cols, cfg.Rows)
-	if err != nil {
-		return 0, fmt.Errorf("terminal: start %s: %w", cfg.Shell, err)
+		var err error
+		term, err = startCommand(cmd, cfg.Cols, cfg.Rows)
+		if err != nil {
+			return 0, fmt.Errorf("terminal: start %s: %w", cfg.Shell, err)
+		}
+		proc = cmdProc{cmd}
+		title = titleFor(cfg.Shell)
 	}
+	cfg.Cols, cfg.Rows = normalizeSize(cfg.Cols, cfg.Rows)
 
 	m.mu.Lock()
 	if m.sessions == nil {
@@ -137,9 +159,9 @@ func (m *Manager) Open(cfg Config) (int, error) {
 
 	session := &Session{
 		id:      id,
-		title:   titleFor(cfg.Shell),
-		note:    platformNote,
-		cmd:     cmd,
+		title:   title,
+		note:    note,
+		proc:    proc,
 		term:    term,
 		screen:  NewScreen(cfg.Cols, cfg.Rows),
 		running: true,
@@ -394,7 +416,7 @@ func (s *Session) readLoop() {
 		}
 	}
 
-	exitCode := exitCode(s.cmd.Wait())
+	exitCode := exitCode(s.proc.Wait())
 	s.closeIO()
 
 	s.mu.Lock()
@@ -413,9 +435,7 @@ func (s *Session) close() error {
 		s.mu.Unlock()
 
 		if running {
-			if s.cmd.Process != nil {
-				_ = s.cmd.Process.Kill()
-			}
+			_ = s.proc.Kill()
 			s.closeIO()
 
 			timer := time.NewTimer(closeTimeout)
@@ -470,9 +490,8 @@ func exitCode(err error) int {
 	if err == nil {
 		return 0
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
+	if code, ok := remote.ExitCode(err); ok {
+		return code
 	}
 	return -1
 }
@@ -560,4 +579,44 @@ func titleFor(shell string) string {
 type sessionIO interface {
 	io.ReadWriteCloser
 	Resize(cols, rows int) error
+}
+
+// procHandle is the shell process behind a session: a local exec.Cmd or a
+// shell running in a WSL host.
+type procHandle interface {
+	Wait() error
+	Kill() error
+}
+
+type cmdProc struct{ cmd *exec.Cmd }
+
+func (p cmdProc) Wait() error { return p.cmd.Wait() }
+
+func (p cmdProc) Kill() error {
+	if p.cmd.Process == nil {
+		return nil
+	}
+	return p.cmd.Process.Kill()
+}
+
+// startRemote opens a shell on the WSL host owning cfg.Dir. Only a Linux
+// shell path is honoured; anything else (a Windows shell chosen locally)
+// means the host's own $SHELL.
+func startRemote(cfg Config) (procHandle, sessionIO, string, error) {
+	cols, rows := normalizeSize(cfg.Cols, cfg.Rows)
+	shell := ""
+	if strings.HasPrefix(cfg.Shell, "/") {
+		shell = cfg.Shell
+	}
+	argv := append([]string{shell}, cfg.Args...)
+	env := append(remote.HostEnvExtra(append(os.Environ(), cfg.Env...)), "TERM=xterm-256color", "COLORTERM=truecolor")
+	p, err := remote.StartPTY(cfg.Dir, argv, env, cols, rows)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	title := "wsl"
+	if p.Shell != "" {
+		title = titleFor(p.Shell)
+	}
+	return p, p, title, nil
 }

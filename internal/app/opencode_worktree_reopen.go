@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // OpenExisting attaches a persisted OpenCode worktree to a fresh manager after an
@@ -14,6 +16,9 @@ import (
 func (m *openCodeWorktreeManager) OpenExisting(ctx context.Context, workspaceRoot, worktreePath string, baseline ...string) (*openCodeWorktree, error) {
 	if m == nil || strings.TrimSpace(m.root) == "" {
 		return nil, errors.New("OpenCode worktree manager is unavailable")
+	}
+	if err := m.prepare(); err != nil {
+		return nil, err
 	}
 	if ctx == nil {
 		return nil, errOpenCodeWorktreeContext
@@ -30,11 +35,11 @@ func (m *openCodeWorktreeManager) OpenExisting(ctx context.Context, workspaceRoo
 	if err != nil || !isOpenCodeWorktreeTarget(m.root, path) {
 		return nil, errOpenCodeWorktreeScope
 	}
-	info, err := os.Lstat(path)
+	info, err := remote.Lstat(path)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, errors.New("persisted OpenCode worktree must be a real directory")
 	}
-	canonicalPath, err := filepath.EvalSymlinks(path)
+	canonicalPath, err := remote.EvalSymlinks(path)
 	if err != nil || !isContainedPath(m.root, canonicalPath) || !sameWorkspacePath(path, canonicalPath) {
 		return nil, errOpenCodeWorktreeScope
 	}
@@ -91,11 +96,11 @@ func (m *openCodeWorktreeManager) OpenExisting(ctx context.Context, workspaceRoo
 	selectedRoot := canonicalPath
 	if workspaceRel != "" {
 		selectedRoot = filepath.Join(canonicalPath, workspaceRel)
-		selectedInfo, statErr := os.Lstat(selectedRoot)
+		selectedInfo, statErr := remote.Lstat(selectedRoot)
 		if statErr != nil || !selectedInfo.IsDir() || selectedInfo.Mode()&os.ModeSymlink != 0 {
 			return nil, errors.New("selected project subdirectory is missing from the OpenCode worktree")
 		}
-		resolvedSelectedRoot, resolveErr := filepath.EvalSymlinks(selectedRoot)
+		resolvedSelectedRoot, resolveErr := remote.EvalSymlinks(selectedRoot)
 		if resolveErr != nil || !isContainedPath(canonicalPath, resolvedSelectedRoot) || !sameWorkspacePath(selectedRoot, resolvedSelectedRoot) {
 			return nil, errors.New("selected project subdirectory escapes the OpenCode worktree")
 		}
@@ -131,7 +136,7 @@ func openCodeWorktreeRoot(ctx context.Context, manager *openCodeWorktreeManager,
 	if err != nil {
 		return "", err
 	}
-	root, err = filepath.EvalSymlinks(root)
+	root, err = remote.EvalSymlinks(root)
 	if err != nil {
 		return "", err
 	}
@@ -154,7 +159,7 @@ func openCodeWorktreeCommonDir(ctx context.Context, manager *openCodeWorktreeMan
 	if err != nil {
 		return "", err
 	}
-	return filepath.EvalSymlinks(commonDir)
+	return remote.EvalSymlinks(commonDir)
 }
 
 func singleGitPathOutput(output []byte) (string, error) {

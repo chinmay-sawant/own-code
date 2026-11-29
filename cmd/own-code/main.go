@@ -12,6 +12,7 @@ import (
 	"os"
 
 	"github.com/chinmay-sawant/own-code/internal/app"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 	"github.com/chinmay-sawant/ownframe"
 )
@@ -27,11 +28,19 @@ func main() {
 	perf := flag.Bool("perf", true, "enable pipeline sampling for the devtools Frame tab")
 	windowControl := flag.Bool("window-control", true, "draw custom minimize, maximize, and close controls in the titlebar")
 	fps := flag.Int("fps", 0, "desktop present cap: 60/120/144/240, -1/0 uncapped (default); Updates run at cap+20, idle still parks")
+	wslHost := flag.Bool("wsl-host", false, "run as a headless workspace host on stdio; started by the Windows UI through wsl.exe")
 	wsl.AddWSLFlags(flag.CommandLine)
 	flag.Parse()
-	if wsl.MaybeReexecInWSL() {
+	if *wslHost {
+		// Stdout carries the binary protocol; anything else printed there
+		// would corrupt it, so logs go to stderr.
+		log.SetOutput(os.Stderr)
+		if err := remote.Serve(os.Stdin, os.Stdout); err != nil {
+			log.Fatalf("own-code: wsl host: %v", err)
+		}
 		return
 	}
+	defer remote.CloseAll()
 	if *detach && os.Getenv(detachEnv) == "" {
 		logPath, err := detachLogPath()
 		if err != nil {

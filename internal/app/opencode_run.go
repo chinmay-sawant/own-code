@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,12 +15,13 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
 	openCodeApprovalTimeout = 5 * time.Minute
 	openCodeApprovalNotice  = "This command runs with your user's filesystem and network access. The worktree directory is not a sandbox."
-	openCodeSystemPrompt    = "You are a coding assistant working in an isolated Git worktree of the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the checkout until the user accepts. Shell commands require the user's approval and may be denied."
+	openCodeSystemPrompt    = "You are a coding assistant working in the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the project until the user accepts. Shell commands require the user's approval and may be denied."
 	openCodeToolTextLimit   = 2000
 )
 
@@ -267,10 +267,9 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 	if err != nil {
 		return fail("Could not resolve the selected workspace.")
 	}
-	manager, err := a.openCodeWorktreeManager()
-	if err != nil {
-		return fail("The private OpenCode worktree directory could not be opened.")
-	}
+	// The worktree manager is only needed for sessions the user isolated;
+	// without it the agent works on the project and only proposes changes.
+	manager, _ := a.openCodeWorktreeManager()
 	turnID, err := newOpenCodeTurnID()
 	if err != nil {
 		return fail(err.Error())
@@ -294,7 +293,7 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		models:  append([]opencode.ConsoleModel(nil), a.openCode.consoleModels...),
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
-		client: a.openCode.testProvider, configDir: filepath.Dir(a.settingsPath),
+		client: a.openCode.testProvider, configDir: a.openCodeStateDir(),
 		dirty:   a.dirtyRelPaths(directory),
 		recheck: recheck, typedPrompt: typed,
 	}
@@ -347,20 +346,24 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		finish("Model rejected: " + err.Error())
 		return
 	}
-	if local.WorktreeRoot == "" {
-		finish("This session has no isolated worktree. Create a new session in a Git repository to run the agent.")
-		return
+	workRoot := p.directory
+	if local.WorktreeRoot != "" {
+		if p.manager == nil {
+			finish("The isolated worktree could not be verified.")
+			return
+		}
+		wctx, wcancel := context.WithTimeout(ctx, 30*time.Second)
+		worktree, err := p.manager.OpenExisting(wctx, p.directory, local.WorktreeRoot, local.BaselineCommit)
+		wcancel()
+		if err != nil {
+			finish("The isolated worktree could not be verified.")
+			return
+		}
+		workRoot = worktree.WorkspaceRoot()
 	}
-	wctx, wcancel := context.WithTimeout(ctx, 30*time.Second)
-	worktree, err := p.manager.OpenExisting(wctx, p.directory, local.WorktreeRoot, local.BaselineCommit)
-	wcancel()
+	root, err := remote.EvalSymlinks(workRoot)
 	if err != nil {
-		finish("The isolated worktree could not be verified.")
-		return
-	}
-	root, err := filepath.EvalSymlinks(worktree.WorkspaceRoot())
-	if err != nil {
-		finish("The isolated worktree could not be resolved.")
+		finish("The agent workspace could not be resolved.")
 		return
 	}
 	proposalDir, err := openCodeProposalDir(p.configDir, p.sessionID)
@@ -573,7 +576,30 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 
 // loadOpenCodeTranscript projects the persisted history into panel rows,
 // including tool activity, interrupted turns, and calls needing inspection.
-func loadOpenCodeTranscript(ctx context.Context, store *agentstore.Store, sessionID string) ([]openCodeTranscriptMessage, string, error) {
+// transcriptSource is what a transcript needs from a store: the local SQLite
+// store, or a snapshot fetched from a WSL distro's own profile.
+type transcriptSource interface {
+	LoadHistory(ctx context.Context, sessionID string) ([]agentstore.HistoryMessage, error)
+	ListTurns(ctx context.Context, sessionID string) ([]agentstore.Turn, error)
+	ListCallsNeedingInspection(ctx context.Context, sessionID string) ([]agentstore.ToolCall, error)
+}
+
+// hostTranscript serves a transcript fetched from a WSL host.
+type hostTranscript remote.HistoryData
+
+func (h hostTranscript) LoadHistory(context.Context, string) ([]agentstore.HistoryMessage, error) {
+	return h.History, nil
+}
+
+func (h hostTranscript) ListTurns(context.Context, string) ([]agentstore.Turn, error) {
+	return h.Turns, nil
+}
+
+func (h hostTranscript) ListCallsNeedingInspection(context.Context, string) ([]agentstore.ToolCall, error) {
+	return h.Inspect, nil
+}
+
+func loadOpenCodeTranscript(ctx context.Context, store transcriptSource, sessionID string) ([]openCodeTranscriptMessage, string, error) {
 	if store == nil {
 		return nil, "", errors.New("OpenCode local session store is unavailable")
 	}

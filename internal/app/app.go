@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/ownframe"
+
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/merge"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/terminal"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
-	"github.com/chinmay-sawant/ownframe"
-	"github.com/fsnotify/fsnotify"
 )
 
 // shellViewportPinZ is the lowest z-index pinned to the viewport. It sits on
@@ -520,10 +521,12 @@ type App struct {
 	settingsDragAt    int
 	settingsDragScale float64
 	fileAlert         string
-	paletteOpen       bool
-	recent            []string
-	paletteQuery      string
-	paletteIndex      int
+	// wslNote explains why a WSL folder fell back to the Windows share.
+	wslNote      string
+	paletteOpen  bool
+	recent       []string
+	paletteQuery string
+	paletteIndex int
 	// paletteMode is the quick-open overlay mode: files, symbols, recent,
 	// or goto. The input box is shared; symbolQuery mirrors the query while
 	// the overlay is in symbols mode, and symbolScope pins Ctrl+Shift+O to
@@ -569,7 +572,7 @@ type App struct {
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
-	watch        *fsnotify.Watcher
+	watch        *remote.Watcher
 	watchCancel  context.CancelFunc
 	watchUpdates chan watchUpdate
 	watchNote    string

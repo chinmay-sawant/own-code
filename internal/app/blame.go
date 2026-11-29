@@ -3,12 +3,13 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -486,7 +487,7 @@ func (a *App) blameStatKey(path string) (string, bool) {
 	}
 
 	full := filepath.Join(a.ws.Root, filepath.FromSlash(path))
-	info, err := os.Stat(full)
+	info, err := remote.Stat(full)
 	if err != nil || info.IsDir() {
 		return "", false
 	}

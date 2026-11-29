@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -175,11 +177,11 @@ func canonicalAgentContextRoot(workspaceRoot string) (string, error) {
 	if err != nil {
 		return "", errInvalidAgentWorkspace
 	}
-	root, err := filepath.EvalSymlinks(absolute)
+	root, err := remote.EvalSymlinks(absolute)
 	if err != nil {
 		return "", errInvalidAgentWorkspace
 	}
-	info, err := os.Stat(root)
+	info, err := remote.Stat(root)
 	if err != nil || !info.IsDir() {
 		return "", errInvalidAgentWorkspace
 	}

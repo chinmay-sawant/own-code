@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const maxProposalFile = 1 << 20 // largest baseline file a proposal may be built on
@@ -60,7 +62,7 @@ func safeTarget(root, rel string) (string, error) {
 	// Resolve the deepest existing ancestor and recheck containment.
 	probe := target
 	for {
-		real, err := filepath.EvalSymlinks(probe)
+		real, err := remote.EvalSymlinks(probe)
 		if err == nil {
 			if !within(root, real) {
 				return "", fmt.Errorf("%w: %q resolves outside the worktree", ErrOutside, rel)
@@ -87,7 +89,7 @@ func safeTarget(root, rel string) (string, error) {
 	if !within(root, target) {
 		return "", fmt.Errorf("%w: %q", ErrOutside, rel)
 	}
-	if st, err := os.Lstat(target); err == nil {
+	if st, err := remote.Lstat(target); err == nil {
 		if st.Mode()&os.ModeSymlink != 0 {
 			return "", fmt.Errorf("%w: %q is a symlink", ErrOutside, rel)
 		}
@@ -102,7 +104,7 @@ func safeTarget(root, rel string) (string, error) {
 
 // readBaseline returns the file content and whether it exists.
 func readBaseline(path string) ([]byte, bool, error) {
-	st, err := os.Lstat(path)
+	st, err := remote.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -112,7 +114,7 @@ func readBaseline(path string) ([]byte, bool, error) {
 	if !st.Mode().IsRegular() || st.Size() > maxProposalFile {
 		return nil, false, fmt.Errorf("%w: not a regular file within %d bytes", ErrInvalidArgs, maxProposalFile)
 	}
-	b, err := os.ReadFile(path)
+	b, err := remote.ReadFile(path)
 	if err != nil {
 		return nil, false, err
 	}
@@ -122,33 +124,14 @@ func readBaseline(path string) ([]byte, bool, error) {
 // writeAtomic writes data to path via a temp file in the same directory.
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := remote.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".agent-tmp-*")
-	if err != nil {
-		return err
-	}
-	name := f.Name()
 	mode := os.FileMode(0o644)
-	if st, err := os.Stat(path); err == nil {
+	if st, err := remote.Stat(path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	_, werr := f.Write(data)
-	cerr := f.Close()
-	if werr != nil || cerr != nil {
-		_ = os.Remove(name)
-		return errors.Join(werr, cerr)
-	}
-	if err := os.Chmod(name, mode); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, path); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	return nil
+	return remote.WriteFileAtomic(path, data, mode)
 }
 
 // stage builds a proposal for rel with the given new content, writes the new
@@ -294,7 +277,7 @@ func ApplyProposal(p Proposal, targetRoot string) error {
 	if err != nil {
 		return err
 	}
-	root, err := filepath.EvalSymlinks(abs)
+	root, err := remote.EvalSymlinks(abs)
 	if err != nil {
 		return err
 	}
@@ -316,7 +299,7 @@ func ApplyProposal(p Proposal, targetRoot string) error {
 		return err
 	}
 	if p.Deleted {
-		return os.Remove(target)
+		return remote.Remove(target)
 	}
 	return writeAtomic(target, []byte(p.NewContent))
 }
@@ -345,7 +328,7 @@ func applyRename(p Proposal, root, rel string) error {
 		if !exists || hashBytes(cur) != p.BaselineHash {
 			return "", "", ErrBaselineChanged
 		}
-		if _, lerr := os.Lstat(dst); lerr == nil {
+		if _, lerr := remote.Lstat(dst); lerr == nil {
 			return "", "", ErrDestExists
 		} else if !errors.Is(lerr, os.ErrNotExist) {
 			return "", "", lerr
@@ -362,8 +345,8 @@ func applyRename(p Proposal, root, rel string) error {
 	if err := writeAtomic(dst, []byte(p.NewContent)); err != nil {
 		return err
 	}
-	if err := os.Remove(src); err != nil {
-		_ = os.Remove(dst)
+	if err := remote.Remove(src); err != nil {
+		_ = remote.Remove(dst)
 		return err
 	}
 	return nil
@@ -539,7 +522,7 @@ func (r *registry) removeStaged(rel string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := remote.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -610,7 +593,7 @@ func (r *registry) stageMove(ctx context.Context, from, to string) (Output, erro
 	if err != nil {
 		return Output{}, err
 	}
-	if _, err := os.Lstat(dstReal); err == nil {
+	if _, err := remote.Lstat(dstReal); err == nil {
 		return Output{}, fmt.Errorf("%w: %s", ErrDestExists, filepath.ToSlash(to))
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Output{}, err

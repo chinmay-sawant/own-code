@@ -8,13 +8,14 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // ErrClosed is returned for calls on a closed or exited client.
@@ -28,7 +29,7 @@ type Handler func(method string, params json.RawMessage)
 type Client struct {
 	conn    *Conn
 	closer  io.Closer // closes our write side
-	cmd     *exec.Cmd
+	cmd     *remote.Cmd
 	handler Handler
 	logf    func(format string, args ...any)
 	initOpt any
@@ -73,7 +74,7 @@ func NewClient(r io.Reader, w io.WriteCloser, opt Options) *Client {
 // Start launches the server process described by cfg and returns a client
 // (not yet initialized).
 func Start(cfg ServerConfig, dir string, opt Options) (*Client, error) {
-	cmd := exec.Command(cfg.Command, cfg.Args...)
+	cmd := remote.Command(cfg.Command, cfg.Args...)
 	cmd.Dir = dir
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -300,7 +301,7 @@ func (c *Client) Close() {
 		select {
 		case <-exited:
 		case <-time.After(2 * time.Second):
-			_ = c.cmd.Process.Kill()
+			_ = c.cmd.Kill()
 			<-exited
 		}
 	}
@@ -315,6 +316,10 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 
 // URIFromPath converts an absolute filesystem path to a file:// URI.
 func URIFromPath(p string) string {
+	if hp, ok := remote.HostPath(p); ok {
+		// A WSL path goes to its in-distro server as the Linux path.
+		return (&url.URL{Scheme: "file", Path: hp}).String()
+	}
 	p = filepath.ToSlash(p)
 	if runtime.GOOS == "windows" && !strings.HasPrefix(p, "/") {
 		p = "/" + p
@@ -332,8 +337,15 @@ func PathFromURI(uri string) (string, error) {
 		return "", fmt.Errorf("lsp: not a file URI: %q", uri)
 	}
 	p := u.Path
+	if runtime.GOOS == "windows" && strings.HasPrefix(p, "/") && !hasDrive(p[1:]) {
+		if ui, ok := remote.SoleHostUIPath(p); ok {
+			return ui, nil
+		}
+	}
 	if runtime.GOOS == "windows" {
 		p = strings.TrimPrefix(p, "/")
 	}
 	return filepath.FromSlash(p), nil
 }
+
+func hasDrive(p string) bool { return len(p) >= 2 && p[1] == ':' }

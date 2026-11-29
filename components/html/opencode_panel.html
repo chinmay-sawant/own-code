@@ -2,15 +2,20 @@
 <section class="opencode-panel" id="opencode-panel" style="width:{{.OpenCodePanel.DockWidth}}px" aria-label="{{.OpenCodePanel.ProviderName}} chat">
   <button class="opencode-dock-resize" id="opencode-dock-resize" type="button" tabindex="-1" title="Drag to resize chat" aria-label="Drag to resize the chat panel"></button>
   <header class="opencode-head">
-    <div class="opencode-panel-heading" id="opencode-panel-heading"><b title="{{.OpenCodePanel.SessionTitle}}">{{.OpenCodePanel.SessionTitle}}</b><span id="opencode-panel-status">{{.OpenCodePanel.Status}}</span></div>
+    <button class="opencode-panel-heading" id="opencode-panel-heading" data-action="opencode-panel-history-toggle" type="button" title="Show earlier chats" aria-label="Show earlier chats"><b title="{{.OpenCodePanel.SessionTitle}}">{{.OpenCodePanel.SessionTitle}}</b><span id="opencode-panel-status">{{.OpenCodePanel.Status}}</span></button>
     <div class="term-tools">
       <button class="term-tool term-add" id="opencode-session-new" data-action="opencode-session-new" type="button" title="New chat in this workspace" aria-label="New chat"{{if or (not .OpenCodeConnected) .OpenCodePanel.Busy (not .OpenCodePanel.WorkspaceAvailable)}} disabled{{end}}>+</button>
       <button class="term-tool{{if .OpenCodePanel.HistoryOpen}} on{{end}}" id="opencode-history-toggle" data-action="opencode-panel-history-toggle" type="button" title="Session history" aria-label="Session history" aria-expanded="{{if .OpenCodePanel.HistoryOpen}}true{{else}}false{{end}}">&#9662;</button>
-      <button class="term-tool" id="opencode-session-review" data-action="opencode-session-review" type="button" title="{{if .OpenCodePanel.CanReview}}Review isolated changes{{else if .OpenCodePanel.Busy}}OpenCode is busy{{else if .OpenCodePanel.SelectedID}}This session has no verified isolated changes to review{{else}}Select or create a chat before reviewing isolated changes{{end}}" aria-label="Review isolated changes"{{if .OpenCodePanel.Busy}} disabled{{end}}>Review</button>
       <button class="term-tool" id="opencode-session-refresh" data-action="opencode-panel-refresh" type="button" title="Refresh local sessions" aria-label="Refresh sessions"{{if not .OpenCodePanel.WorkspaceAvailable}} disabled{{end}}>&#8635;</button>
       <button class="term-tool" id="opencode-panel-hide" data-action="opencode-panel-hide" type="button" title="Close chat" aria-label="Close chat panel">&times;</button>
     </div>
   </header>
+  {{if .OpenCodePanel.HasActions}}
+  <div class="opencode-actions" id="opencode-actions">
+    {{if .OpenCodePanel.CanReviewChanges}}<button class="opencode-action" id="opencode-session-review" data-action="opencode-session-review" type="button" title="Open the changes this chat proposed so you can accept or reject them" aria-label="Review proposed changes">Review changes</button>{{end}}
+    {{if .OpenCodePanel.CanIsolate}}<button class="opencode-action" id="opencode-session-isolate" data-action="opencode-session-isolate" type="button" title="Optional: make this chat work in its own Git worktree instead of your project folder" aria-label="Run this chat in an isolated worktree">Use isolated worktree</button>{{end}}
+  </div>
+  {{end}}
   {{if .OpenCodePanel.HistoryOpen}}
   <div class="opencode-history-menu" id="opencode-history-menu" role="menu" aria-label="Session history">
     <div class="opencode-history-inner" id="opencode-history-menu-inner" style="top:{{.OpenCodePanel.HistoryTop}}px">
@@ -21,7 +26,7 @@
         <div class="opencode-session-tools"><button class="settings-btn" id="opencode-rename-cancel" data-action="opencode-session-rename-cancel" type="button">Cancel</button><button class="settings-btn primary" id="opencode-rename-save" data-action="opencode-session-rename-save:{{.ID}}" type="button">Save</button></div>
         {{else}}
         <button class="opencode-session{{if .Active}} active{{end}}" id="opencode-session-{{.ID}}" data-action="opencode-session-pick:{{.ID}}" type="button" title="{{.Title}}" aria-current="{{if .Active}}true{{else}}false{{end}}"{{if $.OpenCodePanel.Busy}} disabled{{end}}>
-          <b>{{.Title}}</b><span class="opencode-state state-{{.State}}">{{.Status}}</span><span class="opencode-continue{{if .CanContinue}} ok{{end}}" id="opencode-continue-{{.ID}}">{{.Continue}}</span>
+          <b>{{.Title}}</b><span class="opencode-state state-{{.State}}">{{.Status}}{{if .When}} · {{.When}}{{end}}</span><span class="opencode-continue{{if .CanContinue}} ok{{end}}" id="opencode-continue-{{.ID}}">{{.Continue}}</span>
         </button>
         <div class="opencode-session-tools"><button class="opencode-mini" id="opencode-rename-{{.ID}}" data-action="opencode-session-rename:{{.ID}}" type="button" title="Rename session" aria-label="Rename session"{{if $.OpenCodePanel.Busy}} disabled{{end}}>Rename</button><button class="opencode-mini" id="opencode-archive-{{.ID}}" data-action="opencode-session-archive:{{.ID}}" type="button" title="Archive session" aria-label="Archive session"{{if $.OpenCodePanel.Busy}} disabled{{end}}>Archive</button></div>
         {{end}}

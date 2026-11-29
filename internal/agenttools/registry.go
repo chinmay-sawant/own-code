@@ -9,10 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
@@ -110,11 +111,11 @@ func WithProposalRoot(dir string) Option {
 		if err != nil {
 			return err
 		}
-		real, err := filepath.EvalSymlinks(abs)
+		real, err := remote.EvalSymlinks(abs)
 		if err != nil {
 			return fmt.Errorf("agenttools: proposal root: %w", err)
 		}
-		if st, err := os.Stat(real); err != nil || !st.IsDir() {
+		if st, err := remote.Stat(real); err != nil || !st.IsDir() {
 			return errors.New("agenttools: proposal root is not a directory")
 		}
 		if within(r.root, real) || within(real, r.root) {
@@ -147,11 +148,11 @@ func newRegistry(worktreeRoot string, opts ...Option) (*registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	real, err := remote.EvalSymlinks(abs)
 	if err != nil {
 		return nil, fmt.Errorf("agenttools: worktree root: %w", err)
 	}
-	if st, err := os.Stat(real); err != nil || !st.IsDir() {
+	if st, err := remote.Stat(real); err != nil || !st.IsDir() {
 		return nil, errors.New("agenttools: worktree root is not a directory")
 	}
 	r := &registry{root: real, tools: map[string]tool{}}

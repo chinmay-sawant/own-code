@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/ownframe"
 )
@@ -92,7 +93,7 @@ func (a *App) writePastedBytes(dir, name string, data []byte) (string, error) {
 // and PDF bytes copy like text: the copy is a byte copy, so binary files
 // land intact even though the viewer reads text only.
 func (a *App) copyHostFileIntoWorkspace(src, dir string) (string, error) {
-	info, err := os.Stat(src)
+	info, err := remote.Stat(src)
 	if err != nil {
 		return "", err
 	}

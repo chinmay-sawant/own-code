@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // resolveTermLink maps a raw terminal path to the workspace path the opener
@@ -25,6 +27,12 @@ func (a *App) resolveTermLink(raw string) (openPath, absPath string) {
 			} else {
 				raw = filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(raw, "~/")))
 			}
+		}
+	}
+	if strings.HasPrefix(raw, "/") && a.ws != nil && remote.IsRemotePath(a.ws.Root) {
+		// The shell runs in WSL, so its output names Linux paths.
+		if ui, ok := remote.SoleHostUIPath(raw); ok {
+			raw = ui
 		}
 	}
 	cleanRaw := filepath.Clean(filepath.FromSlash(raw))
@@ -94,7 +102,7 @@ func (a *App) openTerminalLink(ctx context.Context, row, seg int) error {
 		return nil
 	}
 	if abs != "" {
-		info, err := os.Stat(abs)
+		info, err := remote.Stat(abs)
 		if err != nil || info.IsDir() {
 			a.showToast("info", "File not found", raw+" is not on disk.")
 			a.refresh()
@@ -125,11 +133,11 @@ func (a *App) termLinkInsideWorkspace(abs string) bool {
 	if a.ws == nil || a.ws.Sample || strings.TrimSpace(a.ws.Root) == "" {
 		return false
 	}
-	root, err := filepath.EvalSymlinks(a.ws.Root)
+	root, err := remote.EvalSymlinks(a.ws.Root)
 	if err != nil {
 		return false
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	real, err := remote.EvalSymlinks(abs)
 	if errors.Is(err, os.ErrNotExist) {
 		// Missing: the caller reports "not on disk"; only a lexical escape
 		// is refused here.
@@ -143,6 +151,6 @@ func (a *App) termLinkInsideWorkspace(abs string) bool {
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
 		return false
 	}
-	info, err := os.Stat(real)
+	info, err := remote.Stat(real)
 	return err == nil && info.Mode().IsRegular()
 }

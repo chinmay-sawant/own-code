@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/own-code/internal/remote"
+
 	owncode "github.com/chinmay-sawant/own-code"
 )
 
@@ -168,7 +170,7 @@ func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, 
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
 
-	info, err := os.Stat(abs)
+	info, err := remote.Stat(abs)
 	if err != nil {
 		return nil, fmt.Errorf("workspace %s: %w", abs, err)
 	}
@@ -189,7 +191,7 @@ func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, 
 		w.ignored = loadIgnoredPaths(abs)
 	}
 
-	entries, err := os.ReadDir(abs)
+	entries, err := remote.ReadDir(abs)
 	if err != nil {
 		return nil, fmt.Errorf("workspace %s: %w", abs, err)
 	}
@@ -276,7 +278,7 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
 
-	info, err := os.Stat(abs)
+	info, err := remote.Stat(abs)
 	if err != nil {
 		return nil, fmt.Errorf("workspace %s: %w", abs, err)
 	}
@@ -289,7 +291,7 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 	dirs := make([]string, 0, maxIgnoreCandidates)
 	started := time.Now()
 
-	err = filepath.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
+	err = remote.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -451,7 +453,7 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 			continue
 		}
 
-		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		info, err := remote.Stat(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -477,7 +479,7 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 func (w *workspace) walkIgnoredDir(root, dir string) {
 	base := filepath.Join(root, filepath.FromSlash(dir))
 
-	_ = filepath.WalkDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
+	_ = remote.WalkDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -723,7 +725,7 @@ func (w *workspace) addIgnoredDirs(ignored map[string]bool) {
 			continue
 		}
 
-		info, err := os.Stat(filepath.Join(w.Root, filepath.FromSlash(path)))
+		info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(path)))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -906,7 +908,7 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 		size = info.Size()
 	} else {
 		abs := filepath.Join(w.Root, clean)
-		info, err := os.Stat(abs)
+		info, err := remote.Stat(abs)
 		if err != nil {
 			return nil, err
 		}
@@ -940,7 +942,7 @@ func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 		return meta, nil
 	}
 
-	info, err := os.Stat(path)
+	info, err := remote.Stat(path)
 	if err != nil {
 		return nil, err
 	}
@@ -1001,7 +1003,7 @@ func (n *fileNode) loadChildren(root string) error {
 	}
 
 	dir := filepath.Join(root, filepath.FromSlash(n.Path))
-	entries, err := os.ReadDir(dir)
+	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		n.Loaded = true
 		return err
@@ -1127,7 +1129,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 
 	node.Loaded = true
 	dir := filepath.Join(w.Root, filepath.FromSlash(node.Path))
-	entries, err := os.ReadDir(dir)
+	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return err
 	}
@@ -1365,7 +1367,7 @@ func (w *workspace) readFile(path string) ([]byte, error) {
 		return nil, err
 	}
 
-	return os.ReadFile(target) //nolint:gosec // absolute paths are explicit external files; relative paths are checked against the scanned root above
+	return remote.ReadFile(target) //nolint:gosec // absolute paths are explicit external files; relative paths are checked against the scanned root above
 }
 
 // ReadFile returns the bytes of one workspace file, handling sample files automatically.
@@ -1442,7 +1444,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 
 	if !w.Sample || filepath.IsAbs(filepath.FromSlash(path)) {
 		if target, err := w.diskPath(path); err == nil {
-			if info, statErr := os.Stat(target); statErr == nil {
+			if info, statErr := remote.Stat(target); statErr == nil {
 				meta.Size = info.Size()
 				meta.Big = meta.Size > maxFileBytes
 			}

@@ -2,11 +2,12 @@ package app
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // Tab width and indentation. The viewer historically expanded every tab to
@@ -386,7 +387,7 @@ func (a *App) editorConfigFor(path string) editorConfig {
 // mtime matches. Missing or unreadable files report false without caching
 // an error, so a later save is picked up.
 func (a *App) loadEditorConfig(path string) (*ecFile, bool) {
-	info, err := os.Stat(path)
+	info, err := remote.Stat(path)
 	if err != nil || info.IsDir() {
 		return nil, false
 	}
@@ -399,7 +400,7 @@ func (a *App) loadEditorConfig(path string) (*ecFile, bool) {
 		}
 	}
 
-	raw, err := os.ReadFile(path) //nolint:gosec // the path is always a .editorconfig under the workspace root
+	raw, err := remote.ReadFile(path) //nolint:gosec // the path is always a .editorconfig under the workspace root
 	if err != nil {
 		return nil, false
 	}

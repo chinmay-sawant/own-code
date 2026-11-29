@@ -8,16 +8,17 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
-	openCodeWorktreeDirectory = "agent-workbench/worktrees"
+	openCodeWorktreeDirectory = "worktrees"
 	openCodeWorktreeMaxOutput = 1 << 20
 )
 
@@ -32,6 +33,8 @@ var (
 type openCodeWorktreeManager struct {
 	root      string
 	hooksPath string
+	prepOnce  sync.Once
+	prepErr   error
 
 	mu    sync.Mutex
 	owned map[string]*openCodeWorktree
@@ -48,43 +51,69 @@ type openCodeWorktree struct {
 	baseCommit    string
 }
 
-// newOpenCodeWorktreeManager creates a private per-user worktree area below
-// the application config directory passed by the caller.
-func newOpenCodeWorktreeManager(configDir string) (*openCodeWorktreeManager, error) {
-	if strings.TrimSpace(configDir) == "" {
-		return nil, errors.New("OpenCode worktree config directory is required")
+// newOpenCodeWorktreeManager describes the per-project worktree area below
+// dir (the project's .own-code folder). It touches nothing on disk: the area
+// is created by prepare, the first time the user actually isolates a chat.
+func newOpenCodeWorktreeManager(dir string) (*openCodeWorktreeManager, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, errors.New("OpenCode worktree directory is required")
 	}
-	root, err := filepath.Abs(filepath.Join(configDir, filepath.FromSlash(openCodeWorktreeDirectory)))
+	root, err := filepath.Abs(filepath.Join(dir, filepath.FromSlash(openCodeWorktreeDirectory)))
 	if err != nil {
-		return nil, errors.New("could not resolve the OpenCode worktree config directory")
-	}
-	if err := ensurePrivateDirectory(root); err != nil {
-		return nil, err
-	}
-	canonicalRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return nil, errors.New("could not resolve the private OpenCode worktree directory")
-	}
-	hooksPath := filepath.Join(canonicalRoot, ".empty-hooks")
-	if err := ensurePrivateDirectory(hooksPath); err != nil {
-		return nil, err
+		return nil, errors.New("could not resolve the OpenCode worktree directory")
 	}
 	return &openCodeWorktreeManager{
-		root:      canonicalRoot,
-		hooksPath: hooksPath,
-		owned:     make(map[string]*openCodeWorktree),
+		root:  root,
+		owned: make(map[string]*openCodeWorktree),
 	}, nil
 }
 
+// prepare creates the worktree area and canonicalizes its path. It runs once.
+func (m *openCodeWorktreeManager) prepare() error {
+	m.prepOnce.Do(func() {
+		if err := ensurePrivateDirectory(m.root); err != nil {
+			m.prepErr = err
+			return
+		}
+		canonicalRoot, err := remote.EvalSymlinks(m.root)
+		if err != nil {
+			m.prepErr = errors.New("could not resolve the private OpenCode worktree directory")
+			return
+		}
+		hooksPath := filepath.Join(canonicalRoot, ".empty-hooks")
+		if err := ensurePrivateDirectory(hooksPath); err != nil {
+			m.prepErr = err
+			return
+		}
+		m.root, m.hooksPath = canonicalRoot, hooksPath
+	})
+	return m.prepErr
+}
+
 func ensurePrivateDirectory(path string) error {
-	if err := os.MkdirAll(path, 0o700); err != nil {
+	// Anything under a project's .own-code folder first gets the folder and
+	// its self-ignoring .gitignore.
+	for dir := path; ; {
+		parent := filepath.Dir(dir)
+		if filepath.Base(dir) == ".own-code" {
+			if err := ensureOpenCodeStateDir(dir); err != nil {
+				return errors.New("could not create the project's .own-code folder")
+			}
+			break
+		}
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	if err := remote.MkdirAll(path, 0o700); err != nil {
 		return errors.New("could not create the private OpenCode worktree directory")
 	}
-	info, err := os.Lstat(path)
+	info, err := remote.Lstat(path)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return errors.New("OpenCode worktree directory must be a real directory")
 	}
-	if err := os.Chmod(path, 0o700); err != nil {
+	if err := remote.Chmod(path, 0o700); err != nil {
 		return errors.New("could not restrict OpenCode worktree directory permissions")
 	}
 	return nil
@@ -96,6 +125,9 @@ func ensurePrivateDirectory(path string) error {
 func (m *openCodeWorktreeManager) Create(ctx context.Context, workspaceRoot string) (*openCodeWorktree, error) {
 	if m == nil || strings.TrimSpace(m.root) == "" {
 		return nil, errors.New("OpenCode worktree manager is unavailable")
+	}
+	if err := m.prepare(); err != nil {
+		return nil, err
 	}
 	if ctx == nil {
 		return nil, errOpenCodeWorktreeContext
@@ -156,7 +188,7 @@ func (m *openCodeWorktreeManager) Create(ctx context.Context, workspaceRoot stri
 	if !isContainedPath(m.root, path) {
 		return nil, errOpenCodeWorktreeScope
 	}
-	if _, err := os.Lstat(path); err == nil || !errors.Is(err, os.ErrNotExist) {
+	if _, err := remote.Lstat(path); err == nil || !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.New("OpenCode worktree target already exists")
 	}
 	if _, err := m.gitOutput(ctx, gitRoot, "-c", "core.hooksPath="+m.hooksPath, "-c", "core.fsmonitor=false", "worktree", "add", "--detach", "--", path, commit); err != nil {
@@ -179,7 +211,7 @@ func (m *openCodeWorktreeManager) Create(ctx context.Context, workspaceRoot stri
 	}
 	if workspaceRel != "" {
 		worktree.workspaceRoot = filepath.Join(canonicalPath, workspaceRel)
-		info, statErr := os.Lstat(worktree.workspaceRoot)
+		info, statErr := remote.Lstat(worktree.workspaceRoot)
 		if statErr != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			// The just-created worktree is registered by this manager. Remove it
 			// only through Git's non-forcing cleanup path; dirty checkouts remain.
@@ -206,7 +238,7 @@ func (m *openCodeWorktreeManager) removeFailedAdd(gitRoot, target, workspaceRoot
 	if !isOpenCodeWorktreeTarget(m.root, target) {
 		return false
 	}
-	info, err := os.Lstat(target)
+	info, err := remote.Lstat(target)
 	if errors.Is(err, os.ErrNotExist) {
 		return true
 	}
@@ -329,8 +361,7 @@ func (m *openCodeWorktreeManager) rejectCheckoutFilters(ctx context.Context, git
 	if err == nil {
 		return errors.New("OpenCode isolated sessions are disabled for repositories with Git checkout filters")
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+	if code, ok := remote.ExitCode(err); ok && code == 1 {
 		return nil
 	}
 	return errors.New("could not inspect Git checkout filters")
@@ -359,9 +390,9 @@ func (m *openCodeWorktreeManager) gitOutput(ctx context.Context, directory strin
 		return nil, errOpenCodeWorktreeContext
 	}
 	full := append([]string{"-C", directory}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // fixed executable and subcommands; paths are passed as arguments
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed executable and subcommands; paths are passed as arguments
 	cmd.Env = openCodeGitEnvironment()
-	hideConsoleWindow(cmd)
+	hideConsoleWindow(cmd.Cmd)
 	stdout := &worktreeOutputBuffer{limit: openCodeWorktreeMaxOutput}
 	cmd.Stdout = stdout
 	cmd.Stderr = io.Discard

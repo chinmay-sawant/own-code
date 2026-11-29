@@ -5,17 +5,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/chinmay-sawant/own-code/internal/agentreview"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const (
-	openCodeProposalStateDirectory = "agent-workbench/proposal-state"
+	openCodeProposalStateDirectory = "proposal-state"
 	openCodeProposalStateVersion   = 2
 	openCodeProposalStateMaxBytes  = 16 << 20
 	openCodeProposalStateMaxItems  = 128
@@ -60,7 +60,7 @@ func openCodeProposalStatePath(configDir, sessionID string) (string, error) {
 	if err := ensurePrivateDirectory(dir); err != nil {
 		return "", errors.New("could not open private OpenCode proposal state directory")
 	}
-	resolved, err := filepath.EvalSymlinks(dir)
+	resolved, err := remote.EvalSymlinks(dir)
 	if err != nil {
 		return "", errors.New("could not resolve private OpenCode proposal state directory")
 	}
@@ -97,30 +97,8 @@ func pathWithin(root, target string) bool {
 }
 
 func writePrivateProposalFile(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".proposal-state-*")
-	if err != nil {
-		return errors.New("could not create private OpenCode proposal state")
-	}
-	tmpPath := tmp.Name()
-	defer func() { _ = os.Remove(tmpPath) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return errors.New("could not restrict OpenCode proposal state permissions")
-	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
+	if err := remote.WriteFileAtomic(path, data, 0o600); err != nil {
 		return errors.New("could not write OpenCode proposal state")
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return errors.New("could not sync OpenCode proposal state")
-	}
-	if err := tmp.Close(); err != nil {
-		return errors.New("could not close OpenCode proposal state")
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return errors.New("could not replace OpenCode proposal state")
 	}
 	return nil
 }
@@ -132,7 +110,7 @@ func (a *App) verifyStagedOpenCodeProposal(sid string, p agenttools.Proposal) er
 	if p.Deleted {
 		return nil
 	}
-	root, err := openCodeProposalDir(filepath.Dir(a.settingsPath), sid)
+	root, err := openCodeProposalDir(a.openCodeStateDir(), sid)
 	if err != nil {
 		return err
 	}
@@ -150,7 +128,7 @@ func (a *App) persistAgentProposalState(sid string) error {
 	if a.settingsPath == "" {
 		return errors.New("OpenCode settings path is unavailable")
 	}
-	path, err := openCodeProposalStatePath(filepath.Dir(a.settingsPath), sid)
+	path, err := openCodeProposalStatePath(a.openCodeStateDir(), sid)
 	if err != nil {
 		return err
 	}
@@ -193,19 +171,14 @@ func (a *App) persistAgentProposalState(sid string) error {
 }
 
 func readPrivateProposalState(path string) ([]byte, error) {
-	st, err := os.Lstat(path)
+	st, err := remote.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil || !st.Mode().IsRegular() || st.Mode()&os.ModeSymlink != 0 || st.Size() > openCodeProposalStateMaxBytes {
 		return nil, errors.New("OpenCode proposal state is not a bounded regular file")
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, errors.New("could not read OpenCode proposal state")
-	}
-	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, openCodeProposalStateMaxBytes+1))
+	data, err := remote.ReadFileCapped(path, openCodeProposalStateMaxBytes+1)
 	if err != nil || len(data) > openCodeProposalStateMaxBytes {
 		return nil, errors.New("OpenCode proposal state exceeds its size limit")
 	}
@@ -404,7 +377,7 @@ func verifyWorkspaceProposalBaseline(path, wantHash string) error {
 }
 
 func readWorkspaceProposalBaseline(path, wantHash string) ([]byte, error) {
-	st, err := os.Lstat(path)
+	st, err := remote.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Mode()&os.ModeSymlink != 0 || st.Size() > openCodeProposalFileMaxBytes {
 		return nil, errors.New("proposal baseline is not a bounded regular file")
 	}

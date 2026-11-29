@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(109827)
+	b.Grow(110238)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -5147,13 +5147,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.DockWidth), 10))
 		b.WriteString("px\" aria-label=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.ProviderName))
-		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <div class=\"opencode-panel-heading\" id=\"opencode-panel-heading\"><b title=\"")
+		b.WriteString(" chat\">\n  <button class=\"opencode-dock-resize\" id=\"opencode-dock-resize\" type=\"button\" tabindex=\"-1\" title=\"Drag to resize chat\" aria-label=\"Drag to resize the chat panel\"></button>\n  <header class=\"opencode-head\">\n    <button class=\"opencode-panel-heading\" id=\"opencode-panel-heading\" data-action=\"opencode-panel-history-toggle\" type=\"button\" title=\"Show earlier chats\" aria-label=\"Show earlier chats\"><b title=\"")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
 		b.WriteString("\">")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SessionTitle))
 		b.WriteString("</b><span id=\"opencode-panel-status\">")
 		b.WriteString(html.EscapeString(v.OpenCodePanel.Status))
-		b.WriteString("</span></div>\n    <div class=\"term-tools\">\n      <button class=\"term-tool term-add\" id=\"opencode-session-new\" data-action=\"opencode-session-new\" type=\"button\" title=\"New chat in this workspace\" aria-label=\"New chat\"")
+		b.WriteString("</span></button>\n    <div class=\"term-tools\">\n      <button class=\"term-tool term-add\" id=\"opencode-session-new\" data-action=\"opencode-session-new\" type=\"button\" title=\"New chat in this workspace\" aria-label=\"New chat\"")
 		if (!(v.OpenCodeConnected)) || (v.OpenCodePanel.Busy) || (!(v.OpenCodePanel.WorkspaceAvailable)) {
 			b.WriteString(" disabled")
 		}
@@ -5167,25 +5167,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">&#9662;</button>\n      <button class=\"term-tool\" id=\"opencode-session-review\" data-action=\"opencode-session-review\" type=\"button\" title=\"")
-		if v.OpenCodePanel.CanReview {
-			b.WriteString("Review isolated changes")
-		} else if v.OpenCodePanel.Busy {
-			b.WriteString("OpenCode is busy")
-		} else if v.OpenCodePanel.SelectedID != "" {
-			b.WriteString("This session has no verified isolated changes to review")
-		} else {
-			b.WriteString("Select or create a chat before reviewing isolated changes")
-		}
-		b.WriteString("\" aria-label=\"Review isolated changes\"")
-		if v.OpenCodePanel.Busy {
-			b.WriteString(" disabled")
-		}
-		b.WriteString(">Review</button>\n      <button class=\"term-tool\" id=\"opencode-session-refresh\" data-action=\"opencode-panel-refresh\" type=\"button\" title=\"Refresh local sessions\" aria-label=\"Refresh sessions\"")
+		b.WriteString("\">&#9662;</button>\n      <button class=\"term-tool\" id=\"opencode-session-refresh\" data-action=\"opencode-panel-refresh\" type=\"button\" title=\"Refresh local sessions\" aria-label=\"Refresh sessions\"")
 		if !(v.OpenCodePanel.WorkspaceAvailable) {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">&#8635;</button>\n      <button class=\"term-tool\" id=\"opencode-panel-hide\" data-action=\"opencode-panel-hide\" type=\"button\" title=\"Close chat\" aria-label=\"Close chat panel\">&times;</button>\n    </div>\n  </header>\n  ")
+		if v.OpenCodePanel.HasActions {
+			b.WriteString("\n  <div class=\"opencode-actions\" id=\"opencode-actions\">\n    ")
+			if v.OpenCodePanel.CanReviewChanges {
+				b.WriteString("<button class=\"opencode-action\" id=\"opencode-session-review\" data-action=\"opencode-session-review\" type=\"button\" title=\"Open the changes this chat proposed so you can accept or reject them\" aria-label=\"Review proposed changes\">Review changes</button>")
+			}
+			b.WriteString("\n    ")
+			if v.OpenCodePanel.CanIsolate {
+				b.WriteString("<button class=\"opencode-action\" id=\"opencode-session-isolate\" data-action=\"opencode-session-isolate\" type=\"button\" title=\"Optional: make this chat work in its own Git worktree instead of your project folder\" aria-label=\"Run this chat in an isolated worktree\">Use isolated worktree</button>")
+			}
+			b.WriteString("\n  </div>\n  ")
+		}
+		b.WriteString("\n  ")
 		if v.OpenCodePanel.HistoryOpen {
 			b.WriteString("\n  <div class=\"opencode-history-menu\" id=\"opencode-history-menu\" role=\"menu\" aria-label=\"Session history\">\n    <div class=\"opencode-history-inner\" id=\"opencode-history-menu-inner\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.HistoryTop), 10))
@@ -5228,6 +5226,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(html.EscapeString(item113.State))
 						b.WriteString("\">")
 						b.WriteString(html.EscapeString(item113.Status))
+						if item113.When != "" {
+							b.WriteString(" · ")
+							b.WriteString(html.EscapeString(item113.When))
+						}
 						b.WriteString("</span><span class=\"opencode-continue")
 						if item113.CanContinue {
 							b.WriteString(" ok")

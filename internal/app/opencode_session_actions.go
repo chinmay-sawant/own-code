@@ -8,6 +8,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // openCodeSessionAdmin is the store surface for rename and archive. It is an
@@ -258,6 +259,28 @@ func fetchOpenCodePanelSessions(ctx context.Context, store *agentstore.Store, di
 	all, err := store.ListSessions(ctx, "", agentstore.IncludeArchived())
 	if err != nil {
 		return nil, nil, err
+	}
+	// A WSL folder's earlier chats live in the distro's own SQLite profile;
+	// fetch them through the host so they show beside this window's chats.
+	if hostSessions, herr := remote.HistorySessions(directory); herr == nil {
+		have := map[string]bool{}
+		for _, s := range sessions {
+			have[s.ID] = true
+		}
+		for _, hs := range hostSessions {
+			if have[hs.ID] {
+				continue
+			}
+			sessions = append(sessions, opencode.Session{
+				ID:    hs.ID,
+				Title: hs.Title,
+				Time: opencode.SessionTime{
+					Created: float64(hs.CreatedAt.UnixMilli()),
+					Updated: float64(hs.UpdatedAt.UnixMilli()),
+				},
+				Location: opencode.LocationRef{Directory: directory},
+			})
+		}
 	}
 	return sessions, all, nil
 }

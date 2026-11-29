@@ -1,9 +1,10 @@
 package app
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // absolutePaletteRow resolves a typed absolute path to one palette row. The
@@ -20,7 +21,7 @@ func (a *App) absolutePaletteRow(raw string) (paletteRow, bool) {
 		return paletteRow{}, false
 	}
 
-	info, err := os.Stat(clean)
+	info, err := remote.Stat(clean)
 	if err != nil || !info.Mode().IsRegular() || skipExt(clean) {
 		return paletteRow{}, false
 	}
