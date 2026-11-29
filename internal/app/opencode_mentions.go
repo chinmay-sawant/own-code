@@ -64,6 +64,7 @@ type openCodeChip struct {
 
 type openCodeComposer struct {
 	text  string
+	hist  composerHistory // undo/redo, see opencode_composer_undo.go
 	chips []openCodeChip
 	seq   int
 	// mentionIndex is the keyboard-highlighted popup row; mentionDismissed
@@ -237,6 +238,7 @@ func (a *App) onOpenCodePromptChange(text string) {
 	c := &a.openCode.composer
 	prevQ, _, prevOK := openCodeMentionQuery(c.text)
 	nextQ, _, nextOK := openCodeMentionQuery(text)
+	c.hist.observe(c.text, text)
 	c.text = text
 	if prevOK != nextOK || prevQ != nextQ {
 		c.mentionIndex, c.mentionDismissed = 0, false
