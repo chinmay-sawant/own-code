@@ -204,6 +204,7 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
+	editRun      editRun // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk
