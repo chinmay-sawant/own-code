@@ -18,9 +18,9 @@
 4. **Templates.** Run `go generate ./internal/app` after any change under
    `components/html`, and check that `view_render_gen.go` does not change on a
    second run.
-5. **Keys.** Every new default chord is checked against the README Keys table
+5. **Keys.** Every new default chord is checked against the docs/keys.md table
    and the `Tab`/`F12` accessibility contract, and is a rebindable catalog entry.
-6. **README limits are load-bearing.** Changing a limit needs a README edit in
+6. **Documented limits are load-bearing.** Changing a limit needs an edit to `docs/limits.md` in
    the same change.
 7. **Do not** remove the `replace` lines in `go.mod`, or merge dependency
    branches to `master`, unless asked.
@@ -31,7 +31,7 @@
 ## Phase 1 — v0.0.4 gates
 
 - [ ] 1.1. Full proof suite recorded on the final commit (note: v0.0.2 and v0.0.3 shipped without this pass) (commands above).
-- [ ] 1.2. README Keys and Limits reviewed against the code; CHANGELOG entry for
+- [ ] 1.2. `docs/keys.md` and `docs/limits.md` reviewed against the code; CHANGELOG entry for
   every shipped item.
 - [ ] 1.3. Manual smoke pass and screenshot review on the real window, on
   Windows against a WSL distro as well as on Linux.

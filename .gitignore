@@ -16,7 +16,7 @@
 coverage.txt
 
 # Screenshots taken by the test suite land outside the repo.
-# See README: OWNFRAME_CODE_VIEW_SCREENSHOT=1 writes to /tmp/opencode/code-view-shots/.
+# See docs/development.md: OWNFRAME_CODE_VIEW_SCREENSHOT=1 writes to /tmp/opencode/code-view-shots/.
 /tmp/
 
 # Editor and OS noise

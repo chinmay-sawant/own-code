@@ -29,7 +29,7 @@ Tests must run serially (`-p 1`); parallel runs flake. Screenshot frames:
   on Linux, and builds on Windows and macOS.
 - Add or update tests next to the code you change. Handler tests drive `App`
   directly and assert on `View()`; see `docs/architecture.md`.
-- If you change a documented key, limit, or theme, update `README.md` in the
+- If you change a documented key, limit, or theme, update `README.md` or the matching page under `docs/` in the
   same PR (the Keys and Limits sections are load-bearing).
 - Commit messages follow `type(scope): summary`, e.g. `fix(split): ...`.
 - Do not commit binaries. Releases are built by CI from a `v*` tag.

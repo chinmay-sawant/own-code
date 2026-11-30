@@ -1,0 +1,52 @@
+# Getting started
+
+How to run own-code from a checkout, its command-line flags, and how it opens a workspace.
+
+## Layout
+
+The entry point is `cmd/own-code/main.go`. App code lives in `internal/app/` (app core), `internal/edit/` (text buffer + selection model), and `internal/wsl/` (WSL path/handoff helpers). The embedded `components/`, `fixtures/`, and `testdata/` trees live at the repo root and are served via the root `owncode` package (`assets.go`). `go.mod`, `docs/`, `install.sh`, `install-local.sh`, and `README.md` stay at the root. Dependencies, including `ownframe`, resolve through the Go module proxy; `vendor/` is local-only and never committed.
+
+## Run
+
+You need Go 1.26 or newer. Dependencies download automatically.
+
+```sh
+cd /home/chinmay/ChinmayPersonalProjects/own-code
+go mod tidy
+go run ./cmd/own-code
+```
+
+Point it at another directory:
+
+```sh
+go run ./cmd/own-code -root /path/to/repo
+go run ./cmd/own-code -root /path/to/monorepo -files 25000
+```
+
+Useful flags:
+
+```sh
+go run ./cmd/own-code -web
+go run ./cmd/own-code -web -addr 127.0.0.1:8145
+go run ./cmd/own-code -dev
+go run ./cmd/own-code -perf=false
+go run ./cmd/own-code -window-control=false
+```
+
+Launch the desktop window without holding the terminal:
+
+```sh
+own-code -d
+```
+
+`-d` (or `-detach`) re-execs the GUI in its own session, so closing the
+terminal leaves it running. Its warnings and fatal errors append to
+`own-code.log` in the OS cache directory (`~/.cache/own-code/own-code.log`
+on Linux). At 1 MiB the next detached launch moves it to `own-code.log.1`
+and starts a fresh log; only that one previous file is kept.
+
+The viewer reopens the last opened project when `-root` is omitted and reads the working tree diff at startup. Pass `-root` explicitly to open somewhere else. The default window is 1500x900 with a minimum of 840x700. `F12` opens the developer dock. The scan stops at 10,000 files unless `-files` raises the budget, and the status bar reports when the limit hits. `testdata/sample` (embedded via root `owncode.SampleFiles`) is the deterministic fixture the tests use. `-web` serves the same tick, key, wheel, click, and live frame loop in a browser. It does not start the file watcher.
+
+On Windows, a workspace under a WSL network path (`\\wsl$\...`) hands off into WSL through `wsl.exe` with a translated path, so scanning, git, and watching run on Linux. The folder browser detects WSL too: with WSL installed it offers Browse WSL files (distro list, then `\\wsl$\<distro>\...`) alongside This PC, and picking a WSL folder there, or typing a `\\wsl$\...` path, relaunches the companion inside WSL2 and closes the Windows window. `-wsl=false` forces the native Windows build. The WSL detect, path, and re-exec helpers live in `internal/wsl/` and are wired from `cmd/own-code/main.go` (startup) and the folder browser actions (runtime).
+
+Next: [Install](install.md), [Keys](keys.md), [Limits](limits.md).

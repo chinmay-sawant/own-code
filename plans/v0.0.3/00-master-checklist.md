@@ -18,9 +18,9 @@
 4. **Templates.** Run `go generate ./internal/app` after any change under
    `components/html`, and check that `view_render_gen.go` does not change on a
    second run.
-5. **Keys.** Every new default chord is checked against the README Keys table
+5. **Keys.** Every new default chord is checked against the docs/keys.md table
    and the `Tab`/`F12` accessibility contract, and is a rebindable catalog entry.
-6. **README limits are load-bearing.** Changing a limit needs a README edit in
+6. **Documented limits are load-bearing.** Changing a limit needs an edit to `docs/limits.md` in
    the same change.
 7. **Do not** remove the `replace` lines in `go.mod`, or merge dependency
    branches to `master`, unless asked.
@@ -37,7 +37,7 @@
   model (caret, selection, undo, LSP edits, find/replace). Plan 19.
 - [ ] 1.3. **Piece-table or rope buffer** to lift the 512 KB / 20,000-line caps,
   with a read-only large-file mode above a new documented cap (about 50 MB). Gate
-  on `perf_editor_bench_test.go`. Update the README Limits in the same change.
+  on `perf_editor_bench_test.go`. Update `docs/limits.md` in the same change.
 - [ ] 1.4. **Split `internal/app`** (120+ files; `app.go` 4.2k lines, `actions.go`
   3.3k) into packages (search, scm, explorer, ...), and turn the `actions.go`
   key dispatcher into per-feature handlers registered in a table (the keymap
