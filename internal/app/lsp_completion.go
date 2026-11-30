@@ -525,7 +525,7 @@ func (a *App) editCaretAnchor() (int, int, int) {
 		}
 	}
 
-	textLeft := box.X + float64(a.zx(editTextLeft))
+	textLeft := box.X + float64(a.editTextLeftPx())
 	if a.blameShows(doc) {
 		textLeft += float64(a.zx(blameGutterW))
 	}

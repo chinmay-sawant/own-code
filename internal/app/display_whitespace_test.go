@@ -132,13 +132,19 @@ func TestWhitespaceToggleDrawsDotsInBothPanes(t *testing.T) {
 	}
 }
 
-func TestLineNumberToggleBlanksDigitsAndKeepsTheGutter(t *testing.T) {
+func TestLineNumberToggleBlanksDigitsAndShrinksTheColumn(t *testing.T) {
 	app := newTestApp(t)
 	app.openFile("README.md")
 
-	if err := app.Page().Redraw(context.Background()); err != nil {
-		t.Fatal(err)
+	redraw := func() {
+		t.Helper()
+
+		if err := app.Page().Redraw(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
+
+	redraw()
 
 	if !app.View().LineNumbers {
 		t.Fatal("line numbers start hidden")
@@ -149,11 +155,12 @@ func TestLineNumberToggleBlanksDigitsAndKeepsTheGutter(t *testing.T) {
 		t.Fatalf("first gutter cell = %+v (found %v), want the digit 1", before, ok)
 	}
 
-	app.toggleLineNumbers()
-
-	if err := app.Page().Redraw(context.Background()); err != nil {
-		t.Fatal(err)
+	if before.W != float64(app.zx(lnFullW)) {
+		t.Fatalf("number column = %v wide, want %d", before.W, app.zx(lnFullW))
 	}
+
+	app.toggleLineNumbers()
+	redraw()
 
 	if app.View().LineNumbers {
 		t.Fatal("the view still reports line numbers")
@@ -164,14 +171,127 @@ func TestLineNumberToggleBlanksDigitsAndKeepsTheGutter(t *testing.T) {
 		t.Fatalf("gutter cell after hiding = %+v (found %v), want blank", after, ok)
 	}
 
-	// Same box: the text origin, hit tests, and fold chevrons stay put.
-	if after.X != before.X || after.W != before.W || after.H != before.H {
-		t.Fatalf("the gutter moved: before %+v after %+v", before, after)
+	// The column shrank to the slim stub, from the same left edge.
+	if after.X != before.X || after.W != float64(app.zx(lnSlimW)) {
+		t.Fatalf("column: before x %v w %v, after x %v w %v, want width %d", before.X, before.W, after.X, after.W, app.zx(lnSlimW))
+	}
+
+	// And the text origin Go computes for caret, clicks, hover and popups is
+	// exactly where the column now ends.
+	body, ok := boxByID(app.Page().Boxes(), "code-body")
+	if !ok {
+		t.Fatal("no code body")
+	}
+
+	if got, want := after.X+after.W, body.X+float64(app.editTextLeftPx()); got != want {
+		t.Fatalf("text starts at %v by the column but %v by editTextLeftPx", got, want)
+	}
+
+	if app.editTextLeftPx() != app.zx(gutterMarkW+lnSlimW) {
+		t.Fatalf("editTextLeftPx = %d", app.editTextLeftPx())
 	}
 
 	// Rows still carry their numbers for everything that reads them.
 	if app.View().Rows[0].No != 1 {
 		t.Fatalf("row number = %d, want 1", app.View().Rows[0].No)
+	}
+}
+
+// The click-to-edit surface starts where the text starts, with or without the
+// digits, so a press lands on the column the user pointed at.
+func TestLineNumberToggleMovesTheEditSurface(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		app := newTestApp(t)
+		app.openFile("README.md")
+		app.lineNumbersOff = off
+
+		if err := app.Page().Redraw(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+
+		body, _ := boxByID(app.Page().Boxes(), "code-body")
+
+		surface, ok := boxByID(app.Page().Boxes(), "edit-surface")
+		if !ok {
+			t.Fatalf("off=%v: no edit surface", off)
+		}
+
+		if got, want := surface.X-body.X, float64(app.editTextLeftPx()); got != want {
+			t.Fatalf("off=%v: edit surface starts %v from the body, text starts %v", off, got, want)
+		}
+	}
+}
+
+func TestLineNumberToggleKeepsClicksOnTheirColumn(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		app := newTestApp(t)
+		ctx := context.Background()
+		app.lineNumbersOff = off
+		enterEditAtFirstLine(t, app)
+		app.edit.SetText("abcdefghij\n")
+		app.commitEditBuffer()
+		app.refresh()
+
+		if err := app.Page().Redraw(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		body, ok := boxByID(app.Page().Boxes(), "code-body")
+		if !ok {
+			t.Fatal("no code body")
+		}
+
+		x := body.X + float64(app.editTextLeftPx()) + 4*codeCellW
+		y := body.Y + float64(app.View().TrackTop) + rowH/2
+
+		if err := app.Page().Edit().Press(ctx, x, y); err != nil {
+			t.Fatal(err)
+		}
+
+		if app.editCaret != 4 {
+			t.Fatalf("off=%v: a press 4 cells into the text put the caret at %d, want 4", off, app.editCaret)
+		}
+	}
+}
+
+func TestLineNumberToggleGivesWrapMoreColumns(t *testing.T) {
+	app := newTestApp(t)
+	width := 900
+
+	shown := app.codeColsFor(width)
+
+	app.lineNumbersOff = true
+	hidden := app.codeColsFor(width)
+
+	want := int(float64(app.zx(lnFullW-lnSlimW)) / app.zf(codeCellW))
+	if hidden-shown < want-1 || hidden-shown > want+1 {
+		t.Fatalf("columns %d to %d, want about %d more", shown, hidden, want)
+	}
+}
+
+func TestEditTextLeftFollowsZoom(t *testing.T) {
+	app := newTestApp(t)
+
+	for _, zoom := range []float64{1, 1.5, 2} {
+		app.zoom = zoom
+
+		for _, off := range []bool{false, true} {
+			app.lineNumbersOff = off
+
+			col := lnFullW
+			if off {
+				col = lnSlimW
+			}
+
+			if got, want := app.editTextLeftPx(), app.zx(gutterMarkW+col); got != want {
+				t.Fatalf("zoom %v off %v: %d, want %d", zoom, off, got, want)
+			}
+		}
+	}
+
+	app.zoom, app.lineNumbersOff = 1, false
+	if app.editTextLeftPx() != editTextLeft {
+		t.Fatalf("the default origin changed: %d, want %d", app.editTextLeftPx(), editTextLeft)
 	}
 }
 
@@ -407,5 +527,44 @@ func TestWhitespaceTabsSurviveEditing(t *testing.T) {
 
 	if want := map[int][]int{0: {1}}; !reflect.DeepEqual(app.docs["tabs.go"].Tabs, want) {
 		t.Fatalf("doc.Tabs = %v, want %v", app.docs["tabs.go"].Tabs, want)
+	}
+}
+
+// The zoom CSS overrides are generated separately from the stylesheet, so the
+// slim column and the edit surface must agree with the Go origin when zoomed.
+func TestLineNumberToggleAgreesWithTheZoomCSS(t *testing.T) {
+	for _, zoom := range []float64{1.25, 1.5} {
+		app := newTestApp(t)
+		ctx := context.Background()
+
+		if err := app.setZoom(ctx, zoom); err != nil {
+			t.Fatal(err)
+		}
+
+		app.openFile("README.md")
+		app.lineNumbersOff = true
+		app.refresh()
+
+		if err := app.Page().Redraw(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		body, _ := boxByID(app.Page().Boxes(), "code-body")
+		ln, ok := boxByID(app.Page().Boxes(), "ln-0-0")
+		surface, ok2 := boxByID(app.Page().Boxes(), "edit-surface")
+
+		if !ok || !ok2 {
+			t.Fatalf("zoom %v: gutter cell %v, edit surface %v", zoom, ok, ok2)
+		}
+
+		origin := float64(app.editTextLeftPx())
+
+		if got := ln.X + ln.W - body.X; got != origin {
+			t.Fatalf("zoom %v: the number column ends %v from the body, Go origin %v", zoom, got, origin)
+		}
+
+		if got := surface.X - body.X; got != origin {
+			t.Fatalf("zoom %v: the edit surface starts %v from the body, Go origin %v", zoom, got, origin)
+		}
 	}
 }

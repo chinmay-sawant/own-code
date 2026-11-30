@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(113675)
+	b.Grow(113725)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1935,6 +1935,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v.BlameShow {
 		b.WriteString(" blame")
 	}
+	if !(v.LineNumbers) {
+		b.WriteString(" noln")
+	}
 	b.WriteString("\" id=\"code-body\">\n    ")
 	if v.Mode == "merge" {
 		b.WriteString("\n    <div class=\"merge-editor")
@@ -2482,6 +2485,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if !(item36.No != 0) {
 				b.WriteString(" cont")
 			}
+			if !(v.LineNumbers) {
+				b.WriteString(" slim")
+			}
 			b.WriteString("\" id=\"ln-")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item36.Line), 10))
 			b.WriteString("-")
@@ -2498,6 +2504,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if item36.Fold != "" {
 				b.WriteString("<button class=\"fold-mark ")
 				b.WriteString(html.EscapeString(item36.Fold))
+				if !(v.LineNumbers) {
+					b.WriteString(" slim")
+				}
 				b.WriteString("\" id=\"fold-")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item36.Line), 10))
 				b.WriteString("\" data-action=\"fold-toggle:")
@@ -2666,6 +2675,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if !(item44.No != 0) {
 				b.WriteString(" cont")
 			}
+			if !(v.LineNumbers) {
+				b.WriteString(" slim")
+			}
 			b.WriteString("\" id=\"ln-")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item44.Line), 10))
 			b.WriteString("-")
@@ -2682,6 +2694,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if item44.Fold != "" {
 				b.WriteString("<button class=\"fold-mark ")
 				b.WriteString(html.EscapeString(item44.Fold))
+				if !(v.LineNumbers) {
+					b.WriteString(" slim")
+				}
 				b.WriteString("\" id=\"fold-")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item44.Line), 10))
 				b.WriteString("\" data-action=\"fold-toggle:")
@@ -2798,7 +2813,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
-			b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln\">")
+			b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln")
+			if !(v.LineNumbers) {
+				b.WriteString(" slim")
+			}
+			b.WriteString("\">")
 			if v.LineNumbers {
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item48.No), 10))
 			}
@@ -2996,6 +3015,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if v.Second.BlameShow {
 			b.WriteString(" blame")
 		}
+		if !(v.LineNumbers) {
+			b.WriteString(" noln")
+		}
 		b.WriteString("\" id=\"code-body-2\">\n    ")
 		if v.Second.Welcome {
 			b.WriteString("\n      <div class=\"welcome\">\n        <div class=\"welcome-card\">\n          <h1>Second group</h1>\n          <p>Open a file from the explorer or click a tab in this pane.</p>\n        </div>\n      </div>\n    ")
@@ -3106,6 +3128,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				if !(item56.No != 0) {
 					b.WriteString(" cont")
 				}
+				if !(v.LineNumbers) {
+					b.WriteString(" slim")
+				}
 				b.WriteString("\">")
 				if v.LineNumbers {
 					if item56.No != 0 {
@@ -3116,6 +3141,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				if item56.Fold != "" {
 					b.WriteString("<button class=\"fold-mark ")
 					b.WriteString(html.EscapeString(item56.Fold))
+					if !(v.LineNumbers) {
+						b.WriteString(" slim")
+					}
 					b.WriteString("\" id=\"fold2-")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item56.Line), 10))
 					b.WriteString("\" data-action=\"fold-toggle2:")
@@ -3196,7 +3224,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
 				}
-				b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln\">")
+				b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln")
+				if !(v.LineNumbers) {
+					b.WriteString(" slim")
+				}
+				b.WriteString("\">")
 				if v.LineNumbers {
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item60.No), 10))
 				}

@@ -159,7 +159,7 @@ func (a *App) secondGeometry() (int, int) {
 
 // codeColsFor is the monospace cell count inside a pane width.
 func (a *App) codeColsFor(width int) int {
-	avail := width - a.zx(codeGutter) - a.zx(codePadRight) - a.zx(editorBorderPad) - a.zx(codeClipSlack)
+	avail := width - a.zx(codeGutter-lnFullW+a.lnColumnW()) - a.zx(codePadRight) - a.zx(editorBorderPad) - a.zx(codeClipSlack)
 	cols := int(float64(avail) / a.zf(codeCellW))
 	if cols < wrapMinCols {
 		cols = wrapMinCols

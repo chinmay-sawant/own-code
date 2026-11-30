@@ -9,7 +9,32 @@ import (
 	"github.com/chinmay-sawant/ownframe"
 )
 
-const editTextLeft = 16 + 44
+const editTextLeft = 16 + lnFullW
+
+// Gutter geometry at 1x. The row is a 16 px mark column, then the number
+// column, then the text. With line numbers hidden the number column shrinks to
+// a slim 14 px stub that still holds the fold chevron.
+const (
+	gutterMarkW = 16
+	lnFullW     = 44
+	lnSlimW     = 14
+)
+
+// lnColumnW is the number column's width at 1x.
+func (a *App) lnColumnW() int {
+	if a.lineNumbersOff {
+		return lnSlimW
+	}
+
+	return lnFullW
+}
+
+// editTextLeftPx is where code text starts inside a code body, in page pixels.
+// Caret, click, hover, and popup placement all start from it, so every one of
+// them follows the number column when it shrinks.
+func (a *App) editTextLeftPx() int {
+	return a.zx(gutterMarkW + a.lnColumnW())
+}
 
 // onPress records the selection anchor for a drag inside the edit view.
 func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool, error) {
@@ -153,7 +178,7 @@ func (a *App) editPointAt(x, y float64) (int, int, bool) {
 		}
 	}
 
-	textLeft := box.X + float64(a.zx(editTextLeft))
+	textLeft := box.X + float64(a.editTextLeftPx())
 	if !a.wrapForGroup(0) {
 		x += float64(a.scrollX)
 	}

@@ -289,7 +289,7 @@ func (m *lspManager) hoverTargetIn(group int, boxX, boxY, x, y float64) (hoverTa
 		return hoverTarget{}, false
 	}
 
-	textLeft := boxX + float64(a.zx(editTextLeft))
+	textLeft := boxX + float64(a.editTextLeftPx())
 	if a.blameShows(doc) {
 		textLeft += float64(a.zx(blameGutterW))
 	}

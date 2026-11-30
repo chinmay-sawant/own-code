@@ -696,6 +696,14 @@ button.blame:focus { outline: 0; }
    60 px of mark+number gutter plus the 72 px blame column. */
 .code-body.blame .edit-surface, .code-body.blame .edit-line-hit { left: 132px; }
 
+/* Line numbers hidden: the number column shrinks to a 14 px stub that keeps
+   the fold chevron, and the click-to-edit surfaces start 30 px earlier. The
+   text origin in Go (editTextLeftPx) follows the same widths. */
+.ln.slim { width: 14px; flex: 0 0 14px; padding-right: 0; }
+.fold-mark.slim { left: 16px; }
+.code-body.noln .edit-surface, .code-body.noln .edit-line-hit { left: 30px; }
+.code-body.noln.blame .edit-surface, .code-body.noln.blame .edit-line-hit { left: 102px; }
+
 .cline {
   position: relative;
   flex: 1;
