@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
@@ -243,4 +244,112 @@ func mapThroughChange(offset int, change edit.Edit, inserted int) int {
 	default:
 		return change.Start + min(offset-change.Start, inserted)
 	}
+}
+
+// lspSaveFormatTimeout is how long a save waits for the language server's
+// formatting answer. It is a variable so tests can shorten it.
+var lspSaveFormatTimeout = 2 * time.Second //nolint:gochecknoglobals // test hook
+
+// saveFormatReply is the server's answer to a format-on-save request.
+type saveFormatReply struct {
+	edits       []lsp.TextEdit
+	unsupported bool
+	err         error
+}
+
+// formatBlocking asks the server to format the document and waits up to wait
+// for the answer. ok is false when none came in time. The request goroutine
+// writes into a buffered channel, so a late answer after the wait is dropped
+// without blocking anything. Edits are only valid against the text the server
+// holds, which is why the version is checked on the server side of the call.
+func (m *lspManager) formatBlocking(ld *lspDoc, opts lsp.FormattingOptions, wait time.Duration) (saveFormatReply, bool) {
+	srv, version, uri := ld.server, ld.version, ld.uri
+	reply := make(chan saveFormatReply, 1)
+
+	m.callServer(srv, uri, func(ctx context.Context, c *lsp.Client, sent *lspSent) (any, error) {
+		var r saveFormatReply
+
+		switch {
+		case sent == nil || sent.version != version:
+			r.err = errLSPNotSynced
+		case !c.SupportsFormatting():
+			r.unsupported = true
+		default:
+			r.edits, r.err = c.Formatting(ctx, uri, opts)
+		}
+
+		reply <- r
+
+		return nil, nil
+	}, func(context.Context, any, error) bool { return false })
+
+	select {
+	case r := <-reply:
+		return r, true
+	case <-time.After(wait):
+		return saveFormatReply{}, false
+	}
+}
+
+// formatEditViaLSP is the language-server step of format on save. It runs only
+// when the user opted in ("format": {"lsp": true}). It reports true when the
+// buffer was handled, whether the server changed it or found it already
+// formatted; false means "not handled", and the caller falls back to the
+// external formatter. A save therefore never waits longer than
+// lspSaveFormatTimeout on the server and never fails because of it.
+func (a *App) formatEditViaLSP(path string) bool {
+	if a.edit == nil || a.settings.Format == nil || !a.settings.Format.LSP {
+		return false
+	}
+
+	text := a.edit.Text()
+	if trimSkippable(a.docs[path], len(text)) || len(text) > formatMaxBytes {
+		return false
+	}
+
+	m, ld := a.syncedDoc(path)
+	if m == nil {
+		return false
+	}
+
+	reply, ok := m.formatBlocking(ld, a.formatOptions(path, text), lspSaveFormatTimeout)
+	if !ok || reply.unsupported || reply.err != nil {
+		return false
+	}
+
+	// Nothing can have edited the buffer while the save waited, but the
+	// server's text is the contract: if its version moved, do not apply.
+	if cur := m.docs[path]; cur == nil || cur.server != ld.server || cur.version != ld.version {
+		return false
+	}
+
+	next, err := lsp.ApplyEdits(text, reply.edits)
+	if err != nil || len(next) > formatMaxBytes {
+		return false
+	}
+
+	a.installFormatted(text, next)
+
+	return true
+}
+
+const paletteCmdLSPFormatSave = "lsp-format-on-save"
+
+// toggleLSPFormatOnSave flips the opt-in and saves the setting.
+func (a *App) toggleLSPFormatOnSave() {
+	if a.settings.Format == nil {
+		a.settings.Format = &formatSettings{}
+	}
+
+	a.settings.Format.LSP = !a.settings.Format.LSP
+
+	a.persistSettings()
+
+	if a.settings.Format.LSP {
+		a.showToast("success", "Format on save", "Save now asks the language server first, then falls back to the external formatter.")
+	} else {
+		a.showToast("info", "Format on save", "Save uses the external formatter only.")
+	}
+
+	a.refresh()
 }

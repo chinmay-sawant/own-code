@@ -21,6 +21,7 @@ type featLSP struct {
 	caps    string
 	results map[string]string // method -> raw JSON result
 	errs    map[string]string // method -> error message
+	hang    map[string]bool   // method -> never answered
 	reqs    map[string][]json.RawMessage
 	conn    *lsp.Conn
 	opens   int
@@ -31,6 +32,7 @@ func newFeatLSP() *featLSP {
 		caps:    `{"textDocumentSync":1,"completionProvider":{"triggerCharacters":["."]}}`,
 		results: map[string]string{},
 		errs:    map[string]string{},
+		hang:    map[string]bool{},
 		reqs:    map[string][]json.RawMessage{},
 	}
 }
@@ -88,7 +90,12 @@ func (f *featLSP) connect(_ lsp.ServerConfig, _ string, opt lsp.Options) (*lsp.C
 			f.reqs[m.Method] = append(f.reqs[m.Method], m.Params)
 			res, errMsg := f.results[m.Method], f.errs[m.Method]
 			caps := f.caps
+			hang := f.hang[m.Method]
 			f.mu.Unlock()
+
+			if hang && m.Method != "initialize" {
+				continue
+			}
 
 			switch {
 			case m.Method == "initialize":

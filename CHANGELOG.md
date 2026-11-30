@@ -47,8 +47,10 @@ a historical planning draft, not as a list of release blockers.
 - Language-server formatting: `LSP: Format Document` and `LSP: Format
   Selection` (the caret line when nothing is selected). The server's edits
   apply to the open buffer as one undo step and nothing is written until you
-  save. Format on save still uses the external `gofmt`/`prettier` hook; it
-  does not go through the language server. The prompt has a Compare button
+  save. Format on save uses the external `gofmt`/`prettier` hook by default;
+  `"format": {"lsp": true}` (or `LSP: Toggle Format on Save via Language
+  Server`) makes save ask the language server first, waiting at most about
+  two seconds and falling back to the external formatter. The prompt has a Compare button
   that shows the disk version and the unsaved text side by side.
 - Per-file soft wrap: `View: Toggle Wrap for This File` and `View: Use Global
   Wrap for This File`. `Z` flips whichever setting the active file uses.
