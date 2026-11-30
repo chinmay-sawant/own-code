@@ -67,6 +67,8 @@ a historical planning draft, not as a list of release blockers.
   language's comment style instead of `<!-- -->`.
 
 ### Fixed
+- A first run in a new workspace no longer turns soft wrap (and other
+  defaults) off: an empty saved state was being restored over the defaults.
 - A damaged session file no longer stops the session and `settings.json` from
   saving for the rest of the run: the file is kept as `.corrupt` and the app
   starts fresh with a notice.

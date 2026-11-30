@@ -59,7 +59,12 @@ func (a *App) EnableSession() {
 
 	raw := state
 	state = state.sanitize(a.ws.Root)
-	if state.Root == "" || !sameWorkspace(state.Root, a.ws.Root) {
+
+	// A saved session always names its root. An empty one means there was no
+	// session (a first run in this workspace): sanitize fills the current
+	// root in, which would make the zero state look real and restore it over
+	// the defaults (soft wrap off, details closed, and so on).
+	if raw.Root == "" || state.Root == "" || !sameWorkspace(state.Root, a.ws.Root) {
 		a.sessionReady = true
 		a.persistSession()
 		a.persistSettings()
