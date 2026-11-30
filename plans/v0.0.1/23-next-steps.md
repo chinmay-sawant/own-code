@@ -82,7 +82,17 @@
 - [ ] B3c. Distinguish tabs from spaces when whitespace is shown (needs the tab
   positions kept past load-time expansion).
 - [ ] B4. Per-file wrap override on top of the global `Z` toggle.
-- [ ] B5. Swap-groups action for splits.
+- [x] B5. Swap-groups action for splits: `View: Swap Editor Groups` in the palette
+  and a Swap Editors row in the pane context menu. Everything per group moves:
+  tabs, active tab, tab-strip window, vertical/horizontal/wheel offsets,
+  per-tab scroll memory, pins, preview slot. Focus follows the content and the
+  ratio flips so each side keeps its width; the page scroll is re-pointed at the
+  new left group. The edit buffer lives in the left pane, so a swap folds it
+  like a focus change (unsaved text stays in its document, nothing written).
+  Evidence: `split_ops.go` (`swapSplitGroups`), `context_menu.go`,
+  `split_swap_test.go` (7 tests incl. swap-twice-restores and the persisted
+  session snapshot); screenshots checked before and after.
+  Not done: a keyboard shortcut (palette and menu only, so no key collision).
 - [x] B6. Corrupt session file recovery and a version field. Found while
   checking: a damaged file left `sessionReady` false, so neither the session
   nor `settings.json` saved again for the whole run. Now the file is renamed to

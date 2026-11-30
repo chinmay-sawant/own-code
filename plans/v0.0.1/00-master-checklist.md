@@ -168,7 +168,7 @@ go run ./cmd/own-code -root ./testdata/sample
 
 > Files: `internal/app/split_ops.go`, `split_scroll.go`, `editor_group.go`, `pane.go`, `actions.go` (`toggleSplit`, `setFocusGroup`, `activeGroup`)
 
-- [~] Split ops: `Ctrl+\` toggles second group; open-in-split, close-split (focus returns, tabs merge or drop per explicit rule), swap groups — _toggle, open-in-split and close with merge/drop exist (`split_ops.go`); no swap-groups action_
+- [x] Split ops: `Ctrl+\` toggles second group; open-in-split, close-split (focus returns, tabs merge or drop per explicit rule), swap groups _(swap-groups added 2026-11-30: `split_ops.go`, `split_swap_test.go`)_
 - [x] Focus model: exactly one focused group; guarded `openFileIn`/`closeTabIn(group, …)`; status + breadcrumb reflect focused group
 - [x] Independent-scroll contract: each group keeps its own window and offset — `split_scroll.go` plus `split_improvements_test.go`
 - [x] Split persistence: group tabs + actives + focus survive reload via Phase 9 session; single-group sessions restore cleanly
