@@ -42,6 +42,7 @@ a historical planning draft, not as a list of release blockers.
   and `SHA256SUMS` as GitHub Release assets.
 - `CONTRIBUTING.md` and `docs/architecture.md`.
 - The MIT license.
+- `Ctrl+Tab` switches to the previously used file.
 - Toggle comment inside a fenced code block of a Markdown file uses that
   language's comment style instead of `<!-- -->`.
 

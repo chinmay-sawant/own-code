@@ -653,6 +653,7 @@ func keymapCatalog() []keymapEntry {
 		{"focus-left", "Focus left editor", "Ctrl+1", false},
 		{"focus-right", "Focus right editor", "Ctrl+2", false},
 		{"cycle-pane", "Cycle editor pane", "F6", false},
+		{"previous-file", "Switch to previous file", "Ctrl+Tab", false},
 		{"goto-definition", "Go to definition", "Ctrl+D", false},
 		{"toggle-preview", "Toggle preview", "Ctrl+Shift+V", false},
 		{"paste-explorer", "Paste in explorer", "Ctrl+V", false},
@@ -1018,6 +1019,8 @@ func (a *App) runKeymapAction(ctx context.Context, action string) error {
 		return a.page.Redraw(ctx)
 	case "goto-definition":
 		return a.gotoDefinitionAtCaret(ctx)
+	case "previous-file":
+		return a.switchToPreviousFile(ctx)
 	case "toggle-preview", "toggle-preview-key":
 		a.togglePreview()
 		return a.page.Redraw(ctx)

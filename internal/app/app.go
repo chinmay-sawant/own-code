@@ -3136,6 +3136,39 @@ func (a *App) addRecent(path string) {
 	a.recent = next
 }
 
+// previousFile returns the most recently used file other than the active
+// one that still exists in the workspace.
+func (a *App) previousFile() (string, bool) {
+	current := ""
+	if tabs, active := a.groupTabs(a.activeGroup()), a.groupActive(a.activeGroup()); active >= 0 && active < len(tabs) {
+		current = tabs[active]
+	}
+
+	for _, path := range a.recent {
+		if path != current && a.ws.ByPath[path] != nil {
+			return path, true
+		}
+	}
+
+	return "", false
+}
+
+// switchToPreviousFile opens the previously used file, or says there is none.
+func (a *App) switchToPreviousFile(ctx context.Context) error {
+	path, ok := a.previousFile()
+	if !ok {
+		a.showToast("info", "Previous file", "No other recently used file.")
+		a.refresh()
+
+		return a.page.Redraw(ctx)
+	}
+
+	a.openFile(path)
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
 // activeDoc returns the document behind the focused group's active tab.
 func (a *App) activeDoc() *fileDoc {
 	return a.groupDoc(a.activeGroup())

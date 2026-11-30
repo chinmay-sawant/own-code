@@ -214,6 +214,7 @@ Chrome's browser and GPU processes alone, 347 MB PSS, are larger than the entire
 | **`Ctrl+\`** | Split or close the second editor |
 | **`Ctrl+1` `Ctrl+2`** | Focus the left or right editor |
 | **`F6`** | Cycle the focused editor pane while split |
+| **`Ctrl+Tab`** | Switch to the previously used file (press again to toggle back) |
 | **`M` or `Ctrl+Shift+V`** | Markdown preview |
 | **`Z`** | Toggle soft wrap in files and diffs |
 | **`Enter` `Space`** | Activate the focused control |

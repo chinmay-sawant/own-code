@@ -2488,6 +2488,13 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
+	// Ctrl+Tab jumps to the previously used file; pressing it again toggles
+	// back, because opening a file moves it to the front of the recent list.
+	// Plain Tab stays with focus traversal and indent.
+	if a.ctrl && !a.shift && key == "tab" && a.keymapAllows("previous-file", key) {
+		return a.switchToPreviousFile(ctx)
+	}
+
 	// Ctrl+Shift+L opens or closes the agent chat. It sits after the terminal
 	// branch (a focused shell swallows every key first) and before editing,
 	// so it works from the editor. Rebinding kills the old chord.
