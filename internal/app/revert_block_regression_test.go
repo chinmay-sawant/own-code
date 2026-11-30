@@ -41,6 +41,9 @@ func TestRevertBlockPointer(t *testing.T) {
 			if err := app.Page().Click(ctx, box.X+box.W/2, box.Y+box.H/2); err != nil {
 				t.Fatal(err)
 			}
+			if err := app.confirmOK(ctx); err != nil {
+				t.Fatal(err)
+			}
 			got, err := os.ReadFile(filepath.Join(dir, "README.md")) //nolint:gosec // path is inside a t.TempDir fixture
 			if err != nil {
 				t.Fatal(err)
@@ -84,6 +87,9 @@ func TestSplitRevertPointer(t *testing.T) {
 	if err := app.Page().Click(ctx, box.X+box.W/2, box.Y+box.H/2); err != nil {
 		t.Fatal(err)
 	}
+	if err := app.confirmOK(ctx); err != nil {
+		t.Fatal(err)
+	}
 	got, err := os.ReadFile(filepath.Join(dir, "README.md")) //nolint:gosec // path is inside a t.TempDir fixture
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +131,9 @@ func TestRevertBlockStagedUndoAndRefresh(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := app.Page().Click(ctx, box.X+box.W/2, box.Y+box.H/2); err != nil {
+				t.Fatal(err)
+			}
+			if err := app.confirmOK(ctx); err != nil {
 				t.Fatal(err)
 			}
 			want := "one\ntwo\nthree\nFOUR\nfive\n"
@@ -171,6 +180,9 @@ func TestRevertBlockStagedUndoAndRefresh(t *testing.T) {
 			if err := app.Page().Click(ctx, box.X+box.W/2, box.Y+box.H/2); err != nil {
 				t.Fatal(err)
 			}
+			if err := app.confirmOK(ctx); err != nil {
+				t.Fatal(err)
+			}
 			check(base)
 			if app.View().Diff.HasFiles {
 				t.Fatal("clean diff still shows file")
@@ -208,6 +220,9 @@ func TestRevertBlockInsertDelete(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := app.Page().Click(ctx, box.X+box.W/2, box.Y+box.H/2); err != nil {
+				t.Fatal(err)
+			}
+			if err := app.confirmOK(ctx); err != nil {
 				t.Fatal(err)
 			}
 			got, err := os.ReadFile(filepath.Join(dir, "README.md")) //nolint:gosec // path is inside a t.TempDir fixture

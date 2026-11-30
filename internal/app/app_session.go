@@ -228,6 +228,7 @@ func (a *App) restoreState(state sessionState) {
 	a.wrap = state.Wrap
 	a.stickyOff = state.NoSticky
 	a.lineNumbersOff = state.NoLineNumbers
+	a.minimapOn = state.Minimap
 	a.wrapByFile = nil
 	for path, wrap := range state.WrapByFile {
 		if a.ws != nil && a.ws.ByPath[path] != nil {
@@ -350,6 +351,7 @@ func (a *App) sessionState() sessionState {
 		Wrap:            a.wrap,
 		NoSticky:        a.stickyOff,
 		NoLineNumbers:   a.lineNumbersOff,
+		Minimap:         a.minimapOn,
 		WrapByFile:      a.sortedWrapOverrides(),
 		Whitespace:      a.whitespaceOn,
 		FindCase:        a.findCase,

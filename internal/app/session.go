@@ -58,6 +58,7 @@ type sessionState struct {
 	// means enabled, matching the fresh-app default.
 	NoSticky      bool `json:"noSticky,omitempty"`
 	NoLineNumbers bool `json:"noLineNumbers,omitempty"`
+	Minimap       bool `json:"minimap,omitempty"`
 	// WrapByFile persists per-file soft-wrap overrides; absent files follow
 	// the global Wrap setting.
 	WrapByFile    map[string]bool `json:"wrapByFile,omitempty"`

@@ -44,8 +44,13 @@ type View struct {
 
 	// ExplorerInputOpen/Title/Value/Error publish the inline new-file/rename
 	// prompt state for the sidebar template.
-	ExplorerInputOpen  bool
-	ExplorerInputTitle string
+	SideSecs          sideSectionsView
+	Minimap           minimapView
+	ExplorerInputOpen bool
+	// ExplorerInputPrompt keeps the boxed prompt above the tree. It is only
+	// used while the filter flattens the tree; otherwise the input is a row.
+	ExplorerInputPrompt bool
+	ExplorerInputTitle  string
 	// ExplorerInputValue is the live input text (data-bind target);
 	// ExplorerInputError is the inline validation message.
 	ExplorerInputValue string
@@ -84,6 +89,7 @@ type View struct {
 	LineCount       int
 	ByteSize        string
 	Encoding        string
+	EOL             string
 	Indent          string
 	Status          string
 	StatusClass     string
@@ -350,6 +356,7 @@ type fileNavView struct {
 // that pane draws; the left group keeps the top-level View fields.
 type secondaryView struct {
 	EditorScroll    editorScrollView
+	Minimap         minimapView
 	Open            bool
 	Left            int
 	Width           int
@@ -508,6 +515,12 @@ type treeRow struct {
 	// Selected marks a multi-select explorer row. Ctrl+click toggles it and
 	// Shift+click extends the range; Copy and Cut stage every selected row.
 	Selected bool
+	// Editing turns this row into the rename input. EditNew is the synthetic
+	// row that takes the name of a new file (or folder when Dir is set).
+	Editing bool
+	EditNew bool
+	// DropTarget marks the folder a drag would drop into.
+	DropTarget bool
 	// Dirty mirrors the tab-dot so the explorer shows unsaved edits even
 	// when the file's tab is scrolled out of the strip window.
 	Dirty bool
@@ -547,6 +560,11 @@ type breadcrumbSegment struct {
 	Open   bool
 	Active bool
 	Last   bool
+	// Symbol marks a segment that names a symbol of the file; Line is where it
+	// is defined and Kind its outline kind.
+	Symbol bool
+	Line   int
+	Kind   string
 }
 
 // codeRow is one visual source row with its prebuilt spans. No is zero on a
@@ -597,6 +615,8 @@ type blameInlineRow struct {
 	Title string
 	Left  int
 	Top   int
+	// Hint marks an inlay hint rather than a blame annotation.
+	Hint bool
 }
 
 // recentRow is one quick-open entry on the welcome panel.
@@ -840,6 +860,8 @@ type commitDialogView struct {
 	FileCount int
 	Shortstat string
 	Error     string
+	Amend     bool
+	Note      string
 }
 
 // toastView is the transient message card.

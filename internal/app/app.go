@@ -169,6 +169,10 @@ type App struct {
 	// full-width tabs with scroll arrows instead of squeezing them.
 	tabStart [2]int
 	tabDrag  *tabDragState
+	explDrag *treeDragState
+	sideSec  sideSectionState
+	// minimapOn draws the overview strip beside the editor (off by default).
+	minimapOn bool
 
 	split           bool
 	focusGroup      int
@@ -206,7 +210,8 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
-	editRun      editRun // see text_edit_coalesce.go
+	undoPark     undoPark // per-file histories parked while a buffer is closed (undo_history.go)
+	editRun      editRun  // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk
@@ -327,6 +332,11 @@ type App struct {
 	commitDialogOpen bool
 	commitDialogMsg  string
 	commitDialogErr  string
+	// commitDialogAmend turns the dialog into an amend of the last commit.
+	// commitAmendDraft holds the normal draft while amend is open.
+	commitDialogAmend bool
+	commitDialogNote  string
+	commitAmendDraft  string
 	// confirmPending holds the dirty tabs a Save/Don't Save choice acts on.
 	// Paths are stored instead of indices because indices shift as tabs
 	// close; the arms resolve the index at execution and close descending.
@@ -1411,8 +1421,10 @@ func (a *App) buildView() View {
 		v.StickyTree = a.stickyTreeRows()
 		v.TreeVisible = a.treeVisibleRows()
 		a.fillTreeScroll(&v)
+		a.fillSideSections(&v)
 	}
 	v.ExplorerInputOpen = a.explorerInput.Open
+	v.ExplorerInputPrompt = a.explorerInput.Open && a.filter != ""
 	v.ExplorerInputTitle = a.explorerInputTitle()
 	v.ExplorerInputValue = clampFieldLen(a.explorerInput.Value)
 	v.ExplorerInputError = a.explorerInput.Error
@@ -1455,6 +1467,7 @@ func (a *App) buildView() View {
 		v.LineCount = len(doc.Lines)
 		v.ByteSize = humanSize(doc.ByteSize)
 		v.Encoding = doc.Encoding
+		v.EOL = doc.EOL
 		v.Indent = doc.Indent
 		v.Truncated = doc.Truncated
 		v.Status = a.statuses[doc.Path]
@@ -1480,7 +1493,7 @@ func (a *App) buildView() View {
 		a.fillCode(&v)
 
 		if doc := a.groupDoc(0); doc != nil {
-			v.Crumbs = a.breadcrumbSegments(doc.Path)
+			v.Crumbs = a.crumbsWithSymbols(doc, 0)
 			winW, _ := a.page.Size()
 			if a.split {
 				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPathSplit(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
@@ -1542,8 +1555,10 @@ func (a *App) buildView() View {
 	v.NavForwardTitle = a.navForwardTitle()
 
 	v.EditorScroll = a.editorScroll(0)
+	v.Minimap = a.minimapFor(0)
 	if a.split && a.mode == "explorer" {
 		v.Second.EditorScroll = a.editorScroll(1)
+		v.Second.Minimap = a.minimapFor(1)
 	}
 	v.CommitTip = a.commitTip
 	v.InlineCard = a.inlineCard
@@ -1860,8 +1875,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Selected:    a.mode == "merge" && a.mergePath == file.Path,
 				Conflicts:   file.Conflicts,
 			})
@@ -1902,8 +1917,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Add:         file.Add,
 				Del:         file.Del,
 				Selected:    file.Path == selected,
@@ -1945,8 +1960,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Add:         file.Add,
 				Del:         file.Del,
 				Selected:    file.Path == selected,
@@ -2105,6 +2120,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		v.LineCount = len(doc.Lines)
 		v.ByteSize = humanSize(doc.ByteSize)
 		v.Encoding = doc.Encoding
+		v.EOL = doc.EOL
 		v.Indent = doc.Indent
 		v.Truncated = doc.Truncated
 		v.Outline = doc.Outline
@@ -2130,6 +2146,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		if meta := a.ws.ByPath[file.Path]; meta != nil {
 			v.ByteSize = humanSize(meta.Size)
 			v.Encoding = meta.Encoding
+			v.EOL = meta.EOL
 			v.Indent = meta.Indent
 		}
 		if d.Source == "commit" || d.Source == "branch" {
@@ -2780,7 +2797,7 @@ func (a *App) resetFind() {
 
 // treeCapacity is the raw number of 26 px rows that fit in the sidebar.
 func (a *App) treeCapacity() int {
-	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.zx(treeFilterH) - a.zx(treeFootH) - a.zx(treeInnerPad)
+	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.zx(treeFilterH) - a.zx(treeFootH) - a.zx(treeInnerPad) - a.sideSectionsH()
 	rows := h / a.zx(treeRowH)
 	if rows < 1 {
 		rows = 1
@@ -2891,7 +2908,7 @@ func (a *App) treeRows() ([]treeRow, int, int, bool) {
 		return a.filteredRows()
 	}
 
-	total := countTreeOpenWithState(a.ws.Tree, a.folders)
+	total := countTreeOpenWithState(a.ws.Tree, a.folders) + a.explorerEditRows()
 	for range 3 {
 		visible := a.treeVisibleRows()
 		before := a.treeOffset
@@ -2907,6 +2924,10 @@ func (a *App) treeRows() ([]treeRow, int, int, bool) {
 
 	rows := make([]treeRow, 0, min(total, visible))
 	index := 0
+	if a.explorerNewRowIn("") {
+		a.emitEditNewRow(&rows, &index, a.treeOffset, a.treeOffset+visible, 0)
+	}
+
 	a.walkTree(a.ws.Tree, 0, false, &rows, &index, a.treeOffset, a.treeOffset+visible)
 
 	return rows, total, count, false
@@ -2947,12 +2968,15 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 			}
 			row.Short = clipTreeName(a.drawerWidth(), row.Indent, row.Dir, row.IgnoredNote, row.Name)
 			row.Selected = a.explSel[node.Path]
+			row.Editing = a.explorerRenameRow(node.Path)
+			row.DropTarget = a.explDrag != nil && a.explDrag.Moved && a.explDrag.Valid && node.Dir && a.explDrag.Target == node.Path
 
 			if node.Dir {
 				row.Open = a.folders[node.Path]
 			} else if node.Meta != nil {
-				row.Lang = node.Meta.Lang
-				row.Badge = languageInfo(node.Meta.Lang).Badge
+				icon := iconFor(node.Path, node.Meta.Lang)
+				row.Lang = icon.Key
+				row.Badge = icon.Badge
 				row.Status = a.statuses[node.Path]
 				row.StatusClass = "st-" + strings.ToLower(row.Status)
 				row.Dirty = a.isDirty(node.Path)
@@ -2972,6 +2996,9 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…", "Loading…", depth+1, true, "", false, 0)
 			} else if node.LoadErr != "" {
 				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…retry", "Retry: "+node.LoadErr, depth+1, false, node.LoadErr, false, 0)
+			}
+			if a.explorerNewRowIn(node.Path) {
+				a.emitEditNewRow(rows, index, start, end, depth+1)
 			}
 			a.walkTree(node.Children, depth+1, parentIgnored || node.Ignored, rows, index, start, end)
 			if node.More > 0 {
@@ -3033,8 +3060,8 @@ func (a *App) filteredRows() ([]treeRow, int, int, bool) {
 			Indent:      a.zx(treePad),
 			Ignored:     file.Ignored,
 			IgnoredNote: file.Ignored,
-			Lang:        file.Lang,
-			Badge:       languageInfo(file.Lang).Badge,
+			Lang:        iconFor(file.Path, file.Lang).Key,
+			Badge:       iconFor(file.Path, file.Lang).Badge,
 			Status:      a.statuses[file.Path],
 			StatusClass: "st-" + strings.ToLower(a.statuses[file.Path]),
 			Dirty:       a.isDirty(file.Path),
@@ -3157,8 +3184,8 @@ func (a *App) tabRowsFor(group int) []tabRow {
 			Index:       i,
 			Path:        path,
 			Name:        baseName(path),
-			Lang:        lang,
-			Badge:       languageInfo(lang).Badge,
+			Lang:        iconFor(path, lang).Key,
+			Badge:       iconFor(path, lang).Badge,
 			Status:      status,
 			StatusClass: "st-" + strings.ToLower(status),
 			Active:      i == active && a.mode == "explorer",
@@ -3185,8 +3212,8 @@ func (a *App) recentRows() []recentRow {
 			Path:  path,
 			Name:  baseName(path),
 			Dir:   dirName(path),
-			Lang:  lang,
-			Badge: languageInfo(lang).Badge,
+			Lang:  iconFor(path, lang).Key,
+			Badge: iconFor(path, lang).Badge,
 		})
 
 		if len(rows) >= maxRecent {

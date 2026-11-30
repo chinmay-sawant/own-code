@@ -18,10 +18,14 @@ type commentStyle struct {
 // commentStyleFor returns the toggle-comment style for a language.
 func commentStyleFor(lang string) (commentStyle, bool) {
 	switch lang {
-	case langGo, langJS:
+	case langGo, langJS, langRust, langC, langCpp, langJava, langCSharp:
 		return commentStyle{prefix: "//"}, true
-	case langPython, langShell, langYAML:
+	case langPHP:
+		return commentStyle{prefix: "//"}, true
+	case langPython, langShell, langYAML, langRuby, langTOML, langDockerfile, langMakefile:
 		return commentStyle{prefix: "#"}, true
+	case langSQL, langLua:
+		return commentStyle{prefix: "--"}, true
 	case langCSS:
 		return commentStyle{prefix: "/*", suffix: "*/"}, true
 	case langHTML, langMarkdown:

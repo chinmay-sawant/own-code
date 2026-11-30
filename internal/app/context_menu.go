@@ -523,6 +523,8 @@ func (a *App) hunkContextMenu(id string) ([]contextMenuRow, bool) {
 	return []contextMenuRow{
 		{ID: contextMenuStageHunkID + rest, Label: "Stage Hunk", Enabled: true},
 		{ID: contextMenuUnstageHunkID + rest, Label: "Unstage Hunk", Enabled: true},
+		{ID: contextMenuStageLineID + rest, Label: "Stage Line", Enabled: true},
+		{ID: contextMenuUnstageLineID + rest, Label: "Unstage Line", Enabled: true},
 		{ID: contextMenuRevertHunkID + rest, Label: "Discard Hunk", Enabled: true},
 	}, true
 }
@@ -627,10 +629,23 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 		}
 
 		return a.redrawMenuAction(ctx)
+	case strings.HasPrefix(id, contextMenuStageLineID), strings.HasPrefix(id, contextMenuUnstageLineID):
+		reverse := strings.HasPrefix(id, contextMenuUnstageLineID)
+		rest := strings.TrimPrefix(strings.TrimPrefix(id, contextMenuStageLineID), contextMenuUnstageLineID)
+
+		if index, oldNo, newNo, ok := parseHunkMenuRest(rest); ok {
+			if target, found := a.lineTargetFor(index, oldNo, newNo); found {
+				if err := a.stageLines(ctx, target, reverse); err != nil {
+					return err
+				}
+			}
+		}
+
+		return a.redrawMenuAction(ctx)
 	case strings.HasPrefix(id, contextMenuRevertHunkID):
 		if index, oldNo, newNo, ok := parseHunkMenuRest(strings.TrimPrefix(id, contextMenuRevertHunkID)); ok {
 			if sel, found := a.hunkBlockSelection(index, oldNo, newNo); found {
-				if err := a.revertHunk(ctx, index, sel); err != nil {
+				if err := a.requestRevertHunk(ctx, index, sel); err != nil {
 					return err
 				}
 			}

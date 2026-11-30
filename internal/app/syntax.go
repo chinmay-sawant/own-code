@@ -77,6 +77,10 @@ func languageOf(path string) string {
 		name = name[i+1:]
 	}
 
+	if lang, ok := extraLanguageOf(name); ok {
+		return lang
+	}
+
 	switch {
 	case isImagePath(name):
 		return langImage
@@ -133,6 +137,10 @@ func languageInfo(lang string) langInfo {
 	case langImage:
 		return langInfo{Label: "Image", Badge: "Img"}
 	default:
+		if info, ok := extraLangInfo[lang]; ok {
+			return info
+		}
+
 		return langInfo{Label: "Plain text", Badge: "Tx"}
 	}
 }
@@ -304,6 +312,10 @@ func scanLineWithState(lang string, state lineState, li int, line string) ([]seg
 	switch lang {
 	case langGo, langPython, langJS:
 		return scanLineC(cSpecFor(lang), state, line)
+	case langTOML:
+		return scanLineTOML(cSpecFor(lang), state, line)
+	case langRust, langC, langCpp, langJava, langCSharp, langRuby, langPHP, langSQL, langDockerfile, langMakefile, langLua:
+		return scanLineC(cSpecFor(lang), state, line)
 	case langMarkdown:
 		return scanLineMarkdown(li, state, line)
 	case langCSS:
@@ -417,6 +429,13 @@ type cSpec struct {
 	triple       bool
 	hashComment  bool
 	decorators   bool
+	// Added with the v0.0.2 languages (syntax_langs.go).
+	foldCase bool              // keywords match case-insensitively (SQL, Dockerfile)
+	preproc  bool              // a leading # line is a preprocessor directive
+	varSigil bool              // $name and $(NAME) are variables
+	atVars   bool              // @name is an instance variable, not an annotation
+	capTypes bool              // Capitalized identifiers read as types
+	defs     map[string]string // keyword -> class of the name that follows
 }
 
 // cSpecCache holds one immutable spec per C-family language. Specs used to
@@ -428,6 +447,10 @@ var cSpecCache = map[string]cSpec{}
 func init() {
 	for _, lang := range []string{langGo, langPython, langJS} {
 		cSpecCache[lang] = buildCSpec(lang)
+	}
+
+	for _, lang := range extraLangs {
+		cSpecCache[lang] = buildExtraSpec(lang)
 	}
 }
 
@@ -587,6 +610,10 @@ func (st *cState) scanLine(r []rune) []segment {
 			segs = addSeg(segs, string(r[i:]), classCom)
 
 			return segs
+		case st.spec.preproc && c == '#' && strings.TrimSpace(string(r[:i])) == "":
+			segs = addSeg(segs, string(r[i:]), classMeta)
+
+			return segs
 		case st.spec.hashComment && c == '#':
 			segs = addSeg(segs, string(r[i:]), classCom)
 
@@ -602,13 +629,18 @@ func (st *cState) scanLine(r []rune) []segment {
 
 			segs = addSeg(segs, string(r[i:end+len("*/")]), classCom)
 			i = end + len("*/")
-		case st.spec.decorators && c == '@':
+		case (st.spec.decorators || st.spec.atVars) && c == '@':
 			j := i + 1
-			for j < len(r) && (isIdentRune(r[j]) || r[j] == '.') {
+			for j < len(r) && (isIdentRune(r[j]) || r[j] == '.' || r[j] == '@') {
 				j++
 			}
 
-			segs = addSeg(segs, string(r[i:j]), classDec)
+			class := classDec
+			if st.spec.atVars {
+				class = classVar
+			}
+
+			segs = addSeg(segs, string(r[i:j]), class)
 			i = j
 		case unicode.IsDigit(c) || (c == '.' && i+1 < len(r) && unicode.IsDigit(r[i+1])):
 			j := scanNumber(r, i)
@@ -621,6 +653,28 @@ func (st *cState) scanLine(r []rune) []segment {
 			}
 
 			word := string(r[i:j])
+
+			if st.spec.varSigil && word == "$" && j < len(r) && (r[j] == '(' || r[j] == '{') {
+				closer := ')'
+				if r[j] == '{' {
+					closer = '}'
+				}
+
+				k := j + 1
+				for k < len(r) && r[k] != closer {
+					k++
+				}
+
+				if k < len(r) {
+					k++
+				}
+
+				segs = addSeg(segs, string(r[i:k]), classVar)
+				i = k
+
+				continue
+			}
+
 			segs = addSeg(segs, word, st.classify(word))
 			i = j
 		case strings.ContainsRune("+-*/%=<>!&|^~?:", c):
@@ -663,7 +717,20 @@ func (st *cState) classify(word string) string {
 		return class
 	}
 
-	if st.spec.keywords[word] {
+	if st.spec.varSigil && strings.HasPrefix(word, "$") {
+		return classVar
+	}
+
+	key := word
+	if st.spec.foldCase {
+		key = strings.ToLower(word)
+	}
+
+	if st.spec.keywords[key] {
+		if class := st.spec.defs[key]; class != "" {
+			st.pending = class
+		}
+
 		switch {
 		case st.spec.lang == langGo && word == "func":
 			st.funcAwait = true
@@ -691,15 +758,36 @@ func (st *cState) classify(word string) string {
 		return classFn
 	}
 
-	if st.spec.types[word] {
+	if st.spec.types[key] {
 		return classType
 	}
 
-	if st.spec.constants[word] {
+	if st.spec.constants[key] || st.spec.constants[word] {
 		return classLit
 	}
 
+	if st.spec.capTypes && isCapitalized(word) {
+		return classType
+	}
+
 	return classPlain
+}
+
+// isCapitalized reports an identifier like "Parser": an upper-case first
+// letter and at least one lower-case letter (so ALL_CAPS constants stay plain).
+func isCapitalized(word string) bool {
+	runes := []rune(word)
+	if len(runes) < 2 || !unicode.IsUpper(runes[0]) {
+		return false
+	}
+
+	for _, r := range runes[1:] {
+		if unicode.IsLower(r) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // scanString consumes one string that starts at i with delim. A Go raw string

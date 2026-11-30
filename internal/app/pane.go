@@ -296,7 +296,7 @@ func (a *App) secondView() secondaryView {
 	}
 
 	s.Active = doc.Path
-	s.Crumbs = a.breadcrumbSegments(doc.Path)
+	s.Crumbs = a.crumbsWithSymbols(doc, 1)
 	s.ActiveDir = dirName(doc.Path)
 	s.ActiveName = baseName(doc.Path)
 	winW, _ := a.page.Size()

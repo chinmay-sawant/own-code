@@ -131,7 +131,7 @@ func TestStageHunkAtCursorAndHunkMenu(t *testing.T) {
 	}
 
 	rows := app.ContextMenuFor(box.ID)
-	if len(rows) != 3 || rows[0].Label != "Stage Hunk" || rows[1].Label != "Unstage Hunk" || rows[2].Label != "Discard Hunk" {
+	if len(rows) != 5 || rows[0].Label != "Stage Hunk" || rows[1].Label != "Unstage Hunk" || rows[2].Label != "Stage Line" || rows[3].Label != "Unstage Line" || rows[4].Label != "Discard Hunk" {
 		t.Fatalf("hunk menu = %+v, want Stage + Unstage + Discard rows", rows)
 	}
 
@@ -190,6 +190,14 @@ func TestStageHunkAtCursorAndHunkMenu(t *testing.T) {
 	rest = strings.TrimPrefix(discard.ID, "revert-line-")
 
 	if err := app.MenuAction(ctx, "code-view:revert-hunk:"+rest); err != nil {
+		t.Fatal(err)
+	}
+
+	if !app.confirmOpen || app.confirmKind != confirmRevertHunk {
+		t.Fatal("menu discard must ask first")
+	}
+
+	if err := app.confirmOK(ctx); err != nil {
 		t.Fatal(err)
 	}
 

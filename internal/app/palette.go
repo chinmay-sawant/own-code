@@ -288,8 +288,8 @@ func paletteRowOf(file *fileMeta) paletteRow {
 		Path:  file.Path,
 		Name:  file.Name,
 		Dir:   file.Dir,
-		Lang:  file.Lang,
-		Badge: languageInfo(file.Lang).Badge,
+		Lang:  iconFor(file.Path, file.Lang).Key,
+		Badge: iconFor(file.Path, file.Lang).Badge,
 	}
 }
 

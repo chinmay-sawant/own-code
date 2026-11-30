@@ -229,6 +229,10 @@ func (a *App) pollLSP(ctx context.Context) error {
 		changed = true
 	}
 
+	if m.pollPolish() {
+		changed = true
+	}
+
 	if changed {
 		a.refresh()
 	}
@@ -925,6 +929,9 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 			}
 
 			text = string(data)
+			if decoded, _, _, ok := decodeText(data); ok {
+				text = decoded
+			}
 		}
 
 		s.smu.Lock()

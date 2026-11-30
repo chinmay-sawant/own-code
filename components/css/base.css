@@ -1,4 +1,16 @@
 :root {
+  /* Shared spacing and radius tokens. Use these instead of raw pixel values
+     so the scale stays consistent; see docs/ui-rendering-and-debugging.md. */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-pill: 999px;
   --bg: #0e111a;
   --panel: #0c0e14;
   --panel-2: #10131b;
@@ -162,7 +174,7 @@ button.ln:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   font-family: var(--mono);
   font-size: 8.5px;
   font-weight: 800;
@@ -173,17 +185,17 @@ button.ln:focus-visible,
 .ficon.sm { width: 16px; height: 16px; flex-basis: 16px; font-size: 8px; }
 .ficon.lg { width: 30px; height: 30px; flex-basis: 30px; font-size: 11px; border-radius: 7px; }
 
-.lang-go { background: #0a2830; color: #5bd6f5; }
-.lang-python { background: #2a2410; color: #f0c674; }
+.lang-go, .lang-mod, .lang-dockerfile, .lang-c { background: #0a2830; color: #5bd6f5; }
+.lang-python, .lang-license, .lang-toml { background: #2a2410; color: #f0c674; }
 .lang-javascript { background: #2a2708; color: #f7df1e; }
-.lang-markdown { background: #101c2e; color: #7aa2f7; }
-.lang-css { background: #1a1230; color: #c792ea; }
-.lang-json { background: #231a10; color: #f0b75a; }
-.lang-html { background: #2a1410; color: #f07178; }
-.lang-yaml { background: #12251f; color: #5eead4; }
-.lang-shell { background: #16210f; color: #a6e22e; }
-.lang-image { background: #2a1622; color: #f78fb3; }
-.lang-plain { background: #191d26; color: #8a93a6; }
+.lang-markdown, .lang-cpp, .lang-lua, .lang-php { background: #101c2e; color: #7aa2f7; }
+.lang-css, .lang-csharp, .lang-font { background: #1a1230; color: #c792ea; }
+.lang-json, .lang-java, .lang-lock { background: #231a10; color: #f0b75a; }
+.lang-html, .lang-rust, .lang-ruby, .lang-git, .lang-xml, .lang-pdf { background: #2a1410; color: #f07178; }
+.lang-yaml, .lang-sql, .lang-csv { background: #12251f; color: #5eead4; }
+.lang-shell, .lang-makefile, .lang-env { background: #16210f; color: #a6e22e; }
+.lang-image, .lang-archive, .lang-media { background: #2a1622; color: #f78fb3; }
+.lang-plain, .lang-config, .lang-log, .lang-bin { background: #191d26; color: #8a93a6; }
 
 /* Source tokens ------------------------------------------------------------ */
 
@@ -233,7 +245,7 @@ button.ln:focus-visible,
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 800;

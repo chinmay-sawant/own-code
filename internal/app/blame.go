@@ -694,7 +694,13 @@ func (a *App) blameLinesFor(path string) []blameLine {
 func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 	_ = group
 
-	if !a.blameShows(doc) || len(rows) == 0 {
+	if !a.blameShows(doc) {
+		a.decorateInlay(doc, rows)
+
+		return
+	}
+
+	if len(rows) == 0 {
 		return
 	}
 
@@ -733,11 +739,16 @@ func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 }
 
 func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blameInlineRow {
-	if len(rows) == 0 || !a.blameShows(doc) {
+	blame := a.blameShows(doc)
+	if len(rows) == 0 || (!blame && !a.inlayShows(doc)) {
 		return nil
 	}
 
-	left := a.editTextLeftPx() + a.zx(blameGutterW)
+	left := a.editTextLeftPx()
+	if blame {
+		left += a.zx(blameGutterW)
+	}
+
 	rowHeight := a.zx(rowH)
 	inline := make([]blameInlineRow, 0)
 	for i, row := range rows {
@@ -750,6 +761,7 @@ func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blam
 			Title: row.BlameTitle,
 			Left:  left + int(math.Ceil(float64(codeRowRuneCount(row))*a.zf(codeCellW))) - row.ScrollX + a.zx(12),
 			Top:   trackTop + i*rowHeight,
+			Hint:  !blame,
 		})
 	}
 
@@ -860,6 +872,7 @@ func (a *App) invalidateBlame(path string) {
 	}
 
 	delete(a.blameCache, path)
+	a.invalidateTimeline(path)
 }
 
 // invalidateAllBlame drops every cached blame line, for workspace switches

@@ -21,7 +21,13 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 		return true, a.setPaletteQuery(ctx, ">Git: Apply Stash ")
 	case id == paletteCmdComparePick:
 		return true, a.setPaletteQuery(ctx, ">compare ")
-	case id == paletteCmdStageHunk, id == paletteCmdUnstageHunk, id == paletteCmdStashPush, id == paletteCmdLSPToggle,
+	case id == paletteCmdBranchNew:
+		return true, a.setPaletteQuery(ctx, ">Git: Create Branch ")
+	case id == paletteCmdBranchDeletePck:
+		return true, a.setPaletteQuery(ctx, ">Git: Delete Branch ")
+	case id == paletteCmdMinimap, id == paletteCmdInlayToggle, strings.HasPrefix(id, paletteCmdEncodingPfx), strings.HasPrefix(id, paletteCmdEOLPfx),
+		id == paletteCmdAmend, strings.HasPrefix(id, paletteCmdBranchCreatePfx), strings.HasPrefix(id, paletteCmdBranchDeletePfx),
+		id == paletteCmdStageHunk, id == paletteCmdUnstageHunk, id == paletteCmdStashPush, id == paletteCmdLSPToggle,
 		id == paletteCmdOpenCodePanel, id == paletteCmdOpenCodeNew, strings.HasPrefix(id, paletteCmdOCActionPrefix),
 		strings.HasPrefix(id, paletteCmdTaskPrefix), strings.HasPrefix(id, paletteCmdStashApplyPfx),
 		strings.HasPrefix(id, paletteCmdComparePfx), id == paletteCmdCompareWorktree,
@@ -49,6 +55,31 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 		if err := a.unstageHunkAtCursor(ctx); err != nil {
 			return true, err
 		}
+	case id == paletteCmdMinimap:
+		a.toggleMinimap()
+	case id == paletteCmdInlayToggle:
+		on := !inlayEnabled(a.settings.LSP)
+		a.setInlayHints(on)
+
+		if on {
+			a.showToast("success", "Inlay hints on", "Hints appear at the end of lines when the server provides them.")
+		} else {
+			a.showToast("info", "Inlay hints off", "")
+		}
+	case strings.HasPrefix(id, paletteCmdEncodingPfx):
+		a.setFileFormat(ctx, strings.TrimPrefix(id, paletteCmdEncodingPfx), "")
+	case strings.HasPrefix(id, paletteCmdEOLPfx):
+		a.setFileFormat(ctx, "", strings.TrimPrefix(id, paletteCmdEOLPfx))
+	case id == paletteCmdAmend:
+		a.setSCMMode()
+
+		if err := a.openAmendDialog(ctx); err != nil {
+			return true, err
+		}
+	case strings.HasPrefix(id, paletteCmdBranchCreatePfx):
+		a.createBranch(ctx, strings.TrimPrefix(id, paletteCmdBranchCreatePfx))
+	case strings.HasPrefix(id, paletteCmdBranchDeletePfx):
+		a.requestDeleteBranch(strings.TrimPrefix(id, paletteCmdBranchDeletePfx))
 	case id == paletteCmdStashPush:
 		a.stashPush(ctx)
 	case id == paletteCmdLSPToggle:

@@ -47,6 +47,7 @@ type fileMeta struct {
 	Ignored  bool
 	Lines    int
 	Encoding string
+	EOL      string
 	Indent   string
 }
 
@@ -1317,21 +1318,13 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 		return nil, nil, false, err
 	}
 
-	if isBinary(raw) {
+	text, enc, eol, ok := decodeText(raw)
+	if !ok {
 		return nil, nil, false, errBinaryFile
 	}
 
-	text := string(raw)
-	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.TrimSuffix(text, "\n")
-
-	switch {
-	case strings.HasPrefix(text, "\ufeff"):
-		meta.Encoding = "UTF-8 BOM"
-		text = strings.TrimPrefix(text, "\ufeff")
-	default:
-		meta.Encoding = "UTF-8"
-	}
+	meta.Encoding, meta.EOL = enc, eol
 
 	var lines []string
 	if text != "" {
@@ -1435,6 +1428,7 @@ type fileDoc struct {
 	Binary      bool
 	Err         string
 	Encoding    string
+	EOL         string
 	Indent      string
 	// Tabs maps a source line to the display columns where its tabs began
 	// (tab_cells.go). Nil when the file has none or the lines were replaced.
@@ -1451,7 +1445,15 @@ type fileDoc struct {
 	regsKeyLines int
 	regsKeyPtr   *string
 	Syntax       *syntaxCache
-	Image        *imageDoc
+	// ServerFolds are the regions a language server reported; they apply while
+	// the line count is still serverFoldN (lsp_polish.go).
+	ServerFolds map[int]int
+	// mm caches the minimap density of the lines (minimap.go).
+	mm          []minimapLine
+	mmKeyLines  int
+	mmKeyPtr    *string
+	serverFoldN int
+	Image       *imageDoc
 }
 
 // tokenizeLines highlights lines using the document's incremental token cache.
@@ -1504,6 +1506,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	doc.Tabs = tabs
 	doc.Truncated = truncated
 	doc.Encoding = meta.Encoding
+	doc.EOL = meta.EOL
 	doc.Indent = meta.Indent
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)

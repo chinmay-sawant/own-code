@@ -58,7 +58,9 @@ func outlineLangs(lang string) bool {
 		langJSON, langYAML, langHTML, langShell:
 		return true
 	default:
-		return false
+		_, extra := extraLangInfo[lang]
+
+		return extra
 	}
 }
 

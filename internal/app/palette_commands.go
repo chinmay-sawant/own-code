@@ -68,6 +68,11 @@ func paletteExtraCatalog() []paletteRow {
 		{Cmd: paletteCmdOpenCodePanel, Name: "OpenCode: Open Session Panel", Dir: "Show saved OpenCode sessions for this workspace"},
 		{Cmd: paletteCmdOpenCodeNew, Name: "OpenCode: New Blank Session", Dir: "Create an empty session in this workspace when connected"},
 	}
+	rows = append(rows, gitExtraCatalog()...)
+	rows = append(rows, encodingCatalog()...)
+	rows = append(rows, paletteRow{Cmd: paletteCmdMinimap, Name: "View: Toggle Minimap", Dir: "Show an overview strip of the file beside the editor (off by default)"})
+	rows = append(rows, paletteRow{Cmd: paletteCmdInlayToggle, Name: "LSP: Toggle Inlay Hints", Dir: "Show parameter names and inferred types at the end of lines (off by default)"})
+
 	return append(rows, openCodeActionRows()...)
 }
 
@@ -227,7 +232,7 @@ func nameRuns(name string, pos []int) []nameRun {
 // ids (stash/compare) are not worth pinning, so only stable ids count.
 func (a *App) notePaletteCommand(id string) {
 	id = strings.TrimSpace(id)
-	if id == "" || id == paletteCmdCompareWorktree || strings.HasPrefix(id, paletteCmdStashApplyPfx) || strings.HasPrefix(id, paletteCmdComparePfx) ||
+	if id == "" || strings.HasPrefix(id, paletteCmdBranchCreatePfx) || strings.HasPrefix(id, paletteCmdBranchDeletePfx) || id == paletteCmdCompareWorktree || strings.HasPrefix(id, paletteCmdStashApplyPfx) || strings.HasPrefix(id, paletteCmdComparePfx) ||
 		strings.HasPrefix(id, paletteCmdCompareFilePfx) || strings.HasPrefix(id, paletteCmdCompareWorktreePfx) {
 		return
 	}
@@ -411,6 +416,8 @@ func (a *App) dynamicCommandRows(query string) []paletteRow {
 			Dir:  "Show the diff between the two refs in Source Control",
 		})
 	}
+
+	rows = append(rows, a.branchExtraRows(query)...)
 
 	if query == "" {
 		return rows

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
@@ -64,7 +65,9 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 				reply.Skipped.ReadErr++
 			} else if len(raw) > maxFileBytes {
 				reply.Skipped.Large++
-			} else if isBinary(raw) {
+			} else if isBinary(raw) || !utf8.Valid(raw) {
+				// Non-UTF-8 files (UTF-16, Latin-1) are byte-matched and a
+				// UTF-8 replacement would corrupt them.
 				reply.Skipped.Binary++
 			} else if next, count := replaceRawBytes(raw, m, replacement); count > 0 {
 				target, err := ws.diskPath(path)

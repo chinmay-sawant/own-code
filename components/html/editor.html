@@ -91,7 +91,7 @@
     {{else if .Active}}
       <span class="cstat {{.StatusClass}}">{{.Status}}</span>
       <span class="lang-pill lang-{{.Lang}}">{{.LangLabel}}</span>
-      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button" title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
       {{if .Editing}}
       <span class="tabs-fill"></span>
       {{if .EditDirty}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}
@@ -323,7 +323,7 @@
       </div>
       {{if .CanEdit}}<button class="edit-surface" id="edit-surface" data-action="edit-begin" type="button" title="Click to edit" aria-label="Edit {{.Active}}"{{if .Modal}} tabindex="-1"{{end}}></button>{{end}}
     {{end}}
-    {{range .BlameInlineRows}}<span class="blame-inline" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
+    {{range .BlameInlineRows}}<span class="blame-inline{{if .Hint}} inlay-hint{{end}}" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
     {{if .Sticky}}
     <div class="code-sticky" id="code-sticky">
       {{range .Sticky}}
@@ -336,6 +336,7 @@
       {{end}}
     </div>
     {{end}}
+    {{if .Minimap.Show}}<div class="minimap" id="minimap" style="right:{{.Minimap.Right}}px;width:{{.Minimap.Width}}px;height:{{.Minimap.Height}}px" aria-label="Minimap">{{range .Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" style="top:{{.Minimap.ThumbTop}}px;height:{{.Minimap.ThumbH}}px"></span>{{range .Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
     {{if .EditorScroll.Show}}<button class="editor-scroll-thumb" id="editor-scroll-thumb" type="button" aria-label="Scroll editor" tabindex="-1" style="top:{{.EditorScroll.Top}}px;height:{{.EditorScroll.Height}}px"><svg width="8" height="{{.EditorScroll.Height}}" aria-hidden="true"><rect width="8" height="{{.EditorScroll.Height}}" fill="{{.ThumbColor}}"/></svg></button>{{end}}
   </div>
 </section>
@@ -373,7 +374,7 @@
     {{if .Second.Active}}
     <span class="cstat {{.Second.StatusClass}}">{{.Second.Status}}</span>
     <span class="lang-pill lang-{{.Second.Lang}}">{{.Second.LangLabel}}</span>
-    <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button" title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+    <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-2-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
     <span class="tabs-fill"></span>
     {{if not .Second.Image.On}}{{if .Second.BlameNote}}<span class="crumb-meta blame-note" title="{{.Second.BlameNote}}">{{.Second.BlameNote}}</span>{{end}}{{end}}
     {{if .Second.Image.On}}<span class="crumb-meta">{{.Second.Image.Format}} · {{.Second.Image.NaturalW}} × {{.Second.Image.NaturalH}} · {{.Second.Image.Scale}}% · {{.Second.ByteSize}}</span>{{else}}<span class="crumb-meta">{{.Second.LineCount}} lines · {{.Second.ByteSize}}</span>{{end}}
@@ -425,7 +426,7 @@
         {{end}}
       </div>
     {{end}}
-    {{range .Second.BlameInlineRows}}<span class="blame-inline" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
+    {{range .Second.BlameInlineRows}}<span class="blame-inline{{if .Hint}} inlay-hint{{end}}" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
     {{if .Second.Sticky}}
     <div class="code-sticky" id="code-sticky-2">
       {{range .Second.Sticky}}
@@ -438,6 +439,7 @@
       {{end}}
     </div>
     {{end}}
+    {{if .Second.Minimap.Show}}<div class="minimap" id="minimap-2" style="right:{{.Second.Minimap.Right}}px;width:{{.Second.Minimap.Width}}px;height:{{.Second.Minimap.Height}}px" aria-label="Minimap">{{range .Second.Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" style="top:{{.Second.Minimap.ThumbTop}}px;height:{{.Second.Minimap.ThumbH}}px"></span>{{range .Second.Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
     {{if .Second.EditorScroll.Show}}<button class="editor-scroll-thumb" id="editor-scroll-thumb-2" type="button" aria-label="Scroll second editor" tabindex="-1" style="top:{{.Second.EditorScroll.Top}}px;height:{{.Second.EditorScroll.Height}}px"><svg width="8" height="{{.Second.EditorScroll.Height}}" aria-hidden="true"><rect width="8" height="{{.Second.EditorScroll.Height}}" fill="{{.ThumbColor}}"/></svg></button>{{end}}
   </div>
 </section>

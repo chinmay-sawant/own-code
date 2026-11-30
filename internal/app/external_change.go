@@ -153,6 +153,10 @@ func (a *App) noteDiskBaseline(path string, raw []byte) {
 // rebaseDisk makes the file we just wrote the new baseline, so our own save
 // is never reported back as an outside change.
 func (a *App) rebaseDisk(path string, written []byte) {
+	if encoded, err := a.ws.encodeForDisk(path, written); err == nil {
+		written = encoded
+	}
+
 	target, ok := a.diskTargetFor(path)
 	if !ok {
 		return

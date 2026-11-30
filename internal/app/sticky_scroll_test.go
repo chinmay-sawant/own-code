@@ -252,11 +252,11 @@ func TestStickyHiddenInDiffAndMerge(t *testing.T) {
 func TestStickyEmptyAndUnsupported(t *testing.T) {
 	app := newTestApp(t)
 
-	// The Makefile has no outline symbols: nothing pins.
-	app.openFile("Makefile")
+	// Plain text has no outline symbols: nothing pins.
+	app.openFile("paste.txt")
 	scrollGroupToLine(t, app, 0, 10)
 	if len(app.View().Sticky) != 0 {
-		t.Fatalf("makefile sticky = %+v, want none", app.View().Sticky)
+		t.Fatalf("plain text sticky = %+v, want none", app.View().Sticky)
 	}
 
 	// Before the first symbol there is no enclosing chain either.

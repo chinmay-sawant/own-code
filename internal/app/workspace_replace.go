@@ -358,7 +358,7 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 
 		var err error
 		if sameWorkspace {
-			err = a.ws.writeFile(entry.Path, entry.Old)
+			err = a.ws.writeFileRaw(entry.Path, entry.Old)
 		} else {
 			target := filepath.Join(a.replaceJournalRoot, filepath.FromSlash(entry.Path))
 			err = remote.WriteFileAtomic(target, entry.Old, workspaceFileMode)

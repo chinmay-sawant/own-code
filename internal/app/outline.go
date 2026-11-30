@@ -48,6 +48,10 @@ func outlineFull(lang string, lines []string) []symbolRow {
 		rows = outlineHTML(lines, rows)
 	case langShell:
 		rows = outlineShell(lines, rows)
+	default:
+		if _, ok := extraLangInfo[lang]; ok {
+			rows = outlineExtra(lang, lines, rows)
+		}
 	}
 
 	return rows

@@ -41,8 +41,8 @@
 
 **Phase 4: polish**
 - [x] Incremental sync (needs range-based edits from the buffer; see `19`). Evidence: `internal/lsp/sync.go`, `internal/app/lsp_sync.go`, tests in `internal/lsp/sync_test.go` and `internal/app/lsp_sync_test.go` (verified 2026-11-30).
-- [ ] Semantic tokens to improve highlighting where available.
-- [ ] Inlay hints (opt-in), folding ranges from the server (feeds folding in `19`).
+- [x] Semantic tokens to improve highlighting where available. Evidence: `internal/lsp/polish.go`, `internal/app/lsp_polish.go`, `TestLSPSemanticTokensRecolorTokens` (verified 2026-11-30 in v0.0.2 item 2.5).
+- [x] Inlay hints (opt-in), folding ranges from the server (feeds folding in `19`). Evidence: `TestLSPInlayHintsOptInAndDraw`, `TestLSPFoldingRangesReplaceIndentRegions` (v0.0.2 item 2.5; hints draw at line end, not inline).
 - [x] Progress (`$/progress`) in the status bar: "gopls: Indexing 42%". Evidence: `internal/app/lsp_progress.go`, `lsp_features_test.go`.
 
 ## Risks and decisions

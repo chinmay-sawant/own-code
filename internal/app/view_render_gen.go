@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(120869)
+	b.Grow(125294)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -264,7 +264,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(">×</button>")
 		}
 		b.WriteString("\n    </div>\n\n    ")
-		if v.ExplorerInputOpen {
+		if v.ExplorerInputPrompt {
 			b.WriteString("\n    <div class=\"explorer-input\" id=\"explorer-input-wrap\">\n      <div class=\"explorer-input-title\">")
 			b.WriteString(html.EscapeString(v.ExplorerInputTitle))
 			b.WriteString("</div>\n      <input id=\"explorer-input\" class=\"explorer-input-field\" type=\"text\" data-bind=\"ExplorerInputValue\" placeholder=\"Name\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"")
@@ -333,7 +333,72 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			item4 := &v.Tree[i3]
 			_ = item4
 			b.WriteString("\n      ")
-			if item4.Loading {
+			if item4.EditNew {
+				b.WriteString("<div class=\"trow editing")
+				if v.ExplorerInputError != "" {
+					b.WriteString(" invalid")
+				}
+				b.WriteString("\" id=\"explorer-input-wrap\" style=\"padding-left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item4.Indent), 10))
+				b.WriteString("px\" title=\"")
+				if v.ExplorerInputError != "" {
+					b.WriteString(html.EscapeString(v.ExplorerInputError))
+				} else {
+					b.WriteString("Enter to create · Esc to cancel")
+				}
+				b.WriteString("\">\n        ")
+				if item4.Dir {
+					b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.6 1.8 3.2 3.2-3.2 3.2\"/></svg>")
+				} else {
+					b.WriteString("<span class=\"ficon\">+</span>")
+				}
+				b.WriteString("\n        <input id=\"explorer-input\" class=\"trow-input\" type=\"text\" data-bind=\"ExplorerInputValue\" placeholder=\"")
+				if item4.Dir {
+					b.WriteString("Folder name")
+				} else {
+					b.WriteString("File name")
+				}
+				b.WriteString("\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"")
+				b.WriteString(html.EscapeString(v.ExplorerInputTitle))
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(" maxlength=\"255\">\n      </div>\n      ")
+			} else if item4.Editing {
+				b.WriteString("<div class=\"trow editing")
+				if item4.Dir {
+					b.WriteString(" dir")
+				}
+				if v.ExplorerInputError != "" {
+					b.WriteString(" invalid")
+				}
+				b.WriteString("\" id=\"explorer-input-wrap\" style=\"padding-left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item4.Indent), 10))
+				b.WriteString("px\" title=\"")
+				if v.ExplorerInputError != "" {
+					b.WriteString(html.EscapeString(v.ExplorerInputError))
+				} else {
+					b.WriteString("Enter to rename · Esc to cancel")
+				}
+				b.WriteString("\">\n        ")
+				if item4.Dir {
+					b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.6 1.8 3.2 3.2-3.2 3.2\"/></svg>")
+				} else {
+					b.WriteString("<span class=\"ficon lang-")
+					b.WriteString(html.EscapeString(item4.Lang))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item4.Badge))
+					b.WriteString("</span>")
+				}
+				b.WriteString("\n        <input id=\"explorer-input\" class=\"trow-input\" type=\"text\" data-bind=\"ExplorerInputValue\" placeholder=\"Name\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"")
+				b.WriteString(html.EscapeString(v.ExplorerInputTitle))
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(" maxlength=\"255\">\n      </div>\n      ")
+			} else if item4.Loading {
 				b.WriteString("<div class=\"trow loading\" id=\"tree-")
 				b.WriteString(html.EscapeString(item4.Path))
 				b.WriteString("\" style=\"padding-left:")
@@ -384,6 +449,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				if item4.Selected {
 					b.WriteString(" selected")
+				}
+				if item4.DropTarget {
+					b.WriteString(" drop-target")
 				}
 				b.WriteString("\" id=\"tree-")
 				b.WriteString(html.EscapeString(item4.Path))
@@ -500,7 +568,129 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.ThumbColor))
 			b.WriteString("\"/></svg></span>\n      </button>\n      ")
 		}
-		b.WriteString("\n    </div>\n\n    <div class=\"side-foot\">\n      <span class=\"ws-mark\"></span>\n      <span class=\"ws-name\" title=\"")
+		b.WriteString("\n    </div>\n\n    ")
+		if v.SideSecs.Show {
+			b.WriteString("\n    <div class=\"side-sections\" id=\"side-sections\">\n      <button class=\"sec-head\" id=\"sec-outline\" data-action=\"side-section:outline\" type=\"button\" aria-expanded=\"")
+			if v.SideSecs.OutlineOpen {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\" aria-label=\"Outline section\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">\n        ")
+			if v.SideSecs.OutlineOpen {
+				b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m1.8 3.6 3.2 3.2 3.2-3.2\"/></svg>")
+			} else {
+				b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.6 1.8 3.2 3.2-3.2 3.2\"/></svg>")
+			}
+			b.WriteString("\n        <span class=\"sec-title\">Outline</span><span class=\"sec-count mono\">")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.SideSecs.OutlineCount), 10))
+			b.WriteString("</span>\n      </button>\n      ")
+			if v.SideSecs.OutlineOpen {
+				b.WriteString("\n      <div class=\"sec-body\">\n        ")
+				for i5 := range v.SideSecs.Outline {
+					item6 := &v.SideSecs.Outline[i5]
+					_ = item6
+					b.WriteString("<button class=\"sec-row\" data-action=\"outline:")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item6.Line), 10))
+					b.WriteString("\" type=\"button\" style=\"padding-left:")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item6.Indent), 10))
+					b.WriteString("px\" title=\"")
+					b.WriteString(html.EscapeString(item6.Name))
+					b.WriteString(" · line ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item6.Line), 10))
+					b.WriteString("\" aria-label=\"")
+					b.WriteString(html.EscapeString(item6.Name))
+					b.WriteString(", line ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item6.Line), 10))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString("><span class=\"sec-kind mono\">")
+					b.WriteString(html.EscapeString(item6.Kind))
+					b.WriteString("</span><span class=\"tname\">")
+					b.WriteString(html.EscapeString(item6.Name))
+					b.WriteString("</span></button>")
+				}
+				b.WriteString("\n        ")
+				if v.SideSecs.OutlineNote != "" {
+					b.WriteString("<div class=\"sec-empty\">")
+					b.WriteString(html.EscapeString(v.SideSecs.OutlineNote))
+					b.WriteString("</div>")
+				}
+				b.WriteString("\n        ")
+				if v.SideSecs.OutlineMore != 0 {
+					b.WriteString("<div class=\"sec-empty\">+")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.SideSecs.OutlineMore), 10))
+					b.WriteString(" more · Ctrl+Shift+O</div>")
+				}
+				b.WriteString("\n      </div>\n      ")
+			}
+			b.WriteString("\n      <button class=\"sec-head\" id=\"sec-timeline\" data-action=\"side-section:timeline\" type=\"button\" aria-expanded=\"")
+			if v.SideSecs.TimelineOpen {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\" aria-label=\"Timeline section\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">\n        ")
+			if v.SideSecs.TimelineOpen {
+				b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m1.8 3.6 3.2 3.2 3.2-3.2\"/></svg>")
+			} else {
+				b.WriteString("<svg class=\"chev\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.6 1.8 3.2 3.2-3.2 3.2\"/></svg>")
+			}
+			b.WriteString("\n        <span class=\"sec-title\">Timeline</span><span class=\"sec-count mono\">")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.SideSecs.TimelineCount), 10))
+			b.WriteString("</span>\n      </button>\n      ")
+			if v.SideSecs.TimelineOpen {
+				b.WriteString("\n      <div class=\"sec-body\">\n        ")
+				for i7 := range v.SideSecs.Timeline {
+					item8 := &v.SideSecs.Timeline[i7]
+					_ = item8
+					b.WriteString("<button class=\"sec-row\" data-action=\"timeline:")
+					b.WriteString(html.EscapeString(item8.Hash))
+					b.WriteString("\" type=\"button\" title=\"")
+					b.WriteString(html.EscapeString(item8.Short))
+					b.WriteString(" · ")
+					b.WriteString(html.EscapeString(item8.Meta))
+					b.WriteString("\" aria-label=\"Commit ")
+					b.WriteString(html.EscapeString(item8.Short))
+					b.WriteString(": ")
+					b.WriteString(html.EscapeString(item8.Subject))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString("><span class=\"sec-kind mono\">")
+					b.WriteString(html.EscapeString(item8.Short))
+					b.WriteString("</span><span class=\"tname\">")
+					b.WriteString(html.EscapeString(item8.Subject))
+					b.WriteString("</span></button>")
+				}
+				b.WriteString("\n        ")
+				if v.SideSecs.TimelineNote != "" {
+					b.WriteString("<div class=\"sec-empty\">")
+					b.WriteString(html.EscapeString(v.SideSecs.TimelineNote))
+					b.WriteString("</div>")
+				}
+				b.WriteString("\n        ")
+				if v.SideSecs.TimelineMore != 0 {
+					b.WriteString("<div class=\"sec-empty\">+")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.SideSecs.TimelineMore), 10))
+					b.WriteString(" older commits</div>")
+				}
+				b.WriteString("\n      </div>\n      ")
+			}
+			b.WriteString("\n    </div>\n    ")
+		}
+		b.WriteString("\n\n    <div class=\"side-foot\">\n      <span class=\"ws-mark\"></span>\n      <span class=\"ws-name\" title=\"")
 		b.WriteString(html.EscapeString(v.Workspace))
 		b.WriteString("\">")
 		b.WriteString(html.EscapeString(v.WorkspaceLabel))
@@ -625,45 +815,45 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("\n      <div class=\"changes-section-head conflict-head\" id=\"changes-conflicts-head\">\n        <span class=\"changes-section-title\">Merge Conflicts</span>\n        <span class=\"changes-count mono\">")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.ConflictCount), 10))
 				b.WriteString("</span>\n      </div>\n      ")
-				for i5 := range v.Diff.Conflicts {
-					item6 := &v.Diff.Conflicts[i5]
-					_ = item6
+				for i9 := range v.Diff.Conflicts {
+					item10 := &v.Diff.Conflicts[i9]
+					_ = item10
 					b.WriteString("\n      <div class=\"change-wrap conflict")
-					if item6.Selected {
+					if item10.Selected {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"merge-conflict-")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" data-action=\"merge-open:")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" title=\"")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString(" (merge conflict)\">\n        <button class=\"change conflict-row")
-					if item6.Selected {
+					if item10.Selected {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"merge-open-")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" data-action=\"merge-open:")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString(" (merge conflict)\"")
-					if item6.Selected {
+					if item10.Selected {
 						b.WriteString(" aria-current=\"true\"")
 					}
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">\n          <span class=\"ficon conflict-mark\">!</span>\n          <span class=\"change-text\">\n            <span class=\"change-name\">")
-					b.WriteString(html.EscapeString(item6.Name))
+					b.WriteString(html.EscapeString(item10.Name))
 					b.WriteString("</span>\n            <span class=\"change-dir\">")
-					b.WriteString(html.EscapeString(item6.Dir))
+					b.WriteString(html.EscapeString(item10.Dir))
 					b.WriteString("</span>\n          </span>\n        </button>\n        <span class=\"merge-conflict-badge\">")
-					if item6.Conflicts != 0 {
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item6.Conflicts), 10))
+					if item10.Conflicts != 0 {
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item10.Conflicts), 10))
 						b.WriteString(" ")
-						if item6.Conflicts == 1 {
+						if item10.Conflicts == 1 {
 							b.WriteString("conflict")
 						} else {
 							b.WriteString("conflicts")
@@ -672,21 +862,21 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString("conflict")
 					}
 					b.WriteString("</span>\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"merge-stage-")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" data-action=\"merge-stage-file:")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" type=\"button\" title=\"Stage resolved conflict ")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\" aria-label=\"Stage resolved conflict ")
-					b.WriteString(html.EscapeString(item6.Path))
+					b.WriteString(html.EscapeString(item10.Path))
 					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">+</button>\n        </span>\n        <span class=\"cstat ")
-					b.WriteString(html.EscapeString(item6.StatusClass))
+					b.WriteString(html.EscapeString(item10.StatusClass))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item6.Status))
+					b.WriteString(html.EscapeString(item10.Status))
 					b.WriteString("</span>\n      </div>\n      ")
 				}
 				b.WriteString("\n      ")
@@ -700,185 +890,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(" tabindex=\"-1\"")
 				}
 				b.WriteString(">−</button>\n        </span>\n      </div>\n      ")
-				for i7 := range v.Diff.Staged {
-					item8 := &v.Diff.Staged[i7]
-					_ = item8
-					b.WriteString("\n      <div class=\"change-wrap")
-					if item8.Selected {
-						b.WriteString(" on")
-					}
-					if item8.Multi {
-						b.WriteString(" multi")
-					}
-					b.WriteString("\" id=\"wrap-staged-")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" data-action=\"diff-file:")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" title=\"")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString(" (staged)\">\n        <button class=\"change")
-					if item8.Selected {
-						b.WriteString(" on")
-					}
-					b.WriteString("\" id=\"staged-")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" data-action=\"diff-file:")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString(" (staged)")
-					if item8.Multi {
-						b.WriteString(" · selected")
-					}
-					b.WriteString("\"")
-					if item8.Selected {
-						b.WriteString(" aria-current=\"true\"")
-					}
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">\n          <span class=\"ficon lang-")
-					b.WriteString(html.EscapeString(item8.Lang))
-					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item8.Badge))
-					b.WriteString("</span>\n          <span class=\"change-text\">\n            <span class=\"change-name\">")
-					b.WriteString(html.EscapeString(item8.Name))
-					b.WriteString("</span>\n            <span class=\"change-dir\">")
-					b.WriteString(html.EscapeString(item8.Dir))
-					b.WriteString("</span>\n          </span>\n        </button>\n        <span class=\"change-num\"><b class=\"add\">+")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item8.Add), 10))
-					b.WriteString("</b><b class=\"del\">−")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item8.Del), 10))
-					b.WriteString("</b></span>\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"unstage-")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" data-action=\"unstage-file:")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" type=\"button\" title=\"Unstage ")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" aria-label=\"Unstage ")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">−</button>\n          <button class=\"change-tool danger\" id=\"discard-staged-")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" data-action=\"discard-file:")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" type=\"button\" title=\"Discard changes to ")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\" aria-label=\"Discard changes to ")
-					b.WriteString(html.EscapeString(item8.Path))
-					b.WriteString("\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">↩</button>\n        </span>\n        <span class=\"cstat ")
-					b.WriteString(html.EscapeString(item8.StatusClass))
-					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item8.Status))
-					b.WriteString("</span>\n      </div>\n      ")
-				}
-				b.WriteString("\n      ")
-			}
-			b.WriteString("\n      ")
-			if v.Diff.HasUnstaged {
-				b.WriteString("\n      <div class=\"changes-section-head\" id=\"changes-unstaged-head\">\n        <span class=\"changes-section-title\">Changes</span>\n        <span class=\"changes-count mono\">")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.UnstagedCount), 10))
-				b.WriteString("</span>\n        <span class=\"changes-tools-head\">\n          <button class=\"side-btn\" id=\"changes-unstaged-stage-all\" data-action=\"stage-all\" type=\"button\" title=\"Stage all unstaged changes\" aria-label=\"Stage all unstaged changes\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString(">+</button>\n          <button class=\"side-btn\" id=\"changes-unstaged-discard-all\" data-action=\"discard-all\" type=\"button\" title=\"Discard all changes\" aria-label=\"Discard all changes\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString(">↩</button>\n        </span>\n      </div>\n      ")
-				for i9 := range v.Diff.Unstaged {
-					item10 := &v.Diff.Unstaged[i9]
-					_ = item10
-					b.WriteString("\n      <div class=\"change-wrap")
-					if item10.Selected {
-						b.WriteString(" on")
-					}
-					if item10.Multi {
-						b.WriteString(" multi")
-					}
-					b.WriteString("\" id=\"wrap-")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" data-action=\"diff-file:")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" title=\"")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\">\n        <button class=\"change")
-					if item10.Selected {
-						b.WriteString(" on")
-					}
-					b.WriteString("\" id=\"change-")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" data-action=\"diff-file:")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item10.Path))
-					if item10.Multi {
-						b.WriteString(" · selected")
-					}
-					b.WriteString("\"")
-					if item10.Selected {
-						b.WriteString(" aria-current=\"true\"")
-					}
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">\n          <span class=\"ficon lang-")
-					b.WriteString(html.EscapeString(item10.Lang))
-					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item10.Badge))
-					b.WriteString("</span>\n          <span class=\"change-text\">\n            <span class=\"change-name\">")
-					b.WriteString(html.EscapeString(item10.Name))
-					b.WriteString("</span>\n            <span class=\"change-dir\">")
-					b.WriteString(html.EscapeString(item10.Dir))
-					b.WriteString("</span>\n          </span>\n        </button>\n        <span class=\"change-num\"><b class=\"add\">+")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item10.Add), 10))
-					b.WriteString("</b><b class=\"del\">−")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item10.Del), 10))
-					b.WriteString("</b></span>\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"stage-")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" data-action=\"stage-file:")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" type=\"button\" title=\"Stage ")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" aria-label=\"Stage ")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">+</button>\n          <button class=\"change-tool danger\" id=\"discard-")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" data-action=\"discard-file:")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" type=\"button\" title=\"Discard changes to ")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\" aria-label=\"Discard changes to ")
-					b.WriteString(html.EscapeString(item10.Path))
-					b.WriteString("\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">↩</button>\n        </span>\n        <span class=\"cstat ")
-					b.WriteString(html.EscapeString(item10.StatusClass))
-					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item10.Status))
-					b.WriteString("</span>\n      </div>\n      ")
-				}
-				b.WriteString("\n      ")
-			}
-			b.WriteString("\n      ")
-			if (!(v.Diff.HasStaged)) && (!(v.Diff.HasUnstaged)) {
-				b.WriteString("\n      ")
-				for i11 := range v.Diff.Files {
-					item12 := &v.Diff.Files[i11]
+				for i11 := range v.Diff.Staged {
+					item12 := &v.Diff.Staged[i11]
 					_ = item12
 					b.WriteString("\n      <div class=\"change-wrap")
 					if item12.Selected {
@@ -887,22 +900,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					if item12.Multi {
 						b.WriteString(" multi")
 					}
-					b.WriteString("\" id=\"wrap-")
+					b.WriteString("\" id=\"wrap-staged-")
 					b.WriteString(html.EscapeString(item12.Path))
 					b.WriteString("\" data-action=\"diff-file:")
 					b.WriteString(html.EscapeString(item12.Path))
 					b.WriteString("\" title=\"")
 					b.WriteString(html.EscapeString(item12.Path))
-					b.WriteString("\">\n        <button class=\"change")
+					b.WriteString(" (staged)\">\n        <button class=\"change")
 					if item12.Selected {
 						b.WriteString(" on")
 					}
-					b.WriteString("\" id=\"change-")
+					b.WriteString("\" id=\"staged-")
 					b.WriteString(html.EscapeString(item12.Path))
 					b.WriteString("\" data-action=\"diff-file:")
 					b.WriteString(html.EscapeString(item12.Path))
 					b.WriteString("\" type=\"button\" title=\"")
 					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString(" (staged)")
 					if item12.Multi {
 						b.WriteString(" · selected")
 					}
@@ -925,28 +939,204 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item12.Add), 10))
 					b.WriteString("</b><b class=\"del\">−")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item12.Del), 10))
+					b.WriteString("</b></span>\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"unstage-")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" data-action=\"unstage-file:")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" type=\"button\" title=\"Unstage ")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" aria-label=\"Unstage ")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">−</button>\n          <button class=\"change-tool danger\" id=\"discard-staged-")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" data-action=\"discard-file:")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" type=\"button\" title=\"Discard changes to ")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\" aria-label=\"Discard changes to ")
+					b.WriteString(html.EscapeString(item12.Path))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">↩</button>\n        </span>\n        <span class=\"cstat ")
+					b.WriteString(html.EscapeString(item12.StatusClass))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item12.Status))
+					b.WriteString("</span>\n      </div>\n      ")
+				}
+				b.WriteString("\n      ")
+			}
+			b.WriteString("\n      ")
+			if v.Diff.HasUnstaged {
+				b.WriteString("\n      <div class=\"changes-section-head\" id=\"changes-unstaged-head\">\n        <span class=\"changes-section-title\">Changes</span>\n        <span class=\"changes-count mono\">")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.UnstagedCount), 10))
+				b.WriteString("</span>\n        <span class=\"changes-tools-head\">\n          <button class=\"side-btn\" id=\"changes-unstaged-stage-all\" data-action=\"stage-all\" type=\"button\" title=\"Stage all unstaged changes\" aria-label=\"Stage all unstaged changes\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">+</button>\n          <button class=\"side-btn\" id=\"changes-unstaged-discard-all\" data-action=\"discard-all\" type=\"button\" title=\"Discard all changes\" aria-label=\"Discard all changes\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">↩</button>\n        </span>\n      </div>\n      ")
+				for i13 := range v.Diff.Unstaged {
+					item14 := &v.Diff.Unstaged[i13]
+					_ = item14
+					b.WriteString("\n      <div class=\"change-wrap")
+					if item14.Selected {
+						b.WriteString(" on")
+					}
+					if item14.Multi {
+						b.WriteString(" multi")
+					}
+					b.WriteString("\" id=\"wrap-")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" data-action=\"diff-file:")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" title=\"")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\">\n        <button class=\"change")
+					if item14.Selected {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"change-")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" data-action=\"diff-file:")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" type=\"button\" title=\"")
+					b.WriteString(html.EscapeString(item14.Path))
+					if item14.Multi {
+						b.WriteString(" · selected")
+					}
+					b.WriteString("\"")
+					if item14.Selected {
+						b.WriteString(" aria-current=\"true\"")
+					}
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">\n          <span class=\"ficon lang-")
+					b.WriteString(html.EscapeString(item14.Lang))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item14.Badge))
+					b.WriteString("</span>\n          <span class=\"change-text\">\n            <span class=\"change-name\">")
+					b.WriteString(html.EscapeString(item14.Name))
+					b.WriteString("</span>\n            <span class=\"change-dir\">")
+					b.WriteString(html.EscapeString(item14.Dir))
+					b.WriteString("</span>\n          </span>\n        </button>\n        <span class=\"change-num\"><b class=\"add\">+")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item14.Add), 10))
+					b.WriteString("</b><b class=\"del\">−")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item14.Del), 10))
+					b.WriteString("</b></span>\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"stage-")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" data-action=\"stage-file:")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" type=\"button\" title=\"Stage ")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" aria-label=\"Stage ")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">+</button>\n          <button class=\"change-tool danger\" id=\"discard-")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" data-action=\"discard-file:")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" type=\"button\" title=\"Discard changes to ")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\" aria-label=\"Discard changes to ")
+					b.WriteString(html.EscapeString(item14.Path))
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">↩</button>\n        </span>\n        <span class=\"cstat ")
+					b.WriteString(html.EscapeString(item14.StatusClass))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item14.Status))
+					b.WriteString("</span>\n      </div>\n      ")
+				}
+				b.WriteString("\n      ")
+			}
+			b.WriteString("\n      ")
+			if (!(v.Diff.HasStaged)) && (!(v.Diff.HasUnstaged)) {
+				b.WriteString("\n      ")
+				for i15 := range v.Diff.Files {
+					item16 := &v.Diff.Files[i15]
+					_ = item16
+					b.WriteString("\n      <div class=\"change-wrap")
+					if item16.Selected {
+						b.WriteString(" on")
+					}
+					if item16.Multi {
+						b.WriteString(" multi")
+					}
+					b.WriteString("\" id=\"wrap-")
+					b.WriteString(html.EscapeString(item16.Path))
+					b.WriteString("\" data-action=\"diff-file:")
+					b.WriteString(html.EscapeString(item16.Path))
+					b.WriteString("\" title=\"")
+					b.WriteString(html.EscapeString(item16.Path))
+					b.WriteString("\">\n        <button class=\"change")
+					if item16.Selected {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"change-")
+					b.WriteString(html.EscapeString(item16.Path))
+					b.WriteString("\" data-action=\"diff-file:")
+					b.WriteString(html.EscapeString(item16.Path))
+					b.WriteString("\" type=\"button\" title=\"")
+					b.WriteString(html.EscapeString(item16.Path))
+					if item16.Multi {
+						b.WriteString(" · selected")
+					}
+					b.WriteString("\"")
+					if item16.Selected {
+						b.WriteString(" aria-current=\"true\"")
+					}
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">\n          <span class=\"ficon lang-")
+					b.WriteString(html.EscapeString(item16.Lang))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item16.Badge))
+					b.WriteString("</span>\n          <span class=\"change-text\">\n            <span class=\"change-name\">")
+					b.WriteString(html.EscapeString(item16.Name))
+					b.WriteString("</span>\n            <span class=\"change-dir\">")
+					b.WriteString(html.EscapeString(item16.Dir))
+					b.WriteString("</span>\n          </span>\n        </button>\n        <span class=\"change-num\"><b class=\"add\">+")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item16.Add), 10))
+					b.WriteString("</b><b class=\"del\">−")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item16.Del), 10))
 					b.WriteString("</b></span>\n        ")
 					if v.Diff.Source == "working" {
 						b.WriteString("\n        <span class=\"change-tools\">\n          <button class=\"change-tool\" id=\"stage-")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" data-action=\"stage-file:")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" type=\"button\" title=\"Stage ")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" aria-label=\"Stage ")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
 						}
 						b.WriteString(">+</button>\n          <button class=\"change-tool danger\" id=\"discard-")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" data-action=\"discard-file:")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" type=\"button\" title=\"Discard changes to ")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\" aria-label=\"Discard changes to ")
-						b.WriteString(html.EscapeString(item12.Path))
+						b.WriteString(html.EscapeString(item16.Path))
 						b.WriteString("\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
@@ -954,9 +1144,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(">↩</button>\n        </span>\n        ")
 					}
 					b.WriteString("\n        <span class=\"cstat ")
-					b.WriteString(html.EscapeString(item12.StatusClass))
+					b.WriteString(html.EscapeString(item16.StatusClass))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item12.Status))
+					b.WriteString(html.EscapeString(item16.Status))
 					b.WriteString("</span>\n      </div>\n      ")
 				}
 				b.WriteString("\n      ")
@@ -1058,44 +1248,44 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" id=\"history-list\">\n        ")
 			if v.History.BranchOpen {
 				b.WriteString("\n        <div class=\"branch-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Choose a branch\">\n          <div class=\"branch-filter\">\n            <input id=\"branch-filter\" class=\"branch-input\" type=\"text\" data-bind=\"BranchQuery\" placeholder=\"Filter branches\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Filter branches\" maxlength=\"255\">\n          </div>\n          <div class=\"branch-actions\">\n            <button class=\"hist-btn\" id=\"branch-head\" data-action=\"branch-head\" type=\"button\">Follow HEAD</button>\n            <button class=\"hist-btn\" id=\"branch-close\" data-action=\"branch-close\" type=\"button\">Close</button>\n          </div>\n          ")
-				for i13 := range v.History.Branches {
-					item14 := &v.History.Branches[i13]
-					_ = item14
+				for i17 := range v.History.Branches {
+					item18 := &v.History.Branches[i17]
+					_ = item18
 					b.WriteString("\n          <button class=\"branch-row")
-					if item14.CheckedOut {
+					if item18.CheckedOut {
 						b.WriteString(" current")
 					}
 					b.WriteString("\" id=\"branch-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(i13), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(i17), 10))
 					b.WriteString("\" data-action=\"branch-pick:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(i13), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(i17), 10))
 					b.WriteString("\" type=\"button\" title=\"")
-					if item14.Track != "" {
-						b.WriteString(html.EscapeString(item14.Track))
+					if item18.Track != "" {
+						b.WriteString(html.EscapeString(item18.Track))
 					} else {
-						b.WriteString(html.EscapeString(item14.Ref))
+						b.WriteString(html.EscapeString(item18.Ref))
 					}
 					b.WriteString("\" aria-label=\"")
-					b.WriteString(html.EscapeString(item14.Name))
-					if item14.Remote {
+					b.WriteString(html.EscapeString(item18.Name))
+					if item18.Remote {
 						b.WriteString(" (remote)")
 					}
 					b.WriteString("\">\n            <span class=\"branch-mark\">")
-					if item14.CheckedOut {
+					if item18.CheckedOut {
 						b.WriteString("●")
 					} else {
 						b.WriteString("○")
 					}
 					b.WriteString("</span>\n            <span class=\"branch-name\">")
-					b.WriteString(html.EscapeString(item14.Name))
+					b.WriteString(html.EscapeString(item18.Name))
 					b.WriteString("</span>\n            ")
-					if item14.Remote {
+					if item18.Remote {
 						b.WriteString("<span class=\"branch-tag\">remote</span>")
 					}
 					b.WriteString("\n            ")
-					if item14.Track != "" {
+					if item18.Track != "" {
 						b.WriteString("<span class=\"branch-track\">")
-						b.WriteString(html.EscapeString(item14.Track))
+						b.WriteString(html.EscapeString(item18.Track))
 						b.WriteString("</span>")
 					}
 					b.WriteString("\n          </button>\n          ")
@@ -1113,63 +1303,63 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("\n        </div>\n        ")
 			} else {
 				b.WriteString("\n        ")
-				for i15 := range v.History.Commits {
-					item16 := &v.History.Commits[i15]
-					_ = item16
+				for i19 := range v.History.Commits {
+					item20 := &v.History.Commits[i19]
+					_ = item20
 					b.WriteString("\n        <div class=\"hist-commit")
-					if item16.Selected {
+					if item20.Selected {
 						b.WriteString(" on")
 					}
 					b.WriteString("\">\n          <button class=\"hist-row\" id=\"commit-")
-					b.WriteString(html.EscapeString(item16.Short))
+					b.WriteString(html.EscapeString(item20.Short))
 					b.WriteString("\" data-action=\"commit:")
-					b.WriteString(html.EscapeString(item16.Hash))
+					b.WriteString(html.EscapeString(item20.Hash))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item16.Subject))
+					b.WriteString(html.EscapeString(item20.Subject))
 					b.WriteString("\" aria-label=\"Commit ")
-					b.WriteString(html.EscapeString(item16.Short))
+					b.WriteString(html.EscapeString(item20.Short))
 					b.WriteString(": ")
-					b.WriteString(html.EscapeString(item16.Subject))
+					b.WriteString(html.EscapeString(item20.Subject))
 					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">\n            <span class=\"hist-graph\">\n              <svg width=\"42\" height=\"42\" viewBox=\"0 0 42 42\" fill=\"none\" aria-hidden=\"true\">\n                ")
-					for i17 := range item16.GraphEdges {
-						item18 := &item16.GraphEdges[i17]
-						_ = item18
+					for i21 := range item20.GraphEdges {
+						item22 := &item20.GraphEdges[i21]
+						_ = item22
 						b.WriteString("<path d=\"")
-						b.WriteString(html.EscapeString(item18.Path))
+						b.WriteString(html.EscapeString(item22.Path))
 						b.WriteString("\" stroke=\"")
-						b.WriteString(html.EscapeString(item18.Color))
+						b.WriteString(html.EscapeString(item22.Color))
 						b.WriteString("\" stroke-width=\"1.5\" stroke-linecap=\"round\"/>")
 					}
 					b.WriteString("\n                <circle cx=\"")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item16.GraphX), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item20.GraphX), 10))
 					b.WriteString("\" cy=\"21\" r=\"3.2\" fill=\"")
-					if item16.Head {
-						b.WriteString(html.EscapeString(item16.GraphColor))
+					if item20.Head {
+						b.WriteString(html.EscapeString(item20.GraphColor))
 					} else {
 						b.WriteString(html.EscapeString(v.PanelColor))
 					}
 					b.WriteString("\" stroke=\"")
-					b.WriteString(html.EscapeString(item16.GraphColor))
+					b.WriteString(html.EscapeString(item20.GraphColor))
 					b.WriteString("\" stroke-width=\"1.7\"/>\n              </svg>\n            </span>\n            <span class=\"hist-hash mono\">")
-					b.WriteString(html.EscapeString(item16.Short))
+					b.WriteString(html.EscapeString(item20.Short))
 					b.WriteString("</span>\n            <span class=\"hist-subject\">")
-					for i19 := range item16.Lines {
-						item20 := item16.Lines[i19]
-						_ = item20
+					for i23 := range item20.Lines {
+						item24 := item20.Lines[i23]
+						_ = item24
 						b.WriteString("<span class=\"hist-line\">")
-						b.WriteString(html.EscapeString(item20))
+						b.WriteString(html.EscapeString(item24))
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>\n            <span class=\"hist-when\">")
-					b.WriteString(html.EscapeString(item16.Date))
+					b.WriteString(html.EscapeString(item20.Date))
 					b.WriteString("</span>\n            <span class=\"hist-stat\"><b class=\"add\">+")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item16.Add), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item20.Add), 10))
 					b.WriteString("</b><b class=\"del\">−")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item16.Del), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item20.Del), 10))
 					b.WriteString("</b></span>\n          </button>\n        </div>\n        ")
 				}
 				b.WriteString("\n        ")
@@ -1322,38 +1512,38 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(">×</button>\n      </div>\n      ")
 	}
 	b.WriteString("\n      ")
-	for i21 := range v.Tabs {
-		item22 := &v.Tabs[i21]
-		_ = item22
+	for i25 := range v.Tabs {
+		item26 := &v.Tabs[i25]
+		_ = item26
 		b.WriteString("\n      <div class=\"tab")
-		if item22.Active {
+		if item26.Active {
 			b.WriteString(" on")
 		}
-		if item22.Preview {
+		if item26.Preview {
 			b.WriteString(" preview-tab")
 		}
-		if item22.Pinned {
+		if item26.Pinned {
 			b.WriteString(" pinned")
 		}
-		if item22.Dragging {
+		if item26.Dragging {
 			b.WriteString(" dragging")
 		}
-		if item22.DropBefore {
+		if item26.DropBefore {
 			b.WriteString(" drop-before")
 		}
-		if item22.DropAfter {
+		if item26.DropAfter {
 			b.WriteString(" drop-after")
 		}
 		b.WriteString("\">\n        <button class=\"tab-main\" id=\"tab-")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item22.Index), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" data-action=\"tab:")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item22.Index), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" type=\"button\" title=\"")
-		b.WriteString(html.EscapeString(item22.Path))
-		if item22.Preview {
+		b.WriteString(html.EscapeString(item26.Path))
+		if item26.Preview {
 			b.WriteString(" (preview — Enter or Ctrl+K to pin)")
 		}
-		if item22.Pinned {
+		if item26.Pinned {
 			b.WriteString(" (pinned)")
 		}
 		b.WriteString("\"")
@@ -1361,37 +1551,37 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(" tabindex=\"-1\"")
 		}
 		b.WriteString(">\n          ")
-		if item22.Pinned {
+		if item26.Pinned {
 			b.WriteString("<span class=\"tab-pin\" aria-hidden=\"true\">•</span>")
 		}
 		b.WriteString("\n          <span class=\"ficon sm lang-")
-		b.WriteString(html.EscapeString(item22.Lang))
+		b.WriteString(html.EscapeString(item26.Lang))
 		b.WriteString("\">")
-		b.WriteString(html.EscapeString(item22.Badge))
+		b.WriteString(html.EscapeString(item26.Badge))
 		b.WriteString("</span>\n          <span class=\"tab-name")
-		if item22.Preview {
+		if item26.Preview {
 			b.WriteString(" preview-name")
 		}
 		b.WriteString("\">")
-		b.WriteString(html.EscapeString(item22.Name))
+		b.WriteString(html.EscapeString(item26.Name))
 		b.WriteString("</span>\n          ")
-		if item22.Dirty {
+		if item26.Dirty {
 			b.WriteString("<span class=\"tab-dot\" id=\"tab-dot-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item22.Index), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 			b.WriteString("\"></span>")
 		}
 		b.WriteString("\n          <span class=\"tab-status ")
-		b.WriteString(html.EscapeString(item22.StatusClass))
+		b.WriteString(html.EscapeString(item26.StatusClass))
 		b.WriteString("\">")
-		b.WriteString(html.EscapeString(item22.Status))
+		b.WriteString(html.EscapeString(item26.Status))
 		b.WriteString("</span>\n        </button>\n        <button class=\"tab-x\" id=\"tab-close-")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item22.Index), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" data-action=\"tab-close:")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item22.Index), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" type=\"button\" title=\"Close ")
-		b.WriteString(html.EscapeString(item22.Path))
+		b.WriteString(html.EscapeString(item26.Path))
 		b.WriteString("\" aria-label=\"Close ")
-		b.WriteString(html.EscapeString(item22.Name))
+		b.WriteString(html.EscapeString(item26.Name))
 		b.WriteString("\"")
 		if v.Modal {
 			b.WriteString(" tabindex=\"-1\"")
@@ -1697,33 +1887,59 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("</span>\n      <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path\" title=\"")
 		b.WriteString(html.EscapeString(v.Active))
 		b.WriteString("\">")
-		for i23 := range v.Crumbs {
-			item24 := &v.Crumbs[i23]
-			_ = item24
-			if item24.Open {
+		for i27 := range v.Crumbs {
+			item28 := &v.Crumbs[i27]
+			_ = item28
+			if item28.Symbol {
+				b.WriteString("<button class=\"crumb-segment symbol")
+				if item28.Last {
+					b.WriteString(" active")
+				}
+				b.WriteString("\" id=\"crumb-symbol-")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Index), 10))
+				b.WriteString("\" data-action=\"outline:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Line), 10))
+				b.WriteString("\" type=\"button\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(" title=\"")
+				b.WriteString(html.EscapeString(item28.Kind))
+				b.WriteString(" ")
+				b.WriteString(html.EscapeString(item28.Name))
+				b.WriteString(" · line ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Line), 10))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(item28.Name))
+				b.WriteString("</button>")
+			} else if item28.Open {
 				b.WriteString("<button class=\"crumb-segment")
-				if item24.Active {
+				if item28.Active {
 					b.WriteString(" active")
 				}
 				b.WriteString("\" id=\"crumb-segment-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item24.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Index), 10))
 				b.WriteString("\" data-action=\"crumb-open:0:")
-				b.WriteString(html.EscapeString(item24.Path))
-				b.WriteString("\" type=\"button\" title=\"Browse siblings of ")
-				b.WriteString(html.EscapeString(item24.Name))
+				b.WriteString(html.EscapeString(item28.Path))
+				b.WriteString("\" type=\"button\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(" title=\"Browse siblings of ")
+				b.WriteString(html.EscapeString(item28.Name))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item24.Name))
+				b.WriteString(html.EscapeString(item28.Name))
 				b.WriteString("</button>")
 			} else {
 				b.WriteString("<span class=\"crumb-segment")
-				if item24.Active {
+				if item28.Active {
 					b.WriteString(" active")
 				}
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item24.Name))
+				b.WriteString(html.EscapeString(item28.Name))
 				b.WriteString("</span>")
 			}
-			if !(item24.Last) {
+			if !(item28.Last) {
 				b.WriteString("<span class=\"crumb-separator\">›</span>")
 			}
 		}
@@ -1988,51 +2204,51 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\" id=\"merge-editor\">\n      <div class=\"track merge-track\" style=\"top:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Merge.TrackTop), 10))
 		b.WriteString("px\">\n        ")
-		for i25 := range v.Merge.Rows {
-			item26 := &v.Merge.Rows[i25]
-			_ = item26
+		for i29 := range v.Merge.Rows {
+			item30 := &v.Merge.Rows[i29]
+			_ = item30
 			b.WriteString("\n          ")
-			if item26.Kind == "header" {
+			if item30.Kind == "header" {
 				b.WriteString("\n          <div class=\"mrow merge-head")
-				if item26.Current {
+				if item30.Current {
 					b.WriteString(" current")
 				}
 				b.WriteString("\" id=\"merge-c-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 				b.WriteString("\">\n            <span class=\"merge-head-label\">")
-				b.WriteString(html.EscapeString(item26.Label))
+				b.WriteString(html.EscapeString(item30.Label))
 				b.WriteString("</span>\n            <span class=\"merge-head-meta\">")
-				b.WriteString(html.EscapeString(item26.Text))
+				b.WriteString(html.EscapeString(item30.Text))
 				b.WriteString("</span>\n          </div>\n          ")
-			} else if item26.Kind == "action" {
+			} else if item30.Kind == "action" {
 				b.WriteString("\n          <div class=\"mrow merge-actions")
-				if item26.Current {
+				if item30.Current {
 					b.WriteString(" current")
 				}
 				b.WriteString("\" id=\"merge-actions-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 				b.WriteString("\">\n            ")
-				if item26.Conflict >= 0 {
+				if item30.Conflict >= 0 {
 					b.WriteString("\n            <button class=\"merge-btn ours\" id=\"merge-ours-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-accept:ours:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" type=\"button\" title=\"Accept the current-branch lines\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">Accept Current</button>\n            <button class=\"merge-btn theirs\" id=\"merge-theirs-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-accept:theirs:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" type=\"button\" title=\"Accept the incoming-branch lines\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">Accept Incoming</button>\n            <button class=\"merge-btn both\" id=\"merge-both-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-accept:both:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" type=\"button\" title=\"Keep both sides\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
@@ -2042,7 +2258,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"merge-compare-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-compare\" type=\"button\" title=\"Show the common base\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
@@ -2079,55 +2295,55 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("</button>\n            ")
 				}
 				b.WriteString("\n          </div>\n          ")
-			} else if item26.Kind == "meta" {
+			} else if item30.Kind == "meta" {
 				b.WriteString("\n          <div class=\"mrow merge-meta")
-				if item26.Side != "" {
+				if item30.Side != "" {
 					b.WriteString(" side-")
-					b.WriteString(html.EscapeString(item26.Side))
+					b.WriteString(html.EscapeString(item30.Side))
 				}
 				b.WriteString("\"")
-				if item26.Conflict >= 0 {
+				if item30.Conflict >= 0 {
 					b.WriteString(" id=\"merge-side-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 					b.WriteString("-meta\"")
 				}
 				b.WriteString(">\n            ")
-				if item26.Label != "" {
+				if item30.Label != "" {
 					b.WriteString("<span class=\"merge-meta-label\">")
-					b.WriteString(html.EscapeString(item26.Label))
+					b.WriteString(html.EscapeString(item30.Label))
 					b.WriteString("</span>")
 				}
 				b.WriteString("\n            <span class=\"merge-text\">")
-				b.WriteString(html.EscapeString(item26.Text))
+				b.WriteString(html.EscapeString(item30.Text))
 				b.WriteString("</span>\n          </div>\n          ")
 			} else {
 				b.WriteString("\n          <div class=\"mrow merge-line ")
-				b.WriteString(html.EscapeString(item26.Side))
-				if item26.Current {
+				b.WriteString(html.EscapeString(item30.Side))
+				if item30.Current {
 					b.WriteString(" current")
 				}
 				b.WriteString("\" id=\"merge-side-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Conflict), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item30.Conflict), 10))
 				b.WriteString("-")
-				if item26.No != "" {
-					b.WriteString(html.EscapeString(item26.No))
+				if item30.No != "" {
+					b.WriteString(html.EscapeString(item30.No))
 				} else {
 					b.WriteString("meta")
 				}
 				b.WriteString("\">\n            <span class=\"merge-side\">")
-				if item26.SideFirst {
-					if item26.Side == "ours" {
+				if item30.SideFirst {
+					if item30.Side == "ours" {
 						b.WriteString("Current")
-					} else if item26.Side == "theirs" {
+					} else if item30.Side == "theirs" {
 						b.WriteString("Incoming")
 					} else {
 						b.WriteString("Base")
 					}
 				}
 				b.WriteString("</span>\n            <span class=\"merge-no\">")
-				b.WriteString(html.EscapeString(item26.No))
+				b.WriteString(html.EscapeString(item30.No))
 				b.WriteString("</span>\n            <span class=\"merge-text\">")
-				b.WriteString(html.EscapeString(item26.Text))
+				b.WriteString(html.EscapeString(item30.Text))
 				b.WriteString("</span>\n          </div>\n          ")
 			}
 			b.WriteString("\n        ")
@@ -2143,110 +2359,110 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" id=\"diff-track\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.TrackTop), 10))
 			b.WriteString("px\"><div id=\"diff-rows\">\n        ")
-			for i27 := range v.Diff.Rows {
-				item28 := &v.Diff.Rows[i27]
-				_ = item28
+			for i31 := range v.Diff.Rows {
+				item32 := &v.Diff.Rows[i31]
+				_ = item32
 				b.WriteString("\n          ")
-				if item28.Kind == "hunk" {
+				if item32.Kind == "hunk" {
 					b.WriteString("\n          <div class=\"drow hunk")
-					if item28.Current {
+					if item32.Current {
 						b.WriteString(" current")
 					}
-					if item28.Cont {
+					if item32.Cont {
 						b.WriteString(" cont")
 					}
 					b.WriteString("\"><span class=\"dhunk\">")
-					b.WriteString(html.EscapeString(item28.Hunk))
+					b.WriteString(html.EscapeString(item32.Hunk))
 					b.WriteString("</span>")
-					if item28.AgentHunk != "" {
+					if item32.AgentHunk != "" {
 						b.WriteString("<span class=\"agent-hunk-ctl state-")
-						b.WriteString(html.EscapeString(item28.AgentState))
+						b.WriteString(html.EscapeString(item32.AgentState))
 						b.WriteString("\">")
-						if item28.AgentAccept {
+						if item32.AgentAccept {
 							b.WriteString("<button class=\"line-revert agent-hunk-btn\" id=\"agent-hunk-accept-")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" data-action=\"agent-hunk:accept:")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" type=\"button\" title=\"Apply this hunk to your file or open buffer\">Accept</button>")
 						}
-						if item28.AgentReject {
+						if item32.AgentReject {
 							b.WriteString("<button class=\"line-revert agent-hunk-btn\" id=\"agent-hunk-reject-")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" data-action=\"agent-hunk:reject:")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" type=\"button\" title=\"Dismiss this hunk without changing files\">Reject</button>")
 						}
-						if item28.AgentRevert {
+						if item32.AgentRevert {
 							b.WriteString("<button class=\"line-revert agent-hunk-btn\" id=\"agent-hunk-revert-")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" data-action=\"agent-hunk:revert:")
-							b.WriteString(html.EscapeString(item28.AgentHunk))
+							b.WriteString(html.EscapeString(item32.AgentHunk))
 							b.WriteString("\" type=\"button\" title=\"Undo this accepted hunk, keeping your other edits\">Revert</button>")
 						}
-						if item28.AgentNote != "" {
+						if item32.AgentNote != "" {
 							b.WriteString("<span class=\"agent-hunk-note\" role=\"alert\">")
-							b.WriteString(html.EscapeString(item28.AgentNote))
+							b.WriteString(html.EscapeString(item32.AgentNote))
 							b.WriteString("</span>")
 						}
 						b.WriteString("</span>")
 					}
 					b.WriteString("</div>\n          ")
-				} else if item28.Kind == "meta" {
+				} else if item32.Kind == "meta" {
 					b.WriteString("\n          <div class=\"drow meta")
-					if item28.Cont {
+					if item32.Cont {
 						b.WriteString(" cont")
 					}
 					b.WriteString("\"><span class=\"dmeta\">")
-					b.WriteString(html.EscapeString(item28.Hunk))
+					b.WriteString(html.EscapeString(item32.Hunk))
 					b.WriteString("</span></div>\n          ")
-				} else if item28.Kind == "split" {
+				} else if item32.Kind == "split" {
 					b.WriteString("\n          <div class=\"drow split")
-					if item28.Current {
+					if item32.Current {
 						b.WriteString(" current")
 					}
-					if (item28.LeftCont) || (item28.RightCont) {
+					if (item32.LeftCont) || (item32.RightCont) {
 						b.WriteString(" cont")
 					}
 					b.WriteString("\">\n            <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item28.LeftKind))
+					b.WriteString(html.EscapeString(item32.LeftKind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item28.LeftNo))
+					b.WriteString(html.EscapeString(item32.LeftNo))
 					b.WriteString("</span>\n            <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item28.LeftKind))
+					b.WriteString(html.EscapeString(item32.LeftKind))
 					b.WriteString("\">")
-					if !(item28.LeftPad) {
+					if !(item32.LeftPad) {
 						b.WriteString("<span class=\"dlinetext\"")
 						if !(v.Wrap) {
 							b.WriteString(" style=\"left: -")
-							b.Write(strconv.AppendInt(numBuf[:0], int64(item28.ScrollX), 10))
+							b.Write(strconv.AppendInt(numBuf[:0], int64(item32.ScrollX), 10))
 							b.WriteString("px\"")
 						}
 						b.WriteString(">")
-						for i29 := range item28.Left {
-							item30 := &item28.Left[i29]
-							_ = item30
-							if item30.Class == "plain" {
-								b.WriteString(html.EscapeString(item30.Text))
+						for i33 := range item32.Left {
+							item34 := &item32.Left[i33]
+							_ = item34
+							if item34.Class == "plain" {
+								b.WriteString(html.EscapeString(item34.Text))
 							} else {
 								b.WriteString("<span class=\"t-")
-								b.WriteString(html.EscapeString(item30.Class))
+								b.WriteString(html.EscapeString(item34.Class))
 								b.WriteString("\">")
-								b.WriteString(html.EscapeString(item30.Text))
+								b.WriteString(html.EscapeString(item34.Text))
 								b.WriteString("</span>")
 							}
 						}
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>\n            ")
-					if (v.Diff.CanRevert) && (item28.HasRevert) && ((item28.LeftKind == "del") || (item28.RightKind == "add")) && ((!(item28.LeftPad)) || (!(item28.RightPad))) && (!(item28.LeftCont)) && (!(item28.RightCont)) {
+					if (v.Diff.CanRevert) && (item32.HasRevert) && ((item32.LeftKind == "del") || (item32.RightKind == "add")) && ((!(item32.LeftPad)) || (!(item32.RightPad))) && (!(item32.LeftCont)) && (!(item32.RightCont)) {
 						b.WriteString("<span class=\"dmid\"><button class=\"line-revert divider\" id=\"revert-line-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.RevertHunk), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.RevertHunk), 10))
 						b.WriteString("-")
-						b.WriteString(html.EscapeString(item28.LeftNo))
+						b.WriteString(html.EscapeString(item32.LeftNo))
 						b.WriteString("-")
-						b.WriteString(html.EscapeString(item28.RightNo))
+						b.WriteString(html.EscapeString(item32.RightNo))
 						b.WriteString("\" data-action=\"revert-hunk:")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.RevertHunk), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.RevertHunk), 10))
 						b.WriteString("\" type=\"button\" title=\"Discard changes\" aria-label=\"Discard changes\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
@@ -2254,39 +2470,39 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(">→</button></span>")
 					}
 					b.WriteString("\n            <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item28.RightKind))
+					b.WriteString(html.EscapeString(item32.RightKind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item28.RightNo))
+					b.WriteString(html.EscapeString(item32.RightNo))
 					b.WriteString("</span>\n            <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item28.RightKind))
+					b.WriteString(html.EscapeString(item32.RightKind))
 					b.WriteString("\">")
-					if !(item28.RightPad) {
+					if !(item32.RightPad) {
 						b.WriteString("<span class=\"dlinetext\"")
 						if !(v.Wrap) {
 							b.WriteString(" style=\"left: -")
-							b.Write(strconv.AppendInt(numBuf[:0], int64(item28.ScrollX), 10))
+							b.Write(strconv.AppendInt(numBuf[:0], int64(item32.ScrollX), 10))
 							b.WriteString("px\"")
 						}
 						b.WriteString(">")
-						for i31 := range item28.Right {
-							item32 := &item28.Right[i31]
-							_ = item32
-							if item32.Class == "plain" {
-								b.WriteString(html.EscapeString(item32.Text))
+						for i35 := range item32.Right {
+							item36 := &item32.Right[i35]
+							_ = item36
+							if item36.Class == "plain" {
+								b.WriteString(html.EscapeString(item36.Text))
 							} else {
 								b.WriteString("<span class=\"t-")
-								b.WriteString(html.EscapeString(item32.Class))
+								b.WriteString(html.EscapeString(item36.Class))
 								b.WriteString("\">")
-								b.WriteString(html.EscapeString(item32.Text))
+								b.WriteString(html.EscapeString(item36.Text))
 								b.WriteString("</span>")
 							}
 						}
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>\n          </div>\n          ")
-				} else if item28.Kind == "expand" {
+				} else if item32.Kind == "expand" {
 					b.WriteString("\n          <div class=\"drow expand\" id=\"diff-expand-row-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 					b.WriteString("\">\n            ")
 					if v.Diff.Split {
 						b.WriteString("\n            <span class=\"dnum dnum-expand\">···</span>\n            ")
@@ -2294,68 +2510,68 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString("\n            <span class=\"dnum dnum-expand\">···</span>\n            <span class=\"dnum dnum-expand\">···</span>\n            <span class=\"dsign\">↕</span>\n            ")
 					}
 					b.WriteString("\n            <div class=\"dcell-expand\">\n              ")
-					if item28.Expand.CanDown {
+					if item32.Expand.CanDown {
 						b.WriteString("\n              <button class=\"expand-btn expand-down\" id=\"diff-expand-down-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 						b.WriteString("\" data-action=\"diff-expand-down:")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 						b.WriteString("\" type=\"button\" title=\"")
-						b.WriteString(html.EscapeString(item28.Expand.DownText))
+						b.WriteString(html.EscapeString(item32.Expand.DownText))
 						b.WriteString("\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
 						}
 						b.WriteString(">")
-						b.WriteString(html.EscapeString(item28.Expand.DownText))
+						b.WriteString(html.EscapeString(item32.Expand.DownText))
 						b.WriteString("</button>\n              ")
 					}
 					b.WriteString("\n              <button class=\"expand-btn expand-all\" id=\"diff-expand-all-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 					b.WriteString("\" data-action=\"diff-expand-all:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item28.Expand.AllText))
+					b.WriteString(html.EscapeString(item32.Expand.AllText))
 					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">")
-					b.WriteString(html.EscapeString(item28.Expand.AllText))
+					b.WriteString(html.EscapeString(item32.Expand.AllText))
 					b.WriteString("</button>\n              ")
-					if item28.Expand.CanUp {
+					if item32.Expand.CanUp {
 						b.WriteString("\n              <button class=\"expand-btn expand-up\" id=\"diff-expand-up-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 						b.WriteString("\" data-action=\"diff-expand-up:")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Expand.Index), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.Expand.Index), 10))
 						b.WriteString("\" type=\"button\" title=\"")
-						b.WriteString(html.EscapeString(item28.Expand.UpText))
+						b.WriteString(html.EscapeString(item32.Expand.UpText))
 						b.WriteString("\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
 						}
 						b.WriteString(">")
-						b.WriteString(html.EscapeString(item28.Expand.UpText))
+						b.WriteString(html.EscapeString(item32.Expand.UpText))
 						b.WriteString("</button>\n              ")
 					}
 					b.WriteString("\n            </div>\n          </div>\n          ")
 				} else {
 					b.WriteString("\n          <div class=\"drow ")
-					b.WriteString(html.EscapeString(item28.Kind))
-					if item28.Current {
+					b.WriteString(html.EscapeString(item32.Kind))
+					if item32.Current {
 						b.WriteString(" current")
 					}
-					if item28.Cont {
+					if item32.Cont {
 						b.WriteString(" cont")
 					}
 					b.WriteString("\">\n            <span class=\"dnum\">")
-					b.WriteString(html.EscapeString(item28.OldNo))
+					b.WriteString(html.EscapeString(item32.OldNo))
 					b.WriteString("</span>\n            <span class=\"dnum\">")
-					b.WriteString(html.EscapeString(item28.NewNo))
+					b.WriteString(html.EscapeString(item32.NewNo))
 					b.WriteString("</span>\n            <span class=\"dsign\">")
-					if item28.Cont {
-					} else if item28.Kind == "add" {
+					if item32.Cont {
+					} else if item32.Kind == "add" {
 						b.WriteString("+")
-					} else if item28.Kind == "del" {
+					} else if item32.Kind == "del" {
 						b.WriteString("−")
 					} else {
 						b.WriteString(" ")
@@ -2363,33 +2579,33 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("</span>\n            <span class=\"dcell\"><span class=\"dlinetext\"")
 					if !(v.Wrap) {
 						b.WriteString(" style=\"left: -")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.ScrollX), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.ScrollX), 10))
 						b.WriteString("px\"")
 					}
 					b.WriteString(">")
-					for i33 := range item28.Left {
-						item34 := &item28.Left[i33]
-						_ = item34
-						if item34.Class == "plain" {
-							b.WriteString(html.EscapeString(item34.Text))
+					for i37 := range item32.Left {
+						item38 := &item32.Left[i37]
+						_ = item38
+						if item38.Class == "plain" {
+							b.WriteString(html.EscapeString(item38.Text))
 						} else {
 							b.WriteString("<span class=\"t-")
-							b.WriteString(html.EscapeString(item34.Class))
+							b.WriteString(html.EscapeString(item38.Class))
 							b.WriteString("\">")
-							b.WriteString(html.EscapeString(item34.Text))
+							b.WriteString(html.EscapeString(item38.Text))
 							b.WriteString("</span>")
 						}
 					}
 					b.WriteString("</span></span>\n            ")
-					if (v.Diff.CanRevert) && (item28.HasRevert) && ((item28.Kind == "add") || (item28.Kind == "del")) && (!(item28.Cont)) {
+					if (v.Diff.CanRevert) && (item32.HasRevert) && ((item32.Kind == "add") || (item32.Kind == "del")) && (!(item32.Cont)) {
 						b.WriteString("<button class=\"line-revert\" id=\"revert-line-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.RevertHunk), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.RevertHunk), 10))
 						b.WriteString("-")
-						b.WriteString(html.EscapeString(item28.OldNo))
+						b.WriteString(html.EscapeString(item32.OldNo))
 						b.WriteString("-")
-						b.WriteString(html.EscapeString(item28.NewNo))
+						b.WriteString(html.EscapeString(item32.NewNo))
 						b.WriteString("\" data-action=\"revert-hunk:")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.RevertHunk), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item32.RevertHunk), 10))
 						b.WriteString("\" type=\"button\" title=\"Discard changes\" aria-label=\"Discard changes\"")
 						if v.Modal {
 							b.WriteString(" tabindex=\"-1\"")
@@ -2419,25 +2635,25 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    ")
 	} else if v.Welcome {
 		b.WriteString("\n      <div class=\"welcome\">\n        <div class=\"welcome-card\">\n          <span class=\"welcome-mark\">\n            <svg width=\"52\" height=\"52\" viewBox=\"0 0 20 20\" fill=\"none\" stroke-linejoin=\"round\">\n              <path d=\"M10 1.8 18 6v8l-8 4.2L2 14V6z\" stroke-width=\".8\"/>\n              <path d=\"M10 1.8v16.4M2 6l8 4.3L18 6\" stroke-width=\".55\" opacity=\".55\"/>\n            </svg>\n          </span>\n          <h1>Read the workspace</h1>\n          <p>One HTML template, one stylesheet, and Go data. Every row is highlighted before it reaches the page.</p>\n\n          <div class=\"quick\">\n            ")
-		for i35 := range v.Recent {
-			item36 := &v.Recent[i35]
-			_ = item36
+		for i39 := range v.Recent {
+			item40 := &v.Recent[i39]
+			_ = item40
 			b.WriteString("\n            <button class=\"quick-row\" id=\"quick-")
-			b.WriteString(html.EscapeString(item36.Path))
+			b.WriteString(html.EscapeString(item40.Path))
 			b.WriteString("\" data-action=\"open:")
-			b.WriteString(html.EscapeString(item36.Path))
+			b.WriteString(html.EscapeString(item40.Path))
 			b.WriteString("\" type=\"button\"")
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
 			b.WriteString(">\n              <span class=\"ficon lang-")
-			b.WriteString(html.EscapeString(item36.Lang))
+			b.WriteString(html.EscapeString(item40.Lang))
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item36.Badge))
+			b.WriteString(html.EscapeString(item40.Badge))
 			b.WriteString("</span>\n              <span class=\"quick-text\"><b>")
-			b.WriteString(html.EscapeString(item36.Name))
+			b.WriteString(html.EscapeString(item40.Name))
 			b.WriteString("</b><span>")
-			b.WriteString(html.EscapeString(item36.Dir))
+			b.WriteString(html.EscapeString(item40.Dir))
 			b.WriteString("</span></span>\n              <span class=\"quick-go\">↵</span>\n            </button>\n            ")
 		}
 		b.WriteString("\n          </div>\n\n          <div class=\"keys keys-core\" id=\"welcome-core-keys\">\n            <span class=\"key-item\"><em>Ctrl+P</em><span>Open file</span></span>\n            <span class=\"key-item\"><em>Ctrl+P  ></em><span>Commands</span></span>\n            <span class=\"key-item\"><em>Ctrl+E</em><span>Edit file</span></span>\n            <span class=\"key-item\"><em>Ctrl+S</em><span>Save</span></span>\n            <span class=\"key-item\"><em>Ctrl+Shift+F</em><span>Search</span></span>\n            <span class=\"key-item\"><em>Ctrl+Space</em><span>Complete</span></span>\n          </div>\n\n          <div class=\"keys\">\n            <span class=\"key-item\"><em>1</em><span>Explorer</span></span>\n            <span class=\"key-item\"><em>2</em><span>Changes</span></span>\n            <span class=\"key-item\"><em>3</em><span>Details</span></span>\n            <span class=\"key-item\"><em>↑ ↓</em><span>Scroll</span></span>\n            <span class=\"key-item\"><em>Alt ←</em><span>Back</span></span>\n            <span class=\"key-item\"><em>Alt →</em><span>Forward</span></span>\n            <span class=\"key-item\"><em>R</em><span>Refresh</span></span>\n            <span class=\"key-item\"><em>Ctrl+K</em><span>Pin tab</span></span>\n            <span class=\"key-item\"><em>Ctrl+Shift+T</em><span>Reopen tab</span></span>\n            <button class=\"key-item key-settings\" id=\"welcome-settings\" data-action=\"settings-open\" type=\"button\" aria-label=\"Open settings\"")
@@ -2483,91 +2699,91 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <div class=\"track\" style=\"top:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.TrackTop), 10))
 		b.WriteString("px\">\n        ")
-		for i37 := range v.Rows {
-			item38 := &v.Rows[i37]
-			_ = item38
+		for i41 := range v.Rows {
+			item42 := &v.Rows[i41]
+			_ = item42
 			b.WriteString("\n        <div class=\"crow ")
-			b.WriteString(html.EscapeString(item38.ChangeClass))
-			if item38.ChangeCurrent {
+			b.WriteString(html.EscapeString(item42.ChangeClass))
+			if item42.ChangeCurrent {
 				b.WriteString(" current")
 			}
 			b.WriteString("\">\n          ")
-			if item38.Mark != "" {
+			if item42.Mark != "" {
 				b.WriteString("<button class=\"gutter-mark ")
-				b.WriteString(html.EscapeString(item38.MarkClass))
+				b.WriteString(html.EscapeString(item42.MarkClass))
 				b.WriteString("\" id=\"gutter-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.ChangeLine), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.ChangeLine), 10))
 				b.WriteString("\" data-action=\"inline-card:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.ChangeLine), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.ChangeLine), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item38.Hint))
+				b.WriteString(html.EscapeString(item42.Hint))
 				b.WriteString("\" aria-label=\"")
-				b.WriteString(html.EscapeString(item38.Hint))
+				b.WriteString(html.EscapeString(item42.Hint))
 				b.WriteString("\" tabindex=\"-1\">")
-				b.WriteString(html.EscapeString(item38.Mark))
+				b.WriteString(html.EscapeString(item42.Mark))
 				b.WriteString("</button>")
 			} else {
 				b.WriteString("<span class=\"gutter-mark")
-				if item38.DiagClass != "" {
+				if item42.DiagClass != "" {
 					b.WriteString(" ")
-					b.WriteString(html.EscapeString(item38.DiagClass))
+					b.WriteString(html.EscapeString(item42.DiagClass))
 				}
 				b.WriteString("\"")
-				if item38.DiagHint != "" {
+				if item42.DiagHint != "" {
 					b.WriteString(" title=\"")
-					b.WriteString(html.EscapeString(item38.DiagHint))
+					b.WriteString(html.EscapeString(item42.DiagHint))
 					b.WriteString("\"")
 				}
 				b.WriteString(">")
-				b.WriteString(html.EscapeString(item38.DiagMark))
+				b.WriteString(html.EscapeString(item42.DiagMark))
 				b.WriteString("</span>")
 			}
 			b.WriteString("\n          <button class=\"ln")
-			if !(item38.No != 0) {
+			if !(item42.No != 0) {
 				b.WriteString(" cont")
 			}
 			if !(v.LineNumbers) {
 				b.WriteString(" slim")
 			}
 			b.WriteString("\" id=\"ln-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item38.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
 			b.WriteString("-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item38.Start), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Start), 10))
 			b.WriteString("\" data-action=\"inline-card-line:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item38.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Show line details\" aria-label=\"Show line details\" tabindex=\"-1\">")
 			if v.LineNumbers {
-				if item38.No != 0 {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item38.No), 10))
+				if item42.No != 0 {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item42.No), 10))
 				}
 			}
 			b.WriteString("</button>\n          ")
-			if item38.Fold != "" {
+			if item42.Fold != "" {
 				b.WriteString("<button class=\"fold-mark ")
-				b.WriteString(html.EscapeString(item38.Fold))
+				b.WriteString(html.EscapeString(item42.Fold))
 				if !(v.LineNumbers) {
 					b.WriteString(" slim")
 				}
 				b.WriteString("\" id=\"fold-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
 				b.WriteString("\" data-action=\"fold-toggle:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				if item38.Fold == "closed" {
+				if item42.Fold == "closed" {
 					b.WriteString("Unfold")
 				} else {
 					b.WriteString("Fold")
 				}
 				b.WriteString("\" aria-label=\"")
-				if item38.Fold == "closed" {
+				if item42.Fold == "closed" {
 					b.WriteString("Unfold")
 				} else {
 					b.WriteString("Fold")
 				}
 				b.WriteString(" line ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.No), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.No), 10))
 				b.WriteString("\" tabindex=\"-1\">")
-				if item38.Fold == "closed" {
+				if item42.Fold == "closed" {
 					b.WriteString("▸")
 				} else {
 					b.WriteString("▾")
@@ -2575,47 +2791,47 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("</button>")
 			}
 			b.WriteString("\n          ")
-			if item38.Blame != "" {
+			if item42.Blame != "" {
 				b.WriteString("<span class=\"blame\" title=\"")
-				b.WriteString(html.EscapeString(item38.BlameTitle))
+				b.WriteString(html.EscapeString(item42.BlameTitle))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item38.Blame))
+				b.WriteString(html.EscapeString(item42.Blame))
 				b.WriteString("</span>")
 			} else if v.BlameShow {
 				b.WriteString("<span class=\"blame\"></span>")
 			}
 			b.WriteString("\n          <span class=\"cline\">")
-			if item38.Selection {
+			if item42.Selection {
 				b.WriteString("<span class=\"edit-selection\" style=\"left:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.SelectionLeft), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.SelectionLeft), 10))
 				b.WriteString("px;width:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.SelectionWidth), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.SelectionWidth), 10))
 				b.WriteString("px\"></span>")
 			}
 			b.WriteString("<span class=\"clinetext\"")
 			if !(v.Wrap) {
 				b.WriteString(" style=\"left: -")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.ScrollX), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.ScrollX), 10))
 				b.WriteString("px\"")
 			}
 			b.WriteString(">")
-			for i39 := range item38.Segments {
-				item40 := &item38.Segments[i39]
-				_ = item40
-				if item40.Class == "plain" {
-					b.WriteString(html.EscapeString(item40.Text))
+			for i43 := range item42.Segments {
+				item44 := &item42.Segments[i43]
+				_ = item44
+				if item44.Class == "plain" {
+					b.WriteString(html.EscapeString(item44.Text))
 				} else {
 					b.WriteString("<span class=\"t-")
-					b.WriteString(html.EscapeString(item40.Class))
+					b.WriteString(html.EscapeString(item44.Class))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item40.Text))
+					b.WriteString(html.EscapeString(item44.Text))
 					b.WriteString("</span>")
 				}
 			}
 			b.WriteString("</span>")
-			if item38.Caret {
+			if item42.Caret {
 				b.WriteString("<span class=\"edit-caret\" style=\"left:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item38.CaretLeft), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.CaretLeft), 10))
 				b.WriteString("px\"></span>")
 			}
 			b.WriteString("</span>\n        </div>\n        ")
@@ -2625,43 +2841,43 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <div class=\"preview\" id=\"markdown-preview\">\n        <div class=\"preview-track\" style=\"top:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.TrackTop), 10))
 		b.WriteString("px\">\n          ")
-		for i41 := range v.PreviewRows {
-			item42 := &v.PreviewRows[i41]
-			_ = item42
+		for i45 := range v.PreviewRows {
+			item46 := &v.PreviewRows[i45]
+			_ = item46
 			b.WriteString("\n          <div class=\"prow prow-")
-			b.WriteString(html.EscapeString(item42.Kind))
+			b.WriteString(html.EscapeString(item46.Kind))
 			b.WriteString("\">\n            ")
-			if item42.No != 0 {
+			if item46.No != 0 {
 				b.WriteString("<button class=\"pln\" id=\"pln-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
 				b.WriteString("\" data-action=\"inline-card-line:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
 				b.WriteString("\" type=\"button\" title=\"Show line details\" aria-label=\"Show line details\" tabindex=\"-1\">")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.No), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.No), 10))
 				b.WriteString("</button>")
 			} else {
 				b.WriteString("<span class=\"pln cont\"></span>")
 			}
 			b.WriteString("\n            <span class=\"pmark\">")
-			b.WriteString(html.EscapeString(item42.Marker))
+			b.WriteString(html.EscapeString(item46.Marker))
 			b.WriteString("</span>\n            <span class=\"ptext\">")
-			if item42.Image != "" {
+			if item46.Image != "" {
 				b.WriteString("<img class=\"pdiag\" src=\"")
-				b.WriteString(html.EscapeString(item42.Image))
+				b.WriteString(html.EscapeString(item46.Image))
 				b.WriteString("\" alt=\"")
-				b.WriteString(html.EscapeString(item42.Alt))
+				b.WriteString(html.EscapeString(item46.Alt))
 				b.WriteString("\" style=\"width:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item42.ImageW), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.ImageW), 10))
 				b.WriteString("px\">")
 			} else {
 				b.WriteString("<span class=\"plinetext\">")
-				for i43 := range item42.Segments {
-					item44 := &item42.Segments[i43]
-					_ = item44
+				for i47 := range item46.Segments {
+					item48 := &item46.Segments[i47]
+					_ = item48
 					b.WriteString("<span class=\"t-")
-					b.WriteString(html.EscapeString(item44.Class))
+					b.WriteString(html.EscapeString(item48.Class))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item44.Text))
+					b.WriteString(html.EscapeString(item48.Text))
 					b.WriteString("</span>")
 				}
 				b.WriteString("</span>")
@@ -2673,91 +2889,91 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <div class=\"track\" style=\"top:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.TrackTop), 10))
 		b.WriteString("px\">\n        ")
-		for i45 := range v.Rows {
-			item46 := &v.Rows[i45]
-			_ = item46
+		for i49 := range v.Rows {
+			item50 := &v.Rows[i49]
+			_ = item50
 			b.WriteString("\n        <div class=\"crow ")
-			b.WriteString(html.EscapeString(item46.ChangeClass))
-			if item46.ChangeCurrent {
+			b.WriteString(html.EscapeString(item50.ChangeClass))
+			if item50.ChangeCurrent {
 				b.WriteString(" current")
 			}
 			b.WriteString("\">\n          ")
-			if item46.Mark != "" {
+			if item50.Mark != "" {
 				b.WriteString("<button class=\"gutter-mark ")
-				b.WriteString(html.EscapeString(item46.MarkClass))
+				b.WriteString(html.EscapeString(item50.MarkClass))
 				b.WriteString("\" id=\"gutter-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.ChangeLine), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.ChangeLine), 10))
 				b.WriteString("\" data-action=\"inline-card:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.ChangeLine), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.ChangeLine), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item46.Hint))
+				b.WriteString(html.EscapeString(item50.Hint))
 				b.WriteString("\" aria-label=\"")
-				b.WriteString(html.EscapeString(item46.Hint))
+				b.WriteString(html.EscapeString(item50.Hint))
 				b.WriteString("\" tabindex=\"-1\">")
-				b.WriteString(html.EscapeString(item46.Mark))
+				b.WriteString(html.EscapeString(item50.Mark))
 				b.WriteString("</button>")
 			} else {
 				b.WriteString("<span class=\"gutter-mark")
-				if item46.DiagClass != "" {
+				if item50.DiagClass != "" {
 					b.WriteString(" ")
-					b.WriteString(html.EscapeString(item46.DiagClass))
+					b.WriteString(html.EscapeString(item50.DiagClass))
 				}
 				b.WriteString("\"")
-				if item46.DiagHint != "" {
+				if item50.DiagHint != "" {
 					b.WriteString(" title=\"")
-					b.WriteString(html.EscapeString(item46.DiagHint))
+					b.WriteString(html.EscapeString(item50.DiagHint))
 					b.WriteString("\"")
 				}
 				b.WriteString(">")
-				b.WriteString(html.EscapeString(item46.DiagMark))
+				b.WriteString(html.EscapeString(item50.DiagMark))
 				b.WriteString("</span>")
 			}
 			b.WriteString("\n          <button class=\"ln")
-			if !(item46.No != 0) {
+			if !(item50.No != 0) {
 				b.WriteString(" cont")
 			}
 			if !(v.LineNumbers) {
 				b.WriteString(" slim")
 			}
 			b.WriteString("\" id=\"ln-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 			b.WriteString("-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Start), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Start), 10))
 			b.WriteString("\" data-action=\"inline-card-line:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Show line details\" aria-label=\"Show line details\" tabindex=\"-1\">")
 			if v.LineNumbers {
-				if item46.No != 0 {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item46.No), 10))
+				if item50.No != 0 {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item50.No), 10))
 				}
 			}
 			b.WriteString("</button>\n          ")
-			if item46.Fold != "" {
+			if item50.Fold != "" {
 				b.WriteString("<button class=\"fold-mark ")
-				b.WriteString(html.EscapeString(item46.Fold))
+				b.WriteString(html.EscapeString(item50.Fold))
 				if !(v.LineNumbers) {
 					b.WriteString(" slim")
 				}
 				b.WriteString("\" id=\"fold-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 				b.WriteString("\" data-action=\"fold-toggle:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				if item46.Fold == "closed" {
+				if item50.Fold == "closed" {
 					b.WriteString("Unfold")
 				} else {
 					b.WriteString("Fold")
 				}
 				b.WriteString("\" aria-label=\"")
-				if item46.Fold == "closed" {
+				if item50.Fold == "closed" {
 					b.WriteString("Unfold")
 				} else {
 					b.WriteString("Fold")
 				}
 				b.WriteString(" line ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.No), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.No), 10))
 				b.WriteString("\" tabindex=\"-1\">")
-				if item46.Fold == "closed" {
+				if item50.Fold == "closed" {
 					b.WriteString("▸")
 				} else {
 					b.WriteString("▾")
@@ -2765,62 +2981,62 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("</button>")
 			}
 			b.WriteString("\n          ")
-			if item46.BlameHash != "" {
+			if item50.BlameHash != "" {
 				b.WriteString("<button class=\"blame\" id=\"blame-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 				b.WriteString("-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Start), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Start), 10))
 				b.WriteString("\" data-action=\"blame-commit:")
-				b.WriteString(html.EscapeString(item46.BlameHash))
+				b.WriteString(html.EscapeString(item50.BlameHash))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item46.BlameTitle))
+				b.WriteString(html.EscapeString(item50.BlameTitle))
 				b.WriteString("\" aria-label=\"Open commit ")
-				b.WriteString(html.EscapeString(item46.BlameHash))
+				b.WriteString(html.EscapeString(item50.BlameHash))
 				b.WriteString("\" tabindex=\"-1\">")
-				b.WriteString(html.EscapeString(item46.Blame))
+				b.WriteString(html.EscapeString(item50.Blame))
 				b.WriteString("</button>")
-			} else if item46.Blame != "" {
+			} else if item50.Blame != "" {
 				b.WriteString("<span class=\"blame uncommitted\" title=\"")
-				b.WriteString(html.EscapeString(item46.BlameTitle))
+				b.WriteString(html.EscapeString(item50.BlameTitle))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item46.Blame))
+				b.WriteString(html.EscapeString(item50.Blame))
 				b.WriteString("</span>")
 			} else if v.BlameShow {
 				b.WriteString("<span class=\"blame\"></span>")
 			}
 			b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\" id=\"clinetext-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 			b.WriteString("\"")
 			if !(v.Wrap) {
 				b.WriteString(" style=\"left: -")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.ScrollX), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.ScrollX), 10))
 				b.WriteString("px\"")
 			}
 			b.WriteString(">")
-			for i47 := range item46.Segments {
-				item48 := &item46.Segments[i47]
-				_ = item48
-				if item48.Class == "plain" {
-					b.WriteString(html.EscapeString(item48.Text))
+			for i51 := range item50.Segments {
+				item52 := &item50.Segments[i51]
+				_ = item52
+				if item52.Class == "plain" {
+					b.WriteString(html.EscapeString(item52.Text))
 				} else {
 					b.WriteString("<span class=\"t-")
-					b.WriteString(html.EscapeString(item48.Class))
+					b.WriteString(html.EscapeString(item52.Class))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item48.Text))
+					b.WriteString(html.EscapeString(item52.Text))
 					b.WriteString("</span>")
 				}
 			}
 			b.WriteString("</span></span>\n          <button class=\"edit-line-hit\" id=\"edit-line-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 			b.WriteString("\" data-action=\"edit-begin-line:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item46.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Edit line ")
-			if item46.No != 0 {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.No), 10))
+			if item50.No != 0 {
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.No), 10))
 			}
 			b.WriteString("\" aria-label=\"Edit line ")
-			if item46.No != 0 {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item46.No), 10))
+			if item50.No != 0 {
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item50.No), 10))
 			}
 			b.WriteString("\" tabindex=\"-1\"></button>\n        </div>\n        ")
 		}
@@ -2837,35 +3053,39 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    ")
 	}
 	b.WriteString("\n    ")
-	for i49 := range v.BlameInlineRows {
-		item50 := &v.BlameInlineRows[i49]
-		_ = item50
-		b.WriteString("<span class=\"blame-inline\" style=\"left:")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Left), 10))
+	for i53 := range v.BlameInlineRows {
+		item54 := &v.BlameInlineRows[i53]
+		_ = item54
+		b.WriteString("<span class=\"blame-inline")
+		if item54.Hint {
+			b.WriteString(" inlay-hint")
+		}
+		b.WriteString("\" style=\"left:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Left), 10))
 		b.WriteString("px;top:")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(item50.Top), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Top), 10))
 		b.WriteString("px\" title=\"")
-		b.WriteString(html.EscapeString(item50.Title))
+		b.WriteString(html.EscapeString(item54.Title))
 		b.WriteString("\">")
-		b.WriteString(html.EscapeString(item50.Text))
+		b.WriteString(html.EscapeString(item54.Text))
 		b.WriteString("</span>")
 	}
 	b.WriteString("\n    ")
 	if len(v.Sticky) > 0 {
 		b.WriteString("\n    <div class=\"code-sticky\" id=\"code-sticky\">\n      ")
-		for i51 := range v.Sticky {
-			item52 := &v.Sticky[i51]
-			_ = item52
+		for i55 := range v.Sticky {
+			item56 := &v.Sticky[i55]
+			_ = item56
 			b.WriteString("\n      <button class=\"srow\" id=\"sticky-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item52.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item56.Line), 10))
 			b.WriteString("\" data-action=\"sticky:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item52.Line), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item56.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Jump to ")
-			b.WriteString(html.EscapeString(item52.Name))
+			b.WriteString(html.EscapeString(item56.Name))
 			b.WriteString(" (line ")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item52.No), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item56.No), 10))
 			b.WriteString(")\" aria-label=\"Jump to ")
-			b.WriteString(html.EscapeString(item52.Name))
+			b.WriteString(html.EscapeString(item56.Name))
 			b.WriteString("\"")
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
@@ -2876,15 +3096,55 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("\">")
 			if v.LineNumbers {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item52.No), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item56.No), 10))
 			}
 			b.WriteString("</span>\n        <span class=\"sticky-kind\">")
-			b.WriteString(html.EscapeString(item52.Kind))
+			b.WriteString(html.EscapeString(item56.Kind))
 			b.WriteString("</span>\n        <span class=\"sticky-name\">")
-			b.WriteString(html.EscapeString(item52.Name))
+			b.WriteString(html.EscapeString(item56.Name))
 			b.WriteString("</span>\n      </button>\n      ")
 		}
 		b.WriteString("\n    </div>\n    ")
+	}
+	b.WriteString("\n    ")
+	if v.Minimap.Show {
+		b.WriteString("<div class=\"minimap\" id=\"minimap\" style=\"right:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Minimap.Right), 10))
+		b.WriteString("px;width:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Minimap.Width), 10))
+		b.WriteString("px;height:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Minimap.Height), 10))
+		b.WriteString("px\" aria-label=\"Minimap\">")
+		for i57 := range v.Minimap.Rows {
+			item58 := &v.Minimap.Rows[i57]
+			_ = item58
+			b.WriteString("<span class=\"mm-row\" style=\"top:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item58.Top), 10))
+			b.WriteString("px;left:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item58.Left), 10))
+			b.WriteString("px;width:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item58.Width), 10))
+			b.WriteString("px\"></span>")
+		}
+		b.WriteString("<span class=\"mm-view\" style=\"top:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Minimap.ThumbTop), 10))
+		b.WriteString("px;height:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Minimap.ThumbH), 10))
+		b.WriteString("px\"></span>")
+		for i59 := range v.Minimap.Bands {
+			item60 := &v.Minimap.Bands[i59]
+			_ = item60
+			b.WriteString("<button class=\"mm-band\" data-action=\"minimap:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Line), 10))
+			b.WriteString("\" type=\"button\" tabindex=\"-1\" aria-label=\"Go to line ")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Line), 10))
+			b.WriteString("\" style=\"top:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Top), 10))
+			b.WriteString("px;height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Height), 10))
+			b.WriteString("px\"></button>")
+		}
+		b.WriteString("</div>")
 	}
 	b.WriteString("\n    ")
 	if v.EditorScroll.Show {
@@ -2927,38 +3187,38 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3 5 8l5 5\"/></svg>\n    </button>")
 		}
 		b.WriteString("\n    <div class=\"tabs\">\n      ")
-		for i53 := range v.Second.Tabs {
-			item54 := &v.Second.Tabs[i53]
-			_ = item54
+		for i61 := range v.Second.Tabs {
+			item62 := &v.Second.Tabs[i61]
+			_ = item62
 			b.WriteString("\n      <div class=\"tab")
-			if item54.Active {
+			if item62.Active {
 				b.WriteString(" on")
 			}
-			if item54.Preview {
+			if item62.Preview {
 				b.WriteString(" preview-tab")
 			}
-			if item54.Pinned {
+			if item62.Pinned {
 				b.WriteString(" pinned")
 			}
-			if item54.Dragging {
+			if item62.Dragging {
 				b.WriteString(" dragging")
 			}
-			if item54.DropBefore {
+			if item62.DropBefore {
 				b.WriteString(" drop-before")
 			}
-			if item54.DropAfter {
+			if item62.DropAfter {
 				b.WriteString(" drop-after")
 			}
 			b.WriteString("\">\n        <button class=\"tab-main\" id=\"tab2-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Index), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Index), 10))
 			b.WriteString("\" data-action=\"tab2:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Index), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Index), 10))
 			b.WriteString("\" type=\"button\" title=\"")
-			b.WriteString(html.EscapeString(item54.Path))
-			if item54.Preview {
+			b.WriteString(html.EscapeString(item62.Path))
+			if item62.Preview {
 				b.WriteString(" (preview — Ctrl+K to pin)")
 			}
-			if item54.Pinned {
+			if item62.Pinned {
 				b.WriteString(" (pinned)")
 			}
 			b.WriteString("\"")
@@ -2966,37 +3226,37 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(" tabindex=\"-1\"")
 			}
 			b.WriteString(">\n          ")
-			if item54.Pinned {
+			if item62.Pinned {
 				b.WriteString("<span class=\"tab-pin\" aria-hidden=\"true\">•</span>")
 			}
 			b.WriteString("\n          <span class=\"ficon sm lang-")
-			b.WriteString(html.EscapeString(item54.Lang))
+			b.WriteString(html.EscapeString(item62.Lang))
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item54.Badge))
+			b.WriteString(html.EscapeString(item62.Badge))
 			b.WriteString("</span>\n          <span class=\"tab-name")
-			if item54.Preview {
+			if item62.Preview {
 				b.WriteString(" preview-name")
 			}
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item54.Name))
+			b.WriteString(html.EscapeString(item62.Name))
 			b.WriteString("</span>\n          ")
-			if item54.Dirty {
+			if item62.Dirty {
 				b.WriteString("<span class=\"tab-dot\" id=\"tab2-dot-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Index), 10))
 				b.WriteString("\"></span>")
 			}
 			b.WriteString("\n          <span class=\"tab-status ")
-			b.WriteString(html.EscapeString(item54.StatusClass))
+			b.WriteString(html.EscapeString(item62.StatusClass))
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item54.Status))
+			b.WriteString(html.EscapeString(item62.Status))
 			b.WriteString("</span>\n        </button>\n        <button class=\"tab-x\" id=\"tab2-close-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Index), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Index), 10))
 			b.WriteString("\" data-action=\"tab2-close:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item54.Index), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Index), 10))
 			b.WriteString("\" type=\"button\" title=\"Close ")
-			b.WriteString(html.EscapeString(item54.Path))
+			b.WriteString(html.EscapeString(item62.Path))
 			b.WriteString("\" aria-label=\"Close ")
-			b.WriteString(html.EscapeString(item54.Name))
+			b.WriteString(html.EscapeString(item62.Name))
 			b.WriteString("\"")
 			if v.Terminal.Focus {
 				b.WriteString(" tabindex=\"-1\"")
@@ -3036,33 +3296,59 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</span>\n    <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-2\" title=\"")
 			b.WriteString(html.EscapeString(v.Second.Active))
 			b.WriteString("\">")
-			for i55 := range v.Second.Crumbs {
-				item56 := &v.Second.Crumbs[i55]
-				_ = item56
-				if item56.Open {
+			for i63 := range v.Second.Crumbs {
+				item64 := &v.Second.Crumbs[i63]
+				_ = item64
+				if item64.Symbol {
+					b.WriteString("<button class=\"crumb-segment symbol")
+					if item64.Last {
+						b.WriteString(" active")
+					}
+					b.WriteString("\" id=\"crumb-symbol-2-")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item64.Index), 10))
+					b.WriteString("\" data-action=\"outline:")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item64.Line), 10))
+					b.WriteString("\" type=\"button\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(" title=\"")
+					b.WriteString(html.EscapeString(item64.Kind))
+					b.WriteString(" ")
+					b.WriteString(html.EscapeString(item64.Name))
+					b.WriteString(" · line ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item64.Line), 10))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item64.Name))
+					b.WriteString("</button>")
+				} else if item64.Open {
 					b.WriteString("<button class=\"crumb-segment")
-					if item56.Active {
+					if item64.Active {
 						b.WriteString(" active")
 					}
 					b.WriteString("\" id=\"crumb-segment-2-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item56.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item64.Index), 10))
 					b.WriteString("\" data-action=\"crumb-open:1:")
-					b.WriteString(html.EscapeString(item56.Path))
-					b.WriteString("\" type=\"button\" title=\"Browse siblings of ")
-					b.WriteString(html.EscapeString(item56.Name))
+					b.WriteString(html.EscapeString(item64.Path))
+					b.WriteString("\" type=\"button\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(" title=\"Browse siblings of ")
+					b.WriteString(html.EscapeString(item64.Name))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item56.Name))
+					b.WriteString(html.EscapeString(item64.Name))
 					b.WriteString("</button>")
 				} else {
 					b.WriteString("<span class=\"crumb-segment")
-					if item56.Active {
+					if item64.Active {
 						b.WriteString(" active")
 					}
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item56.Name))
+					b.WriteString(html.EscapeString(item64.Name))
 					b.WriteString("</span>")
 				}
-				if !(item56.Last) {
+				if !(item64.Last) {
 					b.WriteString("<span class=\"crumb-separator\">›</span>")
 				}
 			}
@@ -3144,39 +3430,39 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      <div class=\"preview\" id=\"markdown-preview-2\">\n        <div class=\"preview-track\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.TrackTop), 10))
 			b.WriteString("px\">\n          ")
-			for i57 := range v.Second.PreviewRows {
-				item58 := &v.Second.PreviewRows[i57]
-				_ = item58
+			for i65 := range v.Second.PreviewRows {
+				item66 := &v.Second.PreviewRows[i65]
+				_ = item66
 				b.WriteString("\n          <div class=\"prow prow-")
-				b.WriteString(html.EscapeString(item58.Kind))
+				b.WriteString(html.EscapeString(item66.Kind))
 				b.WriteString("\">\n            <span class=\"pln")
-				if !(item58.No != 0) {
+				if !(item66.No != 0) {
 					b.WriteString(" cont")
 				}
 				b.WriteString("\">")
-				if item58.No != 0 {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item58.No), 10))
+				if item66.No != 0 {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item66.No), 10))
 				}
 				b.WriteString("</span>\n            <span class=\"pmark\">")
-				b.WriteString(html.EscapeString(item58.Marker))
+				b.WriteString(html.EscapeString(item66.Marker))
 				b.WriteString("</span>\n            <span class=\"ptext\">")
-				if item58.Image != "" {
+				if item66.Image != "" {
 					b.WriteString("<img class=\"pdiag\" src=\"")
-					b.WriteString(html.EscapeString(item58.Image))
+					b.WriteString(html.EscapeString(item66.Image))
 					b.WriteString("\" alt=\"")
-					b.WriteString(html.EscapeString(item58.Alt))
+					b.WriteString(html.EscapeString(item66.Alt))
 					b.WriteString("\" style=\"width:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item58.ImageW), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item66.ImageW), 10))
 					b.WriteString("px\">")
 				} else {
 					b.WriteString("<span class=\"plinetext\">")
-					for i59 := range item58.Segments {
-						item60 := &item58.Segments[i59]
-						_ = item60
+					for i67 := range item66.Segments {
+						item68 := &item66.Segments[i67]
+						_ = item68
 						b.WriteString("<span class=\"t-")
-						b.WriteString(html.EscapeString(item60.Class))
+						b.WriteString(html.EscapeString(item68.Class))
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item60.Text))
+						b.WriteString(html.EscapeString(item68.Text))
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>")
@@ -3188,33 +3474,33 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      <div class=\"track\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.TrackTop), 10))
 			b.WriteString("px\">\n        ")
-			for i61 := range v.Second.Rows {
-				item62 := &v.Second.Rows[i61]
-				_ = item62
+			for i69 := range v.Second.Rows {
+				item70 := &v.Second.Rows[i69]
+				_ = item70
 				b.WriteString("\n        <div class=\"crow ")
-				b.WriteString(html.EscapeString(item62.ChangeClass))
-				if item62.ChangeCurrent {
+				b.WriteString(html.EscapeString(item70.ChangeClass))
+				if item70.ChangeCurrent {
 					b.WriteString(" current")
 				}
 				b.WriteString("\">\n          <span class=\"gutter-mark ")
-				b.WriteString(html.EscapeString(item62.MarkClass))
-				if item62.DiagClass != "" {
+				b.WriteString(html.EscapeString(item70.MarkClass))
+				if item70.DiagClass != "" {
 					b.WriteString(" ")
-					b.WriteString(html.EscapeString(item62.DiagClass))
+					b.WriteString(html.EscapeString(item70.DiagClass))
 				}
 				b.WriteString("\"")
-				if item62.DiagHint != "" {
+				if item70.DiagHint != "" {
 					b.WriteString(" title=\"")
-					b.WriteString(html.EscapeString(item62.DiagHint))
+					b.WriteString(html.EscapeString(item70.DiagHint))
 					b.WriteString("\"")
 				}
 				b.WriteString(">")
-				b.WriteString(html.EscapeString(item62.Mark))
-				if !(item62.Mark != "") {
-					b.WriteString(html.EscapeString(item62.DiagMark))
+				b.WriteString(html.EscapeString(item70.Mark))
+				if !(item70.Mark != "") {
+					b.WriteString(html.EscapeString(item70.DiagMark))
 				}
 				b.WriteString("</span>\n          <span class=\"ln")
-				if !(item62.No != 0) {
+				if !(item70.No != 0) {
 					b.WriteString(" cont")
 				}
 				if !(v.LineNumbers) {
@@ -3222,37 +3508,37 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				b.WriteString("\">")
 				if v.LineNumbers {
-					if item62.No != 0 {
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item62.No), 10))
+					if item70.No != 0 {
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item70.No), 10))
 					}
 				}
 				b.WriteString("</span>\n          ")
-				if item62.Fold != "" {
+				if item70.Fold != "" {
 					b.WriteString("<button class=\"fold-mark ")
-					b.WriteString(html.EscapeString(item62.Fold))
+					b.WriteString(html.EscapeString(item70.Fold))
 					if !(v.LineNumbers) {
 						b.WriteString(" slim")
 					}
 					b.WriteString("\" id=\"fold2-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Line), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.Line), 10))
 					b.WriteString("\" data-action=\"fold-toggle2:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item62.Line), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.Line), 10))
 					b.WriteString("\" type=\"button\" title=\"")
-					if item62.Fold == "closed" {
+					if item70.Fold == "closed" {
 						b.WriteString("Unfold")
 					} else {
 						b.WriteString("Fold")
 					}
 					b.WriteString("\" aria-label=\"")
-					if item62.Fold == "closed" {
+					if item70.Fold == "closed" {
 						b.WriteString("Unfold")
 					} else {
 						b.WriteString("Fold")
 					}
 					b.WriteString(" line ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item62.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.No), 10))
 					b.WriteString("\" tabindex=\"-1\">")
-					if item62.Fold == "closed" {
+					if item70.Fold == "closed" {
 						b.WriteString("▸")
 					} else {
 						b.WriteString("▾")
@@ -3260,11 +3546,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("</button>")
 				}
 				b.WriteString("\n          ")
-				if item62.Blame != "" {
+				if item70.Blame != "" {
 					b.WriteString("<span class=\"blame\" title=\"")
-					b.WriteString(html.EscapeString(item62.BlameTitle))
+					b.WriteString(html.EscapeString(item70.BlameTitle))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item62.Blame))
+					b.WriteString(html.EscapeString(item70.Blame))
 					b.WriteString("</span>")
 				} else if v.Second.BlameShow {
 					b.WriteString("<span class=\"blame\"></span>")
@@ -3272,20 +3558,20 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\"")
 				if !(v.Second.Wrap) {
 					b.WriteString(" style=\"left: -")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item62.ScrollX), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.ScrollX), 10))
 					b.WriteString("px\"")
 				}
 				b.WriteString(">")
-				for i63 := range item62.Segments {
-					item64 := &item62.Segments[i63]
-					_ = item64
-					if item64.Class == "plain" {
-						b.WriteString(html.EscapeString(item64.Text))
+				for i71 := range item70.Segments {
+					item72 := &item70.Segments[i71]
+					_ = item72
+					if item72.Class == "plain" {
+						b.WriteString(html.EscapeString(item72.Text))
 					} else {
 						b.WriteString("<span class=\"t-")
-						b.WriteString(html.EscapeString(item64.Class))
+						b.WriteString(html.EscapeString(item72.Class))
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item64.Text))
+						b.WriteString(html.EscapeString(item72.Text))
 						b.WriteString("</span>")
 					}
 				}
@@ -3294,35 +3580,39 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      </div>\n    ")
 		}
 		b.WriteString("\n    ")
-		for i65 := range v.Second.BlameInlineRows {
-			item66 := &v.Second.BlameInlineRows[i65]
-			_ = item66
-			b.WriteString("<span class=\"blame-inline\" style=\"left:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item66.Left), 10))
+		for i73 := range v.Second.BlameInlineRows {
+			item74 := &v.Second.BlameInlineRows[i73]
+			_ = item74
+			b.WriteString("<span class=\"blame-inline")
+			if item74.Hint {
+				b.WriteString(" inlay-hint")
+			}
+			b.WriteString("\" style=\"left:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item74.Left), 10))
 			b.WriteString("px;top:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item66.Top), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item74.Top), 10))
 			b.WriteString("px\" title=\"")
-			b.WriteString(html.EscapeString(item66.Title))
+			b.WriteString(html.EscapeString(item74.Title))
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item66.Text))
+			b.WriteString(html.EscapeString(item74.Text))
 			b.WriteString("</span>")
 		}
 		b.WriteString("\n    ")
 		if len(v.Second.Sticky) > 0 {
 			b.WriteString("\n    <div class=\"code-sticky\" id=\"code-sticky-2\">\n      ")
-			for i67 := range v.Second.Sticky {
-				item68 := &v.Second.Sticky[i67]
-				_ = item68
+			for i75 := range v.Second.Sticky {
+				item76 := &v.Second.Sticky[i75]
+				_ = item76
 				b.WriteString("\n      <button class=\"srow\" id=\"sticky2-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item68.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item76.Line), 10))
 				b.WriteString("\" data-action=\"sticky2:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item68.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item76.Line), 10))
 				b.WriteString("\" type=\"button\" title=\"Jump to ")
-				b.WriteString(html.EscapeString(item68.Name))
+				b.WriteString(html.EscapeString(item76.Name))
 				b.WriteString(" (line ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item68.No), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item76.No), 10))
 				b.WriteString(")\" aria-label=\"Jump to ")
-				b.WriteString(html.EscapeString(item68.Name))
+				b.WriteString(html.EscapeString(item76.Name))
 				b.WriteString("\"")
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
@@ -3333,15 +3623,55 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				b.WriteString("\">")
 				if v.LineNumbers {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item68.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item76.No), 10))
 				}
 				b.WriteString("</span>\n        <span class=\"sticky-kind\">")
-				b.WriteString(html.EscapeString(item68.Kind))
+				b.WriteString(html.EscapeString(item76.Kind))
 				b.WriteString("</span>\n        <span class=\"sticky-name\">")
-				b.WriteString(html.EscapeString(item68.Name))
+				b.WriteString(html.EscapeString(item76.Name))
 				b.WriteString("</span>\n      </button>\n      ")
 			}
 			b.WriteString("\n    </div>\n    ")
+		}
+		b.WriteString("\n    ")
+		if v.Second.Minimap.Show {
+			b.WriteString("<div class=\"minimap\" id=\"minimap-2\" style=\"right:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.Right), 10))
+			b.WriteString("px;width:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.Width), 10))
+			b.WriteString("px;height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.Height), 10))
+			b.WriteString("px\" aria-label=\"Minimap\">")
+			for i77 := range v.Second.Minimap.Rows {
+				item78 := &v.Second.Minimap.Rows[i77]
+				_ = item78
+				b.WriteString("<span class=\"mm-row\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item78.Top), 10))
+				b.WriteString("px;left:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item78.Left), 10))
+				b.WriteString("px;width:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item78.Width), 10))
+				b.WriteString("px\"></span>")
+			}
+			b.WriteString("<span class=\"mm-view\" style=\"top:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.ThumbTop), 10))
+			b.WriteString("px;height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.ThumbH), 10))
+			b.WriteString("px\"></span>")
+			for i79 := range v.Second.Minimap.Bands {
+				item80 := &v.Second.Minimap.Bands[i79]
+				_ = item80
+				b.WriteString("<button class=\"mm-band\" data-action=\"minimap:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item80.Line), 10))
+				b.WriteString("\" type=\"button\" tabindex=\"-1\" aria-label=\"Go to line ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item80.Line), 10))
+				b.WriteString("\" style=\"top:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item80.Top), 10))
+				b.WriteString("px;height:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item80.Height), 10))
+				b.WriteString("px\"></button>")
+			}
+			b.WriteString("</div>")
 		}
 		b.WriteString("\n    ")
 		if v.Second.EditorScroll.Show {
@@ -3409,33 +3739,33 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Outline)), 10))
 			b.WriteString("</span></div>\n\n  <div class=\"outline\">\n    ")
 			if len(v.Outline) > 0 {
-				for i69 := range v.Outline {
-					item70 := &v.Outline[i69]
-					_ = item70
+				for i81 := range v.Outline {
+					item82 := &v.Outline[i81]
+					_ = item82
 					b.WriteString("\n    <button class=\"orow\" id=\"outline-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.Line), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Line), 10))
 					b.WriteString("\" data-action=\"outline:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.Line), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Line), 10))
 					b.WriteString("\" type=\"button\" style=\"padding-left:calc(16px + ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.Depth), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Depth), 10))
 					b.WriteString("px)\" title=\"Line ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.No), 10))
 					b.WriteString("\" aria-label=\"Go to ")
-					b.WriteString(html.EscapeString(item70.Name))
+					b.WriteString(html.EscapeString(item82.Name))
 					b.WriteString(" on line ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.No), 10))
 					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">\n      <span class=\"okind ok-")
-					b.WriteString(html.EscapeString(item70.Kind))
+					b.WriteString(html.EscapeString(item82.Kind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item70.Kind))
+					b.WriteString(html.EscapeString(item82.Kind))
 					b.WriteString("</span>\n      <span class=\"oname\">")
-					b.WriteString(html.EscapeString(item70.Name))
+					b.WriteString(html.EscapeString(item82.Name))
 					b.WriteString("</span>\n      <span class=\"olno mono\">")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item70.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.No), 10))
 					b.WriteString("</span>\n    </button>\n    ")
 				}
 			} else {
@@ -3612,6 +3942,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if !(v.Image.On) {
 			b.WriteString("\n  <span class=\"sb-item sb-extra\" id=\"sb-encoding\">")
 			b.WriteString(html.EscapeString(v.Encoding))
+			b.WriteString("</span>\n  <span class=\"sb-item sb-extra\" id=\"sb-eol\">")
+			b.WriteString(html.EscapeString(v.EOL))
 			b.WriteString("</span>\n  <span class=\"sb-item sb-extra\" id=\"sb-indent\">")
 			b.WriteString(html.EscapeString(v.Indent))
 			b.WriteString("</span>\n  ")
@@ -3645,16 +3977,16 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	}
 	b.WriteString(">")
 	b.WriteString(html.EscapeString(v.ZoomLabel))
-	b.WriteString("</button>\n</footer>\n\n")
+	b.WriteString("</button>\n</footer>\n")
 	if v.FileNav.Open {
-		v_71 := (v.FileNav.Total <= 1)
-		_ = v_71
+		v_83 := (v.FileNav.Total <= 1)
+		_ = v_83
 		b.WriteString("\n<div class=\"file-nav\" id=\"file-nav\" role=\"group\" aria-label=\"Changed files\">\n  <button class=\"file-nav-arrow")
-		if v_71 {
+		if v_83 {
 			b.WriteString(" off")
 		}
 		b.WriteString("\" id=\"file-nav-prev\" data-action=\"file-nav-prev\" type=\"button\" tabindex=\"-1\" title=\"Previous changed file\" aria-label=\"Previous changed file\"")
-		if v_71 {
+		if v_83 {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">‹</button>\n  <span class=\"file-nav-pos mono\" id=\"file-nav-pos\" aria-live=\"polite\" aria-atomic=\"true\">")
@@ -3704,11 +4036,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">↓</button>\n  <button class=\"file-nav-arrow")
-		if v_71 {
+		if v_83 {
 			b.WriteString(" off")
 		}
 		b.WriteString("\" id=\"file-nav-next\" data-action=\"file-nav-next\" type=\"button\" tabindex=\"-1\" title=\"Next changed file\" aria-label=\"Next changed file\"")
-		if v_71 {
+		if v_83 {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">›</button>\n</div>\n")
@@ -3722,15 +4054,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("px;width:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.CommitTip.Width), 10))
 		b.WriteString("px\" role=\"tooltip\">\n  ")
-		for i72 := range v.CommitTip.Lines {
-			item73 := v.CommitTip.Lines[i72]
-			_ = item73
+		for i84 := range v.CommitTip.Lines {
+			item85 := v.CommitTip.Lines[i84]
+			_ = item85
 			b.WriteString("<span class=\"")
-			if i72 == 0 {
+			if i84 == 0 {
 				b.WriteString("tip-subject")
 			}
 			b.WriteString("\">")
-			b.WriteString(html.EscapeString(item73))
+			b.WriteString(html.EscapeString(item85))
 			b.WriteString("</span>")
 		}
 		b.WriteString("\n</div>\n")
@@ -3889,79 +4221,79 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n    <div class=\"search-results\" id=\"search-results\">\n    <div class=\"palette-list search-list\">\n      ")
 		if len(v.Search.Rows) > 0 {
-			for i74 := range v.Search.Rows {
-				item75 := &v.Search.Rows[i74]
-				_ = item75
+			for i86 := range v.Search.Rows {
+				item87 := &v.Search.Rows[i86]
+				_ = item87
 				b.WriteString("\n      ")
-				if item75.GroupFirst {
+				if item87.GroupFirst {
 					b.WriteString("\n      <div class=\"search-file\" id=\"search-file-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Index), 10))
 					b.WriteString("\">\n        <button class=\"search-check")
-					if item75.Checked {
+					if item87.Checked {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"search-check-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Index), 10))
 					b.WriteString("\" data-action=\"search-toggle-file:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Index), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Index), 10))
 					b.WriteString("\" type=\"button\" title=\"Include ")
-					b.WriteString(html.EscapeString(item75.Path))
+					b.WriteString(html.EscapeString(item87.Path))
 					b.WriteString(" in replace\" aria-label=\"Include ")
-					b.WriteString(html.EscapeString(item75.Path))
+					b.WriteString(html.EscapeString(item87.Path))
 					b.WriteString(" in replace\" aria-pressed=\"")
-					if item75.Checked {
+					if item87.Checked {
 						b.WriteString("true")
 					} else {
 						b.WriteString("false")
 					}
 					b.WriteString("\">")
-					if item75.Checked {
+					if item87.Checked {
 						b.WriteString("☑")
 					} else {
 						b.WriteString("☐")
 					}
 					b.WriteString("</button>\n        <span class=\"search-file-path\" title=\"")
-					b.WriteString(html.EscapeString(item75.Path))
+					b.WriteString(html.EscapeString(item87.Path))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item75.Path))
+					b.WriteString(html.EscapeString(item87.Path))
 					b.WriteString("</span>\n        <span class=\"search-file-count mono\">")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item75.GroupCount), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item87.GroupCount), 10))
 					b.WriteString("</span>\n      </div>\n      ")
 				}
 				b.WriteString("\n      <button class=\"palette-row search-row")
-				if item75.Selected {
+				if item87.Selected {
 					b.WriteString(" on")
 				}
-				if item75.Checked {
+				if item87.Checked {
 					b.WriteString(" checked")
 				}
-				if item75.Replacement != "" {
+				if item87.Replacement != "" {
 					b.WriteString(" with-replace")
 				}
 				b.WriteString("\" id=\"search-hit-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Index), 10))
 				b.WriteString("\" data-action=\"search-hit:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Index), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item75.Path))
+				b.WriteString(html.EscapeString(item87.Path))
 				b.WriteString(":")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Line), 10))
 				b.WriteString("\">\n        <span class=\"search-loc mono\">")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Line), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Line), 10))
 				b.WriteString(":")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item75.Col), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item87.Col), 10))
 				b.WriteString("</span>\n        <span class=\"palette-text search-text\">\n          <b>")
-				b.WriteString(html.EscapeString(item75.Name))
+				b.WriteString(html.EscapeString(item87.Name))
 				b.WriteString("</b>\n          <span class=\"search-line\"><span class=\"search-before\">")
-				b.WriteString(html.EscapeString(item75.Before))
+				b.WriteString(html.EscapeString(item87.Before))
 				b.WriteString("</span><span class=\"search-match\">")
-				b.WriteString(html.EscapeString(item75.Match))
+				b.WriteString(html.EscapeString(item87.Match))
 				b.WriteString("</span><span class=\"search-after\">")
-				b.WriteString(html.EscapeString(item75.After))
+				b.WriteString(html.EscapeString(item87.After))
 				b.WriteString("</span></span>\n          ")
-				if item75.Replacement != "" {
+				if item87.Replacement != "" {
 					b.WriteString("<span class=\"search-replace-line\"><span class=\"search-arrow\">→</span><span class=\"search-replacement\">")
-					b.WriteString(html.EscapeString(item75.Replacement))
+					b.WriteString(html.EscapeString(item87.Replacement))
 					b.WriteString("</span></span>")
 				}
 				b.WriteString("\n        </span>\n      </button>\n      ")
@@ -4089,110 +4421,110 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\">\n      ")
 		if len(v.Palette.Rows) > 0 {
-			for i76 := range v.Palette.Rows {
-				item77 := &v.Palette.Rows[i76]
-				_ = item77
+			for i88 := range v.Palette.Rows {
+				item89 := &v.Palette.Rows[i88]
+				_ = item89
 				b.WriteString("\n      ")
-				if item77.Cmd != "" {
+				if item89.Cmd != "" {
 					b.WriteString("\n      <button class=\"palette-row palette-cmd")
-					if item77.Active {
+					if item89.Active {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"palette-cmd-")
-					b.WriteString(html.EscapeString(item77.Cmd))
+					b.WriteString(html.EscapeString(item89.Cmd))
 					b.WriteString("\" data-action=\"palette-cmd:")
-					b.WriteString(html.EscapeString(item77.Cmd))
+					b.WriteString(html.EscapeString(item89.Cmd))
 					b.WriteString("\" type=\"button\" aria-label=\"")
-					b.WriteString(html.EscapeString(item77.Name))
+					b.WriteString(html.EscapeString(item89.Name))
 					b.WriteString("\">\n        <span class=\"ficon cmd-badge\">&gt;</span>\n        <span class=\"palette-text\"><b>")
-					if len(item77.NameParts) > 0 {
-						for i78 := range item77.NameParts {
-							item79 := &item77.NameParts[i78]
-							_ = item79
+					if len(item89.NameParts) > 0 {
+						for i90 := range item89.NameParts {
+							item91 := &item89.NameParts[i90]
+							_ = item91
 							b.WriteString("<span class=\"")
-							if item79.Hit {
+							if item91.Hit {
 								b.WriteString("fz-hit")
 							} else {
 								b.WriteString("fz")
 							}
 							b.WriteString("\">")
-							b.WriteString(html.EscapeString(item79.Text))
+							b.WriteString(html.EscapeString(item91.Text))
 							b.WriteString("</span>")
 						}
 					} else {
-						b.WriteString(html.EscapeString(item77.Name))
+						b.WriteString(html.EscapeString(item89.Name))
 					}
 					b.WriteString("</b><span class=\"cmd-desc\">")
-					if item77.Recent {
+					if item89.Recent {
 						b.WriteString("Recent · ")
 					}
-					b.WriteString(html.EscapeString(item77.Dir))
+					b.WriteString(html.EscapeString(item89.Dir))
 					b.WriteString("</span></span>\n        ")
-					if item77.Keys != "" {
+					if item89.Keys != "" {
 						b.WriteString("<span class=\"palette-keys\">")
-						b.WriteString(html.EscapeString(item77.Keys))
+						b.WriteString(html.EscapeString(item89.Keys))
 						b.WriteString("</span>")
 					}
 					b.WriteString("\n        <span class=\"palette-go\">↵</span>\n      </button>\n      ")
-				} else if item77.Symbol {
+				} else if item89.Symbol {
 					b.WriteString("\n      <button class=\"palette-row symbol-row")
-					if item77.Active {
+					if item89.Active {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"palette-")
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString("-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item77.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item89.No), 10))
 					b.WriteString("\" data-action=\"symbol-open:")
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString(":")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item77.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item89.No), 10))
 					b.WriteString("\" type=\"button\" aria-label=\"Go to ")
-					b.WriteString(html.EscapeString(item77.Name))
+					b.WriteString(html.EscapeString(item89.Name))
 					b.WriteString(" on line ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item77.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item89.No), 10))
 					b.WriteString("\">\n        <span class=\"okind ok-")
-					b.WriteString(html.EscapeString(item77.Kind))
+					b.WriteString(html.EscapeString(item89.Kind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item77.Kind))
+					b.WriteString(html.EscapeString(item89.Kind))
 					b.WriteString("</span>\n        <span class=\"palette-text\"><b>")
-					b.WriteString(html.EscapeString(item77.Name))
+					b.WriteString(html.EscapeString(item89.Name))
 					b.WriteString("</b><span>")
-					b.WriteString(html.EscapeString(item77.Kind))
+					b.WriteString(html.EscapeString(item89.Kind))
 					b.WriteString(" · ")
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString(":")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item77.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item89.No), 10))
 					b.WriteString("</span></span>\n        <span class=\"palette-go\">:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item77.No), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item89.No), 10))
 					b.WriteString("</span>\n      </button>\n      ")
 				} else {
 					b.WriteString("\n      <button class=\"palette-row")
-					if item77.Active {
+					if item89.Active {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"palette-")
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString("\" data-action=\"")
 					if v.Palette.Mode == "recent" {
 						b.WriteString("recent-open:")
 					} else {
 						b.WriteString("open:")
 					}
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString("\" type=\"button\" aria-label=\"Open ")
-					b.WriteString(html.EscapeString(item77.Path))
+					b.WriteString(html.EscapeString(item89.Path))
 					b.WriteString("\">\n        <span class=\"ficon lang-")
-					b.WriteString(html.EscapeString(item77.Lang))
+					b.WriteString(html.EscapeString(item89.Lang))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item77.Badge))
+					b.WriteString(html.EscapeString(item89.Badge))
 					b.WriteString("</span>\n        <span class=\"palette-text\"><b>")
-					b.WriteString(html.EscapeString(item77.Name))
+					b.WriteString(html.EscapeString(item89.Name))
 					b.WriteString("</b><span>")
-					if item77.Current {
+					if item89.Current {
 						b.WriteString("Current · ")
 					}
-					b.WriteString(html.EscapeString(item77.Dir))
+					b.WriteString(html.EscapeString(item89.Dir))
 					b.WriteString("</span></span>\n        <span class=\"palette-go\">↵</span>\n      </button>\n      ")
 				}
 				b.WriteString("\n      ")
@@ -4320,51 +4652,51 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("</span><span class=\"settings-conflict-btns\"><button class=\"settings-btn\" id=\"keymap-swap\" data-action=\"keymap-swap\" type=\"button\">Swap</button><button class=\"settings-btn\" id=\"keymap-replace\" data-action=\"keymap-replace\" type=\"button\">Replace</button><button class=\"settings-btn\" id=\"keymap-cancel\" data-action=\"keymap-cancel\" type=\"button\">Cancel</button></span></div>")
 			}
 			b.WriteString("\n        ")
-			for i80 := range v.KeymapRows {
-				item81 := &v.KeymapRows[i80]
-				_ = item81
+			for i92 := range v.KeymapRows {
+				item93 := &v.KeymapRows[i92]
+				_ = item93
 				b.WriteString("\n        <div class=\"settings-key")
-				if item81.Fixed {
+				if item93.Fixed {
 					b.WriteString(" fixed")
 				}
-				if item81.Capturing {
+				if item93.Capturing {
 					b.WriteString(" capturing")
 				}
-				if item81.Conflict {
+				if item93.Conflict {
 					b.WriteString(" conflict")
 				}
 				b.WriteString("\" id=\"keymap-")
-				b.WriteString(html.EscapeString(item81.Action))
+				b.WriteString(html.EscapeString(item93.Action))
 				b.WriteString("\">\n          <span class=\"settings-key-text\"><b>")
-				b.WriteString(html.EscapeString(item81.Label))
+				b.WriteString(html.EscapeString(item93.Label))
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item81.Chord))
-				if item81.Custom {
+				b.WriteString(html.EscapeString(item93.Chord))
+				if item93.Custom {
 					b.WriteString(" (default ")
-					b.WriteString(html.EscapeString(item81.Default))
+					b.WriteString(html.EscapeString(item93.Default))
 					b.WriteString(")")
 				}
-				if item81.Fixed {
+				if item93.Fixed {
 					b.WriteString(" · fixed")
 				}
 				b.WriteString("</span></span>\n          ")
-				if item81.Fixed {
+				if item93.Fixed {
 					b.WriteString("<span class=\"settings-key-fixed\">Fixed</span>\n          ")
-				} else if item81.Capturing {
+				} else if item93.Capturing {
 					b.WriteString("<span class=\"settings-capturing\">Press keys… <button class=\"settings-btn\" id=\"keymap-cancel-")
-					b.WriteString(html.EscapeString(item81.Action))
+					b.WriteString(html.EscapeString(item93.Action))
 					b.WriteString("\" data-action=\"keymap-cancel\" type=\"button\">Cancel</button></span>\n          ")
 				} else {
 					b.WriteString("<span class=\"settings-key-btns\"><button class=\"settings-btn\" id=\"keymap-rebind-")
-					b.WriteString(html.EscapeString(item81.Action))
+					b.WriteString(html.EscapeString(item93.Action))
 					b.WriteString("\" data-action=\"keymap-rebind:")
-					b.WriteString(html.EscapeString(item81.Action))
+					b.WriteString(html.EscapeString(item93.Action))
 					b.WriteString("\" type=\"button\">Rebind</button>")
-					if item81.Custom {
+					if item93.Custom {
 						b.WriteString("<button class=\"settings-btn\" id=\"keymap-reset-")
-						b.WriteString(html.EscapeString(item81.Action))
+						b.WriteString(html.EscapeString(item93.Action))
 						b.WriteString("\" data-action=\"keymap-reset:")
-						b.WriteString(html.EscapeString(item81.Action))
+						b.WriteString(html.EscapeString(item93.Action))
 						b.WriteString("\" type=\"button\">Reset</button>")
 					}
 					b.WriteString("</span>")
@@ -4387,13 +4719,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</textarea>\n        ")
 			if len(v.ScanBad) > 0 {
 				b.WriteString("<div class=\"settings-invalid\" id=\"excludes-scan-bad\" role=\"alert\">Invalid scan globs on line ")
-				for i82 := range v.ScanBad {
-					item83 := v.ScanBad[i82]
-					_ = item83
-					if i82 != 0 {
+				for i94 := range v.ScanBad {
+					item95 := v.ScanBad[i94]
+					_ = item95
+					if i94 != 0 {
 						b.WriteString(", ")
 					}
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item83), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item95), 10))
 				}
 				b.WriteString(" — not saved.</div>")
 			}
@@ -4411,13 +4743,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</textarea>\n        ")
 			if len(v.SearchBad) > 0 {
 				b.WriteString("<div class=\"settings-invalid\" id=\"excludes-search-bad\" role=\"alert\">Invalid search globs on line ")
-				for i84 := range v.SearchBad {
-					item85 := v.SearchBad[i84]
-					_ = item85
-					if i84 != 0 {
+				for i96 := range v.SearchBad {
+					item97 := v.SearchBad[i96]
+					_ = item97
+					if i96 != 0 {
 						b.WriteString(", ")
 					}
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item85), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item97), 10))
 				}
 				b.WriteString(" — not saved.</div>")
 			}
@@ -4464,35 +4796,35 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("✓")
 			}
 			b.WriteString("</span>Format on save through the language server</button>\n        </div>\n        ")
-			for i86 := range v.LSPRows {
-				item87 := &v.LSPRows[i86]
-				_ = item87
+			for i98 := range v.LSPRows {
+				item99 := &v.LSPRows[i98]
+				_ = item99
 				b.WriteString("\n        <div class=\"settings-key\" id=\"lsp-row-")
-				b.WriteString(html.EscapeString(item87.Name))
+				b.WriteString(html.EscapeString(item99.Name))
 				b.WriteString("\">\n          <span class=\"settings-key-text\"><b>")
-				b.WriteString(html.EscapeString(item87.Name))
+				b.WriteString(html.EscapeString(item99.Name))
 				b.WriteString(" · ")
-				b.WriteString(html.EscapeString(item87.Langs))
+				b.WriteString(html.EscapeString(item99.Langs))
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item87.Status))
-				if item87.Hint != "" {
+				b.WriteString(html.EscapeString(item99.Status))
+				if item99.Hint != "" {
 					b.WriteString(" · ")
-					b.WriteString(html.EscapeString(item87.Hint))
+					b.WriteString(html.EscapeString(item99.Hint))
 				}
 				b.WriteString("</span></span>\n          <span class=\"settings-key-btns\"><button class=\"settings-toggle\" id=\"lsp-toggle-")
-				b.WriteString(html.EscapeString(item87.Name))
+				b.WriteString(html.EscapeString(item99.Name))
 				b.WriteString("\" data-action=\"lsp-server-toggle:")
-				b.WriteString(html.EscapeString(item87.Name))
+				b.WriteString(html.EscapeString(item99.Name))
 				b.WriteString("\" type=\"button\" aria-pressed=\"")
-				if item87.Enabled {
+				if item99.Enabled {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
 				}
 				b.WriteString("\" aria-label=\"Enable ")
-				b.WriteString(html.EscapeString(item87.Name))
+				b.WriteString(html.EscapeString(item99.Name))
 				b.WriteString("\"><span class=\"settings-check\">")
-				if item87.Enabled {
+				if item99.Enabled {
 					b.WriteString("✓")
 				}
 				b.WriteString("</span>Enabled</button></span>\n        </div>\n        ")
@@ -4516,19 +4848,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("Connect to load available models")
 			}
 			b.WriteString("</option>\n          ")
-			for i88 := range v.OpenCodeModels {
-				item89 := &v.OpenCodeModels[i88]
-				_ = item89
+			for i100 := range v.OpenCodeModels {
+				item101 := &v.OpenCodeModels[i100]
+				_ = item101
 				b.WriteString("<option value=\"")
-				b.WriteString(html.EscapeString(item89.Value))
+				b.WriteString(html.EscapeString(item101.Value))
 				b.WriteString("\"")
-				if item89.Value == v.OpenCodeModelSelection {
+				if item101.Value == v.OpenCodeModelSelection {
 					b.WriteString(" selected")
 				}
 				b.WriteString(">")
-				b.WriteString(html.EscapeString(item89.Label))
+				b.WriteString(html.EscapeString(item101.Label))
 				b.WriteString(" — ")
-				b.WriteString(html.EscapeString(item89.Details))
+				b.WriteString(html.EscapeString(item101.Details))
 				b.WriteString("</option>")
 			}
 			b.WriteString("\n        </select></label>\n        <div class=\"settings-foot\"><button class=\"settings-btn\" id=\"opencode-model-save\" data-action=\"opencode-model-save\" type=\"button\"")
@@ -4558,23 +4890,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</span>Autopilot (sandboxed)</button></div>\n        ")
 		} else if v.SettingsTab == "help" {
 			b.WriteString("\n        <div class=\"settings-title\">Help</div>\n        <div class=\"settings-caption\">Every shortcut in one place. Bindings follow your Keyboard rebinds — a customized row names its default. Editing stays in the Keyboard tab.</div>\n        <div class=\"settings-help-list\" id=\"settings-help-list\">\n        ")
-			for i90 := range v.HelpRows {
-				item91 := &v.HelpRows[i90]
-				_ = item91
+			for i102 := range v.HelpRows {
+				item103 := &v.HelpRows[i102]
+				_ = item103
 				b.WriteString("\n        <div class=\"settings-help-row\" id=\"help-")
-				b.WriteString(html.EscapeString(item91.Action))
+				b.WriteString(html.EscapeString(item103.Action))
 				b.WriteString("\">\n          <span class=\"settings-help-action\"><code>")
-				b.WriteString(html.EscapeString(item91.Action))
+				b.WriteString(html.EscapeString(item103.Action))
 				b.WriteString("</code></span><span class=\"settings-help-label\">")
-				b.WriteString(html.EscapeString(item91.Label))
+				b.WriteString(html.EscapeString(item103.Label))
 				b.WriteString("</span><span class=\"settings-help-binding\">")
-				b.WriteString(html.EscapeString(item91.Chord))
-				if item91.Custom {
+				b.WriteString(html.EscapeString(item103.Chord))
+				if item103.Custom {
 					b.WriteString(" (default ")
-					b.WriteString(html.EscapeString(item91.Default))
+					b.WriteString(html.EscapeString(item103.Default))
 					b.WriteString(")")
 				}
-				if item91.Fixed {
+				if item103.Fixed {
 					b.WriteString(" · fixed")
 				}
 				b.WriteString("</span>\n        </div>\n        ")
@@ -4610,43 +4942,43 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("false")
 			}
 			b.WriteString("\">Match OS light/dark</button>\n        </div>\n        ")
-			for i92 := range v.Themes {
-				item93 := &v.Themes[i92]
-				_ = item93
+			for i104 := range v.Themes {
+				item105 := &v.Themes[i104]
+				_ = item105
 				b.WriteString("\n        <button class=\"settings-theme")
-				if item93.Active {
+				if item105.Active {
 					b.WriteString(" selected")
 				}
 				b.WriteString("\" id=\"theme-")
-				b.WriteString(html.EscapeString(item93.ID))
+				b.WriteString(html.EscapeString(item105.ID))
 				b.WriteString("\" data-action=\"theme:")
-				b.WriteString(html.EscapeString(item93.ID))
+				b.WriteString(html.EscapeString(item105.ID))
 				b.WriteString("\" type=\"button\" aria-pressed=\"")
-				if item93.Active {
+				if item105.Active {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
 				}
 				b.WriteString("\">\n          <span class=\"settings-preview\" style=\"background-color:")
-				b.WriteString(html.EscapeString(item93.Bg))
+				b.WriteString(html.EscapeString(item105.Bg))
 				b.WriteString("\" aria-hidden=\"true\"><span class=\"pv-line pv-a\" style=\"background-color:")
-				b.WriteString(html.EscapeString(item93.Keyword))
+				b.WriteString(html.EscapeString(item105.Keyword))
 				b.WriteString("\"></span><span class=\"pv-line pv-b\" style=\"background-color:")
-				b.WriteString(html.EscapeString(item93.Function))
+				b.WriteString(html.EscapeString(item105.Function))
 				b.WriteString("\"></span><span class=\"pv-line pv-c\" style=\"background-color:")
-				b.WriteString(html.EscapeString(item93.String))
+				b.WriteString(html.EscapeString(item105.String))
 				b.WriteString("\"></span><span class=\"pv-line pv-d\" style=\"background-color:")
-				b.WriteString(html.EscapeString(item93.Text))
+				b.WriteString(html.EscapeString(item105.Text))
 				b.WriteString("\"></span></span>\n          <span class=\"settings-theme-text\"><b>")
-				b.WriteString(html.EscapeString(item93.Name))
-				if item93.Slot != "" {
+				b.WriteString(html.EscapeString(item105.Name))
+				if item105.Slot != "" {
 					b.WriteString(" · ")
-					b.WriteString(html.EscapeString(item93.Slot))
+					b.WriteString(html.EscapeString(item105.Slot))
 				}
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item93.Description))
+				b.WriteString(html.EscapeString(item105.Description))
 				b.WriteString("</span></span><span class=\"settings-check\">")
-				if item93.Active {
+				if item105.Active {
 					b.WriteString("✓")
 				}
 				b.WriteString("</span>\n        </button>\n        ")
@@ -4710,25 +5042,25 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n        <div class=\"settings-sub\">Frame rate (desktop) <span class=\"settings-count\">")
 			b.WriteString(html.EscapeString(v.FPSLabel))
 			b.WriteString("</span></div>\n        <div class=\"settings-caption\">Caps heavy presents without VSync; the app ticks at cap+20 (60 shows, 80 runs). Idle windows still park. Applies on restart.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Desktop frame rate\">\n          ")
-			for i94 := range v.FPSOptions {
-				item95 := &v.FPSOptions[i94]
-				_ = item95
+			for i106 := range v.FPSOptions {
+				item107 := &v.FPSOptions[i106]
+				_ = item107
 				b.WriteString("\n          <button class=\"settings-btn")
-				if item95.Active {
+				if item107.Active {
 					b.WriteString(" primary")
 				}
 				b.WriteString("\" id=\"fps-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item95.Value), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item107.Value), 10))
 				b.WriteString("\" data-action=\"fps:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item95.Value), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item107.Value), 10))
 				b.WriteString("\" type=\"button\" aria-pressed=\"")
-				if item95.Active {
+				if item107.Active {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
 				}
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item95.Label))
+				b.WriteString(html.EscapeString(item107.Label))
 				b.WriteString("</button>\n          ")
 			}
 			b.WriteString("\n        </div>\n        <div class=\"settings-sub\">Editor display</div>\n        <div class=\"settings-caption\">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"settings-toggle-linenumbers\" data-action=\"settings-toggle-linenumbers\" type=\"button\" aria-pressed=\"")
@@ -4802,31 +5134,31 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("px;top:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.MenuY), 10))
 		b.WriteString("px\">\n  ")
-		for i96 := range v.MenuRows {
-			item97 := &v.MenuRows[i96]
-			_ = item97
+		for i108 := range v.MenuRows {
+			item109 := &v.MenuRows[i108]
+			_ = item109
 			b.WriteString("\n  ")
-			if item97.Label == "-" {
+			if item109.Label == "-" {
 				b.WriteString("\n  <div class=\"ctx-sep\" id=\"ctx-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item97.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item109.Index), 10))
 				b.WriteString("\" role=\"separator\"></div>\n  ")
 			} else {
 				b.WriteString("\n  <button class=\"ctx-item\" id=\"ctx-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item97.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item109.Index), 10))
 				b.WriteString("\" type=\"button\"")
-				if item97.Enabled {
+				if item109.Enabled {
 					b.WriteString(" data-action=\"menu-item:")
-					b.WriteString(html.EscapeString(item97.ID))
+					b.WriteString(html.EscapeString(item109.ID))
 					b.WriteString("\"")
 				} else {
 					b.WriteString(" disabled")
 				}
 				b.WriteString("><span class=\"ctx-label\">")
-				b.WriteString(html.EscapeString(item97.Label))
+				b.WriteString(html.EscapeString(item109.Label))
 				b.WriteString("</span>")
-				if item97.Hint != "" {
+				if item109.Hint != "" {
 					b.WriteString("<span class=\"ctx-hint\">")
-					b.WriteString(html.EscapeString(item97.Hint))
+					b.WriteString(html.EscapeString(item109.Hint))
 					b.WriteString("</span>")
 				}
 				b.WriteString("</button>\n  ")
@@ -4848,37 +5180,37 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("</div>\n    </div>\n    <div class=\"confirm-body\">\n      ")
 		if v.Confirm.Compare {
 			b.WriteString("\n      <div class=\"cmp-cols\"><span class=\"cmp-col\">On disk</span><span class=\"cmp-col\">Your unsaved text</span></div>\n      <div class=\"cmp-rows\" id=\"compare-rows\">\n        ")
-			for i98 := range v.Confirm.CompareRows {
-				item99 := &v.Confirm.CompareRows[i98]
-				_ = item99
+			for i110 := range v.Confirm.CompareRows {
+				item111 := &v.Confirm.CompareRows[i110]
+				_ = item111
 				b.WriteString("\n        ")
-				if item99.Gap != "" {
+				if item111.Gap != "" {
 					b.WriteString("\n        <div class=\"drow cmp-gap\"><span class=\"cmp-gap-text\">")
-					b.WriteString(html.EscapeString(item99.Gap))
+					b.WriteString(html.EscapeString(item111.Gap))
 					b.WriteString("</span></div>\n        ")
 				} else {
 					b.WriteString("\n        <div class=\"drow split\">\n          <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item99.LeftKind))
+					b.WriteString(html.EscapeString(item111.LeftKind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item99.LeftNo))
+					b.WriteString(html.EscapeString(item111.LeftNo))
 					b.WriteString("</span>\n          <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item99.LeftKind))
+					b.WriteString(html.EscapeString(item111.LeftKind))
 					b.WriteString("\">")
-					if !(item99.LeftPad) {
+					if !(item111.LeftPad) {
 						b.WriteString("<span class=\"dlinetext\">")
-						b.WriteString(string(item99.LeftHTML))
+						b.WriteString(string(item111.LeftHTML))
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>\n          <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item99.RightKind))
+					b.WriteString(html.EscapeString(item111.RightKind))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item99.RightNo))
+					b.WriteString(html.EscapeString(item111.RightNo))
 					b.WriteString("</span>\n          <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item99.RightKind))
+					b.WriteString(html.EscapeString(item111.RightKind))
 					b.WriteString("\">")
-					if !(item99.RightPad) {
+					if !(item111.RightPad) {
 						b.WriteString("<span class=\"dlinetext\">")
-						b.WriteString(string(item99.RightHTML))
+						b.WriteString(string(item111.RightHTML))
 						b.WriteString("</span>")
 					}
 					b.WriteString("</span>\n        </div>\n        ")
@@ -4894,11 +5226,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</div>\n      ")
 			if len(v.Confirm.Files) > 0 {
 				b.WriteString("\n      <ul class=\"confirm-files\">\n        ")
-				for i100 := range v.Confirm.Files {
-					item101 := v.Confirm.Files[i100]
-					_ = item101
+				for i112 := range v.Confirm.Files {
+					item113 := v.Confirm.Files[i112]
+					_ = item113
 					b.WriteString("<li>")
-					b.WriteString(html.EscapeString(item101))
+					b.WriteString(html.EscapeString(item113))
 					b.WriteString("</li>")
 				}
 				b.WriteString("\n      </ul>\n      ")
@@ -4974,37 +5306,37 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("<div class=\"popup-empty\" id=\"popup-empty\" role=\"status\">No suggestions</div>")
 			}
 			b.WriteString("\n  ")
-			for i102 := range v.Popup.Rows {
-				item103 := &v.Popup.Rows[i102]
-				_ = item103
+			for i114 := range v.Popup.Rows {
+				item115 := &v.Popup.Rows[i114]
+				_ = item115
 				b.WriteString("\n  <button class=\"popup-row")
-				if item103.Selected {
+				if item115.Selected {
 					b.WriteString(" on")
 				}
 				b.WriteString("\" id=\"popup-item-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item103.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item115.Index), 10))
 				b.WriteString("\" data-action=\"popup-item:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item103.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item115.Index), 10))
 				b.WriteString("\" type=\"button\" role=\"option\" aria-selected=\"")
-				if item103.Selected {
+				if item115.Selected {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
 				}
 				b.WriteString("\" aria-label=\"")
-				b.WriteString(html.EscapeString(item103.Name))
+				b.WriteString(html.EscapeString(item115.Name))
 				b.WriteString("\" tabindex=\"-1\">\n    ")
-				if item103.Kind != "" {
+				if item115.Kind != "" {
 					b.WriteString("<span class=\"popup-kind\">")
-					b.WriteString(html.EscapeString(item103.Kind))
+					b.WriteString(html.EscapeString(item115.Kind))
 					b.WriteString("</span>")
 				}
 				b.WriteString("<b class=\"popup-label\">")
-				b.WriteString(html.EscapeString(item103.Label))
+				b.WriteString(html.EscapeString(item115.Label))
 				b.WriteString("</b>")
-				if item103.Detail != "" {
+				if item115.Detail != "" {
 					b.WriteString("<span class=\"popup-detail\">")
-					b.WriteString(html.EscapeString(item103.Detail))
+					b.WriteString(html.EscapeString(item115.Detail))
 					b.WriteString("</span>")
 				}
 				b.WriteString("\n  </button>\n  ")
@@ -5036,26 +5368,26 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(" tabindex=\"-1\"")
 			}
 			b.WriteString(">×</button>\n  <div class=\"popup-body\" id=\"popup-body\">\n    ")
-			for i104 := range v.Popup.Lines {
-				item105 := &v.Popup.Lines[i104]
-				_ = item105
-				if item105.Blank {
+			for i116 := range v.Popup.Lines {
+				item117 := &v.Popup.Lines[i116]
+				_ = item117
+				if item117.Blank {
 					b.WriteString("<div class=\"popup-gap\"></div>")
-				} else if item105.Divider {
+				} else if item117.Divider {
 					b.WriteString("<div class=\"popup-divider\"></div>")
 				} else {
 					b.WriteString("<div class=\"popup-line")
-					if item105.Code {
+					if item117.Code {
 						b.WriteString(" code")
 					}
 					b.WriteString("\">")
-					for i106 := range item105.Segments {
-						item107 := &item105.Segments[i106]
-						_ = item107
+					for i118 := range item117.Segments {
+						item119 := &item117.Segments[i118]
+						_ = item119
 						b.WriteString("<span class=\"t-")
-						b.WriteString(html.EscapeString(item107.Class))
+						b.WriteString(html.EscapeString(item119.Class))
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item107.Text))
+						b.WriteString(html.EscapeString(item119.Text))
 						b.WriteString("</span>")
 					}
 					b.WriteString("</div>")
@@ -5067,24 +5399,42 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	}
 	b.WriteString("\n")
 	if v.CommitDialog.Show {
-		b.WriteString("\n<div class=\"confirm-layer\" id=\"commit-layer\">\n  <button class=\"confirm-backdrop\" id=\"commit-backdrop\" data-action=\"commit-cancel\" type=\"button\" aria-label=\"Cancel\"></button>\n  <div class=\"confirm-panel\" id=\"commit-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Commit staged changes\">\n    <div class=\"confirm-head\">\n      <div class=\"confirm-title\">Commit staged changes</div>\n    </div>\n    <div class=\"confirm-body\">\n      <div class=\"commit-summary mono\">")
+		b.WriteString("\n<div class=\"confirm-layer\" id=\"commit-layer\">\n  <button class=\"confirm-backdrop\" id=\"commit-backdrop\" data-action=\"commit-cancel\" type=\"button\" aria-label=\"Cancel\"></button>\n  <div class=\"confirm-panel\" id=\"commit-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"")
+		if v.CommitDialog.Amend {
+			b.WriteString("Amend last commit")
+		} else {
+			b.WriteString("Commit staged changes")
+		}
+		b.WriteString("\">\n    <div class=\"confirm-head\">\n      <div class=\"confirm-title\">")
+		if v.CommitDialog.Amend {
+			b.WriteString("Amend last commit")
+		} else {
+			b.WriteString("Commit staged changes")
+		}
+		b.WriteString("</div>\n    </div>\n    <div class=\"confirm-body\">\n      <div class=\"commit-summary mono\">")
 		b.WriteString(html.EscapeString(v.CommitDialog.Shortstat))
 		b.WriteString("</div>\n      ")
+		if v.CommitDialog.Note != "" {
+			b.WriteString("<div class=\"commit-error\" id=\"commit-note\" role=\"status\">")
+			b.WriteString(html.EscapeString(v.CommitDialog.Note))
+			b.WriteString("</div>")
+		}
+		b.WriteString("\n      ")
 		if len(v.CommitDialog.Files) > 0 {
 			b.WriteString("\n      <ul class=\"confirm-files\">\n        ")
-			for i108 := range v.CommitDialog.Files {
-				item109 := &v.CommitDialog.Files[i108]
-				_ = item109
+			for i120 := range v.CommitDialog.Files {
+				item121 := &v.CommitDialog.Files[i120]
+				_ = item121
 				b.WriteString("<li><span class=\"cstat ")
-				b.WriteString(html.EscapeString(item109.StatusClass))
+				b.WriteString(html.EscapeString(item121.StatusClass))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item109.Status))
+				b.WriteString(html.EscapeString(item121.Status))
 				b.WriteString("</span> ")
-				b.WriteString(html.EscapeString(item109.Path))
+				b.WriteString(html.EscapeString(item121.Path))
 				b.WriteString(" <span class=\"change-num\"><b class=\"add\">+")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item109.Add), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item121.Add), 10))
 				b.WriteString("</b><b class=\"del\">−")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item109.Del), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item121.Del), 10))
 				b.WriteString("</b></span></li>")
 			}
 			b.WriteString("\n      </ul>\n      ")
@@ -5097,7 +5447,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.CommitDialog.Error))
 			b.WriteString("</div>")
 		}
-		b.WriteString("\n      <span class=\"confirm-actions\">\n        <button class=\"confirm-btn\" id=\"commit-cancel\" data-action=\"commit-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn primary\" id=\"commit-confirm\" data-action=\"commit-confirm\" type=\"button\">Commit</button>\n      </span>\n    </div>\n    <div class=\"confirm-foot\">\n      <span class=\"confirm-hint\">Ctrl+Enter commit · Esc cancel</span>\n      ")
+		b.WriteString("\n      <span class=\"confirm-actions\">\n        <button class=\"confirm-btn\" id=\"commit-cancel\" data-action=\"commit-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn primary\" id=\"commit-confirm\" data-action=\"commit-confirm\" type=\"button\">")
+		if v.CommitDialog.Amend {
+			b.WriteString("Amend")
+		} else {
+			b.WriteString("Commit")
+		}
+		b.WriteString("</button>\n      </span>\n    </div>\n    <div class=\"confirm-foot\">\n      <span class=\"confirm-hint\">Ctrl+Enter ")
+		if v.CommitDialog.Amend {
+			b.WriteString("amend")
+		} else {
+			b.WriteString("commit")
+		}
+		b.WriteString(" · Esc cancel</span>\n      ")
 		if v.CommitDialog.FileCount > 0 {
 			b.WriteString("<span class=\"confirm-count\">")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.CommitDialog.FileCount), 10))
@@ -5121,21 +5483,21 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.RecentFlyY), 10))
 			b.WriteString("px\">\n      ")
 			if len(v.RecentRoots) > 0 {
-				for i110 := range v.RecentRoots {
-					item111 := &v.RecentRoots[i110]
-					_ = item111
+				for i122 := range v.RecentRoots {
+					item123 := &v.RecentRoots[i122]
+					_ = item123
 					b.WriteString("\n      <button class=\"file-item recent-item")
-					if item111.Active {
+					if item123.Active {
 						b.WriteString(" on")
 					}
 					b.WriteString("\" id=\"recent-")
-					b.WriteString(html.EscapeString(item111.Path))
+					b.WriteString(html.EscapeString(item123.Path))
 					b.WriteString("\" data-action=\"project-open-path:")
-					b.WriteString(html.EscapeString(item111.Path))
+					b.WriteString(html.EscapeString(item123.Path))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item111.Path))
+					b.WriteString(html.EscapeString(item123.Path))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item111.Name))
+					b.WriteString(html.EscapeString(item123.Name))
 					b.WriteString("</button>\n      ")
 				}
 			} else {
@@ -5161,17 +5523,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n    </div>\n    <div class=\"browse-list-wrap\">\n      <div class=\"browse-list\" id=\"browse-list\">\n      ")
 		if len(v.BrowseEntries) > 0 {
-			for i112 := range v.BrowseEntries {
-				item113 := &v.BrowseEntries[i112]
-				_ = item113
+			for i124 := range v.BrowseEntries {
+				item125 := &v.BrowseEntries[i124]
+				_ = item125
 				b.WriteString("\n      <button class=\"file-item browse-item\" id=\"browse-")
-				b.WriteString(html.EscapeString(item113.Path))
+				b.WriteString(html.EscapeString(item125.Path))
 				b.WriteString("\" data-action=\"browse-enter:")
-				b.WriteString(html.EscapeString(item113.Path))
+				b.WriteString(html.EscapeString(item125.Path))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item113.Path))
+				b.WriteString(html.EscapeString(item125.Path))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item113.Name))
+				b.WriteString(html.EscapeString(item125.Name))
 				b.WriteString("</button>\n      ")
 			}
 		} else {
@@ -5232,50 +5594,50 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n  <header class=\"term-head\">\n    ")
 		renderRenderAppBodySub_BottomPanelTabs(b, v)
 		b.WriteString("\n    <div class=\"term-tabs\" role=\"group\" aria-label=\"Sessions\">\n      ")
-		for i114 := range v.Terminal.Sessions {
-			item115 := &v.Terminal.Sessions[i114]
-			_ = item115
+		for i126 := range v.Terminal.Sessions {
+			item127 := &v.Terminal.Sessions[i126]
+			_ = item127
 			b.WriteString("\n      <div class=\"term-tab")
-			if item115.Active {
+			if item127.Active {
 				b.WriteString(" on")
 			}
 			b.WriteString("\">\n        <button class=\"term-pick\" id=\"term-pick-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item115.ID), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item127.ID), 10))
 			b.WriteString("\" data-action=\"term-pick:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item115.ID), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item127.ID), 10))
 			b.WriteString("\" type=\"button\" tabindex=\"-1\" title=\"")
-			b.WriteString(html.EscapeString(item115.Title))
+			b.WriteString(html.EscapeString(item127.Title))
 			b.WriteString(" (")
-			if item115.Running {
+			if item127.Running {
 				b.WriteString("running")
 			} else {
 				b.WriteString("exited")
 			}
 			b.WriteString(")\" aria-label=\"Switch to ")
-			b.WriteString(html.EscapeString(item115.Title))
-			if item115.Running {
+			b.WriteString(html.EscapeString(item127.Title))
+			if item127.Running {
 				b.WriteString(", running")
 			} else {
 				b.WriteString(", exited")
 			}
 			b.WriteString("\"")
-			if item115.Active {
+			if item127.Active {
 				b.WriteString(" aria-current=\"true\"")
 			}
 			b.WriteString(">\n          <span class=\"term-dot")
-			if item115.Running {
+			if item127.Running {
 				b.WriteString(" live")
 			}
 			b.WriteString("\" aria-hidden=\"true\"></span>\n          <span class=\"term-tab-name\">")
-			b.WriteString(html.EscapeString(item115.Title))
+			b.WriteString(html.EscapeString(item127.Title))
 			b.WriteString("</span>\n        </button>\n        <button class=\"term-x\" id=\"term-close-")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item115.ID), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item127.ID), 10))
 			b.WriteString("\" data-action=\"term-close:")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item115.ID), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item127.ID), 10))
 			b.WriteString("\" type=\"button\" tabindex=\"-1\" title=\"Close ")
-			b.WriteString(html.EscapeString(item115.Title))
+			b.WriteString(html.EscapeString(item127.Title))
 			b.WriteString("\" aria-label=\"Close ")
-			b.WriteString(html.EscapeString(item115.Title))
+			b.WriteString(html.EscapeString(item127.Title))
 			b.WriteString("\">×</button>\n      </div>\n      ")
 		}
 		b.WriteString("\n    </div>\n    <div class=\"term-tools\">\n      ")
@@ -5312,70 +5674,70 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\" id=\"term-body\" data-action=\"term-focus\" role=\"log\" tabindex=\"0\" aria-label=\"Terminal output and input\">")
 		if len(v.Terminal.Sessions) > 0 {
-			for i116 := range v.Terminal.Rows {
-				item117 := &v.Terminal.Rows[i116]
-				_ = item117
+			for i128 := range v.Terminal.Rows {
+				item129 := &v.Terminal.Rows[i128]
+				_ = item129
 				b.WriteString("<div class=\"term-row\">")
-				for i118 := range item117.Segments {
-					item119 := &item117.Segments[i118]
-					_ = item119
-					if item119.LinkPath != "" {
+				for i130 := range item129.Segments {
+					item131 := &item129.Segments[i130]
+					_ = item131
+					if item131.LinkPath != "" {
 						b.WriteString("<button class=\"term-link t-")
-						b.WriteString(html.EscapeString(item119.Class))
+						b.WriteString(html.EscapeString(item131.Class))
 						b.WriteString("\"")
-						if (item119.Foreground != "") || (item119.Background != "") {
+						if (item131.Foreground != "") || (item131.Background != "") {
 							b.WriteString(" style=\"")
-							if item119.Foreground != "" {
+							if item131.Foreground != "" {
 								b.WriteString("color:")
-								b.WriteString(html.EscapeString(item119.Foreground))
+								b.WriteString(html.EscapeString(item131.Foreground))
 								b.WriteString(";")
 							}
-							if item119.Background != "" {
+							if item131.Background != "" {
 								b.WriteString("background-color:")
-								b.WriteString(html.EscapeString(item119.Background))
+								b.WriteString(html.EscapeString(item131.Background))
 								b.WriteString(";")
 							}
 							b.WriteString("\"")
 						}
 						b.WriteString(" id=\"term-link-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(i116), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(i128), 10))
 						b.WriteString("-")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(i118), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(i130), 10))
 						b.WriteString("\" data-action=\"term-link:")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(i116), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(i128), 10))
 						b.WriteString(":")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(i118), 10))
+						b.Write(strconv.AppendInt(numBuf[:0], int64(i130), 10))
 						b.WriteString("\" type=\"button\" tabindex=\"-1\" title=\"")
-						b.WriteString(html.EscapeString(item119.LinkPath))
+						b.WriteString(html.EscapeString(item131.LinkPath))
 						b.WriteString(":")
-						b.Write(strconv.AppendInt(numBuf[:0], int64(item119.LinkLine), 10))
-						if item119.LinkCol != 0 {
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item131.LinkLine), 10))
+						if item131.LinkCol != 0 {
 							b.WriteString(":")
-							b.Write(strconv.AppendInt(numBuf[:0], int64(item119.LinkCol), 10))
+							b.Write(strconv.AppendInt(numBuf[:0], int64(item131.LinkCol), 10))
 						}
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item119.Text))
+						b.WriteString(html.EscapeString(item131.Text))
 						b.WriteString("</button>")
 					} else {
 						b.WriteString("<span class=\"t-")
-						b.WriteString(html.EscapeString(item119.Class))
+						b.WriteString(html.EscapeString(item131.Class))
 						b.WriteString("\"")
-						if (item119.Foreground != "") || (item119.Background != "") {
+						if (item131.Foreground != "") || (item131.Background != "") {
 							b.WriteString(" style=\"")
-							if item119.Foreground != "" {
+							if item131.Foreground != "" {
 								b.WriteString("color:")
-								b.WriteString(html.EscapeString(item119.Foreground))
+								b.WriteString(html.EscapeString(item131.Foreground))
 								b.WriteString(";")
 							}
-							if item119.Background != "" {
+							if item131.Background != "" {
 								b.WriteString("background-color:")
-								b.WriteString(html.EscapeString(item119.Background))
+								b.WriteString(html.EscapeString(item131.Background))
 								b.WriteString(";")
 							}
 							b.WriteString("\"")
 						}
 						b.WriteString(">")
-						b.WriteString(html.EscapeString(item119.Text))
+						b.WriteString(html.EscapeString(item131.Text))
 						b.WriteString("</span>")
 					}
 				}
@@ -5440,35 +5802,35 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString(">×</button>\n    </div>\n  </header>\n  <div class=\"problem-list\" id=\"problems\">\n    ")
 		if len(v.LSP.Problems) > 0 {
-			for i120 := range v.LSP.Problems {
-				item121 := &v.LSP.Problems[i120]
-				_ = item121
+			for i132 := range v.LSP.Problems {
+				item133 := &v.LSP.Problems[i132]
+				_ = item133
 				b.WriteString("\n    <button class=\"pbrow\" id=\"problem-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item121.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item133.Index), 10))
 				b.WriteString("\" data-action=\"problem:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item121.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item133.Index), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item121.Full))
+				b.WriteString(html.EscapeString(item133.Full))
 				b.WriteString("\" aria-label=\"")
-				b.WriteString(html.EscapeString(item121.Full))
+				b.WriteString(html.EscapeString(item133.Full))
 				b.WriteString(" in ")
-				b.WriteString(html.EscapeString(item121.Path))
+				b.WriteString(html.EscapeString(item133.Path))
 				b.WriteString(" at ")
-				b.WriteString(html.EscapeString(item121.Where))
+				b.WriteString(html.EscapeString(item133.Where))
 				b.WriteString("\"")
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
 				}
 				b.WriteString(">\n      <span class=\"pbmark ")
-				b.WriteString(html.EscapeString(item121.Class))
+				b.WriteString(html.EscapeString(item133.Class))
 				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item121.Mark))
+				b.WriteString(html.EscapeString(item133.Mark))
 				b.WriteString("</span>\n      <span class=\"pbbody\">\n        <span class=\"pbtext\">")
-				b.WriteString(html.EscapeString(item121.Text))
+				b.WriteString(html.EscapeString(item133.Text))
 				b.WriteString("</span>\n        <span class=\"pbloc mono\">")
-				b.WriteString(html.EscapeString(item121.Name))
+				b.WriteString(html.EscapeString(item133.Name))
 				b.WriteString(":")
-				b.WriteString(html.EscapeString(item121.Where))
+				b.WriteString(html.EscapeString(item133.Where))
 				b.WriteString("</span>\n      </span>\n    </button>\n    ")
 			}
 		} else {
@@ -5554,29 +5916,29 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.HistoryTop), 10))
 			b.WriteString("px\">\n      ")
 			if len(v.OpenCodePanel.Sessions) > 0 {
-				for i122 := range v.OpenCodePanel.Sessions {
-					item123 := &v.OpenCodePanel.Sessions[i122]
-					_ = item123
+				for i134 := range v.OpenCodePanel.Sessions {
+					item135 := &v.OpenCodePanel.Sessions[i134]
+					_ = item135
 					b.WriteString("\n      <div class=\"opencode-session-row\">\n        ")
-					if item123.Renaming {
+					if item135.Renaming {
 						b.WriteString("\n        <input class=\"opencode-rename\" id=\"opencode-rename\" type=\"text\" maxlength=\"120\" aria-label=\"Session title\" value=\"")
-						b.WriteString(html.EscapeString(item123.Title))
+						b.WriteString(html.EscapeString(item135.Title))
 						b.WriteString("\">\n        <div class=\"opencode-session-tools\"><button class=\"settings-btn\" id=\"opencode-rename-cancel\" data-action=\"opencode-session-rename-cancel\" type=\"button\">Cancel</button><button class=\"settings-btn primary\" id=\"opencode-rename-save\" data-action=\"opencode-session-rename-save:")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" type=\"button\">Save</button></div>\n        ")
 					} else {
 						b.WriteString("\n        <button class=\"opencode-session")
-						if item123.Active {
+						if item135.Active {
 							b.WriteString(" active")
 						}
 						b.WriteString("\" id=\"opencode-session-")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" data-action=\"opencode-session-pick:")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" type=\"button\" title=\"")
-						b.WriteString(html.EscapeString(item123.Title))
+						b.WriteString(html.EscapeString(item135.Title))
 						b.WriteString("\" aria-current=\"")
-						if item123.Active {
+						if item135.Active {
 							b.WriteString("true")
 						} else {
 							b.WriteString("false")
@@ -5586,35 +5948,35 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 							b.WriteString(" disabled")
 						}
 						b.WriteString(">\n          <b>")
-						b.WriteString(html.EscapeString(item123.Title))
+						b.WriteString(html.EscapeString(item135.Title))
 						b.WriteString("</b><span class=\"opencode-state state-")
-						b.WriteString(html.EscapeString(item123.State))
+						b.WriteString(html.EscapeString(item135.State))
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item123.Status))
-						if item123.When != "" {
+						b.WriteString(html.EscapeString(item135.Status))
+						if item135.When != "" {
 							b.WriteString(" · ")
-							b.WriteString(html.EscapeString(item123.When))
+							b.WriteString(html.EscapeString(item135.When))
 						}
 						b.WriteString("</span><span class=\"opencode-continue")
-						if item123.CanContinue {
+						if item135.CanContinue {
 							b.WriteString(" ok")
 						}
 						b.WriteString("\" id=\"opencode-continue-")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item123.Continue))
+						b.WriteString(html.EscapeString(item135.Continue))
 						b.WriteString("</span>\n        </button>\n        <div class=\"opencode-session-tools\"><button class=\"opencode-mini\" id=\"opencode-rename-")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" data-action=\"opencode-session-rename:")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" type=\"button\" title=\"Rename session\" aria-label=\"Rename session\"")
 						if v.OpenCodePanel.Busy {
 							b.WriteString(" disabled")
 						}
 						b.WriteString(">Rename</button><button class=\"opencode-mini\" id=\"opencode-archive-")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" data-action=\"opencode-session-archive:")
-						b.WriteString(html.EscapeString(item123.ID))
+						b.WriteString(html.EscapeString(item135.ID))
 						b.WriteString("\" type=\"button\" title=\"Archive session\" aria-label=\"Archive session\"")
 						if v.OpenCodePanel.Busy {
 							b.WriteString(" disabled")
@@ -5637,17 +5999,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      ")
 			if len(v.OpenCodePanel.Archived) > 0 {
 				b.WriteString("\n      <div class=\"opencode-session-section\">Archived</div>\n      ")
-				for i124 := range v.OpenCodePanel.Archived {
-					item125 := &v.OpenCodePanel.Archived[i124]
-					_ = item125
+				for i136 := range v.OpenCodePanel.Archived {
+					item137 := &v.OpenCodePanel.Archived[i136]
+					_ = item137
 					b.WriteString("\n      <div class=\"opencode-session-row archived\"><b title=\"")
-					b.WriteString(html.EscapeString(item125.Title))
+					b.WriteString(html.EscapeString(item137.Title))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(item125.Title))
+					b.WriteString(html.EscapeString(item137.Title))
 					b.WriteString("</b><button class=\"opencode-mini\" id=\"opencode-restore-")
-					b.WriteString(html.EscapeString(item125.ID))
+					b.WriteString(html.EscapeString(item137.ID))
 					b.WriteString("\" data-action=\"opencode-session-restore:")
-					b.WriteString(html.EscapeString(item125.ID))
+					b.WriteString(html.EscapeString(item137.ID))
 					b.WriteString("\" type=\"button\"")
 					if v.OpenCodePanel.Busy {
 						b.WriteString(" disabled")
@@ -5659,23 +6021,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      ")
 			if len(v.OpenCodePanel.OtherSessions) > 0 {
 				b.WriteString("\n      <div class=\"opencode-session-section\">Other workspaces</div>\n      ")
-				for i126 := range v.OpenCodePanel.OtherSessions {
-					item127 := &v.OpenCodePanel.OtherSessions[i126]
-					_ = item127
+				for i138 := range v.OpenCodePanel.OtherSessions {
+					item139 := &v.OpenCodePanel.OtherSessions[i138]
+					_ = item139
 					b.WriteString("\n      <button class=\"opencode-session other\" id=\"opencode-other-")
-					b.WriteString(html.EscapeString(item127.ID))
+					b.WriteString(html.EscapeString(item139.ID))
 					b.WriteString("\" data-action=\"opencode-session-other:")
-					b.WriteString(html.EscapeString(item127.ID))
+					b.WriteString(html.EscapeString(item139.ID))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item127.Root))
+					b.WriteString(html.EscapeString(item139.Root))
 					b.WriteString("\"")
 					if v.OpenCodePanel.Busy {
 						b.WriteString(" disabled")
 					}
 					b.WriteString("><b>")
-					b.WriteString(html.EscapeString(item127.Title))
+					b.WriteString(html.EscapeString(item139.Title))
 					b.WriteString("</b><span>")
-					b.WriteString(html.EscapeString(item127.Root))
+					b.WriteString(html.EscapeString(item139.Root))
 					b.WriteString("</span></button>\n      ")
 				}
 				b.WriteString("\n      ")
@@ -5704,30 +6066,30 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.TranscriptTop), 10))
 		b.WriteString("px\">\n      ")
 		if len(v.OpenCodePanel.Messages) > 0 {
-			for i128 := range v.OpenCodePanel.Messages {
-				item129 := &v.OpenCodePanel.Messages[i128]
-				_ = item129
+			for i140 := range v.OpenCodePanel.Messages {
+				item141 := &v.OpenCodePanel.Messages[i140]
+				_ = item141
 				b.WriteString("\n      <article class=\"opencode-message role-")
-				b.WriteString(html.EscapeString(item129.Role))
+				b.WriteString(html.EscapeString(item141.Role))
 				b.WriteString("\" id=\"opencode-message-")
-				b.WriteString(html.EscapeString(item129.ID))
+				b.WriteString(html.EscapeString(item141.ID))
 				b.WriteString("\"><b>")
-				if item129.Role == "assistant" {
+				if item141.Role == "assistant" {
 					b.WriteString("Assistant")
-				} else if item129.Role == "tool" {
+				} else if item141.Role == "tool" {
 					b.WriteString("Tool")
-				} else if item129.Role == "system" {
+				} else if item141.Role == "system" {
 					b.WriteString("Notice")
-				} else if item129.Role == "turn" {
+				} else if item141.Role == "turn" {
 					b.WriteString("Turn")
 				} else {
 					b.WriteString("You")
 				}
 				b.WriteString("</b>")
-				b.WriteString(string(item129.Body))
-				if item129.Note != "" {
+				b.WriteString(string(item141.Body))
+				if item141.Note != "" {
 					b.WriteString("<span class=\"opencode-message-note\">")
-					b.WriteString(html.EscapeString(item129.Note))
+					b.WriteString(html.EscapeString(item141.Note))
 					b.WriteString("</span>")
 				}
 				b.WriteString("</article>\n      ")
@@ -5744,15 +6106,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      ")
 		if len(v.OpenCodePanel.Proposals) > 0 {
 			b.WriteString("\n      <section class=\"opencode-proposals\" aria-label=\"Isolated proposal snapshot\">\n        <header><b>Isolated proposal snapshot</b><span>Read-only</span></header>\n        ")
-			for i130 := range v.OpenCodePanel.Proposals {
-				item131 := &v.OpenCodePanel.Proposals[i130]
-				_ = item131
+			for i142 := range v.OpenCodePanel.Proposals {
+				item143 := &v.OpenCodePanel.Proposals[i142]
+				_ = item143
 				b.WriteString("\n        <article class=\"opencode-proposal-file\"><h3><span>")
-				b.WriteString(html.EscapeString(item131.Change))
+				b.WriteString(html.EscapeString(item143.Change))
 				b.WriteString("</span>")
-				b.WriteString(html.EscapeString(item131.Path))
+				b.WriteString(html.EscapeString(item143.Path))
 				b.WriteString("</h3><pre>")
-				b.WriteString(html.EscapeString(item131.Diff))
+				b.WriteString(html.EscapeString(item143.Diff))
 				b.WriteString("</pre></article>\n        ")
 			}
 			b.WriteString("\n      </section>\n      ")
@@ -5760,35 +6122,35 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      ")
 		if len(v.OpenCodePanel.AgentProposals) > 0 {
 			b.WriteString("\n      <section class=\"opencode-proposals opencode-agent-proposals\" aria-label=\"Agent proposals\"><header><b>Agent proposals</b><span>Not applied until you accept</span></header>\n        ")
-			for i132 := range v.OpenCodePanel.AgentProposals {
-				item133 := &v.OpenCodePanel.AgentProposals[i132]
-				_ = item133
+			for i144 := range v.OpenCodePanel.AgentProposals {
+				item145 := &v.OpenCodePanel.AgentProposals[i144]
+				_ = item145
 				b.WriteString("\n        <article class=\"opencode-proposal-file\" id=\"")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("\"><h3><span>")
-				b.WriteString(html.EscapeString(item133.Change))
+				b.WriteString(html.EscapeString(item145.Change))
 				b.WriteString("</span>")
-				b.WriteString(html.EscapeString(item133.Path))
+				b.WriteString(html.EscapeString(item145.Path))
 				b.WriteString("</h3><pre>")
-				b.WriteString(html.EscapeString(item133.Diff))
+				b.WriteString(html.EscapeString(item145.Diff))
 				b.WriteString("</pre>")
-				if item133.Note != "" {
+				if item145.Note != "" {
 					b.WriteString("<span class=\"opencode-message-note\">")
-					b.WriteString(html.EscapeString(item133.Note))
+					b.WriteString(html.EscapeString(item145.Note))
 					b.WriteString("</span>")
 				}
 				b.WriteString("<div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("-review\" data-action=\"opencode-proposal-review:")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("\" type=\"button\">Review hunks</button><button class=\"settings-btn\" id=\"")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("-reject\" data-action=\"opencode-proposal-reject:")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("\" type=\"button\">Reject</button><button class=\"settings-btn primary\" id=\"")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("-accept\" data-action=\"opencode-proposal-accept:")
-				b.WriteString(html.EscapeString(item133.ID))
+				b.WriteString(html.EscapeString(item145.ID))
 				b.WriteString("\" type=\"button\">Accept</button></div></article>\n        ")
 			}
 			b.WriteString("\n      </section>\n      ")
@@ -5810,56 +6172,56 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" type=\"button\">Approve</button>\n    </div>\n  </section>\n  ")
 		}
 		b.WriteString("\n  ")
-		if w134 := v.OpenCodePanel.Inline; w134 != nil {
+		if w146 := v.OpenCodePanel.Inline; w146 != nil {
 			b.WriteString("\n  <section class=\"opencode-proposals opencode-inline-card\" id=\"opencode-inline-card\" aria-label=\"Inline edit\">\n    <header><b>Inline edit</b><span>")
-			b.WriteString(html.EscapeString(w134.Path))
+			b.WriteString(html.EscapeString(w146.Path))
 			b.WriteString(" &middot; ")
-			b.WriteString(html.EscapeString(w134.Range))
+			b.WriteString(html.EscapeString(w146.Range))
 			b.WriteString("</span></header>\n    ")
-			if w134.Draft {
+			if w146.Draft {
 				b.WriteString("<div class=\"opencode-chips\" id=\"opencode-inline-chips\" aria-label=\"Context sent\">")
-				for i135 := range v.OpenCodePanel.InlineChips {
-					item136 := &v.OpenCodePanel.InlineChips[i135]
-					_ = item136
+				for i147 := range v.OpenCodePanel.InlineChips {
+					item148 := &v.OpenCodePanel.InlineChips[i147]
+					_ = item148
 					b.WriteString("<span class=\"opencode-chip\" id=\"opencode-inline-chip-")
-					b.WriteString(html.EscapeString(item136.ID))
+					b.WriteString(html.EscapeString(item148.ID))
 					b.WriteString("\"><b>")
-					b.WriteString(html.EscapeString(item136.Label))
+					b.WriteString(html.EscapeString(item148.Label))
 					b.WriteString("</b><i>")
-					b.WriteString(html.EscapeString(item136.Detail))
-					if item136.Truncated {
+					b.WriteString(html.EscapeString(item148.Detail))
+					if item148.Truncated {
 						b.WriteString(" (truncated)")
 					}
 					b.WriteString("</i>")
-					if item136.ID != "selection" {
+					if item148.ID != "selection" {
 						b.WriteString("<button class=\"opencode-chip-x\" id=\"opencode-inline-chip-remove-")
-						b.WriteString(html.EscapeString(item136.ID))
+						b.WriteString(html.EscapeString(item148.ID))
 						b.WriteString("\" data-action=\"opencode-panel-inline-ctx-remove:")
-						b.WriteString(html.EscapeString(item136.ID))
+						b.WriteString(html.EscapeString(item148.ID))
 						b.WriteString("\" type=\"button\" aria-label=\"Remove ")
-						b.WriteString(html.EscapeString(item136.Label))
+						b.WriteString(html.EscapeString(item148.Label))
 						b.WriteString(" from context\">×</button>")
 					}
 					b.WriteString("</span>")
 				}
 				b.WriteString("</div>\n    <pre class=\"opencode-context-preview\" id=\"opencode-inline-preview\" aria-label=\"Exact context that will be sent\">")
-				b.WriteString(html.EscapeString(w134.Preview))
+				b.WriteString(html.EscapeString(w146.Preview))
 				b.WriteString("</pre>\n    <textarea class=\"opencode-prompt\" id=\"opencode-inline-instruction\" rows=\"2\" maxlength=\"4000\" aria-label=\"Inline edit instruction\" placeholder=\"What should change?\">")
-				b.WriteString(html.EscapeString(w134.Instruction))
+				b.WriteString(html.EscapeString(w146.Instruction))
 				b.WriteString("</textarea>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Cancel</button><button class=\"settings-btn primary\" id=\"opencode-inline-send\" data-action=\"opencode-panel-inline-send\" type=\"button\">Send</button></div>\n    ")
-			} else if w134.Running {
+			} else if w146.Running {
 				b.WriteString("<pre id=\"opencode-inline-response\">")
-				b.WriteString(html.EscapeString(w134.Response))
+				b.WriteString(html.EscapeString(w146.Response))
 				b.WriteString("</pre>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-stop\" data-action=\"opencode-panel-inline-stop\" type=\"button\">Stop</button></div>\n    ")
-			} else if w134.Ready {
+			} else if w146.Ready {
 				b.WriteString("<pre id=\"opencode-inline-diff\">")
-				b.WriteString(html.EscapeString(w134.Diff))
+				b.WriteString(html.EscapeString(w146.Diff))
 				b.WriteString("</pre><span class=\"opencode-message-note\">")
-				b.WriteString(html.EscapeString(w134.Note))
+				b.WriteString(html.EscapeString(w146.Note))
 				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-reject\" data-action=\"opencode-panel-inline-reject\" type=\"button\">Reject</button><button class=\"settings-btn\" id=\"opencode-inline-retry\" data-action=\"opencode-panel-inline-retry\" type=\"button\">Retry</button><button class=\"settings-btn primary\" id=\"opencode-inline-accept\" data-action=\"opencode-panel-inline-accept\" type=\"button\">Accept</button></div>\n    ")
 			} else {
 				b.WriteString("<span class=\"opencode-message-note\" id=\"opencode-inline-note\">")
-				b.WriteString(html.EscapeString(w134.Note))
+				b.WriteString(html.EscapeString(w146.Note))
 				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Dismiss</button><button class=\"settings-btn\" id=\"opencode-inline-refresh\" data-action=\"opencode-panel-inline-refresh\" type=\"button\">Refresh</button><button class=\"settings-btn primary\" id=\"opencode-inline-rerun\" data-action=\"opencode-panel-inline-rerun\" type=\"button\">Rerun</button></div>\n    ")
 			}
 			b.WriteString("\n  </section>\n  ")
@@ -5867,30 +6229,30 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n  <footer class=\"opencode-prompt-area\">\n    ")
 		if len(v.OpenCodePanel.Chips) > 0 {
 			b.WriteString("<div class=\"opencode-chips\" id=\"opencode-chips\" aria-label=\"Attached context\">")
-			for i137 := range v.OpenCodePanel.Chips {
-				item138 := &v.OpenCodePanel.Chips[i137]
-				_ = item138
+			for i149 := range v.OpenCodePanel.Chips {
+				item150 := &v.OpenCodePanel.Chips[i149]
+				_ = item150
 				b.WriteString("<span class=\"opencode-chip")
-				if item138.Truncated {
+				if item150.Truncated {
 					b.WriteString(" truncated")
 				}
 				b.WriteString("\" id=\"opencode-chip-")
-				b.WriteString(html.EscapeString(item138.ID))
+				b.WriteString(html.EscapeString(item150.ID))
 				b.WriteString("\" title=\"")
-				b.WriteString(html.EscapeString(item138.Title))
+				b.WriteString(html.EscapeString(item150.Title))
 				b.WriteString("\"><b>")
-				b.WriteString(html.EscapeString(item138.Label))
+				b.WriteString(html.EscapeString(item150.Label))
 				b.WriteString("</b><i>")
-				b.WriteString(html.EscapeString(item138.Detail))
-				if item138.Truncated {
+				b.WriteString(html.EscapeString(item150.Detail))
+				if item150.Truncated {
 					b.WriteString(" (truncated)")
 				}
 				b.WriteString("</i><button class=\"opencode-chip-x\" id=\"opencode-chip-remove-")
-				b.WriteString(html.EscapeString(item138.ID))
+				b.WriteString(html.EscapeString(item150.ID))
 				b.WriteString("\" data-action=\"opencode-panel-chip-remove:")
-				b.WriteString(html.EscapeString(item138.ID))
+				b.WriteString(html.EscapeString(item150.ID))
 				b.WriteString("\" type=\"button\" aria-label=\"Remove ")
-				b.WriteString(html.EscapeString(item138.Label))
+				b.WriteString(html.EscapeString(item150.Label))
 				b.WriteString(" from context\">×</button></span>")
 			}
 			b.WriteString("</div>")
@@ -5898,27 +6260,27 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    ")
 		if len(v.OpenCodePanel.Mentions) > 0 {
 			b.WriteString("<div class=\"opencode-mentions\" id=\"opencode-mentions\" role=\"listbox\" aria-label=\"Attach context\">")
-			for i139 := range v.OpenCodePanel.Mentions {
-				item140 := &v.OpenCodePanel.Mentions[i139]
-				_ = item140
+			for i151 := range v.OpenCodePanel.Mentions {
+				item152 := &v.OpenCodePanel.Mentions[i151]
+				_ = item152
 				b.WriteString("<button class=\"opencode-mention")
-				if item140.Active {
+				if item152.Active {
 					b.WriteString(" active")
 				}
 				b.WriteString("\" id=\"opencode-mention-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item140.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item152.Index), 10))
 				b.WriteString("\" data-action=\"opencode-panel-mention:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item140.Index), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item152.Index), 10))
 				b.WriteString("\" type=\"button\" role=\"option\" aria-selected=\"")
-				if item140.Active {
+				if item152.Active {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
 				}
 				b.WriteString("\"><b>")
-				b.WriteString(html.EscapeString(item140.Label))
+				b.WriteString(html.EscapeString(item152.Label))
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item140.Detail))
+				b.WriteString(html.EscapeString(item152.Detail))
 				b.WriteString("</span></button>")
 			}
 			b.WriteString("</div>")
@@ -5956,35 +6318,35 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.ModelMenuTop), 10))
 			b.WriteString("px\">\n          ")
 			if len(v.OpenCodePanel.ModelGroups) > 0 {
-				for i141 := range v.OpenCodePanel.ModelGroups {
-					item142 := &v.OpenCodePanel.ModelGroups[i141]
-					_ = item142
+				for i153 := range v.OpenCodePanel.ModelGroups {
+					item154 := &v.OpenCodePanel.ModelGroups[i153]
+					_ = item154
 					b.WriteString("\n          <div class=\"opencode-model-group\">")
-					b.WriteString(html.EscapeString(item142.Name))
+					b.WriteString(html.EscapeString(item154.Name))
 					b.WriteString("</div>\n          ")
-					for i143 := range item142.Models {
-						item144 := &item142.Models[i143]
-						_ = item144
+					for i155 := range item154.Models {
+						item156 := &item154.Models[i155]
+						_ = item156
 						b.WriteString("<button class=\"opencode-model-item")
-						if item144.Active {
+						if item156.Active {
 							b.WriteString(" active")
 						}
 						b.WriteString("\" id=\"opencode-model-")
-						b.WriteString(html.EscapeString(item144.Key))
+						b.WriteString(html.EscapeString(item156.Key))
 						b.WriteString("\" data-action=\"opencode-panel-model-pick:")
-						b.WriteString(html.EscapeString(item144.Key))
+						b.WriteString(html.EscapeString(item156.Key))
 						b.WriteString("\" type=\"button\" role=\"option\" aria-selected=\"")
-						if item144.Active {
+						if item156.Active {
 							b.WriteString("true")
 						} else {
 							b.WriteString("false")
 						}
 						b.WriteString("\">")
-						if item144.Active {
+						if item156.Active {
 							b.WriteString("<span class=\"opencode-model-check\" aria-hidden=\"true\">&#10003;</span>")
 						}
 						b.WriteString("<span class=\"opencode-model-item-label\">")
-						b.WriteString(html.EscapeString(item144.Name))
+						b.WriteString(html.EscapeString(item156.Name))
 						b.WriteString("</span></button>")
 					}
 					b.WriteString("\n          ")
@@ -6065,44 +6427,44 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(">Send</button>")
 		}
 		b.WriteString("\n    </div>\n  </footer>\n</section>\n")
-		if w145 := v.OpenCodePanel.TranscriptRail; true {
-			if w145.Show {
+		if w157 := v.OpenCodePanel.TranscriptRail; true {
+			if w157.Show {
 				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-transcript-rail\" type=\"button\" title=\"Scroll chat\" aria-label=\"Scroll chat\" tabindex=\"-1\" style=\"left:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.Left), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.Left), 10))
 				b.WriteString("px;top:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.Top), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.Top), 10))
 				b.WriteString("px;height:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.TrackH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.TrackH), 10))
 				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-transcript-thumb\" style=\"top:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.ThumbTop), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.ThumbTop), 10))
 				b.WriteString("px;height:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.ThumbH), 10))
 				b.WriteString("px\"><svg width=\"6\" height=\"")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.ThumbH), 10))
 				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w145.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w157.ThumbH), 10))
 				b.WriteString("\" fill=\"")
 				b.WriteString(html.EscapeString(v.ThumbColor))
 				b.WriteString("\"/></svg></span>\n</button>\n")
 			}
 		}
 		b.WriteString("\n")
-		if w146 := v.OpenCodePanel.HistoryRail; true {
-			if w146.Show {
+		if w158 := v.OpenCodePanel.HistoryRail; true {
+			if w158.Show {
 				b.WriteString("\n<button class=\"opencode-model-rail\" id=\"opencode-history-rail\" type=\"button\" title=\"Scroll chats\" aria-label=\"Scroll chats\" tabindex=\"-1\" style=\"left:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.Left), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.Left), 10))
 				b.WriteString("px;top:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.Top), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.Top), 10))
 				b.WriteString("px;height:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.TrackH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.TrackH), 10))
 				b.WriteString("px\">\n  <span class=\"opencode-model-thumb\" id=\"opencode-history-thumb\" style=\"top:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.ThumbTop), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.ThumbTop), 10))
 				b.WriteString("px;height:")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.ThumbH), 10))
 				b.WriteString("px\"><svg width=\"6\" height=\"")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.ThumbH), 10))
 				b.WriteString("\" aria-hidden=\"true\"><rect width=\"6\" height=\"")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(w146.ThumbH), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(w158.ThumbH), 10))
 				b.WriteString("\" fill=\"")
 				b.WriteString(html.EscapeString(v.ThumbColor))
 				b.WriteString("\"/></svg></span>\n</button>\n")
@@ -6160,33 +6522,33 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("<div class=\"notification-layer\" id=\"notification-layer\">\n  <button class=\"notification-backdrop\" id=\"notification-backdrop\" data-action=\"notifications-close\" type=\"button\" aria-label=\"Close activity and notification history\"></button>\n  <section class=\"notification-panel\" id=\"notification-panel\" role=\"dialog\" aria-label=\"Activity and notification history\">\n    <div class=\"notification-head\"><b>Activity</b><button class=\"notification-clear\" id=\"notification-clear\" data-action=\"notifications-clear\" type=\"button\" title=\"Clear completed notifications\">Clear history</button><button class=\"toast-x\" id=\"notification-close\" data-action=\"notifications-close\" type=\"button\" aria-label=\"Close activity\">×</button></div>\n    ")
 		if len(v.Notifications.Tasks) > 0 {
 			b.WriteString("<div class=\"notification-section\">In progress</div>\n    ")
-			for i147 := range v.Notifications.Tasks {
-				item148 := &v.Notifications.Tasks[i147]
-				_ = item148
+			for i159 := range v.Notifications.Tasks {
+				item160 := &v.Notifications.Tasks[i159]
+				_ = item160
 				b.WriteString("<div class=\"activity-task\" id=\"activity-task-")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item148.ID), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item160.ID), 10))
 				b.WriteString("\">\n      <div class=\"activity-task-copy\"><b>")
-				b.WriteString(html.EscapeString(item148.Title))
+				b.WriteString(html.EscapeString(item160.Title))
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item148.Message))
+				b.WriteString(html.EscapeString(item160.Message))
 				b.WriteString("</span>")
-				if item148.HasProgress {
+				if item160.HasProgress {
 					b.WriteString("<span class=\"activity-task-count\">")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item148.Done), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item160.Done), 10))
 					b.WriteString(" of ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item148.Total), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item160.Total), 10))
 					b.WriteString("</span><div class=\"activity-progress\"><span style=\"width:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item148.Percent), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item160.Percent), 10))
 					b.WriteString("%\"></span></div>")
 				}
 				b.WriteString("</div>\n      ")
-				if item148.Cancellable {
+				if item160.Cancellable {
 					b.WriteString("<button class=\"activity-cancel\" id=\"activity-cancel-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item148.ID), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item160.ID), 10))
 					b.WriteString("\" data-action=\"task-cancel:")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item148.ID), 10))
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item160.ID), 10))
 					b.WriteString("\" type=\"button\">Cancel</button>")
-				} else if item148.Stopping {
+				} else if item160.Stopping {
 					b.WriteString("<span class=\"activity-stopping\">Stopping</span>")
 				}
 				b.WriteString("\n    </div>")
@@ -6194,25 +6556,25 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n    <div class=\"notification-section\">Recent</div>\n    <div class=\"notification-list\">\n      ")
 		if len(v.Notifications.Recent) > 0 {
-			for i149 := range v.Notifications.Recent {
-				item150 := &v.Notifications.Recent[i149]
-				_ = item150
+			for i161 := range v.Notifications.Recent {
+				item162 := &v.Notifications.Recent[i161]
+				_ = item162
 				b.WriteString("<div class=\"notification-row ")
-				b.WriteString(html.EscapeString(item150.Kind))
+				b.WriteString(html.EscapeString(item162.Kind))
 				b.WriteString("\"><span class=\"notification-kind\">")
-				if item150.Kind == "success" {
+				if item162.Kind == "success" {
 					b.WriteString("✓")
-				} else if item150.Kind == "error" {
+				} else if item162.Kind == "error" {
 					b.WriteString("!")
 				} else {
 					b.WriteString("·")
 				}
 				b.WriteString("</span><span class=\"notification-copy\"><b>")
-				b.WriteString(html.EscapeString(item150.Title))
+				b.WriteString(html.EscapeString(item162.Title))
 				b.WriteString("</b><span>")
-				b.WriteString(html.EscapeString(item150.Message))
+				b.WriteString(html.EscapeString(item162.Message))
 				b.WriteString("</span></span><time>")
-				b.WriteString(html.EscapeString(item150.When))
+				b.WriteString(html.EscapeString(item162.When))
 				b.WriteString("</time></div>")
 			}
 		} else {

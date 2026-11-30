@@ -465,6 +465,10 @@ func TestSplitDividerRevertClick(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := app.confirmOK(ctx); err != nil {
+		t.Fatal(err)
+	}
+
 	after, err := os.ReadFile(filepath.Join(dir, "README.md")) //nolint:gosec // path is a t.TempDir fixture
 	if err != nil {
 		t.Fatal(err)

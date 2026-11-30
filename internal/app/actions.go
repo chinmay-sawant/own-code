@@ -1073,6 +1073,12 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if idx, ok := actionIndex(action, "problem:"); ok {
 			a.openProblem(idx)
 		}
+	case strings.HasPrefix(action, "minimap:"):
+		a.minimapJump(action)
+	case strings.HasPrefix(action, "side-section:"):
+		a.toggleSideSection(strings.TrimPrefix(action, "side-section:"))
+	case strings.HasPrefix(action, "timeline:"):
+		a.openTimelineCommit(ctx, strings.TrimPrefix(action, "timeline:"))
 	case strings.HasPrefix(action, "outline:"):
 		if line, ok := actionIndex(action, "outline:"); ok {
 			a.outlineLine(line)
@@ -1829,6 +1835,9 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	if a.startTabDrag(box) {
 		return true, nil
 	}
+	if a.startTreeDrag(box) {
+		return true, nil
+	}
 	if a.onDragClaim(box) {
 		return true, nil
 	}
@@ -1961,6 +1970,13 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	// need the total travelled: accumulate it here, reset on drag start and end.
 	a.thumbDy += dy
 	travel := a.thumbDy
+	if a.explDrag != nil {
+		if a.moveTreeDrag(dx, dy) {
+			a.refresh()
+			return a.page.Redraw(ctx)
+		}
+		return nil
+	}
 	if a.tabDrag != nil {
 		a.moveTabDrag(dx, dy)
 		if a.tabDrag.Moved {
@@ -2183,6 +2199,9 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 // onDragEnd releases the history divider.
 func (a *App) onDragEnd(ctx context.Context) error {
 	a.thumbDy = 0
+	if a.explDrag != nil {
+		return a.finishTreeDrag(ctx)
+	}
 	if a.tabDrag != nil {
 		group, index, moved := a.finishTabDrag()
 		if moved {

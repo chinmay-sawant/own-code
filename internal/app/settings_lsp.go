@@ -80,6 +80,7 @@ func cloneLSPSettings(s *lspSettings) *lspSettings {
 		return out
 	}
 
+	out.SemanticTokens, out.FoldingRanges, out.InlayHints = s.SemanticTokens, s.FoldingRanges, s.InlayHints
 	out.Enabled = s.Enabled
 	if s.Enabled != nil {
 		v := *s.Enabled

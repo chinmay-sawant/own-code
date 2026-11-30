@@ -41,6 +41,9 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 	if a.captureTabDragPress(box, x, y) {
 		return true, nil
 	}
+	if a.captureTreeDragPress(box, x, y) {
+		return true, nil
+	}
 	if a.dismissOpenMenu(box.ID, box.Action) {
 		if a.page == nil {
 			return true, nil

@@ -675,6 +675,7 @@ func (a *App) editMergeResult() {
 	a.editAnchor = 0
 	a.editUndo = nil
 	a.editRedo = nil
+	a.dropParkedUndo(path)
 	a.preview = false
 	a.findOpen = false
 	a.setDirty(path, buffer.Dirty)

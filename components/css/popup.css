@@ -6,7 +6,7 @@
   box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   /* A soft, small shadow reads cleanly on light and dark themes; the
      larger dark one rendered as a heavy grey ring on light themes. */
@@ -29,7 +29,7 @@
   height: 22px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 10px;
   color: var(--text);
   font-size: 10px;
@@ -60,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: var(--dim);
   font-size: 13px;
   line-height: 1;

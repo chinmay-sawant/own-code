@@ -59,8 +59,7 @@ func (a *App) toggleEdit() {
 	a.autoPinForEdit(doc.Path)
 	a.editCaret = 0
 	a.editAnchor = 0
-	a.editUndo = nil
-	a.editRedo = nil
+	a.restoreUndo()
 	a.preview = false
 	a.findOpen = false
 	a.replaceOpen = false
@@ -160,6 +159,7 @@ func (a *App) finishEdit() {
 
 	path := a.editPath()
 	a.commitEditBuffer()
+	a.parkUndo()
 	a.editing = false
 	a.edit = nil
 	a.editCaret = 0

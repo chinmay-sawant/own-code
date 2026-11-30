@@ -27,7 +27,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background: var(--tint-red-16);
   color: var(--red);
   font-family: var(--mono);
@@ -39,7 +39,7 @@
   flex: 0 0 auto;
   padding: 1px 5px;
   border: 1px solid var(--tint-red-40);
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background: var(--tint-red-10);
   color: var(--red);
   font-family: var(--mono);
@@ -60,7 +60,7 @@
   justify-content: center;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--tint-red-18);
   color: var(--red);
   font-family: var(--mono);
@@ -112,7 +112,7 @@
   min-height: var(--row-h);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   overflow: hidden;
   white-space: nowrap;
   font-family: var(--mono);
@@ -200,7 +200,7 @@
 }
 
 .merge-actions {
-  gap: 4px;
+  gap: var(--sp-2);
   padding: 0 10px;
   background: var(--panel-2);
   border-top: 1px solid var(--line-soft);
@@ -215,7 +215,7 @@
   justify-content: center;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--mono);
