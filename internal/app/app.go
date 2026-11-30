@@ -1570,8 +1570,11 @@ func (a *App) fillCode(v *View) {
 		// keeps its own gutter.
 		v.BlameNote, v.BlameShow = "", false
 		doc.ensurePreview(cols)
-		start, end, track := a.windowSliceForGroup(0, len(doc.Preview))
-		v.TrackTop = track
+		// Pinned headings take headroom above the rows, as in the source view.
+		sticky := a.stickyForGroup(0)
+		v.Sticky = sticky
+		start, end, _ := a.windowSliceReserve(0, len(doc.Preview), len(sticky))
+		v.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
 			v.PreviewRows = doc.Preview[start:end]

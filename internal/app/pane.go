@@ -346,8 +346,11 @@ func (a *App) secondView() secondaryView {
 	if s.Preview {
 		s.BlameNote, s.BlameShow = "", false
 		doc.ensurePreview(cols)
-		start, end, track := a.windowSliceForGroup(1, len(doc.Preview))
-		s.TrackTop = track
+		// Pinned headings take headroom above the rows, as in the source view.
+		sticky := a.stickyForGroup(1)
+		s.Sticky = sticky
+		start, end, _ := a.windowSliceReserve(1, len(doc.Preview), len(sticky))
+		s.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
 			s.PreviewRows = doc.Preview[start:end]

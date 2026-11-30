@@ -31,7 +31,7 @@
 - [x] F3. "Match OS light/dark" theme mode, and a theme preview in Settings
   (plan 18, Accessibility and ergonomics).
   *Done:* Appearance has Fixed / Match OS light/dark; each theme row shows a mini code preview in its own colors. ownframe has no system-scheme API, so `theme_os.go` asks the platform (Windows registry, `defaults` on macOS, gsettings on Linux, `reg.exe` under WSL) every 5 s off the UI loop. Clicking a theme with the mode on fills the light or dark slot for its kind. Settings `themeMode`/`themeLight`/`themeDark`. Tests stub the probe (`TestMatchOSThemeFollowsTheSystem`); headless screenshot checked. The real probes were not run against a changing OS setting (macOS and Windows not available here).
-- [ ] F4. Sticky scroll for Markdown headings (plan 18, Editor surface; sticky
+- [x] F4. Sticky scroll for Markdown headings (plan 18, Editor surface; sticky
   scroll exists, see `15-sticky-scroll.md`).
 
 ## Phase G — Release (mostly outside the code)

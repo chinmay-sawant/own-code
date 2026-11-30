@@ -100,6 +100,10 @@ func (a *App) stickyTopLine(group int) int {
 		visual = 0
 	}
 
+	if a.previewActive(group, doc) {
+		return a.stickyPreviewTopLine(doc, group, visual)
+	}
+
 	if plan := a.rowPlan(doc, group); plan != nil {
 		if len(plan.Rows) == 0 {
 			return 0
@@ -136,11 +140,53 @@ func (a *App) stickyEnabledForGroup(group int) bool {
 		return false
 	}
 
-	if a.preview && a.activeGroup() == group && doc.Lang == langMarkdown {
-		return false
+	return true
+}
+
+// previewActive reports whether one group shows its Markdown file rendered.
+func (a *App) previewActive(group int, doc *fileDoc) bool {
+	return doc != nil && a.preview && a.activeGroup() == group && doc.Lang == langMarkdown
+}
+
+// stickyPreviewTopLine is the source line behind the preview row at the top of
+// the view: the nearest row at or above it that carries a source line number.
+// Wrapped continuation rows and spacing rows carry none, so it walks up.
+// It may return -1, which pins nothing.
+func (a *App) stickyPreviewTopLine(doc *fileDoc, group, visual int) int {
+	doc.ensurePreview(a.codeColsForGroup(group))
+
+	if len(doc.Preview) == 0 {
+		return 0
 	}
 
-	return true
+	if visual >= len(doc.Preview) {
+		visual = len(doc.Preview) - 1
+	}
+
+	for i := visual; i >= 0; i-- {
+		if doc.Preview[i].No == 0 {
+			continue
+		}
+
+		// A line that starts on the top row is on screen, so it is not
+		// pinned over itself; its parents still are.
+		if i == visual {
+			return doc.Preview[i].Line - 1
+		}
+
+		return doc.Preview[i].Line
+	}
+
+	return -1
+}
+
+// previewRowOfLine is the preview row a source line starts on, or -1.
+func previewRowOfLine(doc *fileDoc, line int) int {
+	if line >= 0 && line < len(doc.PreviewLine) {
+		return doc.PreviewLine[line]
+	}
+
+	return -1
 }
 
 // stickyForGroup returns the pinned headers for one editor group.
@@ -170,8 +216,18 @@ func (a *App) scrollToSticky(group, line int) {
 		line = len(doc.Lines) - 1
 	}
 
-	doc.revealLine(line)
-	target := a.rowOfLine(doc, group, line)
+	var target int
+
+	if a.previewActive(group, doc) {
+		// The rendered view has its own rows; the anchors map a source line
+		// onto them.
+		if target = previewRowOfLine(doc, line); target < 0 {
+			return
+		}
+	} else {
+		doc.revealLine(line)
+		target = a.rowOfLine(doc, group, line)
+	}
 
 	y := target * a.zx(rowH)
 	if !a.split && group == 0 {

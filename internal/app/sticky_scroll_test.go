@@ -223,7 +223,7 @@ func TestStickySplitIndependent(t *testing.T) {
 	}
 }
 
-func TestStickyHiddenInDiffPreviewMerge(t *testing.T) {
+func TestStickyHiddenInDiffAndMerge(t *testing.T) {
 	app := newTestApp(t)
 	ctx := context.Background()
 	app.openFile("backend/server.go")
@@ -240,17 +240,6 @@ func TestStickyHiddenInDiffPreviewMerge(t *testing.T) {
 		t.Fatalf("diff sticky = %+v, want none", app.View().Sticky)
 	}
 	app.setMode(ctx, "explorer")
-
-	// Markdown preview shows none.
-	app.openFile("README.md")
-	app.togglePreview()
-	if !app.View().Preview {
-		t.Fatal("expected markdown preview to be on")
-	}
-	if len(app.View().Sticky) != 0 {
-		t.Fatalf("preview sticky = %+v, want none", app.View().Sticky)
-	}
-	app.togglePreview()
 
 	// Merge mode shows none.
 	app.mode = "merge"
