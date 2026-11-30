@@ -45,8 +45,25 @@
   `revealExplorerPath`), tests `TestContextMenuTabCopyPath`,
   `TestContextMenuTabRevealRow`; row-count assertions updated 7 to 9.
   A tab whose file is outside the workspace toasts "not in the workspace".
-- [ ] B2. Reload / Diff / Keep prompt when a file changes on disk while its
-  buffer is dirty. The guard in `watch.go` already refuses to overwrite.
+- [x] B2. Reload / Keep prompt when a file changes on disk while its buffer is
+  dirty. Before, the rescan skipped dirty buffers but a later save overwrote
+  the newer file silently. Now: a baseline (stamp + content hash) is taken when
+  a buffer starts; a 2 s background probe and a synchronous check at save time
+  compare against it; a changed or deleted file opens a dialog with Decide
+  Later / Reload / Keep Mine (Enter keeps mine, R reloads, Esc decides later).
+  A stamp-only difference (same bytes) never prompts, an unreadable disk never
+  prompts, and each disk version prompts once. Evidence:
+  `internal/app/external_change.go`, `external_change_test.go` (12 tests),
+  `components/html/confirm.html` (+ regenerated `view_render_gen.go`).
+  **WSL/Windows:** all disk access goes through `internal/remote`, the layer
+  `writeFile`/`readFile`/merge already use for UNC roots; the poll is
+  independent of the watcher (which is polling-only on WSL roots).
+  `TestStatStampIsExactAndStableOverTheHost` checks the stamp over the host
+  protocol. **Not run end to end on Windows** (this session ran on Linux).
+  The "Diff" in the original plan is a summary line (line counts and first
+  differing line), not a side-by-side view: tracked as B2b.
+- [ ] B2b. Side-by-side compare of the disk version and the unsaved buffer from
+  the changed-on-disk prompt (needs an in-memory two-text diff view).
 - [ ] B3. Line-number toggle and whitespace-rendering toggle in settings
   (verified not shipped).
 - [ ] B4. Per-file wrap override on top of the global `Z` toggle.

@@ -91,7 +91,7 @@ go run ./cmd/own-code -root ./testdata/sample
 - [x] Save clears dirty everywhere: buffer, map, tab row, status (cf. `feature_test.go` save-clears assertions)
 - [x] Autosave: debounced save-after-idle + save-on-focus-loss, configurable interval + enable flag; respects large-file/read-only guards; never autosaves merge-conflict staging implicitly
 - [x] Unsaved-close prompt: closing dirty tab / quitting / reloading offers Save / Discard / Cancel (replaces README "no unsaved change prompt" limit — update README explicitly)
-- [~] External change vs dirty: watcher refresh (`watch.go`) never silently overwrites dirty buffer; offers Reload/Diff/Keep — _`watch.go` never overwrites a dirty buffer, but there is no Reload/Diff/Keep offer_
+- [~] External change vs dirty: watcher refresh (`watch.go`) never silently overwrites dirty buffer; offers Reload/Diff/Keep — _a dirty buffer is never overwritten silently: Reload / Keep Mine / Decide Later prompt, background probe plus save-time guard (`external_change.go`, 2026-11-30); the Diff is a line summary, no side-by-side view_
 - [x] Tests: caret-no-dirty, type-sets-dirty, save-clears, autosave fires/skips, close-prompt all three outcomes, external-change guard
 
 ---
