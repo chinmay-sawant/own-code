@@ -255,7 +255,7 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 	path := tabs[index]
 	pinned := a.isPinned(group, path)
 
-	rows := make([]contextMenuRow, 0, 7)
+	rows := make([]contextMenuRow, 0, 9)
 	if pinned {
 		rows = append(rows, contextMenuRow{ID: contextMenuUnpinID + contextMenuTabTarget(group, index), Label: "Unpin Tab", Hint: "Ctrl+K", Enabled: true})
 	} else {
@@ -273,6 +273,8 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 		},
 		contextMenuRow{ID: contextMenuCloseAllID + strconv.Itoa(group), Label: "Close All", Enabled: len(tabs) > 0},
 		contextMenuRow{ID: contextMenuReopenID, Label: "Reopen Closed Tab", Hint: "Ctrl+Shift+T", Enabled: len(a.closedTabs) > 0},
+		contextMenuRow{ID: contextMenuCopyPathID + path, Label: "Copy Path", Enabled: true},
+		contextMenuRow{ID: contextMenuRevealID + path, Label: revealMenuLabel(), Enabled: true},
 	)
 
 	return rows
