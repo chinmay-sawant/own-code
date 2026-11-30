@@ -107,9 +107,21 @@
   spaces skipped, newline its own step) drives all four, with `Shift` to
   select. Evidence: `internal/app/word_nav.go`, `text_edit.go`,
   `word_nav_test.go` (boundary matrix, progress check, 9 key-path cases).
-- [ ] B8. LSP `textDocument/formatting` (document and selection). Verified
-  absent; also check the `CHANGELOG.md` line that lists "formatting" among the
-  LSP features, which currently overstates what shipped.
+- [x] B8. LSP `textDocument/formatting` and `rangeFormatting`: palette commands
+  `LSP: Format Document` and `LSP: Format Selection` (caret line when nothing is
+  selected). The server's edits go through `lsp.ApplyEdits`, then land in the
+  edit buffer as one minimal replacement (`edit.Diff`), so it is one undo step
+  and the caret is mapped through the change. A reply for text that changed
+  meanwhile is dropped, overlapping edits are refused, a server without the
+  capability gets no request, and the file is never written. The client now
+  advertises `formatting`/`rangeFormatting`. The CHANGELOG line that listed
+  "formatting" was untrue when I checked; it is accurate now ("formatting on
+  request"), with a bullet saying format on save is still the external hook.
+  Evidence: `internal/lsp/format.go`, `internal/app/lsp_format.go`, 14 tests
+  (`format_test.go`, `lsp_format_test.go`). No keyboard shortcut (palette only).
+- [ ] B8b. Format on save through the language server (opt-in): needs a bounded
+  synchronous wait or a save-after-format step, because a save cannot wait on an
+  async round trip of up to 8 s.
 
 ## Phase C — Medium (user-visible features)
 
