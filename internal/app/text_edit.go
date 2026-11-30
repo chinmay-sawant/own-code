@@ -4,7 +4,6 @@ import (
 	"context"
 	"math"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
@@ -149,7 +148,7 @@ func (a *App) onDeleteWord(ctx context.Context) error {
 
 	text, start, end := a.editSelection()
 	if start == end {
-		start = wordStart([]rune(text), start)
+		start = wordLeft([]rune(text), start)
 	}
 
 	return a.replaceEditRange(ctx, text, start, end, "")
@@ -344,6 +343,12 @@ func (a *App) onRedo(ctx context.Context) error {
 	return a.redoRevertHunk(ctx)
 }
 
+// isWordKey reports whether key is one of the Ctrl word chords handled in
+// editKey: Ctrl+Left and Ctrl+Right move, Ctrl+Delete deletes forward.
+func isWordKey(key string) bool {
+	return key == "arrowleft" || key == "arrowright" || key == "delete"
+}
+
 // editKey handles caret movement and edit-only keys. Printable text arrives in
 // onType, so an untouched key returns nil.
 func (a *App) editKey(ctx context.Context, key string) error {
@@ -360,7 +365,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 		return err
 	}
 
-	if a.ctrl {
+	if a.ctrl && !isWordKey(key) {
 		// Rebound chords fire here too: the allows gates below kill the
 		// defaults they replace, and the dispatcher runs the replacement
 		// (unreachable past this branch in onKeyDown). Plain typing never
@@ -467,9 +472,17 @@ func (a *App) editKey(ctx context.Context, key string) error {
 
 	switch key {
 	case "arrowleft":
-		caret = max(0, caret-1)
+		if a.ctrl {
+			caret = wordLeft(runes, caret)
+		} else {
+			caret = max(0, caret-1)
+		}
 	case "arrowright":
-		caret = min(len(runes), caret+1)
+		if a.ctrl {
+			caret = wordRight(runes, caret)
+		} else {
+			caret = min(len(runes), caret+1)
+		}
 	case "arrowup":
 		caret = a.editMoveVertical(runes, caret, -1)
 	case "arrowdown":
@@ -484,6 +497,10 @@ func (a *App) editKey(ctx context.Context, key string) error {
 		caret = editMoveLines(runes, caret, editPageLines)
 	case "delete":
 		if caret == anchor && caret < len(runes) {
+			if a.ctrl {
+				return a.replaceEditRange(ctx, text, caret, wordRight(runes, caret), "")
+			}
+
 			return a.replaceEditRange(ctx, text, caret, caret+1, "")
 		}
 
@@ -948,19 +965,6 @@ func lineEnd(runes []rune, caret int) int {
 	}
 
 	return len(runes)
-}
-
-func wordStart(runes []rune, caret int) int {
-	i := edit.ClampPos(caret, len(runes))
-	for i > 0 && unicode.IsSpace(runes[i-1]) {
-		i--
-	}
-
-	for i > 0 && !unicode.IsSpace(runes[i-1]) && !unicode.IsPunct(runes[i-1]) {
-		i--
-	}
-
-	return i
 }
 
 func absInt(n int) int {

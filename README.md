@@ -200,6 +200,8 @@ Chrome's browser and GPU processes alone, 347 MB PSS, are larger than the entire
 | **`Ctrl+Shift+K`** | Delete the line or selected lines |
 | **`Ctrl+J`** | Join the line with the next (or the selected lines) |
 | **`Tab` `Shift+Tab`** | Indent or outdent while editing |
+| **`Ctrl+Left` `Ctrl+Right`** | Move the caret by word while editing (add `Shift` to select) |
+| **`Ctrl+Backspace` `Ctrl+Delete`** | Delete the word before or after the caret |
 | **`Ctrl+F`** | Find in the active file |
 | **`Ctrl+H`** | Find and replace in the active file (`Enter` replaces next, `Ctrl+Enter` replaces all) |
 | **`Ctrl+Shift+F`** | Search workspace contents |

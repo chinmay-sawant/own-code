@@ -44,6 +44,9 @@ a historical planning draft, not as a list of release blockers.
 - The MIT license.
 - `Ctrl+Tab` switches to the previously used file.
 - Tab context menu: Copy Path and Reveal in File Manager.
+- Word-wise editing: `Ctrl+Left`/`Ctrl+Right` move (with `Shift`, select) and
+  `Ctrl+Delete` deletes forward; `Ctrl+Backspace` now also works right after
+  punctuation, where it used to delete nothing.
 - Session files carry a schema version; one saved by a newer own-code is left
   untouched.
 - Toggle comment inside a fenced code block of a Markdown file uses that
