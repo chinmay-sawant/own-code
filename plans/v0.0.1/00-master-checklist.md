@@ -130,11 +130,11 @@ go run ./cmd/own-code -root ./testdata/sample
 
 - [x] Tab width: 2/4/8 selector; applies to editor render + `text_edit.go` tab expansion consistently _(`display_indent.go`: 2/4/8, per-file override, `.editorconfig`; trim on save in `display_trim.go`)_
 - [~] Soft wrap: global `Z` + per-file override; diff clipping-with-ellipsis preserved when wrap off (README Limits behavior kept) — _global `Z` toggle only; no per-file override_
-- [ ] Line numbers + whitespace rendering toggles; gutter width reflows without breaking `gutter_markers.go` paint — _no line-number or whitespace-rendering toggle in code_
+- [~] Line numbers + whitespace rendering toggles; gutter width reflows without breaking `gutter_markers.go` paint — _palette toggles shipped 2026-11-30 (`display_whitespace.go`); the gutter keeps its width when digits hide; tabs show as dot runs; no Settings-panel switch_
 - [x] Font/zoom: editor zoom in/out/reset (`resetZoom`), persisted per Phase 9; preview zoom (`preview_zoom_test.go`) follows same setting or explicit split setting
 - [x] Theme: ten themes selectable + persisted; `activeThemeCSS` regression-free (`themes_test.go`)
 - [x] Settings surface: single place (command palette or Details panel section) — no scattered flags; every toggle has key + command + persisted value
-- [~] Tests: each toggle render assertion, wrap on/off diff-clip case, zoom persist round-trip stub (full persist in Phase 9) — _tab width/zoom/theme covered; line numbers and whitespace not shipped_
+- [~] Tests: each toggle render assertion, wrap on/off diff-clip case, zoom persist round-trip stub (full persist in Phase 9) — _tab width, zoom, theme, line numbers and whitespace covered (`display_whitespace_test.go`); wrap-off diff-clip case not re-verified_
 
 ---
 

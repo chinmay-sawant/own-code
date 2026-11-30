@@ -64,8 +64,23 @@
   differing line), not a side-by-side view: tracked as B2b.
 - [ ] B2b. Side-by-side compare of the disk version and the unsaved buffer from
   the changed-on-disk prompt (needs an in-memory two-text diff view).
-- [ ] B3. Line-number toggle and whitespace-rendering toggle in settings
-  (verified not shipped).
+- [x] B3. Line-number toggle and whitespace-rendering toggle. Palette commands
+  `View: Toggle Line Numbers` and `View: Toggle Whitespace`, saved per workspace
+  in the session (like sticky scroll). Evidence: `display_whitespace.go`,
+  `display_whitespace_test.go` (7 tests: segment splitter, cache immutability,
+  both panes wrapped and unwrapped, gutter box unchanged when digits hide,
+  palette commands, session round trip), template/CSS changes in
+  `components/html/editor.html` and `editor.css`; screenshots checked for
+  dots, blank gutter, unchanged text origin, and intact fold chevron.
+  Limits, by design: hiding numbers keeps the 44 px column (the text origin
+  feeds caret, click, hover and popup placement), tabs show as dot runs because
+  they are expanded at load, diffs and Markdown preview are unaffected, and
+  there is no Settings-panel switch yet (palette only, like sticky scroll).
+- [ ] B3b. Reclaim the gutter width when line numbers are hidden: one text-origin
+  helper replacing `editTextLeft` at its call sites (selection, hover,
+  completion, goto, wrap columns, `.fold-mark`), plus the zoom CSS overrides.
+- [ ] B3c. Distinguish tabs from spaces when whitespace is shown (needs the tab
+  positions kept past load-time expansion).
 - [ ] B4. Per-file wrap override on top of the global `Z` toggle.
 - [ ] B5. Swap-groups action for splits.
 - [x] B6. Corrupt session file recovery and a version field. Found while
