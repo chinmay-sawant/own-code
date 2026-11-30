@@ -42,6 +42,8 @@ a historical planning draft, not as a list of release blockers.
   and `SHA256SUMS` as GitHub Release assets.
 - `CONTRIBUTING.md` and `docs/architecture.md`.
 - The MIT license.
+- Toggle comment inside a fenced code block of a Markdown file uses that
+  language's comment style instead of `<!-- -->`.
 
 ### Changed
 - Upgrade `ownframe` to `v0.0.8`, which pins Blinkless `v0.1.10`.

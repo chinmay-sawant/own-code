@@ -128,7 +128,7 @@ your `PATH`, and run `own-code`.
 - Quick open (`Ctrl+P`), in-file find (`Ctrl+F`) and replace (`Ctrl+H`), workspace content search (`Ctrl+Shift+F`) and replace (`Ctrl+Shift+H`).
 - Go to definition (`Ctrl+D`, or `Ctrl+Click`) also works from the read-only token view: `Ctrl+D` resolves the identifier under the mouse pointer. Format on save runs `gofmt` for `.go` and `prettier` (when on `PATH`) for web files; configure or disable it with the `format` block in `settings.json` (`{"format": {"onSave": false, "formatters": {".py": {"command": "black", "args": ["-q", "-"]}}}}`). Missing tools are skipped. The editor draws indent guides and highlights the bracket pair at the caret.
 - Go to line (`Ctrl+G` with `:<line>[:<col>]`), go to symbol in the active file (`Ctrl+Shift+O`), bracket jump and select (`Ctrl+M`, `Ctrl+Shift+M`).
-- Editing helpers: auto-indent on `Enter`, toggle line comment (`Ctrl+/`), indent and outdent (`Tab`, `Shift+Tab`).
+- Editing helpers: auto-indent on `Enter`, toggle line comment (`Ctrl+/`; inside a fenced code block of a Markdown file it uses that language's comment style), indent and outdent (`Tab`, `Shift+Tab`).
 - Markdown preview (`Ctrl+Shift+V`) with tables and Mermaid flowcharts, in fixed rows.
 - Image viewer for PNG, JPEG, GIF, and SVG files, scaled to fit the editor pane in both split groups.
 - Highlighting for Go, Python, JavaScript/TypeScript, Markdown, CSS, JSON, HTML, YAML, and shell.
