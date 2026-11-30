@@ -72,13 +72,21 @@
   palette commands, session round trip), template/CSS changes in
   `components/html/editor.html` and `editor.css`; screenshots checked for
   dots, blank gutter, unchanged text origin, and intact fold chevron.
-  Limits, by design: hiding numbers keeps the 44 px column (the text origin
-  feeds caret, click, hover and popup placement), tabs were dot runs because
+  Limits at the time: hiding numbers kept the 44 px column (fixed by B3b below), tabs were dot runs because
   they are expanded at load (fixed by B3c below), diffs and Markdown preview are unaffected, and
   there is no Settings-panel switch yet (palette only, like sticky scroll).
-- [ ] B3b. Reclaim the gutter width when line numbers are hidden: one text-origin
-  helper replacing `editTextLeft` at its call sites (selection, hover,
-  completion, goto, wrap columns, `.fold-mark`), plus the zoom CSS overrides.
+- [x] B3b. Reclaim the gutter width when line numbers are hidden. The number
+  column shrinks from 44 px to a 14 px stub (`.ln.slim`) that keeps the fold
+  chevron (`.fold-mark.slim`); one helper, `editTextLeftPx`, replaces the
+  `editTextLeft` constant at the four hit-test/anchor sites (selection, hover,
+  completion, goto), `codeColsFor` gives wrap the extra columns, and the
+  click-to-edit surfaces move with a `noln` class on `#code-body` and
+  `#code-body-2` (also with blame on), with matching zoom overrides in
+  `zoom_sections.go`. Templates regenerated with `go generate ./internal/app`.
+  Evidence: `display_whitespace_test.go` (column width, the rendered column end
+  equals the Go origin, edit surface position, a click lands on its column,
+  more wrap columns, zoom 1x/1.5x/2x Go side and 1.25x/1.5x rendered CSS side);
+  screenshot of a split with numbers off checked.
 - [x] B3c. Distinguish tabs from spaces when whitespace is shown. Each document
   now keeps `Tabs` (source line to the display columns where its tabs began),
   filled at load (`readLines`) and when an edit buffer is committed; lines
