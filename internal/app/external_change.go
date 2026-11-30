@@ -376,7 +376,7 @@ func (a *App) externalJobs() []extJob {
 			// Nothing unsaved, so nothing to lose and no prompt. An open
 			// buffer keeps its baseline: the next keystroke and save still
 			// need it. A closed one is forgotten.
-			if !(a.editing && a.editPath() == path) {
+			if !a.editing || a.editPath() != path {
 				delete(a.diskBase, path)
 				delete(a.extPrompted, path)
 			}
