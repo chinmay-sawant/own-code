@@ -60,10 +60,24 @@
   independent of the watcher (which is polling-only on WSL roots).
   `TestStatStampIsExactAndStableOverTheHost` checks the stamp over the host
   protocol. **Not run end to end on Windows** (this session ran on Linux).
-  The "Diff" in the original plan is a summary line (line counts and first
-  differing line), not a side-by-side view: tracked as B2b.
-- [ ] B2b. Side-by-side compare of the disk version and the unsaved buffer from
-  the changed-on-disk prompt (needs an in-memory two-text diff view).
+  The "Diff" in the original plan was first a summary line (line counts and
+  first differing line); the side-by-side view followed as B2b.
+- [x] B2b. Side-by-side compare of the disk version and the unsaved buffer from
+  the changed-on-disk prompt. A Compare button switches the same confirm panel
+  to a wider two-column view (disk left, unsaved text right) built from a small
+  line diff (`external_compare.go`: common head/tail trimmed, LCS over the
+  middle, a hard cap of 4M table cells beyond which the middle shows as one
+  replaced block, 2 lines of context, long unchanged runs collapsed to a
+  separator). Rows reuse the diff view's `.drow.split`/`.dcell`/`.dnum`
+  markup; scrolling is Go-owned (wheel, arrows, PgUp/PgDn, Home/End) per the
+  ownframe-ui skill, no `overflow:auto`. Esc goes back to the prompt (a second
+  Esc decides later); Enter keeps mine and R reloads, as in the prompt.
+  Evidence: `external_compare_test.go` (diff matrix with a mutation check,
+  large-input fallback, buttons rendered and clicked, scrolling by key and
+  wheel, key semantics, deleted file); template regenerated with
+  `go generate ./internal/app`; screenshots of the prompt and the comparison
+  checked. Not done: syntax colors in the rows, and word-level highlights
+  inside a changed line.
 - [x] B3. Line-number toggle and whitespace-rendering toggle. Palette commands
   `View: Toggle Line Numbers` and `View: Toggle Whitespace`, saved per workspace
   in the session (like sticky scroll). Evidence: `display_whitespace.go`,
