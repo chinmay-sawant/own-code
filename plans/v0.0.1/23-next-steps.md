@@ -73,14 +73,22 @@
   `components/html/editor.html` and `editor.css`; screenshots checked for
   dots, blank gutter, unchanged text origin, and intact fold chevron.
   Limits, by design: hiding numbers keeps the 44 px column (the text origin
-  feeds caret, click, hover and popup placement), tabs show as dot runs because
-  they are expanded at load, diffs and Markdown preview are unaffected, and
+  feeds caret, click, hover and popup placement), tabs were dot runs because
+  they are expanded at load (fixed by B3c below), diffs and Markdown preview are unaffected, and
   there is no Settings-panel switch yet (palette only, like sticky scroll).
 - [ ] B3b. Reclaim the gutter width when line numbers are hidden: one text-origin
   helper replacing `editTextLeft` at its call sites (selection, hover,
   completion, goto, wrap columns, `.fold-mark`), plus the zoom CSS overrides.
-- [ ] B3c. Distinguish tabs from spaces when whitespace is shown (needs the tab
-  positions kept past load-time expansion).
+- [x] B3c. Distinguish tabs from spaces when whitespace is shown. Each document
+  now keeps `Tabs` (source line to the display columns where its tabs began),
+  filled at load (`readLines`) and when an edit buffer is committed; lines
+  without a tab cost nothing. The whitespace view draws a tab as `→` plus three
+  blank cells (still four cells wide) and a space as a dot, and handles a
+  wrapped row that starts inside a tab. Evidence: `tab_cells.go`,
+  `display_whitespace.go`, tests in `display_whitespace_test.go` (tab matrix,
+  `tabStartsOf`, real tab files, editing keeps the record current); screenshot
+  checked on `probe.go`. A document rewritten by a workspace replace has no tab
+  record until reopened, so it falls back to dots.
 - [x] B4. Per-file wrap override on top of the global `Z` toggle. `wrapByFile`
   holds an explicit true/false per path (absent follows the global setting);
   `View: Toggle Wrap for This File` and `View: Use Global Wrap for This File`
