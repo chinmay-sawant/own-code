@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository. Humans: see `README.md` and
+Guidance for coding agents working in this repository. Humans: see `README.md`, `docs/` and
 `CONTRIBUTING.md`.
 
 ## UI work: read the skill first

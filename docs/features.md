@@ -1,0 +1,15 @@
+# Features
+
+own-code is a reader and reviewer first. Each page covers one area.
+
+- [Explorer, tabs and split editor](features/explorer-and-tabs.md): The file tree, tab strip, second editor group, sidebar sections, minimap and breadcrumbs.
+- [Editing](features/editing.md): In-place editing, undo, formatting, wrap, display toggles and the syntax highlighting languages.
+- [Diffs and Source Control](features/diff-and-git.md): Change marks, unified and split diffs, history and branches.
+- [Search and navigation](features/search-and-navigation.md): Quick open, find, replace and workspace search.
+- [Markdown preview and images](features/markdown-and-images.md): Preview rendering and the image viewer.
+- [Language servers](features/language-servers.md): Optional LSP support, defaults and configuration.
+- [Command palette, git commands and settings](features/command-palette.md): Palette commands, tasks, compare, encodings and Settings.
+- [Details drawer, sessions and activity](features/workbench.md): Status bar, persisted sessions, file watcher, blame and the Activity center.
+- [Embedded terminal](terminal.md): session tabs, a resizable bottom panel and a shell picker.
+- [Merge conflict resolver](merge-conflicts.md): conflict badges, Current/Incoming/Both/Compare actions and explicit staging.
+- [OpenCode Console agent](opencode-agent.md): the agent panel, permissions and proposals review.
