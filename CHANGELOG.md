@@ -11,7 +11,7 @@ a historical planning draft, not as a list of release blockers.
 
 ### Added
 - LSP support: diagnostics, hover, completion, definition/declaration/type
-  definition, references, rename, document and workspace symbols, formatting,
+  definition, references, rename, document and workspace symbols, formatting on request,
   signature help, code actions, snippets, and progress reporting.
 - Diff hunk context menu: Unstage Hunk. Welcome card lists six core
   shortcuts.
@@ -44,6 +44,11 @@ a historical planning draft, not as a list of release blockers.
 - The MIT license.
 - `Ctrl+Tab` switches to the previously used file.
 - Tab context menu: Copy Path and Reveal in File Manager.
+- Language-server formatting: `LSP: Format Document` and `LSP: Format
+  Selection` (the caret line when nothing is selected). The server's edits
+  apply to the open buffer as one undo step and nothing is written until you
+  save. Format on save still uses the external `gofmt`/`prettier` hook; it
+  does not go through the language server.
 - Swap the two editor groups of a split: `View: Swap Editor Groups`, or
   Swap Editors in the pane's right-click menu.
 - `View: Toggle Line Numbers` and `View: Toggle Whitespace` palette commands,
