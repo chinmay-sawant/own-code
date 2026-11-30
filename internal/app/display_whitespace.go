@@ -20,6 +20,12 @@ const wsTab = "→"
 // segmentClassWhitespace is the dim class the dots are drawn with.
 const segmentClassWhitespace = "ws"
 
+// Keymap action ids for the display toggles.
+const (
+	actionToggleLineNumbers = "toggle-line-numbers"
+	actionToggleWhitespace  = "toggle-whitespace"
+)
+
 // toggleLineNumbers shows or hides the line-number digits. The gutter keeps
 // its width: the text origin (editTextLeft) feeds caret, click, hover, and
 // popup placement, so the column stays and only the digits go.

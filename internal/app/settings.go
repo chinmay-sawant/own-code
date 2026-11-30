@@ -650,6 +650,9 @@ func keymapCatalog() []keymapEntry {
 		{"save-file", "Save file", "Ctrl+S", false},
 		{"toggle-edit", "Toggle edit mode", "Ctrl+E", false},
 		{"toggle-split", "Split editor", "Ctrl+\\", false},
+		{actionSwapEditors, "Swap editors", "Ctrl+Shift+\\", false},
+		{actionToggleLineNumbers, "Toggle line numbers", "Ctrl+Shift+N", false},
+		{actionToggleWhitespace, "Toggle whitespace", "Ctrl+Shift+B", false},
 		{"focus-left", "Focus left editor", "Ctrl+1", false},
 		{"focus-right", "Focus right editor", "Ctrl+2", false},
 		{"cycle-pane", "Cycle editor pane", "F6", false},
@@ -1003,6 +1006,15 @@ func (a *App) runKeymapAction(ctx context.Context, action string) error {
 		return a.page.Redraw(ctx)
 	case "toggle-split":
 		a.toggleSplit()
+		return a.page.Redraw(ctx)
+	case actionSwapEditors:
+		a.swapSplitGroups()
+		return a.page.Redraw(ctx)
+	case actionToggleLineNumbers:
+		a.toggleLineNumbers()
+		return a.page.Redraw(ctx)
+	case actionToggleWhitespace:
+		a.toggleWhitespace()
 		return a.page.Redraw(ctx)
 	case "focus-left":
 		a.setFocusGroup(0)

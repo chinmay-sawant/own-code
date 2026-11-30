@@ -2547,6 +2547,22 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.toggleAgentChat(ctx)
 	}
 
+	// Swap Editors and the two display toggles. Same place as the agent chat
+	// chord: after the terminal branch, before editing, so they work from the
+	// editor, and never inside the OpenCode composer. Ctrl+Shift+\ is matched
+	// before Ctrl+\ (split), which ignores Shift.
+	if a.ctrl && a.shift && !isOpenCodeTextFocus(a.page.Form().FocusID()) {
+		for _, c := range []struct{ key, action string }{
+			{"backslash", actionSwapEditors},
+			{"n", actionToggleLineNumbers},
+			{"b", actionToggleWhitespace},
+		} {
+			if key == c.key && a.keymapAllows(c.action, key) {
+				return a.runKeymapAction(ctx, c.action)
+			}
+		}
+	}
+
 	// OpenCode text inputs own all normal typing (including bare letters like
 	// f, w, r, 1-3) so typing in "Ask the agent" never triggers the Explorer
 	// filter, closes tabs, or leaks into the code editor.

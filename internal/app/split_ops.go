@@ -112,6 +112,8 @@ func splitRatioNear(a, b float64) bool {
 // the divider ratio flips so each side keeps the width it had. The edit buffer
 // lives in the left pane, so editing folds first, exactly as a focus change
 // does; unsaved text stays in its document and nothing is written.
+const actionSwapEditors = "swap-editors"
+
 func (a *App) swapSplitGroups() {
 	if !a.split || a.mode != "explorer" {
 		a.showToast("info", "Swap editors", "Open a split first with Ctrl+\\.")

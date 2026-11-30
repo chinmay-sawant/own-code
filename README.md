@@ -217,6 +217,9 @@ Chrome's browser and GPU processes alone, 347 MB PSS, are larger than the entire
 | **`Ctrl+C`** | Copy the edit selection |
 | **`Ctrl+V`** | Paste a staged copy or clipboard file into the explorer folder |
 | **`Ctrl+\`** | Split or close the second editor |
+| **`Ctrl+Shift+\`** | Swap the left and right editors of a split |
+| **`Ctrl+Shift+N`** | Show or hide line numbers |
+| **`Ctrl+Shift+B`** | Show or hide whitespace dots |
 | **`Ctrl+1` `Ctrl+2`** | Focus the left or right editor |
 | **`F6`** | Cycle the focused editor pane while split |
 | **`Ctrl+Tab`** | Switch to the previously used file (press again to toggle back) |

@@ -23,10 +23,11 @@
   `toggleWrapThisFile`, `toggleLSPFormatOnSave`). Needs a template change, so
   regenerate and screenshot.
   *Done:* line numbers, whitespace and wrap-this-file are in Appearance ("Editor display"; wrap is disabled with no file open), format on save is in Language servers. Proof: `TestSettingsPanelDisplaySwitches`, headless screenshot checked, `go generate` stable on a second run, full `go test -p 1 ./...` and `go vet` clean.
-- [ ] F2. Keyboard shortcuts for the actions that have none: Swap Editors and the
+- [x] F2. Keyboard shortcuts for the actions that have none: Swap Editors and the
   display toggles. Catalog entries in `settings.go` so they are rebindable; check
   every default chord against the README Keys table and the `Tab`/`F12`
   accessibility contract; add the rows to the README Keys table; tests.
+  *Done:* `Ctrl+Shift+\` swap editors, `Ctrl+Shift+N` line numbers, `Ctrl+Shift+B` whitespace; all in the catalog (rebindable), shown in the palette and the Help tab, in the README table. Checked against every `Ctrl`/`Alt` chord in the code (`TestKeymapDefaultChordsAreUnique`); none uses `Tab` or `F12`. `Ctrl+Shift+\` used to split like `Ctrl+\` (that branch ignores Shift); it now swaps. Wrap-this-file and format-on-save got no chord. Not tried on a real Windows window (H2).
 - [ ] F3. "Match OS light/dark" theme mode, and a theme preview in Settings
   (plan 18, Accessibility and ergonomics).
 - [ ] F4. Sticky scroll for Markdown headings (plan 18, Editor surface; sticky
