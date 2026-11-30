@@ -2476,8 +2476,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" data-action=\"inline-card-line:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item36.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Show line details\" aria-label=\"Show line details\" tabindex=\"-1\">")
-			if item36.No != 0 {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item36.No), 10))
+			if v.LineNumbers {
+				if item36.No != 0 {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item36.No), 10))
+				}
 			}
 			b.WriteString("</button>\n          ")
 			if item36.Fold != "" {
@@ -2658,8 +2660,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" data-action=\"inline-card-line:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item44.Line), 10))
 			b.WriteString("\" type=\"button\" title=\"Show line details\" aria-label=\"Show line details\" tabindex=\"-1\">")
-			if item44.No != 0 {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item44.No), 10))
+			if v.LineNumbers {
+				if item44.No != 0 {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item44.No), 10))
+				}
 			}
 			b.WriteString("</button>\n          ")
 			if item44.Fold != "" {
@@ -2782,7 +2786,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(" tabindex=\"-1\"")
 			}
 			b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln\">")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(item48.No), 10))
+			if v.LineNumbers {
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item48.No), 10))
+			}
 			b.WriteString("</span>\n        <span class=\"sticky-kind\">")
 			b.WriteString(html.EscapeString(item48.Kind))
 			b.WriteString("</span>\n        <span class=\"sticky-name\">")
@@ -3088,8 +3094,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(" cont")
 				}
 				b.WriteString("\">")
-				if item56.No != 0 {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item56.No), 10))
+				if v.LineNumbers {
+					if item56.No != 0 {
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item56.No), 10))
+					}
 				}
 				b.WriteString("</span>\n          ")
 				if item56.Fold != "" {
@@ -3176,7 +3184,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(" tabindex=\"-1\"")
 				}
 				b.WriteString(">\n        <span class=\"gutter-mark\"></span>\n        <span class=\"ln\">")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(item60.No), 10))
+				if v.LineNumbers {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item60.No), 10))
+				}
 				b.WriteString("</span>\n        <span class=\"sticky-kind\">")
 				b.WriteString(html.EscapeString(item60.Kind))
 				b.WriteString("</span>\n        <span class=\"sticky-name\">")

@@ -380,6 +380,7 @@ func (a *App) secondView() secondaryView {
 		a.decorateGuides(doc, s.Rows, 1)
 		a.decorateBlame(doc, s.Rows, 1)
 		a.decorateFolds(doc, s.Rows)
+		a.decorateWhitespace(s.Rows)
 		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
 
 		return s
@@ -403,6 +404,7 @@ func (a *App) secondView() secondaryView {
 	a.decorateGuides(doc, s.Rows, 1)
 	a.decorateBlame(doc, s.Rows, 1)
 	a.decorateFolds(doc, s.Rows)
+	a.decorateWhitespace(s.Rows)
 	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
 
 	return s

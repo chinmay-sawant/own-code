@@ -98,6 +98,9 @@ type View struct {
 	BlameOn   bool
 	BlameShow bool
 	BlameNote string
+	// LineNumbers is false when the digits are hidden. The gutter keeps its
+	// width, so the text origin and every hit test stay where they were.
+	LineNumbers bool
 	// Sticky pins the enclosing symbol chain above the code while it
 	// scrolls. Empty in diff, preview, and merge modes and in files with
 	// no symbols.

@@ -57,6 +57,8 @@ type sessionState struct {
 	// NoSticky persists the sticky-scroll toggle. Missing (old sessions)
 	// means enabled, matching the fresh-app default.
 	NoSticky      bool    `json:"noSticky,omitempty"`
+	NoLineNumbers bool    `json:"noLineNumbers,omitempty"`
+	Whitespace    bool    `json:"whitespace,omitempty"`
 	HistoryRatio  float64 `json:"historyRatio"`
 	HistoryManual bool    `json:"historyManual"`
 	// Match toggles for the find/replace bar and the workspace search.

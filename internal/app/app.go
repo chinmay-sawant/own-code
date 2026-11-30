@@ -564,15 +564,20 @@ type App struct {
 	wrap        bool
 	// stickyOff disables the pinned enclosing-symbol headers. Default
 	// false: headers show whenever the mode and file allow them.
-	stickyOff    bool
-	scrollX      int
-	viewportCols int
-	findOpen     bool
-	findQuery    string
-	findCase     bool
-	findIndex    int
-	findHits     []findHit
-	findReturn   string
+	stickyOff bool
+	// lineNumbersOff hides the line-number digits (the gutter keeps its
+	// width so carets, clicks, and folds stay aligned). whitespaceOn draws
+	// spaces as dim dots. Both persist in the session.
+	lineNumbersOff bool
+	whitespaceOn   bool
+	scrollX        int
+	viewportCols   int
+	findOpen       bool
+	findQuery      string
+	findCase       bool
+	findIndex      int
+	findHits       []findHit
+	findReturn     string
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
@@ -1501,6 +1506,7 @@ func (a *App) buildView() View {
 func (a *App) fillCode(v *View) {
 	doc := a.groupDoc(0)
 	v.BlameOn = a.blameOn
+	v.LineNumbers = !a.lineNumbersOff
 	v.BlameNote, v.BlameShow = a.blameStatus(doc)
 	if doc == nil {
 		v.Welcome = true
@@ -1586,6 +1592,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
 		a.decorateFolds(doc, v.Rows)
+		a.decorateWhitespace(v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 
 		return
@@ -1609,6 +1616,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)
 	a.decorateFolds(doc, v.Rows)
+	a.decorateWhitespace(v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 }

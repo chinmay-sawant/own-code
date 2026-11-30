@@ -917,3 +917,6 @@ button.blame:focus { outline: 0; }
 .sb-diag { gap: 8px; }
 .sb-diag-err { color: var(--red); }
 .sb-diag-warn { color: var(--amber); }
+
+/* Whitespace dots (View: Toggle Whitespace): dim, so code stays readable. */
+.t-ws { color: var(--dim); opacity: 0.6; }

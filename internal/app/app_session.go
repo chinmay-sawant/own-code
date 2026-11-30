@@ -222,6 +222,8 @@ func (a *App) restoreState(state sessionState) {
 	a.searchWholeWord = state.SearchWholeWord
 	a.wrap = state.Wrap
 	a.stickyOff = state.NoSticky
+	a.lineNumbersOff = state.NoLineNumbers
+	a.whitespaceOn = state.Whitespace
 	a.preview = state.Preview
 	a.diffSplit = state.DiffSplit
 	a.historyManual = state.HistoryManual
@@ -332,6 +334,8 @@ func (a *App) sessionState() sessionState {
 		DevTools:        a.devOn,
 		Wrap:            a.wrap,
 		NoSticky:        a.stickyOff,
+		NoLineNumbers:   a.lineNumbersOff,
+		Whitespace:      a.whitespaceOn,
 		FindCase:        a.findCase,
 		FindRegex:       a.replaceRegex,
 		FindWholeWord:   a.replaceWholeWord,
