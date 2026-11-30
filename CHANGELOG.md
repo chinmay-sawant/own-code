@@ -44,8 +44,15 @@ a historical planning draft, not as a list of release blockers.
 - The MIT license.
 - `Ctrl+Tab` switches to the previously used file.
 - Tab context menu: Copy Path and Reveal in File Manager.
+- Session files carry a schema version; one saved by a newer own-code is left
+  untouched.
 - Toggle comment inside a fenced code block of a Markdown file uses that
   language's comment style instead of `<!-- -->`.
+
+### Fixed
+- A damaged session file no longer stops the session and `settings.json` from
+  saving for the rest of the run: the file is kept as `.corrupt` and the app
+  starts fresh with a notice.
 
 ### Changed
 - Upgrade `ownframe` to `v0.0.8`, which pins Blinkless `v0.1.10`.

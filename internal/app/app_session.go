@@ -2,6 +2,9 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -41,7 +44,15 @@ func (a *App) EnableSession() {
 
 	state, err := loadSession(path)
 	if err != nil {
-		a.showToast("info", "Session not restored", err.Error())
+		a.recoverSession(path, err)
+
+		return
+	}
+
+	if state.Version > sessionVersion {
+		// Written by a newer own-code: keep the file and never save over it.
+		a.showToast("info", "Session not restored",
+			"It was saved by a newer own-code and is left untouched.")
 
 		return
 	}
@@ -60,6 +71,30 @@ func (a *App) EnableSession() {
 	a.sessionReady = true
 	a.sessionRestored = true
 	a.persistSession()
+}
+
+// recoverSession handles a session file that failed to load. A damaged file
+// is set aside as <name>.corrupt (so nothing is lost), the user is told, and
+// saving resumes from a fresh state. Without that, sessionReady stayed false
+// and neither the session nor settings.json was ever written again. Other
+// errors (for example an unreadable file) keep saving off, since overwriting
+// could destroy a file that is merely inaccessible.
+func (a *App) recoverSession(path string, err error) {
+	if !errors.Is(err, errSessionCorrupt) {
+		a.showToast("info", "Session not restored", err.Error())
+
+		return
+	}
+
+	detail := "Starting fresh."
+	if renameErr := os.Rename(path, path+".corrupt"); renameErr == nil {
+		detail = "Starting fresh. The old file was kept as " + filepath.Base(path) + ".corrupt."
+	}
+
+	a.showToast("error", "Session file was damaged", detail)
+	a.sessionReady = true
+	a.persistSession()
+	a.persistSettings()
 }
 
 // restoreStateWithFallback applies one saved snapshot. Fields the session
@@ -281,6 +316,7 @@ func (a *App) persistSession() {
 // sessionState snapshots the fields that survive a restart.
 func (a *App) sessionState() sessionState {
 	state := sessionState{
+		Version:         sessionVersion,
 		Root:            a.ws.Root,
 		Mode:            a.mode,
 		Theme:           a.theme,

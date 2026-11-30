@@ -24,10 +24,20 @@ const (
 	sessionHistoryMax = historyMaxRatio
 )
 
+// sessionVersion is the schema this build writes. A file with a higher
+// version came from a newer own-code and is left untouched.
+const sessionVersion = 1
+
+// errSessionCorrupt marks a session file that exists but cannot be decoded.
+var errSessionCorrupt = errors.New("session file is damaged")
+
 // sessionState is the layout and open-document state one workspace restores
 // after a restart. Paths are workspace-relative, the two tab lists belong to
 // the two editor groups, and the ratios are fractions of the editor body.
 type sessionState struct {
+	// Version is the session schema the file was written with. Zero means a
+	// file from before versioning, which loads like version 1.
+	Version    int      `json:"version,omitempty"`
 	Root       string   `json:"root"`
 	Mode       string   `json:"mode"`
 	Theme      string   `json:"theme,omitempty"`
@@ -118,7 +128,7 @@ func loadSession(path string) (sessionState, error) {
 	}
 
 	if err := json.Unmarshal(data, &state); err != nil {
-		return sessionState{}, fmt.Errorf("session: decode %s: %w", path, err)
+		return sessionState{}, fmt.Errorf("session: decode %s: %w: %w", path, errSessionCorrupt, err)
 	}
 
 	state.Recents = capSessionPaths(state.Recents)
