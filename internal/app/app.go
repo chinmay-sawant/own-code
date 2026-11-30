@@ -1468,7 +1468,16 @@ func (a *App) buildView() View {
 	v.TerminalZoomLabel = a.zoomPerViewLabel("terminal")
 	if a.settingsOpen && a.settingsTabName() == "lsp" {
 		v.LSPOn = lspEnabled(a.settings.LSP)
+		v.LSPFormatOnSave = a.settings.Format != nil && a.settings.Format.LSP
 		v.LSPRows = a.lspSettingsRows()
+	}
+	if a.settingsOpen {
+		v.LineNumbersOn = !a.lineNumbersOff
+		v.WhitespaceOn = a.whitespaceOn
+		if path := a.activeWrapPath(); path != "" {
+			v.WrapFileAvail = true
+			v.WrapFileOn = a.wrapForPath(path)
+		}
 	}
 	v.KeymapCapture = a.keymapCapture
 	v.KeymapPending = a.keymapPendingMessage()

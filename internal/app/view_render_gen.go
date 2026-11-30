@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(114851)
+	b.Grow(116247)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4293,7 +4293,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.LSPOn {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Enable language servers</button>\n        </div>\n        ")
+			b.WriteString("</span>Enable language servers</button>\n        </div>\n        <div class=\"settings-sub\">Format on save</div>\n        <div class=\"settings-caption\">Save asks the language server to format first, then falls back to the external formatter.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"lsp-format-save\" data-action=\"settings-toggle-lspformat\" type=\"button\" aria-pressed=\"")
+			if v.LSPFormatOnSave {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.LSPFormatOnSave {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Format on save through the language server</button>\n        </div>\n        ")
 			for i78 := range v.LSPRows {
 				item79 := &v.LSPRows[i78]
 				_ = item79
@@ -4529,7 +4539,41 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(html.EscapeString(item87.Label))
 				b.WriteString("</button>\n          ")
 			}
-			b.WriteString("\n        </div>\n        ")
+			b.WriteString("\n        </div>\n        <div class=\"settings-sub\">Editor display</div>\n        <div class=\"settings-caption\">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"settings-toggle-linenumbers\" data-action=\"settings-toggle-linenumbers\" type=\"button\" aria-pressed=\"")
+			if v.LineNumbersOn {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.LineNumbersOn {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Line numbers</button>\n          <button class=\"settings-toggle\" id=\"settings-toggle-whitespace\" data-action=\"settings-toggle-whitespace\" type=\"button\" aria-pressed=\"")
+			if v.WhitespaceOn {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><span class=\"settings-check\">")
+			if v.WhitespaceOn {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Show whitespace</button>\n          <button class=\"settings-toggle\" id=\"settings-toggle-wrapfile\" data-action=\"settings-toggle-wrapfile\" type=\"button\" aria-pressed=\"")
+			if v.WrapFileOn {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"")
+			if !(v.WrapFileAvail) {
+				b.WriteString(" disabled")
+			}
+			b.WriteString("><span class=\"settings-check\">")
+			if v.WrapFileOn {
+				b.WriteString("✓")
+			}
+			b.WriteString("</span>Wrap this file</button>\n        </div>\n        ")
 		}
 		b.WriteString("\n        ")
 		if v.SettingsNote != "" {

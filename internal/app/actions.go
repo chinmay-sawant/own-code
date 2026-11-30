@@ -569,6 +569,18 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "lsp-master-toggle" || strings.HasPrefix(action, "lsp-server-toggle:"):
 		_, err := a.lspSettingsAction(ctx, action)
 		return err
+	case action == "settings-toggle-linenumbers":
+		a.toggleLineNumbers()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-whitespace":
+		a.toggleWhitespace()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-wrapfile":
+		a.toggleWrapThisFile()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-lspformat":
+		a.toggleLSPFormatOnSave()
+		return a.redrawSettings(ctx)
 	case strings.HasPrefix(action, "settings-tab:"):
 		a.settingsTab = strings.TrimPrefix(action, "settings-tab:")
 		a.resetSettingsScroll()

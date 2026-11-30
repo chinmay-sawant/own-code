@@ -16,12 +16,13 @@
 
 ## Phase F — Small code items (one commit each)
 
-- [ ] F1. Settings-panel switches for the toggles that are palette-only today:
+- [x] F1. Settings-panel switches for the toggles that are palette-only today:
   line numbers, whitespace, wrap for this file, and format on save through the
   language server. Each is one entry in the settings UI, wired to the same
   setters the palette commands use (`toggleLineNumbers`, `toggleWhitespace`,
   `toggleWrapThisFile`, `toggleLSPFormatOnSave`). Needs a template change, so
   regenerate and screenshot.
+  *Done:* line numbers, whitespace and wrap-this-file are in Appearance ("Editor display"; wrap is disabled with no file open), format on save is in Language servers. Proof: `TestSettingsPanelDisplaySwitches`, headless screenshot checked, `go generate` stable on a second run, full `go test -p 1 ./...` and `go vet` clean.
 - [ ] F2. Keyboard shortcuts for the actions that have none: Swap Editors and the
   display toggles. Catalog entries in `settings.go` so they are rebindable; check
   every default chord against the README Keys table and the `Tab`/`F12`

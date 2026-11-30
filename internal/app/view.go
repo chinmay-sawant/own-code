@@ -241,6 +241,11 @@ type View struct {
 	KeymapPending          string
 	HelpRows               []keymapRow
 	LSPOn                  bool
+	LSPFormatOnSave        bool
+	LineNumbersOn          bool
+	WhitespaceOn           bool
+	WrapFileAvail          bool
+	WrapFileOn             bool
 	LSPRows                []lspServerRow
 	AppName                string
 	AppVersion             string
