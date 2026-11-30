@@ -81,7 +81,21 @@
   completion, goto, wrap columns, `.fold-mark`), plus the zoom CSS overrides.
 - [ ] B3c. Distinguish tabs from spaces when whitespace is shown (needs the tab
   positions kept past load-time expansion).
-- [ ] B4. Per-file wrap override on top of the global `Z` toggle.
+- [x] B4. Per-file wrap override on top of the global `Z` toggle. `wrapByFile`
+  holds an explicit true/false per path (absent follows the global setting);
+  `View: Toggle Wrap for This File` and `View: Use Global Wrap for This File`
+  manage it, and `Z` flips whichever the active file uses, so it behaves as
+  before for anyone who never makes an override. Every file-view read of the
+  global flag (rows, hscroll, caret and selection math, hover, completion, goto,
+  fold plans, the second pane) now asks `wrapForGroup`/`wrapForPath`; diffs and
+  merge keep the global setting. The Wrap button reads `Wrap ·` for an
+  overridden file; the second pane has its own `Second.Wrap`. Saved in the
+  session (bounded, cleaned, restored only for files still in the workspace).
+  Evidence: `wrap_file.go`, `wrap_file_test.go` (8 tests), template change
+  regenerated with `go generate ./internal/app`; screenshot checked.
+  Found on the way: a first run in a new workspace restored an empty session
+  over the defaults and turned soft wrap off (README says it is on); fixed in
+  its own commit with `session_first_run_test.go`.
 - [x] B5. Swap-groups action for splits: `View: Swap Editor Groups` in the palette
   and a Swap Editors row in the pane context menu. Everything per group moves:
   tabs, active tab, tab-strip window, vertical/horizontal/wheel offsets,

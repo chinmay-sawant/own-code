@@ -129,7 +129,7 @@ go run ./cmd/own-code -root ./testdata/sample
 > Files: `internal/app/wrap.go`, `zoom.go`/`zoom_sections.go`, `themes.go`, `hscroll.go`, `view.go`, `components.go`
 
 - [x] Tab width: 2/4/8 selector; applies to editor render + `text_edit.go` tab expansion consistently _(`display_indent.go`: 2/4/8, per-file override, `.editorconfig`; trim on save in `display_trim.go`)_
-- [~] Soft wrap: global `Z` + per-file override; diff clipping-with-ellipsis preserved when wrap off (README Limits behavior kept) — _global `Z` toggle only; no per-file override_
+- [x] Soft wrap: global `Z` + per-file override; diff clipping-with-ellipsis preserved when wrap off (README Limits behavior kept) _(per-file overrides added 2026-11-30: `wrap_file.go`, `wrap_file_test.go`)_
 - [~] Line numbers + whitespace rendering toggles; gutter width reflows without breaking `gutter_markers.go` paint — _palette toggles shipped 2026-11-30 (`display_whitespace.go`); the gutter keeps its width when digits hide; tabs show as dot runs; no Settings-panel switch_
 - [x] Font/zoom: editor zoom in/out/reset (`resetZoom`), persisted per Phase 9; preview zoom (`preview_zoom_test.go`) follows same setting or explicit split setting
 - [x] Theme: ten themes selectable + persisted; `activeThemeCSS` regression-free (`themes_test.go`)
