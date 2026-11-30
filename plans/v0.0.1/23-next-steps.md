@@ -179,30 +179,28 @@
   of saving unformatted), the existing format-on-save tests still pass.
   Not done: a switch in the Settings panel (palette and settings.json only).
 
-## Phase C — Medium (user-visible features)
+## Phases C, D and E — moved
 
-- [ ] C1. Tab drag to reorder and between groups.
-- [ ] C2. Explorer inline rename, new-file row, drag and drop, multi-select.
-- [ ] C3. Breadcrumb segments in the editor, with sibling dropdowns.
-- [ ] C4. Inline blame at end of line.
-- [ ] C5. Git: amend, branch create/delete, discard confirm, line-level staging.
-- [ ] C6. Palette diff of two files and of HEAD vs the working tree.
-- [ ] C7. Encoding and EOL detection; preserve the original EOL on save.
-- [ ] C8. More syntax languages, table-driven.
-- [ ] C9. List-style recent-file switcher on top of A5.
+These were never started here. They were re-sized on 2026-11-30 and now live in
+two places, so each item has exactly one home:
 
-## Phase D — Ship v0.0.1 (mostly manual)
+| Old row | Now | Where |
+|---|---|---|
+| C9 recent-file switcher | 1.1 | `plans/v0.0.2/00-master-checklist.md` |
+| C4 inline blame | 1.3 | `plans/v0.0.2/00-master-checklist.md` |
+| C6 palette diff of two files / HEAD | 1.4 | `plans/v0.0.2/00-master-checklist.md` |
+| C1 tab drag | 1.7 | `plans/v0.0.2/00-master-checklist.md` |
+| C3 breadcrumb segments | 1.8 | `plans/v0.0.2/00-master-checklist.md` |
+| C5 Git extras | 2.1a to 2.1d | `plans/v0.0.2/00-master-checklist.md` |
+| C7 encoding and EOL | 2.2 | `plans/v0.0.2/00-master-checklist.md` |
+| C2 explorer operations | 2.3 | `plans/v0.0.2/00-master-checklist.md` |
+| C8 more syntax languages | 2.4 | `plans/v0.0.2/00-master-checklist.md` |
+| E3 vertical split and grid | 3.1 | `plans/v0.0.2/00-master-checklist.md` |
+| E2 multi-cursor and column selection | 3.2 | `plans/v0.0.2/00-master-checklist.md` |
+| E1 piece-table or rope buffer | 3.3 | `plans/v0.0.2/00-master-checklist.md` |
+| E4 split `internal/app` | 3.4 | `plans/v0.0.2/00-master-checklist.md` |
+| E5 DAP, SSH, plugins | 3.5 | `plans/v0.0.2/00-master-checklist.md` |
+| D1 to D3 tag and release checks | G1 to G3 | `plans/v0.0.1/24-next-phase.md` |
+| D4 manual smoke and screenshots | H3, H4 | `plans/v0.0.1/24-next-phase.md` |
 
-- [ ] D1. Tag and publish `v0.0.1`.
-- [ ] D2. Verify the six release builds and `SHA256SUMS` after the workflow runs.
-- [ ] D3. Verify the `install.bat` flow.
-- [ ] D4. Manual smoke pass (`go run ./cmd/own-code -root ./testdata/sample`) and
-  the full screenshot review.
-
-## Phase E — Large
-
-- [ ] E1. Piece-table or rope buffer; lift the 512 KB / 20,000-line caps.
-- [ ] E2. Multi-cursor and column selection.
-- [ ] E3. Vertical split and grid layouts.
-- [ ] E4. Split `internal/app`; turn the `actions.go` dispatcher into a table.
-- [ ] E5. Later roadmap: DAP debugger, SSH remote, plugins (see `21`).
+The next work for v0.0.1 itself is `24-next-phase.md` (Tier 1).
