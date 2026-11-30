@@ -469,9 +469,14 @@ type App struct {
 	// selects the Settings panel section; settingsNote is the panel note.
 	// keymapCapture holds the action awaiting a capture chord;
 	// keymapPending* hold a conflicted rebind awaiting Swap/Replace/Cancel.
-	settingsPath          string
-	settings              globalSettings
-	settingsLast          string
+	settingsPath string
+	settings     globalSettings
+	settingsLast string
+	// Match-OS theme mode (theme_os.go).
+	themeOS               bool
+	themeLight            string
+	themeDark             string
+	osTheme               osThemeState
 	settingsTab           string
 	settingsNote          string
 	openCode              openCodeRuntime
@@ -1342,6 +1347,7 @@ func (a *App) buildView() View {
 	}
 	if a.settingsOpen {
 		v.Themes = a.themeRows()
+		v.ThemeOS = a.themeOS
 		v.FPSOptions = fpsRows(a.EffectiveMaxFPS())
 		v.KeymapRows = a.keymapRows()
 		v.HelpRows = a.helpRows()

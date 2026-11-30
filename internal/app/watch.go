@@ -690,6 +690,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollAutoSave(ctx)
 	a.pollExternalChanges(ctx)
 	a.pollToast()
+	a.pollOSTheme()
 	if err := a.pollLSP(ctx); err != nil {
 		return err
 	}

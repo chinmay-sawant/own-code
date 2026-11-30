@@ -93,11 +93,15 @@
         <div class="settings-about" id="settings-about"><b>{{.AppName}} {{.AppVersion}}</b><span>{{.AppScope}}</span></div>
         {{else}}
         <div class="settings-title">Color theme</div>
-        <div class="settings-caption">Choose the colors for the editor and interface.</div>
+        <div class="settings-caption">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>
+        <div class="settings-stepper" role="group" aria-label="Theme mode">
+          <button class="settings-btn{{if not .ThemeOS}} primary{{end}}" id="theme-mode-fixed" data-action="theme-mode:fixed" type="button" aria-pressed="{{if .ThemeOS}}false{{else}}true{{end}}">Fixed</button>
+          <button class="settings-btn{{if .ThemeOS}} primary{{end}}" id="theme-mode-os" data-action="theme-mode:os" type="button" aria-pressed="{{if .ThemeOS}}true{{else}}false{{end}}">Match OS light/dark</button>
+        </div>
         {{range .Themes}}
         <button class="settings-theme{{if .Active}} selected{{end}}" id="theme-{{.ID}}" data-action="theme:{{.ID}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">
-          <span class="settings-swatch swatch-{{.ID}}" aria-hidden="true"></span>
-          <span class="settings-theme-text"><b>{{.Name}}</b><span>{{.Description}}</span></span><span class="settings-check">{{if .Active}}✓{{end}}</span>
+          <span class="settings-preview" style="background-color:{{.Bg}}" aria-hidden="true"><span class="pv-line pv-a" style="background-color:{{.Keyword}}"></span><span class="pv-line pv-b" style="background-color:{{.Function}}"></span><span class="pv-line pv-c" style="background-color:{{.String}}"></span><span class="pv-line pv-d" style="background-color:{{.Text}}"></span></span>
+          <span class="settings-theme-text"><b>{{.Name}}{{if .Slot}} · {{.Slot}}{{end}}</b><span>{{.Description}}</span></span><span class="settings-check">{{if .Active}}✓{{end}}</span>
         </button>
         {{end}}
         <div class="settings-sub">Font size <span class="settings-count">{{.FontLabel}}</span></div>

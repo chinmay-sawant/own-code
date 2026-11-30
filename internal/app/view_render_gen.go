@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(116247)
+	b.Grow(117045)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4429,7 +4429,27 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.AppScope))
 			b.WriteString("</span></div>\n        ")
 		} else {
-			b.WriteString("\n        <div class=\"settings-title\">Color theme</div>\n        <div class=\"settings-caption\">Choose the colors for the editor and interface.</div>\n        ")
+			b.WriteString("\n        <div class=\"settings-title\">Color theme</div>\n        <div class=\"settings-caption\">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Theme mode\">\n          <button class=\"settings-btn")
+			if !(v.ThemeOS) {
+				b.WriteString(" primary")
+			}
+			b.WriteString("\" id=\"theme-mode-fixed\" data-action=\"theme-mode:fixed\" type=\"button\" aria-pressed=\"")
+			if v.ThemeOS {
+				b.WriteString("false")
+			} else {
+				b.WriteString("true")
+			}
+			b.WriteString("\">Fixed</button>\n          <button class=\"settings-btn")
+			if v.ThemeOS {
+				b.WriteString(" primary")
+			}
+			b.WriteString("\" id=\"theme-mode-os\" data-action=\"theme-mode:os\" type=\"button\" aria-pressed=\"")
+			if v.ThemeOS {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\">Match OS light/dark</button>\n        </div>\n        ")
 			for i84 := range v.Themes {
 				item85 := &v.Themes[i84]
 				_ = item85
@@ -4447,10 +4467,22 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				} else {
 					b.WriteString("false")
 				}
-				b.WriteString("\">\n          <span class=\"settings-swatch swatch-")
-				b.WriteString(html.EscapeString(item85.ID))
-				b.WriteString("\" aria-hidden=\"true\"></span>\n          <span class=\"settings-theme-text\"><b>")
+				b.WriteString("\">\n          <span class=\"settings-preview\" style=\"background-color:")
+				b.WriteString(html.EscapeString(item85.Bg))
+				b.WriteString("\" aria-hidden=\"true\"><span class=\"pv-line pv-a\" style=\"background-color:")
+				b.WriteString(html.EscapeString(item85.Keyword))
+				b.WriteString("\"></span><span class=\"pv-line pv-b\" style=\"background-color:")
+				b.WriteString(html.EscapeString(item85.Function))
+				b.WriteString("\"></span><span class=\"pv-line pv-c\" style=\"background-color:")
+				b.WriteString(html.EscapeString(item85.String))
+				b.WriteString("\"></span><span class=\"pv-line pv-d\" style=\"background-color:")
+				b.WriteString(html.EscapeString(item85.Text))
+				b.WriteString("\"></span></span>\n          <span class=\"settings-theme-text\"><b>")
 				b.WriteString(html.EscapeString(item85.Name))
+				if item85.Slot != "" {
+					b.WriteString(" · ")
+					b.WriteString(html.EscapeString(item85.Slot))
+				}
 				b.WriteString("</b><span>")
 				b.WriteString(html.EscapeString(item85.Description))
 				b.WriteString("</span></span><span class=\"settings-check\">")

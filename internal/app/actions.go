@@ -557,15 +557,12 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 		return nil
 	case strings.HasPrefix(action, "theme:"):
-		name := validTheme(strings.TrimPrefix(action, "theme:"))
-		a.theme = name
-		if err := a.page.SetTheme(a.activeThemeCSS()); err != nil {
+		if err := a.chooseTheme(strings.TrimPrefix(action, "theme:")); err != nil {
 			return err
 		}
-		// Gestures write session + global; the session wins on restore.
-		a.persistSession()
-		a.persistSettings()
-		a.refresh()
+	case action == "theme-mode:os" || action == "theme-mode:fixed":
+		a.setThemeMode(strings.TrimPrefix(action, "theme-mode:"))
+		return a.redrawSettings(ctx)
 	case action == "lsp-master-toggle" || strings.HasPrefix(action, "lsp-server-toggle:"):
 		_, err := a.lspSettingsAction(ctx, action)
 		return err
