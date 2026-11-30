@@ -13,7 +13,7 @@ These sit under the LSP work; several are prerequisites.
 - [ ] Column (box) selection.
 - [x] Move line up/down, duplicate line, delete line, join lines (transpose not done).
 - [x] Auto-close brackets/quotes and surround-selection.
-- [ ] Word-wise movement/deletion (`Ctrl+Left/Right/Backspace`) if not complete; verify against a test matrix. Verified 2026-11-30: no word-movement code found in `internal/app` (only `wordBoundary` for whole-word search).
+- [x] Word-wise movement/deletion (`Ctrl+Left/Right/Backspace/Delete`), with a test matrix: `internal/app/word_nav.go`, `word_nav_test.go` (2026-11-30). Not done: camelCase sub-word stops.
 - [ ] Emmet and snippets (user-defined JSON snippets first).
 - [ ] Encoding and EOL: detect UTF-8 BOM/UTF-16/Latin-1, show in status bar, convert. Preserve original EOL on save (workspace replace already preserves CRLF).
 - [x] `.editorconfig` support (tab width, indent style, trim trailing whitespace on save; final newline is always written by the buffer).

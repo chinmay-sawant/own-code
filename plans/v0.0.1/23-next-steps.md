@@ -59,8 +59,12 @@
   1) and a newer version is left untouched. Evidence: `app_session.go`
   (`recoverSession`), `session.go`, `session_recover_test.go` (4 tests). No
   migration steps exist yet because there is only one version.
-- [ ] B7. Word-wise movement and deletion (`Ctrl+Left/Right/Backspace`);
-  verified absent.
+- [x] B7. Word-wise movement and deletion. Found: `Ctrl+Backspace` existed but
+  deleted nothing right after punctuation, and `Ctrl+Left/Right/Delete` did
+  nothing in edit mode. Now one boundary rule (identifier run, symbol run,
+  spaces skipped, newline its own step) drives all four, with `Shift` to
+  select. Evidence: `internal/app/word_nav.go`, `text_edit.go`,
+  `word_nav_test.go` (boundary matrix, progress check, 9 key-path cases).
 - [ ] B8. LSP `textDocument/formatting` (document and selection). Verified
   absent; also check the `CHANGELOG.md` line that lists "formatting" among the
   LSP features, which currently overstates what shipped.
