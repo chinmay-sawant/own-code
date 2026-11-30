@@ -193,6 +193,7 @@ func (a *App) commitEditBuffer() {
 	}
 
 	doc.Lines = lines
+	doc.Tabs = tabMapOf(a.edit.Lines)
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 	doc.ByteSize = int64(len(text))

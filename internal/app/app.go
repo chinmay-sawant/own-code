@@ -1596,7 +1596,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
 		a.decorateFolds(doc, v.Rows)
-		a.decorateWhitespace(v.Rows)
+		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 
 		return
@@ -1620,7 +1620,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)
 	a.decorateFolds(doc, v.Rows)
-	a.decorateWhitespace(v.Rows)
+	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 }

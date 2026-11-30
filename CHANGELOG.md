@@ -54,7 +54,8 @@ a historical planning draft, not as a list of release blockers.
 - Swap the two editor groups of a split: `View: Swap Editor Groups`, or
   Swap Editors in the pane's right-click menu.
 - `View: Toggle Line Numbers` and `View: Toggle Whitespace` palette commands,
-  remembered per workspace. Hiding line numbers keeps the gutter width.
+  remembered per workspace. Hiding line numbers keeps the gutter width. The
+  whitespace view draws tabs as `→` and spaces as dots.
 - Changed-on-disk guard for unsaved edits: when another program changes (or
   deletes) a file you are editing, own-code asks Reload / Keep Mine / Decide
   Later, in the background and again at save time, so a save can no longer

@@ -14,7 +14,7 @@ func TestWhitespaceSegmentsSplitsRunsOfSpaces(t *testing.T) {
 		{Text: " ", Class: "plain"},
 	}
 
-	got := whitespaceSegments(in)
+	got := whitespaceSegments(in, 0, nil)
 
 	want := []segment{
 		{Text: "if", Class: "keyword"},
@@ -51,7 +51,7 @@ func TestWhitespaceSegmentsSplitsRunsOfSpaces(t *testing.T) {
 func TestWhitespaceSegmentsReusesRowsWithoutSpaces(t *testing.T) {
 	in := []segment{{Text: "main()", Class: "fn"}}
 
-	got := whitespaceSegments(in)
+	got := whitespaceSegments(in, 0, nil)
 	if &got[0] != &in[0] {
 		t.Fatal("a row with no spaces was copied")
 	}
@@ -240,5 +240,172 @@ func TestDisplayTogglesPersistInTheSession(t *testing.T) {
 	fresh := newTestApp(t)
 	if fresh.lineNumbersOff || fresh.whitespaceOn {
 		t.Fatal("a fresh app starts with a display toggle changed")
+	}
+}
+
+func TestWhitespaceTabsAreDrawnApartFromSpaces(t *testing.T) {
+	cases := []struct {
+		name  string
+		in    []segment
+		start int
+		tabs  []int
+		want  []segment
+	}{
+		{"one tab", []segment{{Text: "    foo", Class: "plain"}}, 0, []int{0},
+			[]segment{{Text: "→   ", Class: segmentClassWhitespace}, {Text: "foo", Class: "plain"}}},
+		{"tab then spaces", []segment{{Text: "      x", Class: "plain"}}, 0, []int{0},
+			[]segment{{Text: "→   ··", Class: segmentClassWhitespace}, {Text: "x", Class: "plain"}}},
+		{"two tabs", []segment{{Text: "        a", Class: "plain"}}, 0, []int{0, 4},
+			[]segment{{Text: "→   →   ", Class: segmentClassWhitespace}, {Text: "a", Class: "plain"}}},
+		{"tab after text", []segment{{Text: "x", Class: "plain"}, {Text: "    y", Class: "plain"}}, 0, []int{1},
+			[]segment{{Text: "x", Class: "plain"}, {Text: "→   ", Class: segmentClassWhitespace}, {Text: "y", Class: "plain"}}},
+		// A wrapped row can begin inside a tab: its first cells are the tail.
+		{"continuation inside a tab", []segment{{Text: "  foo", Class: "plain"}}, 2, []int{0},
+			[]segment{{Text: "  ", Class: segmentClassWhitespace}, {Text: "foo", Class: "plain"}}},
+		{"spaces only", []segment{{Text: "    foo", Class: "plain"}}, 0, nil,
+			[]segment{{Text: "····", Class: segmentClassWhitespace}, {Text: "foo", Class: "plain"}}},
+	}
+
+	for _, c := range cases {
+		got := whitespaceSegments(c.in, c.start, c.tabs)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
+		}
+
+		var before, after int
+		for _, seg := range c.in {
+			before += len([]rune(seg.Text))
+		}
+
+		for _, seg := range got {
+			after += len([]rune(seg.Text))
+		}
+
+		if before != after {
+			t.Errorf("%s: cell count changed from %d to %d", c.name, before, after)
+		}
+	}
+}
+
+func TestTabStartsOf(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want []int
+	}{
+		{"plain", nil},
+		{"\tfoo", []int{0}},
+		{"\t\tfoo", []int{0, 4}},
+		{"ab\tc\td", []int{2, 7}},
+		{"\tfoo\r", []int{0}},
+		{"é\tx", []int{1}},
+	}
+
+	for _, c := range cases {
+		if got := tabStartsOf(c.raw); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("tabStartsOf(%q) = %v, want %v", c.raw, got, c.want)
+		}
+	}
+
+	if tabMapOf([]string{"a", "b"}) != nil {
+		t.Error("a file without tabs should have no tab map")
+	}
+
+	if got := tabMapOf([]string{"a", "\tb"}); !reflect.DeepEqual(got, map[int][]int{1: {0}}) {
+		t.Errorf("tabMapOf = %v", got)
+	}
+}
+
+// rowTextOf returns the painted text of the row for one source line.
+func rowTextOf(rows []codeRow, line int) string {
+	var b strings.Builder
+
+	for _, row := range rows {
+		if row.Line != line || row.No == 0 {
+			continue
+		}
+
+		for _, seg := range row.Segments {
+			b.WriteString(seg.Text)
+		}
+	}
+
+	return b.String()
+}
+
+func TestWhitespaceViewDistinguishesRealTabs(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "tabs.go", "\tfoo\n\t\tbar  baz\n")
+	writeFile(t, dir, "spaces.go", "    foo\n")
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(app.Close)
+
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	app.whitespaceOn = true
+	app.openFile("tabs.go")
+
+	rows := app.View().Rows
+	if got := rowTextOf(rows, 0); got != "→   foo" {
+		t.Fatalf("tab line = %q, want %q", got, "→   foo")
+	}
+
+	if got := rowTextOf(rows, 1); got != "→   →   bar··baz" {
+		t.Fatalf("two-tab line = %q", got)
+	}
+
+	app.openFile("spaces.go")
+
+	if got := rowTextOf(app.View().Rows, 0); got != "····foo" {
+		t.Fatalf("space-indented line = %q, want dots", got)
+	}
+
+	// Plain view: nothing is drawn at all.
+	app.whitespaceOn = false
+	app.openFile("tabs.go")
+
+	if got := rowTextOf(app.View().Rows, 0); got != "    foo" {
+		t.Fatalf("with the toggle off the line = %q", got)
+	}
+}
+
+// Editing keeps the tab record current, so the view stays right as you type.
+func TestWhitespaceTabsSurviveEditing(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "tabs.go", "\tfoo\n")
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(app.Close)
+
+	ctx := context.Background()
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	app.whitespaceOn = true
+	app.openFile("tabs.go")
+	app.toggleEdit()
+
+	if err := app.Page().Edit().Type(ctx, "x"); err != nil {
+		t.Fatal(err)
+	}
+
+	// "x\tfoo": the tab now begins at column 1.
+	if got := rowTextOf(app.View().Rows, 0); got != "x→   foo" {
+		t.Fatalf("after typing = %q, want %q", got, "x→   foo")
+	}
+
+	if want := map[int][]int{0: {1}}; !reflect.DeepEqual(app.docs["tabs.go"].Tabs, want) {
+		t.Fatalf("doc.Tabs = %v, want %v", app.docs["tabs.go"].Tabs, want)
 	}
 }

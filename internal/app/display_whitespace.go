@@ -13,6 +13,10 @@ import "strings"
 // column math, carets, and selections do not move.
 const wsDot = "·"
 
+// wsTab marks the first cell of a tab; the three cells after it stay blank, so
+// a tab reads "→   " and cannot be mistaken for four dots.
+const wsTab = "→"
+
 // segmentClassWhitespace is the dim class the dots are drawn with.
 const segmentClassWhitespace = "ws"
 
@@ -32,24 +36,34 @@ func (a *App) toggleWhitespace() {
 	a.persistSession()
 }
 
-// decorateWhitespace rewrites the visible rows so each run of spaces becomes
-// a dim run of dots of the same length. Rows share their token slices with
-// the document cache, so a changed row gets a fresh slice and the cache is
-// never touched. Tabs were expanded to spaces when the file loaded, so a tab
-// shows as a run of dots.
-func (a *App) decorateWhitespace(rows []codeRow) {
+// decorateWhitespace rewrites the visible rows so spaces show as dim dots and
+// tabs as an arrow plus three blank cells, each the same width as what it
+// replaces. Rows share their token slices with the document cache, so a
+// changed row gets a fresh slice and the cache is never touched. Where a tab
+// began comes from the document (tab_cells.go); a document without that
+// record, such as one rewritten by a workspace replace, shows tabs as dots.
+func (a *App) decorateWhitespace(doc *fileDoc, rows []codeRow) {
 	if !a.whitespaceOn {
 		return
 	}
 
 	for i := range rows {
-		rows[i].Segments = whitespaceSegments(rows[i].Segments)
+		var tabs []int
+		if doc != nil {
+			tabs = doc.Tabs[rows[i].Line]
+		}
+
+		rows[i].Segments = whitespaceSegments(rows[i].Segments, rows[i].Start, tabs)
 	}
 }
 
-// whitespaceSegments splits every segment at its runs of spaces. Segments
-// without a space are reused as they are.
-func whitespaceSegments(in []segment) []segment {
+// whitespaceSegments splits every segment at its runs of spaces and draws each
+// space cell: an arrow for the first cell of a tab, a blank for the rest of
+// it, a dot for a real space. startCol is the display column of the row's
+// first cell (non-zero on a wrapped continuation row) and tabs the display
+// columns where the line's tabs begin. Segments without a space are reused as
+// they are.
+func whitespaceSegments(in []segment, startCol int, tabs []int) []segment {
 	has := false
 
 	for _, seg := range in {
@@ -65,32 +79,55 @@ func whitespaceSegments(in []segment) []segment {
 	}
 
 	out := make([]segment, 0, len(in)+4)
+	col := startCol
 
 	for _, seg := range in {
+		runes := []rune(seg.Text)
+
 		if !strings.Contains(seg.Text, " ") {
 			out = append(out, seg)
+			col += len(runes)
 
 			continue
 		}
 
-		rest := seg.Text
-		for rest != "" {
-			space := rest[0] == ' '
-			n := 0
+		for i := 0; i < len(runes); {
+			j := i
 
-			for n < len(rest) && (rest[n] == ' ') == space {
-				n++
+			if runes[i] != ' ' {
+				for j < len(runes) && runes[j] != ' ' {
+					j++
+				}
+
+				piece := seg
+				piece.Text = string(runes[i:j])
+				out = append(out, piece)
+				col += j - i
+				i = j
+
+				continue
 			}
 
-			piece := seg
-			piece.Text = rest[:n]
+			var cells strings.Builder
 
-			if space {
-				piece = segment{Text: strings.Repeat(wsDot, n), Class: segmentClassWhitespace}
+			for j < len(runes) && runes[j] == ' ' {
+				head, tail := tabCellAt(tabs, col+(j-i))
+
+				switch {
+				case head:
+					cells.WriteString(wsTab)
+				case tail:
+					cells.WriteByte(' ')
+				default:
+					cells.WriteString(wsDot)
+				}
+
+				j++
 			}
 
-			out = append(out, piece)
-			rest = rest[n:]
+			out = append(out, segment{Text: cells.String(), Class: segmentClassWhitespace})
+			col += j - i
+			i = j
 		}
 	}
 
