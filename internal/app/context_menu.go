@@ -55,6 +55,7 @@ const (
 	contextMenuCopyID        = contextMenuIDPrefix + "copy:"
 	contextMenuPasteID       = contextMenuIDPrefix + "paste:"
 	contextMenuSplitCloseID  = contextMenuIDPrefix + "split-close:"
+	contextMenuSplitSwapID   = contextMenuIDPrefix + "split-swap"
 
 	// Merge conflict rows in Source Control and merge-editor actions.
 	contextMenuMergeOpenID    = contextMenuIDPrefix + "merge-open:"
@@ -350,6 +351,7 @@ func (a *App) splitContextMenu(id string) ([]contextMenuRow, bool) {
 		{ID: contextMenuSplitCloseID + strconv.Itoa(other) + ":merge", Label: "Close Other Pane", Enabled: true},
 		{ID: contextMenuSplitCloseID + strconv.Itoa(group) + ":drop", Label: "Drop This Pane's Tabs", Enabled: true},
 		{ID: contextMenuSplitCloseID + strconv.Itoa(other) + ":drop", Label: "Drop Other Pane's Tabs", Enabled: true},
+		{ID: contextMenuSplitSwapID, Label: "Swap Editors", Enabled: true},
 	}, true
 }
 
@@ -774,6 +776,13 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 		a.openExplorerDeleteConfirm(a.copyTargets(strings.TrimPrefix(id, contextMenuDeleteID)))
 
 		return a.redrawTreeMenu(ctx)
+	case id == contextMenuSplitSwapID:
+		a.swapSplitGroups()
+		if a.page == nil {
+			return nil
+		}
+
+		return a.page.Redraw(ctx)
 	case strings.HasPrefix(id, contextMenuSplitCloseID):
 		if side, mode, ok := parseSplitClose(strings.TrimPrefix(id, contextMenuSplitCloseID)); ok {
 			a.closeSplitSide(side, mode)

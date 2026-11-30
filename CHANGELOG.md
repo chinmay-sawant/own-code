@@ -44,6 +44,8 @@ a historical planning draft, not as a list of release blockers.
 - The MIT license.
 - `Ctrl+Tab` switches to the previously used file.
 - Tab context menu: Copy Path and Reveal in File Manager.
+- Swap the two editor groups of a split: `View: Swap Editor Groups`, or
+  Swap Editors in the pane's right-click menu.
 - `View: Toggle Line Numbers` and `View: Toggle Whitespace` palette commands,
   remembered per workspace. Hiding line numbers keeps the gutter width.
 - Changed-on-disk guard for unsaved edits: when another program changes (or

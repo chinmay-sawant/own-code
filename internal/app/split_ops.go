@@ -105,6 +105,58 @@ func splitRatioNear(a, b float64) bool {
 	return d < eps
 }
 
+// swapSplitGroups exchanges the left and right editor groups. Everything that
+// belongs to a group travels with it: tabs and the active tab, the tab strip
+// window, scroll offsets (vertical, horizontal, wheel remainder, and the
+// per-tab memory), pins, and the preview slot. Focus follows the content, and
+// the divider ratio flips so each side keeps the width it had. The edit buffer
+// lives in the left pane, so editing folds first, exactly as a focus change
+// does; unsaved text stays in its document and nothing is written.
+func (a *App) swapSplitGroups() {
+	if !a.split || a.mode != "explorer" {
+		a.showToast("info", "Swap editors", "Open a split first with Ctrl+\\.")
+		a.refresh()
+
+		return
+	}
+
+	if len(a.tabs) == 0 || len(a.tabs2) == 0 {
+		a.showToast("info", "Swap editors", "Both panes need an open file to swap.")
+		a.refresh()
+
+		return
+	}
+
+	a.finishEdit()
+	a.preview = false
+	a.resetFind()
+
+	a.tabs, a.tabs2 = a.tabs2, a.tabs
+	a.active, a.active2 = a.active2, a.active
+	a.tabStart[0], a.tabStart[1] = a.tabStart[1], a.tabStart[0]
+	a.scrollGroup[0], a.scrollGroup[1] = a.scrollGroup[1], a.scrollGroup[0]
+	a.scrollXGrp[0], a.scrollXGrp[1] = a.scrollXGrp[1], a.scrollXGrp[0]
+	a.splitWheelAccum[0], a.splitWheelAccum[1] = a.splitWheelAccum[1], a.splitWheelAccum[0]
+	a.tabScroll[0], a.tabScroll[1] = a.tabScroll[1], a.tabScroll[0]
+	a.ensurePinnedMaps()
+	a.pinned[0], a.pinned[1] = a.pinned[1], a.pinned[0]
+	a.previewTab[0], a.previewTab[1] = a.previewTab[1], a.previewTab[0]
+
+	a.focusGroup = 1 - a.focusGroup
+	a.splitRatio = a.clampSplitRatio(1-a.splitRatio, a.editorWidth())
+
+	// The page scroll mirrors group 0, which now holds the other content.
+	a.scrollY = a.scrollGroup[0]
+	a.scrollTarget = a.scrollY
+	a.scrollPending = true
+	a.page.ScrollTo(0, a.scrollY)
+
+	a.ensureTabVisible(0)
+	a.ensureTabVisible(1)
+	a.refresh()
+	a.persistSession()
+}
+
 // leftActivePath returns the first group's active path.
 func (a *App) leftActivePath() string {
 	if a.active < 0 || a.active >= len(a.tabs) {

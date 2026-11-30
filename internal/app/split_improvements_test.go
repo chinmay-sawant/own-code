@@ -624,11 +624,14 @@ func TestSplitPaneMenu(t *testing.T) {
 	app.openFileIn(1, "backend/store.go")
 
 	rows := app.ContextMenuFor("tabstrip-2")
-	if len(rows) != 4 {
-		t.Fatalf("pane menu rows = %+v, want 4 close rows", rows)
+	if len(rows) != 5 {
+		t.Fatalf("pane menu rows = %+v, want 4 close rows and Swap Editors", rows)
 	}
 	if rows[0].Label != "Close This Pane" || rows[1].Label != "Close Other Pane" {
 		t.Fatalf("pane menu labels = %q %q", rows[0].Label, rows[1].Label)
+	}
+	if rows[4].Label != "Swap Editors" {
+		t.Fatalf("last pane menu row = %q, want Swap Editors", rows[4].Label)
 	}
 
 	if rows := app.ContextMenuFor("tree-pane"); hasSplitCloseRow(rows) {
