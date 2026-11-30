@@ -148,6 +148,8 @@
   font-size: 9px;
 }
 .search-busy { color: var(--accent); }
+.search-cancel { padding: 2px 5px; border: 1px solid var(--line); border-radius: 4px; background-color: var(--panel-2); color: var(--text); font-size: 8px; cursor: pointer; }
+.search-cancel:hover, .search-cancel:focus-visible { border-color: var(--accent); color: var(--accent); }
 .search-more { color: var(--amber); }
 .search-note { min-width: 0; margin-left: auto; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .search-results { display: flex; align-items: flex-start; }

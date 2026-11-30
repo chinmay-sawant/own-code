@@ -552,7 +552,7 @@ func (a *App) confirmOK(ctx context.Context) error {
 	if a.confirmKind == confirmKindReplaceAll {
 		a.closeConfirm()
 
-		return a.applyWorkspaceReplace(ctx)
+		return a.startReplaceApply(ctx)
 	}
 
 	if unsavedKind(a.confirmKind) {

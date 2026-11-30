@@ -1,7 +1,8 @@
 # own-code v0.0.2 — Master Phase-Wise Checklist
 
 > **Created:** 2026-11-30, from the sizing done after v0.0.1 phases A and B.
-> **Status:** planning draft. Nothing here is started.
+> **Status:** Phase 1 (1.1–1.8) is implemented and verified with focused tests
+> added for this work. Phases 2–4 remain open.
 > **Canonical ledger for v0.0.2:** this file only (do not fork status docs).
 > **Earlier work:** [`plans/v0.0.1/`](../v0.0.1/). The small items and the release
 > are in `plans/v0.0.1/24-next-phase.md` and come first.
@@ -46,21 +47,34 @@ Known limits and loose ends that the items below are meant to close:
 
 ## Phase 1 — Small features (about a few hours each)
 
-- [ ] 1.1. **List-style recent-file switcher** on top of `Ctrl+Tab`, which only
-  toggles the last two files today. `a.recent` is already persisted.
-- [ ] 1.2. **Compare polish:** word-level highlight inside changed lines, and
+- [x] 1.1. **List-style recent-file switcher** uses the persisted `a.recent` list
+  instead of the old last-two-file toggle on `Ctrl+Tab`. Evidence:
+  `TestRecentFileSwitcherFiltersCyclesAndSelects`.
+- [x] 1.2. **Compare polish:** word-level highlight inside changed lines, and
   syntax colors in the rows (`external_compare.go`, the `.em-a` / `.em-d` classes
-  already exist for diffs).
-- [ ] 1.3. **Inline blame** at the end of the line (gutter blame exists).
-- [ ] 1.4. **Palette diff of two files and of HEAD vs the working tree** (two
-  refs already work as `>compare a b`).
-- [ ] 1.5. **Toast history** with progress and cancel for long tasks (indexing,
-  search, replace). Plan 18, Foundations.
-- [ ] 1.6. **Keymap import** from VS Code `keybindings.json`. Plan 18.
-- [ ] 1.7. **Tab drag** to reorder, and between groups. The tab context menu
-  already has pin, close variants and Copy Path.
-- [ ] 1.8. **Breadcrumb segments** in the editor with sibling dropdowns. Today the
-  editor shows only the file path crumb.
+  already exist for diffs). Evidence:
+  `TestPhase1ExternalCompareHighlightsWordsAndSyntax`.
+- [x] 1.3. **Inline blame** at the end of the line (gutter blame exists).
+  Evidence: `TestInlineBlameUsesExistingToggleAndCache`,
+  `TestInlineBlameFollowsWrappedLineEndAndHorizontalScroll`; reviewed
+  `phase1-inline-blame.png` from the focused headless run.
+- [x] 1.4. **Palette diff of two files and of HEAD vs the working tree** (two
+  refs already work as `>compare a b`). Evidence:
+  `TestPhase1PaletteCompareFilesAndHeadWorkingTree`.
+- [x] 1.5. **Toast history** with progress and cancel for long tasks (indexing,
+  search, replace). Plan 18, Foundations. Evidence:
+  `TestNotificationCenterHistoryAndTaskProgress`,
+  `TestWorkspaceIndexScanProgressCanCancel`,
+  `TestWorkspaceSearchProgressCanCancel`,
+  `TestWorkspaceReplaceApplyCancellationStopsBetweenAtomicFiles`.
+- [x] 1.6. **Keymap import** from VS Code `keybindings.json`. Plan 18.
+  Evidence: `TestVSCodeKeymapImportParsesAndAppliesSupportedCommands`.
+- [x] 1.7. **Tab drag** to reorder, and between groups. The tab context menu
+  already has pin, close variants and Copy Path. Evidence:
+  `TestTabDragReordersAndMovesBetweenGroups`.
+- [x] 1.8. **Breadcrumb segments** in the editor with sibling dropdowns,
+  replacing the single file-path crumb. Evidence:
+  `TestBreadcrumbSegmentsOpenSiblingMenu`.
 
 ## Phase 2 — Features that touch several areas (about a day each)
 
@@ -131,3 +145,4 @@ Known limits and loose ends that the items below are meant to close:
 | Date | Session | Outcome |
 |------|---------|---------|
 | 2026-11-30 | Draft | Created from the v0.0.1 sizing; all boxes open |
+| 2026-11-30 | Phase 1 | Implemented 1.1–1.8; only the twelve newly added focused tests were run. UI screenshots were reviewed headless. Full suite and Windows/WSL manual checks remain release gates. |

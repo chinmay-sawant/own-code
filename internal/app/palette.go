@@ -32,17 +32,18 @@ type paletteView struct {
 // Symbol and carry the definition Kind, the 0-based Line, and the 1-based
 // No the symbol-open:path:line action round-trips through.
 type paletteRow struct {
-	Path   string
-	Name   string
-	Dir    string
-	Lang   string
-	Badge  string
-	Active bool
-	Cmd    string
-	Symbol bool
-	Kind   string
-	Line   int
-	No     int
+	Path    string
+	Name    string
+	Dir     string
+	Lang    string
+	Badge   string
+	Active  bool
+	Current bool
+	Cmd     string
+	Symbol  bool
+	Kind    string
+	Line    int
+	No      int
 	// Keys is the right-aligned keybinding hint of a command row. NameParts
 	// splits Name into fuzzy-match runs for highlighting, and Recent marks a
 	// command row pinned from the recently-used list.
@@ -67,6 +68,8 @@ func (a *App) paletteRows() []paletteRow {
 	switch a.paletteMode {
 	case paletteModeSymbols:
 		return a.symbolPaletteRows()
+	case paletteModeRecent:
+		return a.recentPaletteRows()
 	case paletteModeGoto:
 		return nil
 	}
@@ -334,6 +337,36 @@ func (a *App) openPalette(ctx context.Context) error {
 	return a.focusAfterLayout(ctx, "palette")
 }
 
+// openRecentPalette shows the MRU list. The previous file is selected first so
+// Ctrl+Tab followed by releasing Ctrl keeps the existing quick-switch behavior.
+func (a *App) openRecentPalette(ctx context.Context) error {
+	if a.settingsOpen || a.confirmOpen || a.terminalOwnsKeys() {
+		return nil
+	}
+
+	a.paletteOpen = true
+	a.paletteMode = paletteModeRecent
+	a.paletteQuery = ""
+	a.paletteIndex = 0
+
+	if previous, ok := a.previousFile(); ok {
+		for i, row := range a.recentPaletteRows() {
+			if row.Path == previous {
+				a.paletteIndex = i
+				break
+			}
+		}
+	}
+
+	a.refresh()
+
+	if err := a.page.Redraw(ctx); err != nil {
+		return err
+	}
+
+	return a.focusAfterLayout(ctx, "palette")
+}
+
 // closePalette hides the overlay.
 func (a *App) closePalette(ctx context.Context) error {
 	a.paletteOpen = false
@@ -364,4 +397,81 @@ func (a *App) movePalette(delta int) {
 	}
 
 	a.refresh()
+}
+
+// recentPaletteRows returns existing workspace files in most-recently-used
+// order, filtered by the palette query.
+func (a *App) recentPaletteRows() []paletteRow {
+	if a.ws == nil {
+		return []paletteRow{}
+	}
+
+	query := strings.ToLower(strings.TrimSpace(a.paletteQuery))
+	current := ""
+	tabs, active := a.groupTabs(a.activeGroup()), a.groupActive(a.activeGroup())
+	if active >= 0 && active < len(tabs) {
+		current = tabs[active]
+	}
+
+	rows := make([]paletteRow, 0, len(a.recent))
+	seen := make(map[string]bool, len(a.recent))
+	for _, path := range a.recent {
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+
+		file := a.ws.ByPath[path]
+		if file == nil {
+			continue
+		}
+		if query != "" && !strings.Contains(strings.ToLower(file.Path), query) && !strings.Contains(strings.ToLower(file.Name), query) {
+			continue
+		}
+
+		rows = append(rows, paletteRowOf(file))
+		rows[len(rows)-1].Current = path == current
+	}
+
+	return rows
+}
+
+// cycleRecentPalette wraps through the filtered MRU rows while Ctrl is held.
+func (a *App) cycleRecentPalette(delta int) {
+	rows := a.paletteRows()
+	if len(rows) == 0 {
+		return
+	}
+
+	a.paletteIndex = (a.paletteIndex + delta) % len(rows)
+	if a.paletteIndex < 0 {
+		a.paletteIndex += len(rows)
+	}
+	a.refresh()
+}
+
+// submitRecentPalette focuses the selected tab and closes the switcher.
+func (a *App) submitRecentPalette(ctx context.Context) error {
+	rows := a.recentPaletteRows()
+	if len(rows) == 0 {
+		return a.closePalette(ctx)
+	}
+
+	index := a.paletteIndex
+	if index < 0 || index >= len(rows) {
+		index = 0
+	}
+
+	return a.openRecentFile(ctx, rows[index].Path)
+}
+
+// openRecentFile focuses a recent tab without using the quick-open preview slot.
+func (a *App) openRecentFile(ctx context.Context, path string) error {
+	if err := a.closePalette(ctx); err != nil {
+		return err
+	}
+	a.openFile(path)
+	a.refresh()
+
+	return a.page.Redraw(ctx)
 }

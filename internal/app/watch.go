@@ -685,11 +685,14 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollPatches(ctx)
 	a.pollBlame(ctx)
 	a.receiveSearch(ctx)
+	a.receiveReplaceScan(ctx)
+	a.receiveReplaceApply(ctx)
 	a.receiveOpenCode(ctx)
 	a.receiveHistoryLoad(ctx)
 	a.pollAutoSave(ctx)
 	a.pollExternalChanges(ctx)
 	a.pollToast()
+	a.receiveActivityEvents(ctx)
 	a.pollOSTheme()
 	if err := a.pollLSP(ctx); err != nil {
 		return err
@@ -837,7 +840,7 @@ func (a *App) installRescan(next *workspace, delta workspaceDelta) {
 	a.ws = next
 	a.scanLimit = next.Limit
 	// A rescan retires in-flight directory loads; stale replies drop.
-	a.dirLoads = map[string]int{}
+	a.cancelAllDirLoads()
 	// Paths can collide across workspaces, so a rescan retires every cached
 	// blame line; the next frame re-requests the visible files.
 	a.invalidateAllBlame()

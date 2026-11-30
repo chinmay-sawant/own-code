@@ -105,6 +105,10 @@ func searchWorkspaceOpts(ctx context.Context, ws *workspace, query string, o sea
 }
 
 func searchWorkspaceOptsFiltered(ctx context.Context, ws *workspace, query string, o searchOpts, limit, perFile int, filter *scanExcludes) workspaceSearchResult {
+	return searchWorkspaceOptsFilteredProgress(ctx, ws, query, o, limit, perFile, filter, nil)
+}
+
+func searchWorkspaceOptsFilteredProgress(ctx context.Context, ws *workspace, query string, o searchOpts, limit, perFile int, filter *scanExcludes, progress func(done, total int)) workspaceSearchResult {
 	result := workspaceSearchResult{Query: query}
 	if ws == nil || query == "" {
 		return result
@@ -131,7 +135,10 @@ func searchWorkspaceOptsFiltered(ctx context.Context, ws *workspace, query strin
 	perFileStopped := false
 
 search:
-	for _, meta := range ws.Files {
+	for fileIndex, meta := range ws.Files {
+		if progress != nil {
+			progress(fileIndex, len(ws.Files))
+		}
 		if meta == nil {
 			continue
 		}
@@ -235,6 +242,9 @@ search:
 				fileHits++
 			}
 		}
+	}
+	if progress != nil {
+		progress(len(ws.Files), len(ws.Files))
 	}
 
 	result.Truncated = limitStopped || perFileStopped

@@ -19,13 +19,13 @@
       <div class="tab on diff-tab">
         <button class="tab-main" id="tab-working" data-action="history-working" type="button" title="{{if .Diff.CommitShort}}{{.Diff.CommitSubject}}{{else}}Working tree{{end}}"{{if .Modal}} tabindex="-1"{{end}}>
           <svg width="12" height="13" viewBox="0 0 12 14" fill="none" stroke-width="1.4" stroke-linecap="round"><circle cx="2.6" cy="2.8" r="1.7"/><circle cx="2.6" cy="11.2" r="1.7"/><circle cx="9.4" cy="5" r="1.7"/><path d="M2.6 4.5v5M9.4 6.7c0 2.2-2.4 2.4-4.4 3"/></svg>
-          <span class="tab-name">{{if .Diff.CommitShort}}{{.Diff.CommitShort}}{{else if eq .Diff.Source "branch"}}Branch changes{{else}}Working tree{{end}}</span>
+          <span class="tab-name">{{if .Diff.CommitShort}}{{.Diff.CommitShort}}{{else if eq .Diff.Source "branch"}}{{if .Diff.BranchTitle}}{{.Diff.BranchTitle}}{{else}}Branch changes{{end}}{{else}}Working tree{{end}}</span>
         </button>
         <button class="tab-x" id="tab-close-working" data-action="tab-close-working" type="button" title="Close Working tree" aria-label="Close Working tree"{{if .Modal}} tabindex="-1"{{end}}>×</button>
       </div>
       {{end}}
       {{range $t := .Tabs}}
-      <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}">
+      <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
         <button class="tab-main" id="tab-{{$t.Index}}" data-action="tab:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Enter or Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
           {{if $t.Pinned}}<span class="tab-pin" aria-hidden="true">•</span>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
@@ -37,7 +37,7 @@
       </div>
       {{end}}
     </div>
-    <span class="tabs-fill"></span>
+    <span class="tabs-fill{{if .TabsDropAppend}} drop-append{{end}}"></span>
     {{if .TabsNext}}<button class="tab-nav" id="tabs-next" data-action="tabs-next" type="button" title="Later tabs" aria-label="Later tabs"{{if .Modal}} tabindex="-1"{{end}}>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
     </button>{{end}}
@@ -91,7 +91,7 @@
     {{else if .Active}}
       <span class="cstat {{.StatusClass}}">{{.Status}}</span>
       <span class="lang-pill lang-{{.Lang}}">{{.LangLabel}}</span>
-      <span class="crumb-path file-path" id="crumb-path" title="{{.Active}}">{{if .ActiveDirShort}}<span class="file-dir">{{.ActiveDirShort}}/<b>{{.ActiveNameShort}}</b></span>{{else}}<b>{{.ActiveNameShort}}</b>{{end}}</span>
+      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button" title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
       {{if .Editing}}
       <span class="tabs-fill"></span>
       {{if .EditDirty}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}
@@ -134,7 +134,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame{{end}}{{if not .LineNumbers}} noln{{end}}" id="code-body">
+  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame-on{{end}}{{if not .LineNumbers}} noln{{end}}" id="code-body">
     {{if eq .Mode "merge"}}
     <div class="merge-editor{{if .Merge.Unavailable}} unavailable{{end}}" id="merge-editor">
       <div class="track merge-track" style="top:{{.Merge.TrackTop}}px">
@@ -316,13 +316,14 @@
           <button class="ln{{if not .No}} cont{{end}}{{if not $.LineNumbers}} slim{{end}}" id="ln-{{.Line}}-{{.Start}}" data-action="inline-card-line:{{.Line}}" type="button" title="Show line details" aria-label="Show line details" tabindex="-1">{{if $.LineNumbers}}{{if .No}}{{.No}}{{end}}{{end}}</button>
           {{if .Fold}}<button class="fold-mark {{.Fold}}{{if not $.LineNumbers}} slim{{end}}" id="fold-{{.Line}}" data-action="fold-toggle:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
           {{if .BlameHash}}<button class="blame" id="blame-{{.Line}}-{{.Start}}" data-action="blame-commit:{{.BlameHash}}" type="button" title="{{.BlameTitle}}" aria-label="Open commit {{.BlameHash}}" tabindex="-1">{{.Blame}}</button>{{else if .Blame}}<span class="blame uncommitted" title="{{.BlameTitle}}">{{.Blame}}</span>{{else if $.BlameShow}}<span class="blame"></span>{{end}}
-          <span class="cline"><span class="clinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span></span>
+          <span class="cline"><span class="clinetext" id="clinetext-{{.Line}}"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span></span>
           <button class="edit-line-hit" id="edit-line-{{.Line}}" data-action="edit-begin-line:{{.Line}}" type="button" title="Edit line {{if .No}}{{.No}}{{end}}" aria-label="Edit line {{if .No}}{{.No}}{{end}}" tabindex="-1"></button>
         </div>
         {{end}}
       </div>
       {{if .CanEdit}}<button class="edit-surface" id="edit-surface" data-action="edit-begin" type="button" title="Click to edit" aria-label="Edit {{.Active}}"{{if .Modal}} tabindex="-1"{{end}}></button>{{end}}
     {{end}}
+    {{range .BlameInlineRows}}<span class="blame-inline" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
     {{if .Sticky}}
     <div class="code-sticky" id="code-sticky">
       {{range .Sticky}}
@@ -348,7 +349,7 @@
     </button>{{end}}
     <div class="tabs">
       {{range $t := .Second.Tabs}}
-      <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}">
+      <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
         <button class="tab-main" id="tab2-{{$t.Index}}" data-action="tab2:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
           {{if $t.Pinned}}<span class="tab-pin" aria-hidden="true">•</span>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
@@ -360,7 +361,7 @@
       </div>
       {{end}}
     </div>
-    <span class="tabs-fill"></span>
+    <span class="tabs-fill{{if .Second.TabsDropAppend}} drop-append{{end}}"></span>
     {{if .Second.TabsNext}}<button class="tab-nav" id="tabs2-next" data-action="tabs2-next" type="button" title="Later tabs" aria-label="Later tabs"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
     </button>{{end}}
@@ -372,7 +373,7 @@
     {{if .Second.Active}}
     <span class="cstat {{.Second.StatusClass}}">{{.Second.Status}}</span>
     <span class="lang-pill lang-{{.Second.Lang}}">{{.Second.LangLabel}}</span>
-    <span class="crumb-path file-path" id="crumb-path-2" title="{{.Second.Active}}">{{if .Second.ActiveDirShort}}<span class="file-dir">{{.Second.ActiveDirShort}}/<b>{{.Second.ActiveNameShort}}</b></span>{{else}}<b>{{.Second.ActiveNameShort}}</b>{{end}}</span>
+    <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button" title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
     <span class="tabs-fill"></span>
     {{if not .Second.Image.On}}{{if .Second.BlameNote}}<span class="crumb-meta blame-note" title="{{.Second.BlameNote}}">{{.Second.BlameNote}}</span>{{end}}{{end}}
     {{if .Second.Image.On}}<span class="crumb-meta">{{.Second.Image.Format}} · {{.Second.Image.NaturalW}} × {{.Second.Image.NaturalH}} · {{.Second.Image.Scale}}% · {{.Second.ByteSize}}</span>{{else}}<span class="crumb-meta">{{.Second.LineCount}} lines · {{.Second.ByteSize}}</span>{{end}}
@@ -383,7 +384,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Second.BlameShow}} blame{{end}}{{if not $.LineNumbers}} noln{{end}}" id="code-body-2">
+  <div class="code-body{{if .Second.BlameShow}} blame-on{{end}}{{if not $.LineNumbers}} noln{{end}}" id="code-body-2">
     {{if .Second.Welcome}}
       <div class="welcome">
         <div class="welcome-card">
@@ -424,6 +425,7 @@
         {{end}}
       </div>
     {{end}}
+    {{range .Second.BlameInlineRows}}<span class="blame-inline" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
     {{if .Second.Sticky}}
     <div class="code-sticky" id="code-sticky-2">
       {{range .Second.Sticky}}

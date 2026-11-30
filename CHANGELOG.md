@@ -3,6 +3,22 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Recent-file switcher on `Ctrl+Tab`, draggable tabs across editor groups, and
+  path breadcrumbs with sibling menus.
+- Word-level and syntax highlighting in changed-on-disk comparisons, plus
+  palette commands for comparing two files or HEAD with the working tree.
+- Inline blame annotations after source text on its final visual row.
+- Activity history with progress and cancellation for indexing, workspace
+  search, and workspace replace tasks.
+- Import of supported VS Code `keybindings.json` shortcuts from Keyboard
+  Settings.
+
+### Fixed
+- Keep the editor body at full width while the blame gutter is visible.
+
 ## [0.0.1] - 2026-11-27
 
 First release of own-code. The release checklist records the checks run for

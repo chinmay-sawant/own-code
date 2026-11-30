@@ -24,7 +24,8 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 	case id == paletteCmdStageHunk, id == paletteCmdUnstageHunk, id == paletteCmdStashPush, id == paletteCmdLSPToggle,
 		id == paletteCmdOpenCodePanel, id == paletteCmdOpenCodeNew, strings.HasPrefix(id, paletteCmdOCActionPrefix),
 		strings.HasPrefix(id, paletteCmdTaskPrefix), strings.HasPrefix(id, paletteCmdStashApplyPfx),
-		strings.HasPrefix(id, paletteCmdComparePfx):
+		strings.HasPrefix(id, paletteCmdComparePfx), id == paletteCmdCompareWorktree,
+		strings.HasPrefix(id, paletteCmdCompareFilePfx), strings.HasPrefix(id, paletteCmdCompareWorktreePfx):
 		owned = true
 	}
 
@@ -80,6 +81,22 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 		n, err := strconv.Atoi(strings.TrimPrefix(id, paletteCmdStashApplyPfx))
 		if err == nil && n >= 0 {
 			a.stashApply(ctx, n)
+		}
+	case id == paletteCmdCompareWorktree:
+		a.compareHeadWorktree(ctx, "")
+	case strings.HasPrefix(id, paletteCmdCompareWorktreePfx):
+		file, ok := parseCompareWorktreeCommandID(id)
+		if !ok {
+			a.showToast("error", "Cannot compare", "That workspace file path is invalid.")
+		} else {
+			a.compareHeadWorktree(ctx, file)
+		}
+	case strings.HasPrefix(id, paletteCmdCompareFilePfx):
+		left, right, ok := parseCompareFileCommandID(id)
+		if !ok {
+			a.showToast("error", "Cannot compare", "Those workspace file paths are invalid.")
+		} else {
+			a.compareWorkspaceFiles(ctx, left, right)
 		}
 	case strings.HasPrefix(id, paletteCmdComparePfx):
 		left, right, _ := strings.Cut(strings.TrimPrefix(id, paletteCmdComparePfx), ":")
@@ -287,6 +304,44 @@ func (a *App) compareRefs(ctx context.Context, left, right string) {
 		return
 	}
 
+	a.palx.compareFiles = [2]string{}
 	a.mode = "changes"
 	a.presentBranchChanges(ctx, [2]string{left, right})
+}
+
+func (a *App) compareWorkspaceFiles(ctx context.Context, left, right string) {
+	if a.ws == nil {
+		a.showToast("info", "No workspace", "Open a workspace before comparing files.")
+		return
+	}
+
+	a.palx.compare = [2]string{}
+	a.palx.compareFiles = [2]string{left, right}
+	a.mode = "changes"
+	a.presentBranchChanges(ctx, [2]string{})
+}
+
+// compareHeadWorktree opens the standard HEAD-versus-working-tree view. An
+// optional path narrows it to one workspace file after the fresh Git read.
+func (a *App) compareHeadWorktree(ctx context.Context, file string) {
+	if a.ws == nil || a.ws.Sample || a.ws.Root == "" {
+		a.showToast("info", "Git workspace required", "Open a Git workspace to compare HEAD with the working tree.")
+		return
+	}
+
+	a.palx.compare = [2]string{}
+	a.palx.compareFiles = [2]string{}
+	a.mode = "changes"
+	a.diffSource = "working"
+	a.ReloadChanges(ctx, false)
+
+	if file != "" {
+		if findFile(a.changes.Files, file) == nil {
+			a.showToast("info", "No working-tree diff", file+" has no difference from HEAD.")
+			a.refresh()
+			return
+		}
+
+		a.selectDiff(file)
+	}
 }

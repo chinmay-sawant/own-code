@@ -88,7 +88,7 @@
     </div>
   {{else}}
     <div class="changes-head">
-      <button class="changes-title" id="history-working" data-action="history-working" type="button" title="{{if eq .Diff.Source "branch"}}{{.Diff.Note}} Click to show the working tree.{{else}}Show the working tree diff{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if eq .Diff.Source "commit"}}Commit {{.Diff.CommitShort}} ↩{{else if eq .Diff.Source "branch"}}Branch changes ↩{{else}}Working tree{{end}}</button>
+      <button class="changes-title" id="history-working" data-action="history-working" type="button" title="{{if eq .Diff.Source "branch"}}{{.Diff.Note}} Click to show the working tree.{{else}}Show the working tree diff{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if eq .Diff.Source "commit"}}Commit {{.Diff.CommitShort}} ↩{{else if eq .Diff.Source "branch"}}{{if .Diff.BranchTitle}}{{.Diff.BranchTitle}}{{else}}Branch changes{{end}} ↩{{else}}Working tree{{end}}</button>
       <span class="changes-count mono">{{.Diff.Count}}</span>
       {{if .Diff.Sample}}<span class="side-tag">sample</span>{{end}}
       <span class="sc-stats"><b class="add">+{{.Diff.TotalAdd}}</b><b class="del">−{{.Diff.TotalDel}}</b></span>

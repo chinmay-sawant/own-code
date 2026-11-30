@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"fmt"
+	"html"
+	"html/template"
 	"strconv"
 	"strings"
 )
@@ -35,6 +37,8 @@ type compareRow struct {
 	RightNo   string
 	Left      string
 	Right     string
+	LeftHTML  template.HTML
+	RightHTML template.HTML
 	LeftKind  string
 	RightKind string
 	LeftPad   bool
@@ -261,6 +265,53 @@ func buildCompareRows(disk, mine string) ([]compareRow, int) {
 	return rows, differs
 }
 
+// styleCompareRows adds the same per-language tokens and changed-word
+// emphasis used by the regular diff view. The rows keep their source text for
+// comparisons and summaries; templates render only the escaped segments.
+func styleCompareRows(rows []compareRow, lang string) {
+	for i := range rows {
+		row := &rows[i]
+		if row.Gap != "" {
+			continue
+		}
+
+		left := diffLine{Kind: ' ', Text: row.Left}
+		right := diffLine{Kind: ' ', Text: row.Right}
+		if row.LeftKind == "del" {
+			left.Kind = '-'
+		}
+		if row.RightKind == "add" {
+			right.Kind = '+'
+		}
+
+		if left.Kind == '-' && right.Kind == '+' {
+			emphasizePair(&left, &right)
+		}
+
+		if !row.LeftPad {
+			row.LeftHTML = compareSegmentsHTML(diffSegments(left, lang))
+		}
+		if !row.RightPad {
+			row.RightHTML = compareSegmentsHTML(diffSegments(right, lang))
+		}
+	}
+}
+
+// compareSegmentsHTML escapes every token and its fixed syntax class before
+// marking the result safe for the template's inline spans.
+func compareSegmentsHTML(segs []segment) template.HTML {
+	var b strings.Builder
+	for _, seg := range segs {
+		b.WriteString(`<span class="t-`)
+		b.WriteString(html.EscapeString(seg.Class))
+		b.WriteString(`">`)
+		b.WriteString(html.EscapeString(seg.Text))
+		b.WriteString(`</span>`)
+	}
+
+	return template.HTML(b.String())
+}
+
 func gapText(n int) string {
 	if n == 1 {
 		return "⋯ 1 unchanged line"
@@ -325,6 +376,7 @@ func (a *App) openExternalCompare() {
 
 	mine, _ := a.unsavedText(a.extPath)
 	rows, differs := buildCompareRows(string(a.extRaw), mine)
+	styleCompareRows(rows, languageOf(a.extPath))
 
 	a.extCompare = extCompareState{open: true, rows: rows, differs: differs}
 	a.refresh()

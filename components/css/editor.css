@@ -83,6 +83,10 @@
 
 .tab.on { border-top-color: var(--accent); background-color: var(--bg); color: var(--text); }
 .tab:hover { color: var(--text); }
+.tab.dragging { opacity: 0.5; }
+.tab.drop-before { border-left: 2px solid var(--accent); }
+.tab.drop-after { border-right: 2px solid var(--accent); }
+.tabs-fill.drop-append { border-left: 2px solid var(--accent); }
 
 .tab-main {
   height: 100%;
@@ -194,6 +198,11 @@
 .file-path b { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .file-path b, .file-dir { white-space: nowrap; }
 .file-dir { flex: 0 0 auto; position: relative; background-color: var(--bg); color: var(--dim); white-space: nowrap; }
+.crumb-breadcrumbs { gap: 4px; }
+.crumb-segment { flex: 0 1 auto; min-width: 0; overflow: hidden; border: 0; padding: 0; background-color: transparent; color: var(--dim); font-family: var(--mono); font-size: 9.5px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.crumb-segment.active { color: var(--muted); }
+.crumb-segment:hover { color: var(--text); }
+.crumb-separator { flex: 0 0 auto; color: var(--line); }
 /* The file name shares the directory's text run, so a directory the engine
    paints wider than it measures cannot run into the name. */
 .file-dir b { flex: none; display: inline; overflow: visible; }
@@ -671,7 +680,7 @@ button.ln:focus { outline: 0; }
 
 /* Blame gutter: one short hash per first visual row. The column paints only
    while .BlameShow holds, and the code hit areas shift right with it (see
-   the .code-body.blame rule below and the zoom override). Uncommitted lines
+   the .code-body.blame-on rule below and the zoom override). Uncommitted lines
    read "Not committed" with an ellipsis; the full text stays in the title. */
 .blame {
   width: 72px;
@@ -694,7 +703,8 @@ button.blame:focus { outline: 0; }
 
 /* While the blame column shows, the click-to-edit surfaces start past it:
    60 px of mark+number gutter plus the 72 px blame column. */
-.code-body.blame .edit-surface, .code-body.blame .edit-line-hit { left: 132px; }
+.code-body.blame-on .edit-surface { left: 132px; }
+.code-body.blame-on .edit-line-hit { left: 132px; }
 
 /* Line numbers hidden: the number column shrinks to a 14 px stub that keeps
    the fold chevron, and the click-to-edit surfaces start 30 px earlier. The
@@ -702,7 +712,7 @@ button.blame:focus { outline: 0; }
 .ln.slim { width: 14px; flex: 0 0 14px; padding-right: 0; }
 .fold-mark.slim { left: 16px; }
 .code-body.noln .edit-surface, .code-body.noln .edit-line-hit { left: 30px; }
-.code-body.noln.blame .edit-surface, .code-body.noln.blame .edit-line-hit { left: 102px; }
+.code-body.noln.blame-on .edit-surface, .code-body.noln.blame-on .edit-line-hit { left: 102px; }
 
 .cline {
   position: relative;
@@ -727,6 +737,15 @@ button.blame:focus { outline: 0; }
 }
 
 .clinetext span { font-family: var(--mono); }
+
+.blame-inline {
+  position: absolute;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: var(--row-h);
+  white-space: pre;
+}
 
 /* Welcome and empty states ------------------------------------------------- */
 

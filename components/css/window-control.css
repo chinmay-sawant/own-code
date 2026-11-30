@@ -621,6 +621,40 @@ button.sb-item:hover { background-color: var(--panel-3); color: var(--text); }
 .toast-x { width: 22px; height: 22px; flex: 0 0 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 4px; color: var(--icon); font-size: 14px; line-height: 1; cursor: pointer; }
 .toast-x:hover, .toast-x:focus-visible { background-color: var(--accent-soft); color: var(--text); }
 
+.sb-notifications { gap: 4px; cursor: pointer; }
+.sb-notifications.on, .sb-notifications:hover, .sb-notifications:focus-visible { color: var(--accent); }
+.sb-notifications svg { stroke: currentColor; }
+.sb-notifications span { min-width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background-color: var(--accent-soft); color: var(--accent); font-size: 8px; }
+
+.notification-layer { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 70; }
+.notification-backdrop { position: fixed; left: 0; top: 0; right: 0; bottom: 0; padding: 0; border: 0; background-color: transparent; }
+.notification-panel { position: fixed; right: 16px; bottom: calc(var(--status-h) + 10px); z-index: 71; width: 360px; max-height: 480px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--panel); }
+.notification-head { min-height: 24px; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 12px; }
+.notification-head b { flex: 1; }
+.notification-clear { padding: 3px 6px; border-radius: 4px; color: var(--muted); font-size: 9px; cursor: pointer; }
+.notification-clear:hover, .notification-clear:focus-visible { background-color: var(--accent-soft); color: var(--text); }
+.notification-section { padding: 4px 0 2px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.activity-task { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.activity-task-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.activity-task-copy b { color: var(--text); font-size: 10px; }
+.activity-task-copy > span { color: var(--muted); font-size: 9px; overflow-wrap: break-word; }
+.activity-task-count { color: var(--muted); font-size: 8px; }
+.activity-progress { height: 3px; overflow: hidden; border-radius: 3px; background-color: var(--line-soft); }
+.activity-progress span { height: 3px; display: block; border-radius: 3px; background-color: var(--accent); }
+.activity-cancel { padding: 4px 7px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); font-size: 9px; cursor: pointer; }
+.activity-cancel:hover, .activity-cancel:focus-visible { border-color: var(--accent); color: var(--accent); }
+.activity-stopping { color: var(--muted); font-size: 8px; }
+.notification-list { display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.notification-row { min-height: 34px; display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
+.notification-kind { width: 14px; flex: 0 0 14px; color: var(--accent); font-size: 11px; font-weight: 700; text-align: center; }
+.notification-row.success .notification-kind { color: var(--green); }
+.notification-row.error .notification-kind { color: var(--red); }
+.notification-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.notification-copy b { color: var(--text); font-size: 9px; }
+.notification-copy span { color: var(--muted); font-size: 8px; overflow-wrap: break-word; }
+.notification-row time { color: var(--muted); font-size: 8px; }
+.notification-empty { padding: 14px 4px; color: var(--muted); font-size: 9px; }
+
 @media (max-width: 800px) {
   .sb-extra { display: none; }
   .sb-item { padding: 0 6px; }

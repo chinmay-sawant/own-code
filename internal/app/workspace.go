@@ -153,6 +153,10 @@ func loadDiskWorkspaceWithLimitExcludes(root string, limit int, filter *scanExcl
 	return loadDiskWorkspaceInner(root, limit, filter)
 }
 
+func loadDiskWorkspaceWithLimitProgress(ctx context.Context, root string, limit int, filter *scanExcludes, progress func(files int)) (*workspace, error) {
+	return loadDiskWorkspaceInnerContext(ctx, root, limit, filter, progress)
+}
+
 // loadDiskWorkspaceWithLimit scans a real directory and stops before the file
 // after limit. A limit of zero or less means MaxWorkspaceFiles.
 func loadDiskWorkspaceWithLimit(root string, limit int) (*workspace, error) {
@@ -269,6 +273,10 @@ func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, 
 // loadDiskWorkspaceInner body: see the wrappers above. Custom scan
 // excludes hide files and pruned dirs at walk time; hard skips always win.
 func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*workspace, error) {
+	return loadDiskWorkspaceInnerContext(context.Background(), root, limit, filter, nil)
+}
+
+func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, filter *scanExcludes, progress func(files int)) (*workspace, error) {
 	if limit <= 0 {
 		limit = MaxWorkspaceFiles
 	}
@@ -292,6 +300,9 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 	started := time.Now()
 
 	err = remote.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
+		if ctx.Err() != nil {
+			return fs.SkipAll
+		}
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -362,11 +373,20 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 		}
 
 		w.addFile(rel, name, info.Size())
+		if progress != nil && len(w.Files)%32 == 0 {
+			progress(len(w.Files))
+		}
 
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("workspace %s: %w", abs, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if progress != nil {
+		progress(len(w.Files))
 	}
 
 	w.ScanMillis = time.Since(started).Milliseconds()
@@ -377,7 +397,13 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 	var ignored map[string]bool
 	if filter == nil || filter.useGitignore {
 		ignored = loadIgnoredPaths(abs)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		for path := range loadIgnoredDirs(abs, dirs) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if ignored == nil {
 				ignored = map[string]bool{}
 			}

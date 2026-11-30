@@ -39,8 +39,9 @@ const (
 
 // paletteExtra is the App state behind the extras.
 type paletteExtra struct {
-	recent  []string
-	compare [2]string
+	recent       []string
+	compare      [2]string
+	compareFiles [2]string
 
 	dynAt   time.Time
 	dynRoot string
@@ -62,7 +63,7 @@ func paletteExtraCatalog() []paletteRow {
 		{Cmd: paletteCmdUnstageHunk, Name: "Git: Unstage Hunk at Cursor", Dir: "Move the highlighted staged hunk back to unstaged"},
 		{Cmd: paletteCmdStashPush, Name: "Git: Stash Changes", Dir: "Stash tracked changes (untracked files stay)"},
 		{Cmd: paletteCmdStashPick, Name: "Git: Apply Stash…", Dir: "List stashes; applying keeps the stash entry"},
-		{Cmd: paletteCmdComparePick, Name: "Git: Compare Refs…", Dir: "Diff any two commits or branches: compare <a> <b>"},
+		{Cmd: paletteCmdComparePick, Name: "Git: Compare…", Dir: "Refs: compare <a> <b> · files: compare file <left> <right> · working tree: compare worktree [file]"},
 		{Cmd: paletteCmdLSPToggle, Name: "LSP: Toggle Language Servers", Dir: "Enable or disable every language server"},
 		{Cmd: paletteCmdOpenCodePanel, Name: "OpenCode: Open Session Panel", Dir: "Show saved OpenCode sessions for this workspace"},
 		{Cmd: paletteCmdOpenCodeNew, Name: "OpenCode: New Blank Session", Dir: "Create an empty session in this workspace when connected"},
@@ -226,7 +227,8 @@ func nameRuns(name string, pos []int) []nameRun {
 // ids (stash/compare) are not worth pinning, so only stable ids count.
 func (a *App) notePaletteCommand(id string) {
 	id = strings.TrimSpace(id)
-	if id == "" || strings.HasPrefix(id, paletteCmdStashApplyPfx) || strings.HasPrefix(id, paletteCmdComparePfx) {
+	if id == "" || id == paletteCmdCompareWorktree || strings.HasPrefix(id, paletteCmdStashApplyPfx) || strings.HasPrefix(id, paletteCmdComparePfx) ||
+		strings.HasPrefix(id, paletteCmdCompareFilePfx) || strings.HasPrefix(id, paletteCmdCompareWorktreePfx) {
 		return
 	}
 
@@ -248,6 +250,10 @@ func (a *App) notePaletteCommand(id string) {
 func (a *App) rankedCommandRows(query string) []paletteRow {
 	all := append(paletteCommandCatalog(), paletteExtraCatalog()...)
 	all = append(all, a.dynamicCommandRows(query)...)
+	searchQuery := query
+	if words, ok := paletteCommandWords(query); ok {
+		searchQuery = strings.Join(words, "")
+	}
 
 	recentRank := map[string]int{}
 	for i, id := range a.palx.recent {
@@ -265,7 +271,7 @@ func (a *App) rankedCommandRows(query string) []paletteRow {
 	for i, row := range all {
 		row.Keys = a.paletteKeysFor(row.Cmd)
 
-		score, pos, ok := fuzzyMatch(query, row.Name)
+		score, pos, ok := fuzzyMatch(searchQuery, row.Name)
 		if !ok {
 			continue
 		}
@@ -345,6 +351,9 @@ func parseCompareQuery(query string) (a, b string, ok bool) {
 	}
 
 	args := fields[1:]
+	if strings.EqualFold(args[0], "file") || strings.EqualFold(args[0], "worktree") {
+		return "", "", false
+	}
 
 	switch {
 	case len(args) == 1 && strings.Contains(args[0], ".."):
@@ -370,6 +379,30 @@ func parseCompareQuery(query string) (a, b string, ok bool) {
 // entries and a typed ref comparison.
 func (a *App) dynamicCommandRows(query string) []paletteRow {
 	var rows []paletteRow
+
+	if left, right, ok := parseCompareFileQuery(query); ok {
+		rows = append(rows, paletteRow{
+			Cmd:  compareFileCommandID(left, right),
+			Name: "Git: Compare file " + left + " with " + right,
+			Dir:  "Compare the current text contents of these workspace files",
+		})
+	}
+
+	if file, ok := parseCompareWorktreeQuery(query); ok {
+		if file == "" {
+			rows = append(rows, paletteRow{
+				Cmd:  paletteCmdCompareWorktree,
+				Name: "Git: Compare worktree with HEAD",
+				Dir:  "Show all tracked and untracked workspace changes",
+			})
+		} else {
+			rows = append(rows, paletteRow{
+				Cmd:  compareWorktreeCommandID(file),
+				Name: "Git: Compare worktree " + file,
+				Dir:  "Show this file's HEAD-to-working-tree diff",
+			})
+		}
+	}
 
 	if left, right, ok := parseCompareQuery(query); ok {
 		rows = append(rows, paletteRow{

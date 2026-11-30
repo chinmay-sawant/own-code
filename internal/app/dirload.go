@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,22 +20,27 @@ const slowDirLoadMillis = 500
 
 // dirLoadRequest is one queued async directory expansion.
 type dirLoadRequest struct {
-	Token int
-	Path  string
+	Token    int
+	Path     string
+	TaskID   int
+	Ctx      context.Context
+	Progress func(done, total int)
 }
 
 // dirLoadReply carries one finished directory read back to the page loop.
 // Children are sorted (dirs first) and capped at dirChildCap; More counts
 // the hidden remainder. Files are the new fileMetas for ByPath/Files.
 type dirLoadReply struct {
-	Token    int
-	Path     string
-	Children []*fileNode
-	Files    []*fileMeta
-	More     int
-	Err      string
-	Deleted  bool
-	Millis   int64
+	Token     int
+	Path      string
+	TaskID    int
+	Children  []*fileNode
+	Files     []*fileMeta
+	More      int
+	Err       string
+	Deleted   bool
+	Cancelled bool
+	Millis    int64
 }
 
 // scanDirEntries reads one directory off the page loop. It mirrors the
@@ -42,6 +48,13 @@ type dirLoadReply struct {
 // the async path and the sync by-path path agree. It never touches the
 // workspace; the page loop installs the result via insertNodeChildren.
 func scanDirEntries(root, rel string, ignored map[string]bool, parentIgnored bool) ([]*fileNode, []*fileMeta, int, error) {
+	return scanDirEntriesContext(context.Background(), root, rel, ignored, parentIgnored, nil)
+}
+
+func scanDirEntriesContext(ctx context.Context, root, rel string, ignored map[string]bool, parentIgnored bool, progress func(done, total int)) ([]*fileNode, []*fileMeta, int, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, 0, err
+	}
 	started := time.Now()
 	dir := filepath.Join(root, filepath.FromSlash(rel))
 	entries, err := remote.ReadDir(dir)
@@ -53,7 +66,13 @@ func scanDirEntries(root, rel string, ignored map[string]bool, parentIgnored boo
 	var children []*fileNode
 	var files []*fileMeta
 
-	for _, entry := range entries {
+	for index, entry := range entries {
+		if ctx.Err() != nil {
+			return nil, nil, 0, context.Canceled
+		}
+		if progress != nil {
+			progress(index, len(entries))
+		}
 		name := entry.Name()
 		childRel := childRelPath(rel, name)
 
@@ -113,6 +132,9 @@ func scanDirEntries(root, rel string, ignored map[string]bool, parentIgnored boo
 			Meta:    meta,
 		})
 	}
+	if progress != nil {
+		progress(len(entries), len(entries))
+	}
 
 	sort.Slice(children, func(i, j int) bool {
 		if children[i].Dir != children[j].Dir {
@@ -157,6 +179,8 @@ func (a *App) startDirLoader() {
 	a.dirLoadCtx = ctx
 	a.dirLoadCancel = cancel
 	a.dirLoads = map[string]int{}
+	a.dirLoadTaskByPath = map[string]int{}
+	a.dirLoadCancelByID = map[int]context.CancelFunc{}
 	a.dirLoadReq = make(chan dirLoadRequest, 16)
 	a.dirLoadResult = make(chan dirLoadReply, 16)
 	root := ""
@@ -174,6 +198,7 @@ func (a *App) startDirLoader() {
 
 // stopDirLoader cancels the background reader and drops in-flight tokens.
 func (a *App) stopDirLoader() {
+	a.cancelAllDirLoads()
 	if a.dirLoadCancel != nil {
 		a.dirLoadCancel()
 		a.dirLoadCancel = nil
@@ -190,6 +215,33 @@ func (a *App) stopDirLoader() {
 	}
 }
 
+func (a *App) cancelAllDirLoads() {
+	for id, cancel := range a.dirLoadCancelByID {
+		if cancel != nil {
+			cancel()
+		}
+		a.removeActivityTask(id)
+	}
+	a.dirLoadCancelByID = map[int]context.CancelFunc{}
+	a.dirLoadTaskByPath = map[string]int{}
+	a.dirLoads = map[string]int{}
+}
+
+func (a *App) cancelDirLoad(path string) {
+	delete(a.dirLoads, path)
+	if id, ok := a.dirLoadTaskByPath[path]; ok {
+		if cancel := a.dirLoadCancelByID[id]; cancel != nil {
+			cancel()
+		}
+		delete(a.dirLoadTaskByPath, path)
+	}
+	if a.ws != nil {
+		if node := findTreeNode(a.ws.Tree, path); node != nil {
+			node.Loading = false
+		}
+	}
+}
+
 // dirLoadWorker serially reads directories off the page loop. Every unit
 // carries its token; the page loop drops stale replies.
 func dirLoadWorker(ctx context.Context, root string, ignored map[string]bool, reqs <-chan dirLoadRequest, replies chan dirLoadReply, wake func()) {
@@ -202,10 +254,14 @@ func dirLoadWorker(ctx context.Context, root string, ignored map[string]bool, re
 			// Find parentIgnored from the ignored map walk; the worker does
 			// not touch the tree, so ignored-dir descent uses the map only.
 			parentIgnored := pathIgnored(ignored, req.Path)
-			children, files, more, err := scanDirEntries(root, req.Path, ignored, parentIgnored)
+			children, files, more, err := scanDirEntriesContext(req.Ctx, root, req.Path, ignored, parentIgnored, func(done, total int) {
+				if req.Progress != nil && (done%32 == 0 || done == total) {
+					req.Progress(done, total)
+				}
+			})
 			millis := time.Since(started).Milliseconds()
-			reply := dirLoadReply{Token: req.Token, Path: req.Path, Children: children, Files: files, More: more, Millis: millis}
-			if err != nil {
+			reply := dirLoadReply{Token: req.Token, Path: req.Path, TaskID: req.TaskID, Children: children, Files: files, More: more, Millis: millis, Cancelled: errors.Is(err, context.Canceled)}
+			if err != nil && !reply.Cancelled {
 				if os.IsNotExist(err) {
 					reply.Deleted = true
 					reply.Err = "deleted"
@@ -255,6 +311,12 @@ func (a *App) requestDirLoad(path string) {
 	if a.dirLoads == nil {
 		a.dirLoads = map[string]int{}
 	}
+	if a.dirLoadTaskByPath == nil {
+		a.dirLoadTaskByPath = map[string]int{}
+	}
+	if a.dirLoadCancelByID == nil {
+		a.dirLoadCancelByID = map[int]context.CancelFunc{}
+	}
 	if _, inFlight := a.dirLoads[path]; inFlight {
 		return
 	}
@@ -273,13 +335,31 @@ func (a *App) requestDirLoad(path string) {
 	a.dirLoads[path] = token
 	node.Loading = true
 	node.LoadErr = ""
+	baseCtx := a.dirLoadCtx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	loadCtx, cancel := context.WithCancel(baseCtx)
+	taskID := a.startActivityTask("Indexing folder", path, cancel)
+	a.dirLoadTaskByPath[path] = taskID
+	a.dirLoadCancelByID[taskID] = cancel
 	// Collapse during load drops the token (see onToggleDir); the late
 	// reply is discarded in receiveDirLoads.
 	select {
-	case a.dirLoadReq <- dirLoadRequest{Token: token, Path: path}:
+	case a.dirLoadReq <- dirLoadRequest{
+		Token: token, Path: path, TaskID: taskID, Ctx: loadCtx,
+		Progress: func(done, total int) {
+			progress := fmt.Sprintf("Indexing %s…", path)
+			a.publishActivityProgress(taskID, done, total, progress)
+		},
+	}:
 	default:
 		// Queue full: drop the mark so a retry can re-enqueue.
 		delete(a.dirLoads, path)
+		delete(a.dirLoadTaskByPath, path)
+		delete(a.dirLoadCancelByID, taskID)
+		cancel()
+		a.removeActivityTask(taskID)
 		node.Loading = false
 		node.LoadErr = "Folder load busy, retry."
 		a.refresh()
@@ -293,12 +373,33 @@ func (a *App) receiveDirLoads(ctx context.Context) bool {
 	for {
 		select {
 		case reply := <-a.dirLoadResult:
+			delete(a.dirLoadCancelByID, reply.TaskID)
+			if a.dirLoadTaskByPath[reply.Path] == reply.TaskID {
+				delete(a.dirLoadTaskByPath, reply.Path)
+			}
 			token, ok := a.dirLoads[reply.Path]
 			if !ok || token != reply.Token {
+				a.removeActivityTask(reply.TaskID)
 				continue
 			}
 			delete(a.dirLoads, reply.Path)
+			if reply.Cancelled {
+				if node := findTreeNode(a.ws.Tree, reply.Path); node != nil {
+					node.Loading = false
+				}
+				a.finishActivityTask(reply.TaskID, "Folder indexing canceled.")
+				changed = true
+				continue
+			}
 			a.insertNodeChildren(reply)
+			if a.crumbMenu.Open && a.crumbMenu.Directory == reply.Path {
+				_ = a.presentBreadcrumbMenu(ctx)
+			}
+			if reply.Err != "" {
+				a.finishActivityTask(reply.TaskID, "Folder indexing failed: "+reply.Err)
+			} else {
+				a.finishActivityTask(reply.TaskID, fmt.Sprintf("Indexed %s (%d entries).", reply.Path, len(reply.Children)))
+			}
 			if reply.Millis > slowDirLoadMillis {
 				a.dirLoadNote = fmt.Sprintf("Slow folder load %s: %dms", reply.Path, reply.Millis)
 			}

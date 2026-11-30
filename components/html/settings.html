@@ -18,6 +18,10 @@
         {{if eq .SettingsTab "keyboard"}}
         <div class="settings-title">Keyboard shortcuts</div>
         <div class="settings-caption">Rebind the subset below. F12 and Ctrl+Shift+I stay fixed for the developer dock. Terminal-owned chords and single letters need a confirm.</div>
+        <div class="keymap-import">
+          <span><b>Import VS Code shortcuts</b><span>Supported single-chord commands are imported; context-specific, unsupported, and conflicting entries are skipped.</span></span>
+          <span class="keymap-import-pick"><span>Choose file</span><input id="keymap-import-file" type="file" data-bind="KeymapImportPath" title="Choose VS Code keybindings.json"></span>
+        </div>
         {{if .KeymapPending}}<div class="settings-conflict" id="keymap-conflict" role="alert"><span>{{.KeymapPending}}</span><span class="settings-conflict-btns"><button class="settings-btn" id="keymap-swap" data-action="keymap-swap" type="button">Swap</button><button class="settings-btn" id="keymap-replace" data-action="keymap-replace" type="button">Replace</button><button class="settings-btn" id="keymap-cancel" data-action="keymap-cancel" type="button">Cancel</button></span></div>{{end}}
         {{range .KeymapRows}}
         <div class="settings-key{{if .Fixed}} fixed{{end}}{{if .Capturing}} capturing{{end}}{{if .Conflict}} conflict{{end}}" id="keymap-{{.Action}}">

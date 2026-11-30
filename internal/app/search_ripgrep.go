@@ -20,6 +20,10 @@ import (
 // filtering. Every unit carries ctx+token+Busy/Note+stale-drop via the
 // searchOps wrapper.
 func searchRipgrep(ctx context.Context, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
+	return searchRipgrepProgress(ctx, root, query, caseSensitive, limit, nil)
+}
+
+func searchRipgrepProgress(ctx context.Context, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	if root == "" || root == "sample" || query == "" {
 		return result, false
@@ -32,10 +36,10 @@ func searchRipgrep(ctx context.Context, root, query string, caseSensitive bool, 
 		return result, false
 	}
 	// Try --json first (structured, streaming), fall back to --vimgrep.
-	if hits, ok := searchRipgrepJSON(ctx, rgPath, root, query, caseSensitive, limit); ok {
+	if hits, ok := searchRipgrepJSONProgress(ctx, rgPath, root, query, caseSensitive, limit, progress); ok {
 		return hits, true
 	}
-	return searchRipgrepVimgrep(ctx, rgPath, root, query, caseSensitive, limit)
+	return searchRipgrepVimgrepProgress(ctx, rgPath, root, query, caseSensitive, limit, progress)
 }
 
 func rgBaseArgs(query string, caseSensitive bool) []string {
@@ -48,6 +52,10 @@ func rgBaseArgs(query string, caseSensitive bool) []string {
 }
 
 func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
+	return searchRipgrepJSONProgress(ctx, rgPath, root, query, caseSensitive, limit, nil)
+}
+
+func searchRipgrepJSONProgress(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	args := append(rgBaseArgs(query, caseSensitive), "--json", "--max-count", "8", "--max-filesize", "512K", "--", query, ".")
 	cmd := remote.CommandContext(ctx, rgPath, args...)
@@ -171,6 +179,9 @@ func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSens
 			})
 			perFile[rel]++
 		}
+		if progress != nil && len(result.Hits)%16 == 0 {
+			progress(len(result.Hits))
+		}
 	}
 	_ = cmd.Wait()
 	if !sawMatch && len(result.Hits) == 0 {
@@ -197,10 +208,17 @@ func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSens
 		}
 		return a.Col < b.Col
 	})
+	if progress != nil {
+		progress(len(result.Hits))
+	}
 	return finishWorkspaceSearch(result), true
 }
 
 func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
+	return searchRipgrepVimgrepProgress(ctx, rgPath, root, query, caseSensitive, limit, nil)
+}
+
+func searchRipgrepVimgrepProgress(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	args := append(rgBaseArgs(query, caseSensitive), "--vimgrep", "--max-count", "8", "--max-filesize", "512K", "--", query, ".")
 	cmd := remote.CommandContext(ctx, rgPath, args...)
@@ -281,6 +299,9 @@ func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseS
 			After:  string(runes[matchEnd:previewEnd]),
 		})
 		perFile[rel]++
+		if progress != nil && len(result.Hits)%16 == 0 {
+			progress(len(result.Hits))
+		}
 	}
 	_ = cmd.Wait()
 	if !sawLine {
@@ -294,6 +315,9 @@ func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseS
 		result.Note += " Searched disk (includes unexpanded folders)."
 	} else {
 		result.Note = "Searched disk (includes unexpanded folders)."
+	}
+	if progress != nil {
+		progress(len(result.Hits))
 	}
 	return finishWorkspaceSearch(result), true
 }

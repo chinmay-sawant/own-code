@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 const searchWindowRows = 8
@@ -12,30 +13,37 @@ const searchRowHeight = 44
 // searchReply carries one async workspace search back to the page loop.
 type searchReply struct {
 	Token  int
+	TaskID int
 	Result workspaceSearchResult
 }
 
 // searchViewState builds the palette-like content search panel.
 func (a *App) searchViewState() searchView {
 	s := searchView{
-		Open:           a.searchOpen,
-		Query:          a.searchQuery,
-		Case:           a.searchCase,
-		Index:          a.searchIndex,
-		Files:          countSearchFiles(a.searchHits),
-		Total:          len(a.searchHits),
-		Note:           a.searchNote,
-		Truncated:      a.searchTruncated,
-		Busy:           a.searchBusy,
-		Replace:        a.searchReplace,
-		Regex:          a.searchRegex,
-		WholeWord:      a.searchWholeWord,
-		Error:          a.searchError,
-		TotalAll:       a.searchTotal,
-		Capped:         a.searchCapped,
-		Skipped:        a.replaceSkipped.String(),
-		CanUndoReplace: a.replaceJournalOK && len(a.replaceJournal) > 0,
-		UndoNote:       a.replaceJournalMsg,
+		Open:                 a.searchOpen,
+		Query:                a.searchQuery,
+		Case:                 a.searchCase,
+		Index:                a.searchIndex,
+		Files:                countSearchFiles(a.searchHits),
+		Total:                len(a.searchHits),
+		Note:                 a.searchNote,
+		Truncated:            a.searchTruncated,
+		Busy:                 a.searchBusy,
+		ProgressDone:         a.searchProgressDone,
+		ProgressTotal:        a.searchProgressTotal,
+		Replace:              a.searchReplace,
+		Regex:                a.searchRegex,
+		WholeWord:            a.searchWholeWord,
+		Error:                a.searchError,
+		TotalAll:             a.searchTotal,
+		Capped:               a.searchCapped,
+		Skipped:              a.replaceSkipped.String(),
+		CanUndoReplace:       a.replaceJournalOK && len(a.replaceJournal) > 0,
+		ReplaceBusy:          a.replaceBusy,
+		ReplaceApplying:      a.replaceApplying,
+		ReplaceProgressDone:  a.replaceProgressDone,
+		ReplaceProgressTotal: a.replaceProgressTotal,
+		UndoNote:             a.replaceJournalMsg,
 	}
 	if !s.Open {
 		return s
@@ -92,7 +100,7 @@ func (a *App) searchViewState() searchView {
 		s.ReplaceFiles = len(files)
 	}
 
-	s.CanReplace = s.Query != "" && s.Error == "" && !s.Busy && (s.TotalAll > 0 || len(a.searchHits) > 0)
+	s.CanReplace = s.Query != "" && s.Error == "" && !s.Busy && !s.ReplaceBusy && (s.TotalAll > 0 || len(a.searchHits) > 0)
 
 	return s
 }
@@ -152,6 +160,7 @@ func (a *App) openWorkspaceReplace(ctx context.Context) error {
 // queries, hits, checks, and errors are cleared.
 func (a *App) closeWorkspaceSearch(ctx context.Context) error {
 	previous := a.searchReturn
+	a.retireReplaceScan()
 	a.cancelSearch()
 	a.searchOpen = false
 	a.searchQuery = ""
@@ -187,6 +196,9 @@ func (a *App) closeWorkspaceSearch(ctx context.Context) error {
 // whitespace; regex queries scan exactly what was typed. An invalid regex
 // surfaces inline and never starts a scan.
 func (a *App) runWorkspaceSearch(ctx context.Context) {
+	if a.replaceBusy && !a.replaceApplying {
+		a.retireReplaceScan()
+	}
 	a.cancelSearch()
 	a.drainSearchResults()
 
@@ -230,35 +242,60 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 
 	ctx, cancel := context.WithCancel(ctx)
 	a.searchCancel = cancel
+	taskID := a.startActivityTask("Workspace search", "Searching the workspace…", cancel)
+	a.searchTaskID = taskID
+	a.searchProgressDone = 0
+	a.searchProgressTotal = len(a.ws.Files)
+	if a.ws != nil && a.ws.Lazy && !opts.Regex && !opts.WholeWord {
+		a.searchProgressTotal = 0
+	}
 	ws := a.ws
 	result := a.searchResult
 	filter := a.scanFilter
+	page := a.page
 
 	go func() {
+		lastProgress := time.Now()
+		progressFiles := func(done, total int) {
+			if done != total && done%16 != 0 && time.Since(lastProgress) < 100*time.Millisecond {
+				return
+			}
+			lastProgress = time.Now()
+			a.publishActivityProgress(taskID, done, total, "Searching the workspace…")
+		}
+		progressMatches := func(found int) {
+			if found%16 != 0 && time.Since(lastProgress) < 100*time.Millisecond {
+				return
+			}
+			lastProgress = time.Now()
+			a.publishActivityProgress(taskID, found, 0, fmt.Sprintf("Found %d matches; searching disk…", found))
+		}
 		var found workspaceSearchResult
 		// Lazy workspaces stream from disk (ripgrep) so unexpanded folders
 		// are covered; ws.Files is seen-so-far, not the search corpus.
 		if ws != nil && ws.Lazy && !ws.Sample && ws.Root != "" && !opts.Regex && !opts.WholeWord {
-			if rgResult, ok := searchRipgrep(ctx, ws.Root, query, opts.Case, workspaceSearchLimit); ok {
+			if rgResult, ok := searchRipgrepProgress(ctx, ws.Root, query, opts.Case, workspaceSearchLimit, progressMatches); ok {
 				found = rgResult
 			} else {
 				// No rg: loaded-files filtered pass with an honest scope note.
-				found = searchWorkspaceOptsFiltered(ctx, ws, query, opts, workspaceSearchLimit, workspaceSearchFileHits, filter)
+				found = searchWorkspaceOptsFilteredProgress(ctx, ws, query, opts, workspaceSearchLimit, workspaceSearchFileHits, filter, progressFiles)
 				if found.Note != "" {
 					found.Note += " "
 				}
 				found.Note += "Covered loaded files only; expand folders or install ripgrep for full-repo."
 			}
 		} else {
-			found = searchWorkspaceOptsFiltered(ctx, ws, query, opts, workspaceSearchLimit, workspaceSearchFileHits, filter)
+			found = searchWorkspaceOptsFilteredProgress(ctx, ws, query, opts, workspaceSearchLimit, workspaceSearchFileHits, filter, progressFiles)
 		}
 
 		select {
-		case result <- searchReply{Token: token, Result: found}:
+		case result <- searchReply{Token: token, TaskID: taskID, Result: found}:
 		default:
 		}
 
-		a.page.WantFrameIn(0)
+		if page != nil {
+			page.WantFrameIn(0)
+		}
 	}()
 
 	a.refresh()
@@ -292,10 +329,24 @@ func (a *App) receiveSearch(ctx context.Context) bool {
 			a.searchNote = workspaceReplaceNote(reply.Result)
 			a.searchTruncated = reply.Result.Truncated
 			a.searchBusy = false
+			a.searchProgressDone = 0
+			a.searchProgressTotal = 0
 			a.searchTotal = reply.Result.Total
 			a.searchCapped = reply.Result.Capped
 			a.searchIndex = 0
 			a.searchScroll = historyScroll{}
+			if a.searchCancel != nil {
+				a.searchCancel()
+				a.searchCancel = nil
+			}
+			if a.searchTaskID == reply.TaskID {
+				a.searchTaskID = 0
+				result := fmt.Sprintf("%d matches in %d files", reply.Result.Total, reply.Result.Files)
+				if reply.Result.Note == workspaceSearchCancelNote {
+					result = "Search canceled."
+				}
+				a.finishActivityTask(reply.TaskID, result)
+			}
 			a.refresh()
 
 			if err := a.page.Redraw(ctx); err != nil {
@@ -326,6 +377,12 @@ func (a *App) cancelSearch() {
 		a.searchCancel()
 		a.searchCancel = nil
 	}
+	if a.searchTaskID != 0 {
+		a.removeActivityTask(a.searchTaskID)
+		a.searchTaskID = 0
+	}
+	a.searchProgressDone = 0
+	a.searchProgressTotal = 0
 }
 
 // toggleSearchCase flips the case switch and reruns the query.
