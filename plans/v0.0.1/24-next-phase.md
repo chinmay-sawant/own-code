@@ -41,8 +41,9 @@
   and the `SHA256SUMS` asset after the tag workflow finishes.
 - [ ] G3. Verify the `install.bat` flow: it installs a checksum-verified release
   and does not replace an existing binary on failure. (Master checklist 11.3.)
-- [ ] G4. Record whether `Config.Render` and `Config.CullWindow` apply to this
+- [x] G4. Record whether `Config.Render` and `Config.CullWindow` apply to this
   app (master checklist 11.3, last row).
+  *Recorded 2026-11-30:* `Config.Render` already applies: `internal/app/app.go` sets `Render: renderAppPage`, the ownframegen-compiled zero-reflection renderer over all templates. `Config.CullWindow` does not apply and stays off: the editor, preview and diff panes already slice their rows themselves (`windowSliceForGroup`, `windowSliceReserve`, a page spacer for scroll height), so culling the display list on top would add a second window to keep in step with the first, for rows that are already few.
 
 ## Phase H — Checks that need the owner's machine
 
