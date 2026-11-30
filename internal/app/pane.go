@@ -300,6 +300,7 @@ func (a *App) secondView() secondaryView {
 	winW, _ := a.page.Size()
 	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
+	s.Wrap = a.wrapForGroup(1)
 	s.Lang = doc.Lang
 	s.LangLabel = languageInfo(doc.Lang).Label
 	s.Badge = languageInfo(doc.Lang).Badge
@@ -387,13 +388,13 @@ func (a *App) secondView() secondaryView {
 	}
 
 	start, end, _ := a.windowSliceReserve(1, len(doc.Lines), reserve)
-	if !a.wrap {
+	if !a.wrapForGroup(1) {
 		s.ScrollX = a.scrollXFor(1)
 	}
 
 	for i := start; i < end; i++ {
 		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
-		if !a.wrap {
+		if !a.wrapForGroup(1) {
 			row.ScrollX = a.scrollXFor(1)
 		}
 		s.Rows = append(s.Rows, row)

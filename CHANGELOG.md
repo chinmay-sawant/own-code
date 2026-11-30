@@ -49,6 +49,8 @@ a historical planning draft, not as a list of release blockers.
   apply to the open buffer as one undo step and nothing is written until you
   save. Format on save still uses the external `gofmt`/`prettier` hook; it
   does not go through the language server.
+- Per-file soft wrap: `View: Toggle Wrap for This File` and `View: Use Global
+  Wrap for This File`. `Z` flips whichever setting the active file uses.
 - Swap the two editor groups of a split: `View: Swap Editor Groups`, or
   Swap Editors in the pane's right-click menu.
 - `View: Toggle Line Numbers` and `View: Toggle Whitespace` palette commands,

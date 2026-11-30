@@ -334,7 +334,7 @@ func (a *App) rowPlan(doc *fileDoc, group int) *wrapPlan {
 		return nil
 	}
 
-	if a.wrap {
+	if a.wrapForPath(doc.Path) {
 		return doc.wrapped(a.codeColsForGroup(group))
 	}
 

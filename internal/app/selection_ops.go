@@ -154,7 +154,7 @@ func (a *App) editPointAt(x, y float64) (int, int, bool) {
 	}
 
 	textLeft := box.X + float64(a.zx(editTextLeft))
-	if !a.wrap {
+	if !a.wrapForGroup(0) {
 		x += float64(a.scrollX)
 	}
 	displayCol := rowStart + int((x-textLeft)/a.zf(codeCellW)+roundHalf)

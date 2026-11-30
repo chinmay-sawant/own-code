@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(113626)
+	b.Grow(113675)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1833,17 +1833,26 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      ")
 			if !(v.Image.On) {
 				b.WriteString("<button class=\"crumb-btn")
-				if v.Wrap {
+				if v.WrapActive {
 					b.WriteString(" on")
 				}
-				b.WriteString("\" id=\"wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Soft wrap (Z)\" aria-label=\"Soft wrap ")
-				if v.Wrap {
+				b.WriteString("\" id=\"wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"")
+				if v.WrapFile {
+					b.WriteString("Soft wrap for this file (Z)")
+				} else {
+					b.WriteString("Soft wrap (Z)")
+				}
+				b.WriteString("\" aria-label=\"Soft wrap ")
+				if v.WrapActive {
 					b.WriteString("on")
 				} else {
 					b.WriteString("off")
 				}
+				if v.WrapFile {
+					b.WriteString(", set for this file")
+				}
 				b.WriteString("\" aria-pressed=\"")
-				if v.Wrap {
+				if v.WrapActive {
 					b.WriteString("true")
 				} else {
 					b.WriteString("false")
@@ -1852,7 +1861,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
 				}
-				b.WriteString(">Wrap</button>\n      <button class=\"crumb-btn")
+				b.WriteString(">Wrap")
+				if v.WrapFile {
+					b.WriteString(" ·")
+				}
+				b.WriteString("</button>\n      <button class=\"crumb-btn")
 				if v.BlameOn {
 					b.WriteString(" on")
 				}
@@ -3140,7 +3153,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("<span class=\"blame\"></span>")
 				}
 				b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\"")
-				if !(v.Wrap) {
+				if !(v.Second.Wrap) {
 					b.WriteString(" style=\"left: -")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item56.ScrollX), 10))
 					b.WriteString("px\"")

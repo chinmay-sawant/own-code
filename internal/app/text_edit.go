@@ -772,7 +772,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 		if row.Line == caretLine && row.Start == caretStart && caretCol >= row.Start && caretCol <= row.Start+length {
 			row.Caret = true
 			row.CaretLeft = int(float64(caretCol-row.Start) * a.zf(codeCellW))
-			if !a.wrap && a.scrollX > 0 {
+			if !a.wrapForGroup(0) && a.scrollX > 0 {
 				row.CaretLeft -= a.scrollX
 			}
 		}
@@ -802,7 +802,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 		row.Selection = true
 		row.SelectionLeft = left
 		row.SelectionWidth = width
-		if !a.wrap {
+		if !a.wrapForGroup(0) {
 			row.SelectionLeft -= a.scrollX
 		}
 	}

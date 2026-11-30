@@ -90,8 +90,13 @@ type View struct {
 	Rows        []codeRow
 	TrackTop    int
 	SpaceHeight int
-	Wrap        bool
-	ScrollX     int
+	// Wrap is the first pane's effective soft wrap (the global setting in
+	// diff-like modes). WrapActive is the focused pane's, for the toggle
+	// button, and WrapFile says that file carries its own override.
+	Wrap       bool
+	WrapActive bool
+	WrapFile   bool
+	ScrollX    int
 	// BlameOn is the blame gutter toggle. BlameShow reports whether the
 	// column paints for the open file; BlameNote carries the busy or
 	// unavailable reason (loading, sample, binary, or large file).
@@ -358,6 +363,8 @@ type secondaryView struct {
 	Rows     []codeRow
 	TrackTop int
 	ScrollX  int
+	// Wrap is the second pane's effective soft wrap.
+	Wrap bool
 	// BlameShow/BlameNote mirror the top-level blame gutter for the right
 	// pane: per-group docs can differ (binary on one side, text on the
 	// other), so each pane carries its own state.

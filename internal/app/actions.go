@@ -1266,7 +1266,7 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		return handled, err
 	}
 
-	if !a.wrap && ((dx != 0) || (a.shift && dy != 0)) && a.isOverEditor(x, y) {
+	if !a.wrapNow() && ((dx != 0) || (a.shift && dy != 0)) && a.isOverEditor(x, y) {
 		delta := -dx
 		if dx == 0 && a.shift && dy != 0 {
 			delta = -dy
@@ -3023,13 +3023,13 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	case "arrowup":
 		a.scrollFocusedGroup(-a.zx(scrollStep))
 	case "arrowleft":
-		if !a.wrap {
+		if !a.wrapNow() {
 			a.scrollHorizontal(-a.zx(hscrollStep))
 
 			return a.page.Redraw(ctx)
 		}
 	case "arrowright":
-		if !a.wrap {
+		if !a.wrapNow() {
 			a.scrollHorizontal(a.zx(hscrollStep))
 
 			return a.page.Redraw(ctx)

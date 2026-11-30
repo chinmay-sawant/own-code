@@ -569,15 +569,17 @@ type App struct {
 	// width so carets, clicks, and folds stay aligned). whitespaceOn draws
 	// spaces as dim dots. Both persist in the session.
 	lineNumbersOff bool
-	whitespaceOn   bool
-	scrollX        int
-	viewportCols   int
-	findOpen       bool
-	findQuery      string
-	findCase       bool
-	findIndex      int
-	findHits       []findHit
-	findReturn     string
+	// wrapByFile holds per-file soft-wrap overrides (wrap_file.go).
+	wrapByFile   map[string]bool
+	whitespaceOn bool
+	scrollX      int
+	viewportCols int
+	findOpen     bool
+	findQuery    string
+	findCase     bool
+	findIndex    int
+	findHits     []findHit
+	findReturn   string
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
@@ -1212,7 +1214,7 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 	a.lastScroll = offsetY
 
 	cols := 0
-	if a.wrap {
+	if a.wrapNow() {
 		cols = a.codeCols()
 	}
 
@@ -1304,7 +1306,9 @@ func (a *App) buildView() View {
 		Dirty:                a.dirtyCount(),
 		Toast:                a.toast,
 		LSP:                  a.lspViewData(),
-		Wrap:                 a.wrap,
+		Wrap:                 a.wrapFirstPane(),
+		WrapActive:           a.wrapNow(),
+		WrapFile:             a.hasWrapOverride(a.activeWrapPath()),
 		ScrollX:              0,
 		FindQuery:            clampFieldLen(a.findQuery),
 		FindOpen:             a.findOpen,
@@ -1359,7 +1363,7 @@ func (a *App) buildView() View {
 		}
 	}
 
-	if !a.wrap {
+	if !a.wrapForGroup(0) {
 		v.ScrollX = a.scrollXFor(0)
 	}
 
@@ -1602,7 +1606,7 @@ func (a *App) fillCode(v *View) {
 
 	for i := start; i < end; i++ {
 		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
-		if !a.wrap {
+		if !a.wrapForGroup(0) {
 			row.ScrollX = a.scrollXFor(0)
 		}
 		v.Rows = append(v.Rows, row)
@@ -1624,7 +1628,7 @@ func (a *App) fillCode(v *View) {
 // sliceUnwrappedCodeRowsFor is sliceUnwrappedCodeRows for one editor group,
 // so split panes slice against their own horizontal offset.
 func (a *App) sliceUnwrappedCodeRowsFor(rows []codeRow, cols, group int) {
-	if a.wrap {
+	if a.wrapForGroup(group) {
 		return
 	}
 
@@ -2646,21 +2650,15 @@ func (a *App) toggleWrap() {
 		return
 	}
 
-	line := a.topSourceLine()
-	a.wrap = !a.wrap
-	if a.wrap {
-		a.scrollX = 0
-		a.scrollXGrp = [2]int{}
-	}
-	a.viewportCols = 0
-
-	if doc := a.activeDoc(); doc != nil {
-		a.scrollTo(a.rowOfLine(doc, a.activeGroup(), line) * a.zx(rowH))
+	// Z flips what the active file is using: its own override when it has
+	// one, the global setting otherwise (wrap_file.go).
+	if path := a.activeWrapPath(); path != "" && a.hasWrapOverride(path) {
+		a.changeWrap(func() { a.wrapByFile[path] = !a.wrapByFile[path] })
 
 		return
 	}
 
-	a.scrollTo(line * a.zx(rowH))
+	a.changeWrap(func() { a.wrap = !a.wrap })
 }
 
 // setScrollY updates the group-0 scroll offset and page scroll position

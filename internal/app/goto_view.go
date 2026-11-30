@@ -120,7 +120,7 @@ func (a *App) pointerLineColIn(group int, boxX, boxY, x, y float64) (int, int, b
 	}
 
 	scrollX := 0
-	if !a.wrap {
+	if !a.wrapForGroup(group) {
 		scrollX = a.scrollXFor(group)
 	}
 

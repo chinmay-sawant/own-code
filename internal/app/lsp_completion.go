@@ -531,7 +531,7 @@ func (a *App) editCaretAnchor() (int, int, int) {
 	}
 
 	scrollX := 0
-	if !a.wrap {
+	if !a.wrapForGroup(group) {
 		scrollX = a.scrollXFor(group)
 	}
 

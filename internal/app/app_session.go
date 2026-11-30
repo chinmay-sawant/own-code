@@ -228,6 +228,16 @@ func (a *App) restoreState(state sessionState) {
 	a.wrap = state.Wrap
 	a.stickyOff = state.NoSticky
 	a.lineNumbersOff = state.NoLineNumbers
+	a.wrapByFile = nil
+	for path, wrap := range state.WrapByFile {
+		if a.ws != nil && a.ws.ByPath[path] != nil {
+			if a.wrapByFile == nil {
+				a.wrapByFile = map[string]bool{}
+			}
+
+			a.wrapByFile[path] = wrap
+		}
+	}
 	a.whitespaceOn = state.Whitespace
 	a.preview = state.Preview
 	a.diffSplit = state.DiffSplit
@@ -340,6 +350,7 @@ func (a *App) sessionState() sessionState {
 		Wrap:            a.wrap,
 		NoSticky:        a.stickyOff,
 		NoLineNumbers:   a.lineNumbersOff,
+		WrapByFile:      a.sortedWrapOverrides(),
 		Whitespace:      a.whitespaceOn,
 		FindCase:        a.findCase,
 		FindRegex:       a.replaceRegex,

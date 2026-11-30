@@ -56,11 +56,14 @@ type sessionState struct {
 	DiffSplit  bool     `json:"diffSplit"`
 	// NoSticky persists the sticky-scroll toggle. Missing (old sessions)
 	// means enabled, matching the fresh-app default.
-	NoSticky      bool    `json:"noSticky,omitempty"`
-	NoLineNumbers bool    `json:"noLineNumbers,omitempty"`
-	Whitespace    bool    `json:"whitespace,omitempty"`
-	HistoryRatio  float64 `json:"historyRatio"`
-	HistoryManual bool    `json:"historyManual"`
+	NoSticky      bool `json:"noSticky,omitempty"`
+	NoLineNumbers bool `json:"noLineNumbers,omitempty"`
+	// WrapByFile persists per-file soft-wrap overrides; absent files follow
+	// the global Wrap setting.
+	WrapByFile    map[string]bool `json:"wrapByFile,omitempty"`
+	Whitespace    bool            `json:"whitespace,omitempty"`
+	HistoryRatio  float64         `json:"historyRatio"`
+	HistoryManual bool            `json:"historyManual"`
 	// Match toggles for the find/replace bar and the workspace search.
 	// Queries are never persisted; only the sticky toggles survive.
 	FindCase        bool    `json:"findCase,omitempty"`
@@ -211,6 +214,7 @@ func (s sessionState) sanitize(root string) sessionState {
 	s.Pinned = cleanTabPaths(s.Pinned)
 	s.Pinned2 = cleanTabPaths(s.Pinned2)
 	s.Nav = cleanNavPaths(s.Nav)
+	s.WrapByFile = cleanWrapOverrides(s.WrapByFile)
 
 	// Pins and preview slots only survive for tabs that survived: drop pins
 	// naming closed tabs and slots pointing outside their group.

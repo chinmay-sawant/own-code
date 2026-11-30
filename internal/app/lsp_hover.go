@@ -295,7 +295,7 @@ func (m *lspManager) hoverTargetIn(group int, boxX, boxY, x, y float64) (hoverTa
 	}
 
 	scrollX := 0
-	if !a.wrap {
+	if !a.wrapForGroup(group) {
 		scrollX = a.scrollXFor(group)
 	}
 
