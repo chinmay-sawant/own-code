@@ -224,11 +224,11 @@ Record only checks run against the final release commit. Keep the earlier phase 
 
 - [x] `ownframe v0.0.8` and its Blinkless `v0.1.10` dependency resolve from the module proxy; `GOWORK=off go mod tidy -diff` is clean.
 - [x] `go test -p 1 ./...`, `go vet ./...`, and `gofmt -l assets.go cmd internal` pass (serial tests run under Xvfb on 2026-11-27).
-- [ ] Linux, macOS, and Windows amd64/arm64 release builds and the `SHA256SUMS` asset are verified.
+- [x] Linux, macOS, and Windows amd64/arm64 release builds and the `SHA256SUMS` asset are verified (v0.0.1, 2026-11-30: six builds, `sha256sum -c` OK).
 - [x] `install.sh` installs a checksum-verified binary and preserves the existing install on a bad checksum (local release-artifact test, 2026-11-27).
 - [ ] `install.bat` installs a checksum-verified release without replacing an existing binary on failure.
-- [ ] Published `v0.0.1` release assets and installer URLs are verified.
-- [ ] `Config.Render` and `Config.CullWindow` applicability is recorded in the PR; the app's embedded templates and application-level row windowing are evaluated before opting in.
+- [~] Published `v0.0.1` release assets are verified (checksums OK); `install.bat` / installer URLs still need a run on a machine.
+- [x] `Config.Render` and `Config.CullWindow` applicability is recorded in the PR; the app's embedded templates and application-level row windowing are evaluated before opting in.
 
 ---
 

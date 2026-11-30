@@ -36,11 +36,13 @@
 
 ## Phase G — Release (mostly outside the code)
 
-- [ ] G1. Tag and publish `v0.0.1`.
-- [ ] G2. Verify the six release builds (Linux, macOS, Windows; amd64 and arm64)
+- [x] G1. Tag and publish `v0.0.1`. *Done 2026-11-30:* PR #16 merged to `master` (`6846b28`), annotated tag `v0.0.1` there; the `release` workflow published https://github.com/chinmay-sawant/own-code/releases/tag/v0.0.1. First the dependencies had to be published (the build used `replace ../ownframe` and unpublished pseudo-versions): blinkless `v0.1.13`, ownframe `v0.0.12` (release notes in the ownframe repo), then own-code pinned both.
+- [x] G2. Verify the six release builds (Linux, macOS, Windows; amd64 and arm64)
   and the `SHA256SUMS` asset after the tag workflow finishes.
-- [ ] G3. Verify the `install.bat` flow: it installs a checksum-verified release
+  *Verified:* all six build jobs and `publish` succeeded; the release has the six binaries and `SHA256SUMS`; downloaded into a clean directory, `sha256sum -c` says OK for all six; `file` shows ELF x86-64, Mach-O arm64 and PE32+ Aarch64 as expected. The binaries were not run.
+- [~] G3. Verify the `install.bat` flow: it installs a checksum-verified release
   and does not replace an existing binary on failure. (Master checklist 11.3.)
+  *Partial:* the release assets and `SHA256SUMS` it downloads now exist, and the script reads correctly (stages the download, checks the sum, keeps the old binary on failure). It needs a Windows machine to run (H-phase).
 - [x] G4. Record whether `Config.Render` and `Config.CullWindow` apply to this
   app (master checklist 11.3, last row).
   *Recorded 2026-11-30:* `Config.Render` already applies: `internal/app/app.go` sets `Render: renderAppPage`, the ownframegen-compiled zero-reflection renderer over all templates. `Config.CullWindow` does not apply and stays off: the editor, preview and diff panes already slice their rows themselves (`windowSliceForGroup`, `windowSliceReserve`, a page spacer for scroll height), so culling the display list on top would add a second window to keep in step with the first, for rows that are already few.
