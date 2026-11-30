@@ -301,6 +301,7 @@ func (a *App) secondView() secondaryView {
 	s.ActiveName = baseName(doc.Path)
 	winW, _ := a.page.Size()
 	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
+	fitCrumbNames(s.Crumbs, len([]rune(s.ActiveNameShort))+len([]rune(s.ActiveDirShort))+symbolCrumbRunes(s.Crumbs), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
 	s.Wrap = a.wrapForGroup(1)
 	s.Lang = doc.Lang

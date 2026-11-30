@@ -158,8 +158,14 @@ func TestFileCrumbPathStaysOnOneLine(t *testing.T) {
 				if op.Text == longName {
 					nameX, nameY, foundName = op.X*scale, op.Y*scale, true
 				}
+			}
 
-				if op.Text == view.ActiveDirShort+"/" || op.Text == view.ActiveDirShort {
+			for _, op := range display.Ops {
+				if math.Abs(op.Y*scale-nameY) > 3 {
+					continue
+				}
+
+				if op.Text == view.ActiveDirShort+"/" || op.Text == view.ActiveDirShort || isDirCrumb(op.Text, view.ActiveDirShort) {
 					if !foundDir || op.X*scale < dirX {
 						dirX, dirY, foundDir = op.X*scale, op.Y*scale, true
 					}
@@ -251,4 +257,15 @@ func TestFileCrumbPathStaysOnOneLine(t *testing.T) {
 			t.Fatalf("size %dx%d: clipped tree name %q not painted", size[0], size[1], treeShort)
 		}
 	}
+}
+
+// isDirCrumb reports whether text is a directory crumb segment. The
+// breadcrumb row shortens long segments with its own ellipsis.
+func isDirCrumb(text, dir string) bool {
+	prefix := strings.TrimSuffix(dir, "…")
+	if len(prefix) > 10 {
+		prefix = prefix[:10]
+	}
+
+	return prefix != "" && strings.HasPrefix(text, prefix) && strings.HasSuffix(text, "…")
 }

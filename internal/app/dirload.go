@@ -43,14 +43,10 @@ type dirLoadReply struct {
 	Millis    int64
 }
 
-// scanDirEntries reads one directory off the page loop. It mirrors the
+// scanDirEntriesContext reads one directory off the page loop. It mirrors the
 // filters in loadNode (skipDir/skipExt/dotfile/symlink/depth/git-ignore) so
 // the async path and the sync by-path path agree. It never touches the
 // workspace; the page loop installs the result via insertNodeChildren.
-func scanDirEntries(root, rel string, ignored map[string]bool, parentIgnored bool) ([]*fileNode, []*fileMeta, int, error) {
-	return scanDirEntriesContext(context.Background(), root, rel, ignored, parentIgnored, nil)
-}
-
 func scanDirEntriesContext(ctx context.Context, root, rel string, ignored map[string]bool, parentIgnored bool, progress func(done, total int)) ([]*fileNode, []*fileMeta, int, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, 0, err

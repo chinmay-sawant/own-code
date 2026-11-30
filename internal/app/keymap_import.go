@@ -130,7 +130,7 @@ func readVSCodeKeybindings(path string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open keybindings file: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	data, err := io.ReadAll(io.LimitReader(file, maxVSCodeKeybindingsBytes+1))
 	if err != nil {

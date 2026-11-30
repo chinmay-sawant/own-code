@@ -85,7 +85,7 @@ func TestCommitHashSubjectGap(t *testing.T) {
 
 	html := buildHTML()
 	// The gaps are the shared tokens --sp-5 (12 px) and --sp-4 (8 px).
-	if !strings.Contains(html, ".hist-row") || !(strings.Contains(html, "gap: 12px") || strings.Contains(html, "gap: var(--sp-5)")) {
+	if !strings.Contains(html, ".hist-row") || (!strings.Contains(html, "gap: 12px") && !strings.Contains(html, "gap: var(--sp-5)")) {
 		t.Fatal("full history rail gap is not 12 px")
 	}
 

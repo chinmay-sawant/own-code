@@ -12,17 +12,13 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
-// searchRipgrep streams content hits from disk via ripgrep, covering
+// searchRipgrepProgress streams content hits from disk via ripgrep, covering
 // unexpanded (lazy) directories. It respects .gitignore by default (never
 // --no-ignore), caps at limit total / workspaceSearchFileHits per file, and
 // skips files over maxFileBytes (via --max-filesize when available, else
 // post-hoc stat). rg flags are version-tolerant with post-hoc size/skipExt
 // filtering. Every unit carries ctx+token+Busy/Note+stale-drop via the
 // searchOps wrapper.
-func searchRipgrep(ctx context.Context, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
-	return searchRipgrepProgress(ctx, root, query, caseSensitive, limit, nil)
-}
-
 func searchRipgrepProgress(ctx context.Context, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {
 	result := workspaceSearchResult{Query: query}
 	if root == "" || root == "sample" || query == "" {
@@ -49,10 +45,6 @@ func rgBaseArgs(query string, caseSensitive bool) []string {
 	}
 	// Binary-aware + size cap; old rg ignores unknown flags via fallback below.
 	return args
-}
-
-func searchRipgrepJSON(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
-	return searchRipgrepJSONProgress(ctx, rgPath, root, query, caseSensitive, limit, nil)
 }
 
 func searchRipgrepJSONProgress(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {
@@ -212,10 +204,6 @@ func searchRipgrepJSONProgress(ctx context.Context, rgPath, root, query string, 
 		progress(len(result.Hits))
 	}
 	return finishWorkspaceSearch(result), true
-}
-
-func searchRipgrepVimgrep(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int) (workspaceSearchResult, bool) {
-	return searchRipgrepVimgrepProgress(ctx, rgPath, root, query, caseSensitive, limit, nil)
 }
 
 func searchRipgrepVimgrepProgress(ctx context.Context, rgPath, root, query string, caseSensitive bool, limit int, progress func(found int)) (workspaceSearchResult, bool) {

@@ -1,5 +1,7 @@
 package app
 
+import "strings"
+
 // Symbol segments extend the path breadcrumb with the symbol the view is in,
 // for example "internal › app › main.go › Server › Start". The chain comes
 // from the document outline (server symbols when a language server answers,
@@ -76,4 +78,67 @@ func (a *App) crumbsWithSymbols(doc *fileDoc, group int) []breadcrumbSegment {
 	}
 
 	return crumbs
+}
+
+// fitCrumbNames shortens directory segments, left first, so the whole row
+// fits in budget characters and the file name and symbols stay readable. The
+// engine paints an over-long row past its box, which hid the file name.
+func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
+	const gap = 3 // separator plus the row gaps around it
+
+	total := func() int {
+		n := 0
+		for _, c := range crumbs {
+			n += len([]rune(c.Name)) + gap
+		}
+
+		return n
+	}
+
+	protectedFrom := len(crumbs)
+
+	for i, c := range crumbs {
+		if c.Symbol {
+			protectedFrom = i
+
+			break
+		}
+	}
+
+	// The last path segment is the file name. It is only shortened when the
+	// pane is too narrow for any directory, and then to the clipped name.
+	nameAt := protectedFrom - 1
+	if nameAt >= 0 && strings.HasSuffix(nameShort, "…") {
+		crumbs[nameAt].Name = nameShort
+	}
+
+	for i := 0; i < nameAt && total() > budget; i++ {
+		runes := []rune(crumbs[i].Name)
+		if len(runes) <= 4 {
+			continue
+		}
+
+		over := total() - budget
+		keep := max(3, len(runes)-over-1)
+
+		if keep >= len(runes) {
+			continue
+		}
+
+		crumbs[i].Name = string(runes[:keep]) + "…"
+	}
+}
+
+// symbolCrumbRunes is the width the symbol segments take, so they are added
+// to the path budget instead of eating into the file name's share.
+func symbolCrumbRunes(crumbs []breadcrumbSegment) int {
+	n := 0
+
+	for _, c := range crumbs {
+		if c.Symbol {
+			n += len([]rune(c.Name)) + 3
+		}
+	}
+
+	return n
 }

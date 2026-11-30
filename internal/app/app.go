@@ -453,7 +453,6 @@ type App struct {
 	toast               toastView
 	notificationOpen    bool
 	notificationHistory []notificationRecord
-	notificationSeq     int
 	activityTasks       map[int]*activityTask
 	activityTaskSeq     int
 	activityEvents      chan activityEvent
@@ -1500,6 +1499,8 @@ func (a *App) buildView() View {
 			} else {
 				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPath(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
 			}
+
+			fitCrumbNames(v.Crumbs, len([]rune(v.ActiveNameShort))+len([]rune(v.ActiveDirShort))+symbolCrumbRunes(v.Crumbs), v.ActiveNameShort)
 		}
 	}
 
