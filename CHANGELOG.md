@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-30
+
 ### Added
 - Recent-file switcher on `Ctrl+Tab`, draggable tabs across editor groups, and
   path breadcrumbs with sibling menus.

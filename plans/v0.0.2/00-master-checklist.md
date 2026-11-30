@@ -4,7 +4,7 @@
 > **Status:** Phase 1 (1.1–1.8) is implemented and verified with focused tests
 > added for this work. Phase 2 (2.1–2.9) is implemented on branch `feat/v0.0.2`
 > with focused tests; the full suite and the real-window/Windows checks are left to
-> the release gates. Phases 3–4 remain open.
+> the release gates. Phases 3–4 moved to `plans/v0.0.3` and `plans/v0.0.4`.
 > **Canonical ledger for v0.0.2:** this file only (do not fork status docs).
 > **Earlier work:** [`plans/v0.0.1/`](../v0.0.1/). The small items and the release
 > are in `plans/v0.0.1/24-next-phase.md` and come first.
@@ -106,43 +106,15 @@ Known limits and loose ends that the items below are meant to close:
   with an idle-CPU check. Plan 18.
 - [x] 2.9. **Undo history per file** (`undo_history.go`; tests `TestUndoHistorySurvivesTabSwitch`, `TestUndoHistoryIsPerFile`, `TestParkedUndoDroppedWhenTextChanged`, `TestParkedUndoIsBounded`; history is dropped for files containing tabs after a dirty round trip because the folded document stores tab-expanded text, and is not saved across restarts) that survives tab switches. Plan 19.
 
-## Phase 3 — Architectural work (several days; each needs its own plan)
+## Phases 3 and 4 — moved
 
-- [ ] 3.1. **Vertical split and grid layouts.** The code assumes exactly two
-  groups (`tabs`/`tabs2`, the `[2]` arrays); this generalizes it. Start by
-  writing down every per-group field, as was done for swap.
-- [ ] 3.2. **Multi-cursor and column selection.** Touches the whole editing
-  model (caret, selection, undo, LSP edits, find/replace). Plan 19.
-- [ ] 3.3. **Piece-table or rope buffer** to lift the 512 KB / 20,000-line caps,
-  with a read-only large-file mode above a new documented cap (about 50 MB). Gate
-  on `perf_editor_bench_test.go`. Update the README Limits in the same change.
-- [ ] 3.4. **Split `internal/app`** (120+ files; `app.go` 4.2k lines, `actions.go`
-  3.3k) into packages (search, scm, explorer, ...), and turn the `actions.go`
-  key dispatcher into per-feature handlers registered in a table (the keymap
-  catalog already exists in `settings.go`). Do it in small, mechanical commits
-  with no behavior change.
-- [ ] 3.5. **Longer-term roadmap** (see `plans/v0.0.1/21-extensibility-and-later.md`
-  for the decisions): debugger (DAP, reusing `internal/lsp/transport.go`), SSH
-  remote (a headless own-code on the far side; `-web` is a head start), and a
-  plugin API (WASM, only if there is real demand).
-
-## Phase 4 — v0.0.2 gates
-
-- [ ] 4.1. Full proof suite recorded on the final commit (commands above).
-- [ ] 4.2. README Keys and Limits reviewed against the code; CHANGELOG entry for
-  every shipped item.
-- [ ] 4.3. Manual smoke pass and screenshot review on the real window, on
-  Windows against a WSL distro as well as on Linux.
-- [ ] 4.4. Release build and installer verification, as in `v0.0.1/24` phase G.
+Phase 3 (architectural work) moved to [`plans/v0.0.3`](../v0.0.3/00-master-checklist.md)
+and Phase 4 (release gates) to [`plans/v0.0.4`](../v0.0.4/00-master-checklist.md).
 
 ## Dependencies
 
 - 1.1 builds on the recent-file list from `v0.0.1/23` A5.
 - 1.2 reuses the diff row classes (`diff.css`) and the compare model.
-- 2.2 should land before 3.3 so the new buffer starts with encoding in mind.
-- 3.1 and 3.2 both rewrite assumptions that swap (`v0.0.1/23` B5) and per-file
-  wrap (B4) rely on; re-read those files first.
-- 3.4 is easiest before 3.1 to 3.3, but only if it stays behavior-neutral.
 
 ## Session log
 
@@ -151,3 +123,4 @@ Known limits and loose ends that the items below are meant to close:
 | 2026-11-30 | Draft | Created from the v0.0.1 sizing; all boxes open |
 | 2026-11-30 | Phase 1 | Implemented 1.1–1.8; only the twelve newly added focused tests were run. UI screenshots were reviewed headless. Full suite and Windows/WSL manual checks remain release gates. |
 | 2026-11-30 | Phase 2 | Implemented 2.1–2.9 in one working tree on `feat/v0.0.2` (no sub-branches, no commits yet). Focused tests only; UI items reviewed in a real xvfb window on Linux. `TestFileCrumbPathStaysOnOneLine` fails at HEAD as well (checked in a detached worktree). |
+| 2026-11-30 | Split | Phase 3 moved to `plans/v0.0.3`, Phase 4 to `plans/v0.0.4`; this plan is released as v0.0.2. |
