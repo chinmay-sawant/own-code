@@ -54,8 +54,8 @@ go run ./cmd/own-code -root ./testdata/sample
 ## Phase 0: Bootstrap + baselines
 
 ### 0.1 Tree + toolchain
-- [~] Go 1.26.11 and tagged module dependencies documented; `GOWORK=off go mod tidy -diff` clean — _go.mod tidy is not clean on this checkout: the local `../blinkless` sibling is ahead of the pinned version (`go mod tidy -diff` 2026-11-30)_
-- [~] `go test -p 1 ./...` PASS recorded (note failures/host) — _2026-11-30, `xvfb-run -a go test -p 1 -modfile=<tidied copy> ./...`: 15 packages ok; failing: `TestSettingsThemesAndSelection` (pre-existing) and `TestWSLHostBinary` (its subprocess build hits the same go.mod mismatch). Plain `go test` refuses to run until go.mod is bumped to the local `../blinkless`_
+- [x] Go 1.26.11 and tagged module dependencies documented; `go mod tidy -diff` clean _(2026-11-30: go.mod bumped to the local `../blinkless`; replace lines kept)_
+- [x] `go test -p 1 ./...` PASS recorded (note failures/host) _(2026-11-30, `xvfb-run -a go test -p 1 ./...`: exit 0, 17 packages ok, including `TestSettingsThemesAndSelection` and `TestWSLHostBinary`)_
 - [x] `go vet ./...` clean; `gofmt -l internal cmd` empty _(2026-11-30, same temporary modfile)_
 - [ ] `go run ./cmd/own-code -root ./testdata/sample` launches; screenshot script path noted (`OWNFRAME_CODE_VIEW_SCREENSHOT=1 go test -run '^TestScreenshot$' ./internal/app`)
 
@@ -118,7 +118,7 @@ go run ./cmd/own-code -root ./testdata/sample
 - [x] Goto symbol in file: `Ctrl+Shift+O` jumps via Phase 6 outline rows (deferred to Phase 6 if outline not ready — mark `[~]` with reason)
 - [x] Auto-indent: newline copies leading whitespace; `Tab`/`Shift+Tab` indent/dedent selection or insert `tabSpaces` at caret (`text_edit.go` tab expansion honored)
 - [x] Toggle comment: `Ctrl+/` per-language prefix (`//` Go/JS/TS, `#` Python/shell/YAML, `<!-- -->` HTML, `--` SQL if present); line vs block selection; idempotent re-toggle
-- [ ] Comment in Markdown/code-fence aware: no-op or correct prefix inside fenced blocks (cf. `pane.go` fenced-code guard precedent) — _`comment.go` has no fenced-block handling_
+- [x] Comment in Markdown/code-fence aware: a range inside one fenced block uses that fence language's style; prose and mixed ranges keep `<!-- -->` _(`comment.go` `markdownFenceLangs`; `TestCommentToggleMarkdownFence`)_
 - [x] Keys docs: README Keys + in-app hints updated; no collisions with `F12`/`Tab` accessibility contract
 - [x] Tests: goto valid/clamped/invalid, indent/dedent round-trip, toggle-comment per language + idempotence, fenced-block case
 
@@ -144,7 +144,7 @@ go run ./cmd/own-code -root ./testdata/sample
 
 - [x] Symbols: outline rows (name/kind/line/depth, 64-rune cap, row cap) shown in Details drawer; click/`Enter` jumps (`outlineLine`); new languages reuse `addSymbol` contract
 - [x] Symbol search: `Ctrl+Shift+O` filters current file symbols (fuzzy on name, `kind` badge); `Enter` jumps, `Esc` closes _(`palette_symbol.go`, `Ctrl+Shift+O`)_
-- [~] Recent files: MRU per workspace (cap, dedupe, missing-file eviction like `loadRecentProjects`); quick-open section + `Ctrl+Tab` switcher — _`a.recent` MRU is persisted in the session; no `Ctrl+Tab` switcher_
+- [~] Recent files: MRU per workspace (cap, dedupe, missing-file eviction like `loadRecentProjects`); quick-open section + `Ctrl+Tab` switcher — _`a.recent` MRU is persisted; `Ctrl+Tab` now toggles to the previous file (`recent_switch_test.go`); a list-style switcher is still open_
 - [ ] Breadcrumb: path segments bar above editor (root › dir › file); click segment opens folder / jumps; long paths clip with ellipsis (cf. `file_crumb_clip_test.go`, `browse_path_clip_test.go`) — _editor shows only the file path crumb; no segment navigation_
 - [ ] Breadcrumb + symbol combo: trailing segment shows enclosing symbol at caret (outline lookup), updates on scroll/edit — _depends on the breadcrumb row_
 - [~] Tests: outline per-language goldens, MRU cap/evict, breadcrumb clip + click nav, symbol-jump scrolls correctly — _outline and symbol palette tests exist; breadcrumb tests do not_
@@ -269,6 +269,7 @@ Record only checks run against the final release commit. Keep the earlier phase 
 |------|---------|---------|
 | 2026-11-01 | Draft | Master checklist drafted from README + `internal/app` file/grep skim; all boxes open |
 | 2026-11-30 | Reconciliation | Phases 0-10 re-checked against `internal/app` and the README. Shipped rows ticked; partial rows `[~]` with reasons; open: comment in fenced blocks, line-number/whitespace toggles, breadcrumb segments, per-file wrap, swap groups, Ctrl+Tab recent switcher, external-change Reload/Diff/Keep. Test run: see Phase 0.1 |
+| 2026-11-30 | Quick wins | Step A of `23-next-steps.md`: go.mod bump, stray build output removed, theme test fixed, fenced-block comment toggle, `Ctrl+Tab`; full suite green (17 packages) |
 | | Phase 0 | |
 | | Phase 1 | |
 | | Phase 2 | |

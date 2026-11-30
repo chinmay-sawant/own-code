@@ -17,7 +17,7 @@ Small, high leverage. Do before the first real release.
 ## Build
 - [x] Document or remove the need for sibling checkouts (evidence: no `go.work` or local `replace`; README uses a clean clone and the Go module proxy).
 - [x] `Makefile`: `make test`, `make lint`, `make release`.
-- [ ] Remove the stray `own-code` binary and `tmp/` from the working tree root (both ignored, but easy to confuse).
+- [x] Remove the stray `own-code` binary and `tmp/` from the working tree root (both ignored, but easy to confuse). Done 2026-11-30, along with the stray `app.test`; `dist/` kept.
 
 ## Code structure
 - [ ] Split `internal/app` (120+ non-test files; `app.go` 4.2k lines, `actions.go` 3.3k). Candidate sub-packages: `internal/search`, `internal/scm` (git, blame, commit graph, merge), `internal/explorer`, `internal/settings`, `internal/palette`. Do it incrementally, one package per PR, behind the existing tests.

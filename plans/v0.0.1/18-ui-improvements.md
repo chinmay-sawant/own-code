@@ -12,10 +12,10 @@ Grouped by effort. Items marked (LSP) are prerequisites for `17-lsp.md`.
 - [ ] Minimap (optional toggle, off by default for the memory story). Render from cached line density, not full tokens.
 - [x] Code folding with gutter chevrons (indent-based). Evidence: `internal/app/fold.go`, `fold_ops.go`, `fold_test.go`. One row<->line mapping layer (`rowPlan`, `rowOfLine`, `lineOfRow`) now backs the window slice, click/hover/goto hit testing, sticky scroll, caret visibility, vertical caret movement, and scroll-to-line; folded lines are skipped by the wrap plan (rows equal lines again when nothing is folded). Click a chevron or use palette Fold/Unfold/Fold All/Unfold All or Ctrl+Shift+[ / ]. The caret moves to the fold's first line when a fold hides it, and landing in a hidden line unfolds it. Fold state follows edits (kept when the header is unchanged, shifted by the line-count delta, dropped otherwise). Left: brace-based and LSP ranges, persisting folds in the session, folding the Markdown preview/diff views.
 - [x] Indent guides (one per indent level on leading spaces, both editor groups) and matching-bracket highlight at the caret while editing (`bracket_match.go`, `.indent-guide` / `.bracket-match` in `base.css`). Bracket-pair colorization and current-line highlight remain open.
-- [ ] Whitespace rendering toggle (Phase 5 of the master checklist lists it; verify it shipped).
+- [ ] Whitespace rendering toggle. Verified 2026-11-30: not shipped (no setting, palette command or renderer).
 - [ ] Sticky scroll exists (`15-sticky-scroll.md`); extend it to Markdown headings.
 - [ ] Breadcrumb dropdowns: click a symbol segment to list siblings.
-- [ ] Tab context menu: Close Others / Close to Right / Copy Path / Reveal / Pin. Drag to reorder and drag between groups.
+- [~] Tab context menu: Close Others / Close to Right / Copy Path / Reveal / Pin. Drag to reorder and drag between groups. Shipped: Pin/Unpin, Close, Close Others, Close All to the Left/Right, Close All, Reopen Closed Tab (`internal/app/context_menu.go`; `context_menu_test.go`, `preview_tabs_test.go`). Not found 2026-11-30: Copy Path and Reveal on a tab, and drag to reorder or between groups.
 - [ ] Vertical split and grid layouts (today: one second group; scroll shared per limits).
 
 ## Explorer and Source Control
@@ -26,7 +26,8 @@ Grouped by effort. Items marked (LSP) are prerequisites for `17-lsp.md`.
 - [ ] Open the diff of any two files / any two commits / HEAD vs working tree from the palette. (Two commits/branches shipped as `>compare a b`; files and HEAD vs worktree remain.)
 
 ## Accessibility and ergonomics
-- [ ] High-contrast theme; honor OS reduced-motion for `motion.css`.
+- [x] High-contrast theme (`contrast`, "High Contrast" in `themes.go`).
+- [~] Honor OS reduced-motion: `@media (prefers-reduced-motion: reduce)` rules exist in `components/css/motion.css` and `base.css`; that the engine evaluates the media query is not verified.
 - [ ] Screen-reader labels already have a test (`accessibility_labels_test.go`); extend it to new popups.
 - [ ] Focus rings on all interactive rows; verify every dialog traps Tab (the README says overlays do; add a test per new overlay).
 - [ ] Keymap import (VS Code `keybindings.json`) to lower switching cost.

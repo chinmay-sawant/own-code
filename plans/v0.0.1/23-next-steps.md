@@ -1,0 +1,85 @@
+# 23 — Next steps (phase-wise)
+
+> **Created:** 2026-11-30, from the reconciliation of `00-master-checklist.md`.
+> **Rule:** a box is ticked only after the code or command behind it was checked
+> in the same change. Evidence goes on the row. `[~]` means partial, with the
+> reason; `[ ]` means not done.
+> **Order:** quickest and smallest first. Do the phases in order unless a later
+> row is blocked by an earlier one.
+
+## Phase A — Quick wins (done together, one commit each when asked)
+
+- [x] A1. Bump the `go.mod` pin so plain `go test` runs again. The local
+  `../blinkless` checkout was ahead of the pinned version. Evidence:
+  `go mod tidy -diff` clean, `go build ./...` ok, `replace` lines untouched,
+  `cmd/own-code` `TestWSLHostBinary` passes (2026-11-30).
+- [x] A2. Remove the stray build output from the repo root: `own-code`,
+  `app.test` and `tmp/` (all git-ignored; `dist/` kept because it holds the
+  Windows builds). Evidence: `ls` of the root, `git status` clean.
+- [x] A3. Fix `TestSettingsThemesAndSelection`. Cause: the test clicked theme
+  buttons below the fold of the settings panel (the panel clips and scrolls by
+  a Go-owned offset), so the click hit the backdrop and closed settings. The
+  product is fine. The test now wheels each button into view
+  (`scrollSettingsInto` in `internal/app/themes_test.go`). Evidence:
+  `go test -p 1 -run 'TestSettingsThemesAndSelection|TestThemeSessionRoundTrip' ./internal/app`.
+- [x] A4. Comment toggle inside Markdown fenced blocks. A range inside one
+  fence uses that fence language's style; prose and mixed ranges keep
+  `<!-- -->`; a fence with no known language toasts. Evidence:
+  `internal/app/comment.go` (`markdownFenceLangs`, `markdownSelectionStyle`),
+  tests `TestMarkdownFenceLangs`, `TestMarkdownSelectionStyle`,
+  `TestCommentToggleMarkdownFence`.
+- [x] A5. `Ctrl+Tab` switches to the previously used file (press again to
+  toggle). Catalog action `previous-file`, so it is rebindable. Evidence:
+  `internal/app/app.go` (`previousFile`, `switchToPreviousFile`),
+  `recent_switch_test.go`, README Keys row. This is the toggle form only; a
+  list-style switcher is still open (see master checklist 6, Recent).
+- [x] A6. Reconcile the other stale plan files (`17`, `18`, `19`) against the
+  code. Evidence: this change; each edited row names what was verified.
+- [x] A7. Final proof, 2026-11-30: `xvfb-run -a go test -p 1 ./...` exit 0 with
+  17 packages ok; `go vet ./...` and `gofmt -l assets.go cmd internal` empty.
+
+## Phase B — Small (one feature, a few files each)
+
+- [ ] B1. Add Copy Path and Reveal to the tab context menu (the rest of the
+  menu already exists in `internal/app/context_menu.go`; the handlers
+  `copyTreePath` and `revealExplorerPath` exist for the explorer).
+- [ ] B2. Reload / Diff / Keep prompt when a file changes on disk while its
+  buffer is dirty. The guard in `watch.go` already refuses to overwrite.
+- [ ] B3. Line-number toggle and whitespace-rendering toggle in settings
+  (verified not shipped).
+- [ ] B4. Per-file wrap override on top of the global `Z` toggle.
+- [ ] B5. Swap-groups action for splits.
+- [ ] B6. Toast on a corrupt session file, plus a version field for migration.
+- [ ] B7. Word-wise movement and deletion (`Ctrl+Left/Right/Backspace`);
+  verified absent.
+- [ ] B8. LSP `textDocument/formatting` (document and selection). Verified
+  absent; also check the `CHANGELOG.md` line that lists "formatting" among the
+  LSP features, which currently overstates what shipped.
+
+## Phase C — Medium (user-visible features)
+
+- [ ] C1. Tab drag to reorder and between groups.
+- [ ] C2. Explorer inline rename, new-file row, drag and drop, multi-select.
+- [ ] C3. Breadcrumb segments in the editor, with sibling dropdowns.
+- [ ] C4. Inline blame at end of line.
+- [ ] C5. Git: amend, branch create/delete, discard confirm, line-level staging.
+- [ ] C6. Palette diff of two files and of HEAD vs the working tree.
+- [ ] C7. Encoding and EOL detection; preserve the original EOL on save.
+- [ ] C8. More syntax languages, table-driven.
+- [ ] C9. List-style recent-file switcher on top of A5.
+
+## Phase D — Ship v0.0.1 (mostly manual)
+
+- [ ] D1. Tag and publish `v0.0.1`.
+- [ ] D2. Verify the six release builds and `SHA256SUMS` after the workflow runs.
+- [ ] D3. Verify the `install.bat` flow.
+- [ ] D4. Manual smoke pass (`go run ./cmd/own-code -root ./testdata/sample`) and
+  the full screenshot review.
+
+## Phase E — Large
+
+- [ ] E1. Piece-table or rope buffer; lift the 512 KB / 20,000-line caps.
+- [ ] E2. Multi-cursor and column selection.
+- [ ] E3. Vertical split and grid layouts.
+- [ ] E4. Split `internal/app`; turn the `actions.go` dispatcher into a table.
+- [ ] E5. Later roadmap: DAP debugger, SSH remote, plugins (see `21`).
