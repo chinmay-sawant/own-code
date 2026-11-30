@@ -3,7 +3,7 @@ module github.com/chinmay-sawant/own-code
 go 1.26.11
 
 require (
-	github.com/chinmay-sawant/blinkless v0.1.13-0.20261129110159-ff0226c154e0
+	github.com/chinmay-sawant/blinkless v0.1.13-0.20261130063915-6473d7cd4a54
 	github.com/chinmay-sawant/ownframe v0.0.12-0.20261129113445-68b46ea4735c
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
