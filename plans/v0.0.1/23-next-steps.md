@@ -163,9 +163,21 @@
   request"), with a bullet saying format on save is still the external hook.
   Evidence: `internal/lsp/format.go`, `internal/app/lsp_format.go`, 14 tests
   (`format_test.go`, `lsp_format_test.go`). No keyboard shortcut (palette only).
-- [ ] B8b. Format on save through the language server (opt-in): needs a bounded
-  synchronous wait or a save-after-format step, because a save cannot wait on an
-  async round trip of up to 8 s.
+- [x] B8b. Format on save through the language server (opt-in). Save was
+  already synchronous with the external formatter (5 s timeout), so the same
+  shape works here: `formatEditViaLSP` sends the request from a goroutine that
+  writes into a buffered channel and the save waits up to
+  `lspSaveFormatTimeout` (2 s); a late answer is dropped without blocking.
+  Opt in with `"format": {"lsp": true}` or the palette command `LSP: Toggle
+  Format on Save via Language Server`. Fallback order: server edits, else the
+  external formatter (no capability, error, bad edits, timeout), else the
+  unformatted text; a server that answers "already formatted" is trusted and
+  the external formatter does not overrule it; `onSave: false` skips both. The
+  install step is shared with the external path (`installFormatted`), so the
+  caret handling is identical. Evidence: `format_save_lsp_test.go` (10 tests,
+  incl. a hung server and a mutation check that a timeout falls back instead
+  of saving unformatted), the existing format-on-save tests still pass.
+  Not done: a switch in the Settings panel (palette and settings.json only).
 
 ## Phase C — Medium (user-visible features)
 
