@@ -259,6 +259,14 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 					"codeActionLiteralSupport": map[string]any{"codeActionKind": map[string]any{"valueSet": []string{"quickfix", "refactor", "source"}}},
 					"resolveSupport":           map[string]any{"properties": []string{"edit"}},
 				},
+				"semanticTokens": map[string]any{
+					"requests":       map[string]any{"full": true},
+					"tokenTypes":     SemanticTokenTypes,
+					"tokenModifiers": []string{"declaration", "definition", "readonly", "static", "deprecated", "modification"},
+					"formats":        []string{"relative"},
+				},
+				"inlayHint":       map[string]any{},
+				"foldingRange":    map[string]any{"lineFoldingOnly": true},
 				"formatting":      map[string]any{},
 				"rangeFormatting": map[string]any{},
 				"documentSymbol":  map[string]any{"hierarchicalDocumentSymbolSupport": true},
@@ -351,3 +359,11 @@ func PathFromURI(uri string) (string, error) {
 }
 
 func hasDrive(p string) bool { return len(p) >= 2 && p[1] == ':' }
+
+// SemanticTokenTypes are the token types the client understands; it sends
+// them so the server's legend can use them.
+var SemanticTokenTypes = []string{
+	"namespace", "type", "class", "enum", "interface", "struct", "typeParameter",
+	"parameter", "variable", "property", "enumMember", "event", "function", "method",
+	"macro", "keyword", "modifier", "comment", "string", "number", "regexp", "operator", "decorator",
+}

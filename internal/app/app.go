@@ -168,6 +168,11 @@ type App struct {
 	// tabStart is the first visible tab per editor group. The strip shows
 	// full-width tabs with scroll arrows instead of squeezing them.
 	tabStart [2]int
+	tabDrag  *tabDragState
+	explDrag *treeDragState
+	sideSec  sideSectionState
+	// minimapOn draws the overview strip beside the editor (off by default).
+	minimapOn bool
 
 	split           bool
 	focusGroup      int
@@ -205,7 +210,8 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
-	editRun      editRun // see text_edit_coalesce.go
+	undoPark     undoPark // per-file histories parked while a buffer is closed (undo_history.go)
+	editRun      editRun  // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk
@@ -226,28 +232,45 @@ type App struct {
 	menuX       int
 	menuY       int
 	menuItems   []menuViewRow
+	crumbMenu   breadcrumbMenuState
 	// pendingFocus is a control id the next tick focuses once the panel that
 	// owns it has been laid out. Click handlers run inside the window's
 	// redraw batch, so a panel they open is not in the form state yet when
 	// the handler asks for its input.
 	pendingFocus string
 
-	searchOpen      bool
-	searchQuery     string
-	searchCase      bool
-	searchHits      []workspaceHit
-	searchIndex     int
-	searchScroll    historyScroll
-	searchDrag      bool
-	searchDragAt    int
-	searchDragScale float64
-	searchReturn    string
-	searchNote      string
-	searchTruncated bool
-	searchToken     int
-	searchBusy      bool
-	searchResult    chan searchReply
-	searchCancel    context.CancelFunc
+	searchOpen           bool
+	searchQuery          string
+	searchCase           bool
+	searchHits           []workspaceHit
+	searchIndex          int
+	searchScroll         historyScroll
+	searchDrag           bool
+	searchDragAt         int
+	searchDragScale      float64
+	searchReturn         string
+	searchNote           string
+	searchTruncated      bool
+	searchToken          int
+	searchBusy           bool
+	searchTaskID         int
+	searchProgressDone   int
+	searchProgressTotal  int
+	searchResult         chan searchReply
+	searchCancel         context.CancelFunc
+	replaceBusy          bool
+	replaceTaskID        int
+	replaceScanToken     int
+	replaceScanCancel    context.CancelFunc
+	replaceScanResult    chan replaceScanReply
+	replacePlan          *replacePlan
+	replaceApplying      bool
+	replaceApplyToken    int
+	replaceApplyResult   chan replaceApplyReply
+	replaceApplyCancel   context.CancelFunc
+	replaceProgressDone  int
+	replaceProgressTotal int
+	replaceJournalRoot   string
 
 	diffPath      string
 	diffSplit     bool
@@ -309,6 +332,11 @@ type App struct {
 	commitDialogOpen bool
 	commitDialogMsg  string
 	commitDialogErr  string
+	// commitDialogAmend turns the dialog into an amend of the last commit.
+	// commitAmendDraft holds the normal draft while amend is open.
+	commitDialogAmend bool
+	commitDialogNote  string
+	commitAmendDraft  string
 	// confirmPending holds the dirty tabs a Save/Don't Save choice acts on.
 	// Paths are stored instead of indices because indices shift as tabs
 	// close; the arms resolve the index at execution and close descending.
@@ -417,12 +445,17 @@ type App struct {
 	// Missing views follow the global zoom. CSS-only v1; zx/zf stay global.
 	zoomPerView map[string]float64
 
-	scrollY       int
-	viewportH     int
-	scrollPending bool
-	scrollTarget  int
-	lastScroll    int
-	toast         toastView
+	scrollY             int
+	viewportH           int
+	scrollPending       bool
+	scrollTarget        int
+	lastScroll          int
+	toast               toastView
+	notificationOpen    bool
+	notificationHistory []notificationRecord
+	activityTasks       map[int]*activityTask
+	activityTaskSeq     int
+	activityEvents      chan activityEvent
 
 	settingsOpen bool
 	theme        string
@@ -597,12 +630,14 @@ type App struct {
 
 	// Async directory loader: single background worker, per-path tokens.
 	// walkTree and onToggleDir enqueue only; receiveDirLoads installs.
-	dirLoads      map[string]int
-	dirLoadSeq    int
-	dirLoadReq    chan dirLoadRequest
-	dirLoadResult chan dirLoadReply
-	dirLoadCtx    context.Context
-	dirLoadCancel context.CancelFunc
+	dirLoads          map[string]int
+	dirLoadTaskByPath map[string]int
+	dirLoadCancelByID map[int]context.CancelFunc
+	dirLoadSeq        int
+	dirLoadReq        chan dirLoadRequest
+	dirLoadResult     chan dirLoadReply
+	dirLoadCtx        context.Context
+	dirLoadCancel     context.CancelFunc
 	// dirLoadNote is the last slow load (>500ms) for the Frame tab hook.
 	dirLoadNote string
 
@@ -681,40 +716,43 @@ func NewWithLimit(root string, limit int) (*App, error) {
 	}
 
 	a := &App{
-		ws:              ws,
-		docs:            map[string]*fileDoc{},
-		dirty:           map[string]bool{},
-		folders:         map[string]bool{},
-		statuses:        map[string]string{},
-		commitDetails:   map[string]*changedFile{},
-		commitErrors:    map[string]string{},
-		selected:        map[string]bool{},
-		mode:            "explorer",
-		diffSource:      "working",
-		historyRatio:    historyDefaultRatio,
-		splitRatio:      defaultSplitRatio,
-		tabScroll:       [2]map[string]int{{}, {}},
-		viewportH:       defaultHeight,
-		devOn:           true,
-		wrap:            true,
-		branchLogs:      newBranchLogCache(branchLogLimit),
-		searchResult:    make(chan searchReply, 1),
-		blameCache:      map[string]blameEntry{},
-		blamePending:    map[string]bool{},
-		scanLimit:       ws.Limit,
-		historyLimit:    maxCommits,
-		historyScroll:   historyScroll{Limit: maxCommits},
-		historyLoad:     make(chan historyLoadReply, 1),
-		term:            terminal.NewManager(),
-		termHeight:      termDefaultHeight,
-		autoSave:        autoSaveOff,
-		autoSaveDelayMs: autoSaveDefaultDelay,
-		theme:           "midnight",
-		fontSize:        defaultFontSize,
-		zoom:            1,
-		settingsTab:     "appearance",
-		settings:        zeroSettings(),
-		openCode:        newOpenCodeRuntime(),
+		ws:                 ws,
+		docs:               map[string]*fileDoc{},
+		dirty:              map[string]bool{},
+		folders:            map[string]bool{},
+		statuses:           map[string]string{},
+		commitDetails:      map[string]*changedFile{},
+		commitErrors:       map[string]string{},
+		selected:           map[string]bool{},
+		mode:               "explorer",
+		diffSource:         "working",
+		historyRatio:       historyDefaultRatio,
+		splitRatio:         defaultSplitRatio,
+		tabScroll:          [2]map[string]int{{}, {}},
+		viewportH:          defaultHeight,
+		devOn:              true,
+		wrap:               true,
+		branchLogs:         newBranchLogCache(branchLogLimit),
+		searchResult:       make(chan searchReply, 1),
+		replaceScanResult:  make(chan replaceScanReply, 1),
+		replaceApplyResult: make(chan replaceApplyReply, 1),
+		activityEvents:     make(chan activityEvent, 32),
+		blameCache:         map[string]blameEntry{},
+		blamePending:       map[string]bool{},
+		scanLimit:          ws.Limit,
+		historyLimit:       maxCommits,
+		historyScroll:      historyScroll{Limit: maxCommits},
+		historyLoad:        make(chan historyLoadReply, 1),
+		term:               terminal.NewManager(),
+		termHeight:         termDefaultHeight,
+		autoSave:           autoSaveOff,
+		autoSaveDelayMs:    autoSaveDefaultDelay,
+		theme:              "midnight",
+		fontSize:           defaultFontSize,
+		zoom:               1,
+		settingsTab:        "appearance",
+		settings:           zeroSettings(),
+		openCode:           newOpenCodeRuntime(),
 	}
 	a.term.SetNotify(a.requestTerminalFrame)
 	a.startDirLoader()
@@ -1312,6 +1350,7 @@ func (a *App) buildView() View {
 		HoverPath:            a.hoverPath,
 		Dirty:                a.dirtyCount(),
 		Toast:                a.toast,
+		Notifications:        a.notificationCenterView(),
 		LSP:                  a.lspViewData(),
 		Wrap:                 a.wrapFirstPane(),
 		WrapActive:           a.wrapNow(),
@@ -1381,8 +1420,10 @@ func (a *App) buildView() View {
 		v.StickyTree = a.stickyTreeRows()
 		v.TreeVisible = a.treeVisibleRows()
 		a.fillTreeScroll(&v)
+		a.fillSideSections(&v)
 	}
 	v.ExplorerInputOpen = a.explorerInput.Open
+	v.ExplorerInputPrompt = a.explorerInput.Open && a.filter != ""
 	v.ExplorerInputTitle = a.explorerInputTitle()
 	v.ExplorerInputValue = clampFieldLen(a.explorerInput.Value)
 	v.ExplorerInputError = a.explorerInput.Error
@@ -1393,6 +1434,7 @@ func (a *App) buildView() View {
 		a.fillSettingsScroll(&v)
 	}
 	v.Tabs, v.TabsPrev, v.TabsNext = a.windowTabRows(0)
+	v.TabsDropAppend = a.tabDropAppend(0)
 	v.Recent = a.recentRows()
 	v.ActiveTab = a.active
 	v.PaletteQuery = clampFieldLen(a.paletteQuery)
@@ -1424,6 +1466,7 @@ func (a *App) buildView() View {
 		v.LineCount = len(doc.Lines)
 		v.ByteSize = humanSize(doc.ByteSize)
 		v.Encoding = doc.Encoding
+		v.EOL = doc.EOL
 		v.Indent = doc.Indent
 		v.Truncated = doc.Truncated
 		v.Status = a.statuses[doc.Path]
@@ -1449,12 +1492,15 @@ func (a *App) buildView() View {
 		a.fillCode(&v)
 
 		if doc := a.groupDoc(0); doc != nil {
+			v.Crumbs = a.crumbsWithSymbols(doc, 0)
 			winW, _ := a.page.Size()
 			if a.split {
 				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPathSplit(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
 			} else {
 				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPath(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
 			}
+
+			fitCrumbNames(v.Crumbs, len([]rune(v.ActiveNameShort))+len([]rune(v.ActiveDirShort))+symbolCrumbRunes(v.Crumbs), v.ActiveNameShort)
 		}
 	}
 
@@ -1510,8 +1556,10 @@ func (a *App) buildView() View {
 	v.NavForwardTitle = a.navForwardTitle()
 
 	v.EditorScroll = a.editorScroll(0)
+	v.Minimap = a.minimapFor(0)
 	if a.split && a.mode == "explorer" {
 		v.Second.EditorScroll = a.editorScroll(1)
+		v.Second.Minimap = a.minimapFor(1)
 	}
 	v.CommitTip = a.commitTip
 	v.InlineCard = a.inlineCard
@@ -1618,6 +1666,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateFolds(doc, v.Rows)
 		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
+		v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 
 		return
 	}
@@ -1643,6 +1692,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
+	v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 }
 
 // sliceUnwrappedCodeRowsFor is sliceUnwrappedCodeRows for one editor group,
@@ -1657,6 +1707,9 @@ func (a *App) sliceUnwrappedCodeRowsFor(rows []codeRow, cols, group int) {
 	for i := range rows {
 		rows[i].Segments = sliceSegments(rows[i].Segments, col, cols)
 		rows[i].ScrollX = rem
+		if rows[i].BlameInline != "" && col+codeRowRuneCount(rows[i]) < rows[i].BlameInlineEnd {
+			rows[i].BlameInline = ""
+		}
 	}
 }
 
@@ -1777,6 +1830,9 @@ func (a *App) fillDiff(v *View) {
 		HasChanges: len(files) > 0,
 		Count:      len(files),
 	}
+	if a.palx.compareFiles[0] != "" {
+		d.BranchTitle = "File comparison"
+	}
 
 	add, del := active.totals()
 	d.TotalAdd, d.TotalDel = add, del
@@ -1820,8 +1876,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Selected:    a.mode == "merge" && a.mergePath == file.Path,
 				Conflicts:   file.Conflicts,
 			})
@@ -1862,8 +1918,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Add:         file.Add,
 				Del:         file.Del,
 				Selected:    file.Path == selected,
@@ -1905,8 +1961,8 @@ func (a *App) fillDiff(v *View) {
 				Dir:         dirName(file.Path),
 				Status:      file.Status,
 				StatusClass: "st-" + strings.ToLower(file.Status),
-				Lang:        languageOf(file.Path),
-				Badge:       languageInfo(languageOf(file.Path)).Badge,
+				Lang:        iconFor(file.Path, languageOf(file.Path)).Key,
+				Badge:       iconFor(file.Path, languageOf(file.Path)).Badge,
 				Add:         file.Add,
 				Del:         file.Del,
 				Selected:    file.Path == selected,
@@ -2065,6 +2121,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		v.LineCount = len(doc.Lines)
 		v.ByteSize = humanSize(doc.ByteSize)
 		v.Encoding = doc.Encoding
+		v.EOL = doc.EOL
 		v.Indent = doc.Indent
 		v.Truncated = doc.Truncated
 		v.Outline = doc.Outline
@@ -2090,6 +2147,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		if meta := a.ws.ByPath[file.Path]; meta != nil {
 			v.ByteSize = humanSize(meta.Size)
 			v.Encoding = meta.Encoding
+			v.EOL = meta.EOL
 			v.Indent = meta.Indent
 		}
 		if d.Source == "commit" || d.Source == "branch" {
@@ -2740,7 +2798,7 @@ func (a *App) resetFind() {
 
 // treeCapacity is the raw number of 26 px rows that fit in the sidebar.
 func (a *App) treeCapacity() int {
-	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.zx(treeFilterH) - a.zx(treeFootH) - a.zx(treeInnerPad)
+	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.zx(treeFilterH) - a.zx(treeFootH) - a.zx(treeInnerPad) - a.sideSectionsH()
 	rows := h / a.zx(treeRowH)
 	if rows < 1 {
 		rows = 1
@@ -2851,7 +2909,7 @@ func (a *App) treeRows() ([]treeRow, int, int, bool) {
 		return a.filteredRows()
 	}
 
-	total := countTreeOpenWithState(a.ws.Tree, a.folders)
+	total := countTreeOpenWithState(a.ws.Tree, a.folders) + a.explorerEditRows()
 	for range 3 {
 		visible := a.treeVisibleRows()
 		before := a.treeOffset
@@ -2867,6 +2925,10 @@ func (a *App) treeRows() ([]treeRow, int, int, bool) {
 
 	rows := make([]treeRow, 0, min(total, visible))
 	index := 0
+	if a.explorerNewRowIn("") {
+		a.emitEditNewRow(&rows, &index, a.treeOffset, a.treeOffset+visible, 0)
+	}
+
 	a.walkTree(a.ws.Tree, 0, false, &rows, &index, a.treeOffset, a.treeOffset+visible)
 
 	return rows, total, count, false
@@ -2907,12 +2969,15 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 			}
 			row.Short = clipTreeName(a.drawerWidth(), row.Indent, row.Dir, row.IgnoredNote, row.Name)
 			row.Selected = a.explSel[node.Path]
+			row.Editing = a.explorerRenameRow(node.Path)
+			row.DropTarget = a.explDrag != nil && a.explDrag.Moved && a.explDrag.Valid && node.Dir && a.explDrag.Target == node.Path
 
 			if node.Dir {
 				row.Open = a.folders[node.Path]
 			} else if node.Meta != nil {
-				row.Lang = node.Meta.Lang
-				row.Badge = languageInfo(node.Meta.Lang).Badge
+				icon := iconFor(node.Path, node.Meta.Lang)
+				row.Lang = icon.Key
+				row.Badge = icon.Badge
 				row.Status = a.statuses[node.Path]
 				row.StatusClass = "st-" + strings.ToLower(row.Status)
 				row.Dirty = a.isDirty(node.Path)
@@ -2932,6 +2997,9 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…", "Loading…", depth+1, true, "", false, 0)
 			} else if node.LoadErr != "" {
 				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…retry", "Retry: "+node.LoadErr, depth+1, false, node.LoadErr, false, 0)
+			}
+			if a.explorerNewRowIn(node.Path) {
+				a.emitEditNewRow(rows, index, start, end, depth+1)
 			}
 			a.walkTree(node.Children, depth+1, parentIgnored || node.Ignored, rows, index, start, end)
 			if node.More > 0 {
@@ -2993,8 +3061,8 @@ func (a *App) filteredRows() ([]treeRow, int, int, bool) {
 			Indent:      a.zx(treePad),
 			Ignored:     file.Ignored,
 			IgnoredNote: file.Ignored,
-			Lang:        file.Lang,
-			Badge:       languageInfo(file.Lang).Badge,
+			Lang:        iconFor(file.Path, file.Lang).Key,
+			Badge:       iconFor(file.Path, file.Lang).Badge,
 			Status:      a.statuses[file.Path],
 			StatusClass: "st-" + strings.ToLower(a.statuses[file.Path]),
 			Dirty:       a.isDirty(file.Path),
@@ -3117,8 +3185,8 @@ func (a *App) tabRowsFor(group int) []tabRow {
 			Index:       i,
 			Path:        path,
 			Name:        baseName(path),
-			Lang:        lang,
-			Badge:       languageInfo(lang).Badge,
+			Lang:        iconFor(path, lang).Key,
+			Badge:       iconFor(path, lang).Badge,
 			Status:      status,
 			StatusClass: "st-" + strings.ToLower(status),
 			Active:      i == active && a.mode == "explorer",
@@ -3128,7 +3196,7 @@ func (a *App) tabRowsFor(group int) []tabRow {
 		})
 	}
 
-	return rows
+	return a.decorateTabDragRows(group, rows)
 }
 
 // recentRows lists the welcome shortcuts that exist in this workspace.
@@ -3145,8 +3213,8 @@ func (a *App) recentRows() []recentRow {
 			Path:  path,
 			Name:  baseName(path),
 			Dir:   dirName(path),
-			Lang:  lang,
-			Badge: languageInfo(lang).Badge,
+			Lang:  iconFor(path, lang).Key,
+			Badge: iconFor(path, lang).Badge,
 		})
 
 		if len(rows) >= maxRecent {
@@ -3189,20 +3257,9 @@ func (a *App) previousFile() (string, bool) {
 	return "", false
 }
 
-// switchToPreviousFile opens the previously used file, or says there is none.
+// switchToPreviousFile opens the recent-file switcher.
 func (a *App) switchToPreviousFile(ctx context.Context) error {
-	path, ok := a.previousFile()
-	if !ok {
-		a.showToast("info", "Previous file", "No other recently used file.")
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	a.openFile(path)
-	a.refresh()
-
-	return a.page.Redraw(ctx)
+	return a.openRecentPalette(ctx)
 }
 
 // activeDoc returns the document behind the focused group's active tab.
@@ -3854,6 +3911,9 @@ func (a *App) readBranchChanges(ctx context.Context) (changeSet, error) {
 	if cmp := a.palx.compare; cmp[0] != "" && !a.ws.Sample {
 		return loadRefsChanges(ctx, a.ws.Root, cmp[0], cmp[1])
 	}
+	if files := a.palx.compareFiles; files[0] != "" {
+		return loadFileCompareChanges(a.ws, files[0], files[1])
+	}
 	if a.ws.Sample {
 		changes = sampleChangeSet()
 		changes.Note = "Bundled sample: combined changes from the sample branch commits."
@@ -3877,6 +3937,7 @@ func (a *App) readBranchChanges(ctx context.Context) (changeSet, error) {
 }
 
 func (a *App) showBranchChanges(ctx context.Context) {
+	a.palx.compareFiles = [2]string{}
 	a.presentBranchChanges(ctx, [2]string{})
 }
 
@@ -3944,6 +4005,7 @@ func (a *App) selectBranchFile(path string) {
 
 // pickBranch loads history for a ref without changing the checkout.
 func (a *App) pickBranch(ctx context.Context, ref string) {
+	a.palx.compareFiles = [2]string{}
 	if a.mode == "merge" {
 		a.leaveMergeMode()
 		a.mode = "changes"
@@ -4065,6 +4127,7 @@ func (a *App) toggleDiff(path string) {
 
 // showWorkingDiff returns the lower pane to the working tree.
 func (a *App) showWorkingDiff() {
+	a.palx.compareFiles = [2]string{}
 	if a.mode == "merge" {
 		a.leaveMergeMode()
 		a.mode = "changes"
@@ -4379,6 +4442,7 @@ func (a *App) jumpHunk(delta int) {
 
 // showToast publishes one message card.
 func (a *App) showToast(kind, title, message string) {
+	a.recordNotification(kind, title, message)
 	a.toast = toastView{Show: true, Kind: kind, Title: title, Message: message, until: time.Now().Add(toastLifetime)}
 
 	// Wake the loop just after expiry so the card leaves without input. A

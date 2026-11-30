@@ -286,6 +286,7 @@ func (a *App) openCommitDialog(ctx context.Context) error {
 // closeCommitDialog hides the dialog and keeps the message draft so a
 // reopen restores it.
 func (a *App) closeCommitDialog() {
+	a.endAmend(false)
 	a.commitDialogOpen = false
 	a.commitDialogErr = ""
 	a.refresh()
@@ -329,6 +330,14 @@ func (a *App) submitCommitDialog(ctx context.Context) error {
 			seen[path] = true
 			pending = append(pending, tabRef{Group: group, Path: path})
 		}
+	}
+
+	if a.commitDialogAmend {
+		if a.gateUnsavedDirty(pending, func(ctx context.Context) error { return a.doAmend(ctx) }) {
+			return a.page.Redraw(ctx)
+		}
+
+		return a.doAmend(ctx)
 	}
 
 	if a.gateUnsavedDirty(pending, func(ctx context.Context) error { return a.doCommit(ctx) }) {
@@ -470,5 +479,7 @@ func (a *App) commitDialogViewState() commitDialogView {
 		FileCount: len(rows),
 		Shortstat: stagedShortstat(a.changes.Staged),
 		Error:     a.commitDialogErr,
+		Amend:     a.commitDialogAmend,
+		Note:      a.commitDialogNote,
 	}
 }

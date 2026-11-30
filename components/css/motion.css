@@ -15,6 +15,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-card { animation: none; }
+  .edit-caret { animation: none; }
   .details, .toast, .chev, .tab, .act, .trow, .change, .orow, .quick-row, .seg-btn, .crumb-btn, .title-btn, .branch-pill, .side-btn, .filter {
     transition: none;
   }

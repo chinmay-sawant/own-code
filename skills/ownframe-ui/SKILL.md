@@ -172,6 +172,16 @@ Treat these as hard-won facts and re-check them if the engine changes.
 
 Do not guess at pixels. Look at the picture and at the display list.
 
+### Target the live WSLg window
+
+For native-window QA on this workstation, read the repo-root reference
+`docs/own-code-wslg-monitor-target.json`. Treat its monitor names, window IDs,
+coordinates, and input observations as last-seen values. Before each session,
+run `xrandr --listmonitors`, find the live app with `xwininfo -root -tree`,
+and confirm its absolute geometry is on the 1920 monitor before interacting.
+If the user has moved the window, preserve that live placement. Capture the
+targeted window and inspect the screenshot after each representative flow.
+
 ### Rules before you run anything
 
 - **If the user already has the app running, do not start another copy.** Ask for their port,

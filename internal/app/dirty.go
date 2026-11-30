@@ -96,6 +96,8 @@ func (a *App) discardDirty(path string) {
 		a.editRedo = nil
 	}
 
+	a.dropParkedUndo(path)
+
 	if a.ws == nil || a.ws.ByPath[path] == nil {
 		delete(a.docs, path)
 		delete(a.dirty, path)

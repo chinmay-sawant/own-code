@@ -36,6 +36,13 @@ func (d *fileDoc) foldRegions() map[int]int {
 
 	oldLen := d.regsKeyLines
 	d.regs = computeFoldRegions(d.Lines)
+
+	if d.ServerFolds != nil && d.serverFoldN == len(d.Lines) {
+		for start, end := range d.ServerFolds {
+			d.regs[start] = end
+		}
+	}
+
 	d.regsKeyLines = len(d.Lines)
 	d.regsKeyPtr = &d.Lines[0]
 	d.reconcileFolds(oldLen)

@@ -227,7 +227,7 @@ func makePaletteRow(path string) paletteRow {
 		Path:  path,
 		Name:  name,
 		Dir:   dir,
-		Lang:  lang,
-		Badge: languageInfo(lang).Badge,
+		Lang:  iconFor(path, lang).Key,
+		Badge: iconFor(path, lang).Badge,
 	}
 }

@@ -3,6 +3,50 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [0.0.2] - 2026-11-30
+
+### Added
+- Recent-file switcher on `Ctrl+Tab`, draggable tabs across editor groups, and
+  path breadcrumbs with sibling menus.
+- Word-level and syntax highlighting in changed-on-disk comparisons, plus
+  palette commands for comparing two files or HEAD with the working tree.
+- Inline blame annotations after source text on its final visual row.
+- Activity history with progress and cancellation for indexing, workspace
+  search, and workspace replace tasks.
+- Import of supported VS Code `keybindings.json` shortcuts from Keyboard
+  Settings.
+- Git: amend the last commit, create and delete branches from the palette,
+  stage or unstage a single diff line, and a confirm dialog before reverting a
+  hunk or line.
+
+- Encoding and line-ending detection (UTF-8 BOM, UTF-16, Latin-1; LF, CRLF, CR)
+  with status bar display, palette conversion, and format-preserving saves.
+
+- Explorer: drag and drop to move or copy (Ctrl copies), and rename or new
+  file/folder edited in the tree row instead of a box above it.
+
+- Syntax highlighting, Outline and comment toggling for Rust, C/C++, Java, C#,
+  Ruby, PHP, SQL, TOML, Dockerfile, Makefile and Lua.
+
+- Language-server polish: semantic-token highlighting, server folding ranges,
+  and opt-in inlay hints.
+
+- Explorer sidebar sections: Outline and Timeline (file history).
+
+- Optional minimap (off by default) and the enclosing symbol in the breadcrumb.
+
+- Visual polish: a consistent file-type icon set (lockfiles, licenses, logs,
+  archives and more get their own badge in every theme), shared spacing and
+  radius tokens in the stylesheets, and a documented animation budget with
+  tests for the limits and for idle CPU.
+
+- Undo and redo history is kept per file across tab switches.
+
+### Fixed
+- Keep the editor body at full width while the blame gutter is visible.
+
 ## [0.0.1] - 2026-11-27
 
 First release of own-code. The release checklist records the checks run for

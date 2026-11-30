@@ -43,7 +43,7 @@ func TestLanguageOf(t *testing.T) {
 		"web/index.html":       langHTML,
 		"config/services.yaml": langYAML,
 		"scripts/deploy.sh":    langShell,
-		"Makefile":             langShell,
+		"Makefile":             langMakefile,
 		"LICENSE":              langPlain,
 	}
 

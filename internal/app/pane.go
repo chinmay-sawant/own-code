@@ -287,6 +287,7 @@ func (a *App) secondView() secondaryView {
 	s := secondaryView{Open: true, ActiveTab: a.active2, Focused: a.focusGroup == 1}
 	s.Left, s.Width = a.secondGeometry()
 	s.Tabs, s.TabsPrev, s.TabsNext = a.windowTabRows(1)
+	s.TabsDropAppend = a.tabDropAppend(1)
 	doc := a.groupDoc(1)
 	if doc == nil {
 		s.Welcome = true
@@ -295,10 +296,12 @@ func (a *App) secondView() secondaryView {
 	}
 
 	s.Active = doc.Path
+	s.Crumbs = a.crumbsWithSymbols(doc, 1)
 	s.ActiveDir = dirName(doc.Path)
 	s.ActiveName = baseName(doc.Path)
 	winW, _ := a.page.Size()
 	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
+	fitCrumbNames(s.Crumbs, len([]rune(s.ActiveNameShort))+len([]rune(s.ActiveDirShort))+symbolCrumbRunes(s.Crumbs), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
 	s.Wrap = a.wrapForGroup(1)
 	s.Lang = doc.Lang
@@ -386,6 +389,7 @@ func (a *App) secondView() secondaryView {
 		a.decorateFolds(doc, s.Rows)
 		a.decorateWhitespace(doc, s.Rows)
 		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
+		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 		return s
 	}
@@ -410,6 +414,7 @@ func (a *App) secondView() secondaryView {
 	a.decorateFolds(doc, s.Rows)
 	a.decorateWhitespace(doc, s.Rows)
 	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
+	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 	return s
 }

@@ -16,7 +16,7 @@ func activePathOf(a *App) string {
 	return tabs[active]
 }
 
-func TestCtrlTabTogglesLastTwoFiles(t *testing.T) {
+func TestCtrlTabOpensRecentSwitcher(t *testing.T) {
 	a := newTestApp(t)
 	ctx := context.Background()
 
@@ -27,7 +27,7 @@ func TestCtrlTabTogglesLastTwoFiles(t *testing.T) {
 		t.Fatalf("fixture lacks %s", second)
 	}
 
-	// With a single used file there is nothing to switch to.
+	// One recent file still opens the switcher without changing the active tab.
 	a.recent = []string{first}
 
 	a.ctrl = true
@@ -36,23 +36,25 @@ func TestCtrlTabTogglesLastTwoFiles(t *testing.T) {
 	}
 
 	if got := activePathOf(a); got != first {
-		t.Fatalf("switched to %q with no other recent file", got)
+		t.Fatalf("active file changed to %q while opening the switcher", got)
 	}
-
-	if !a.View().Toast.Show {
-		t.Fatal("no toast when there is no previous file")
+	if !a.View().Palette.Open || a.View().Palette.Mode != paletteModeRecent {
+		t.Fatalf("palette = %+v, want recent-file switcher", a.View().Palette)
 	}
 
 	a.openFile(second)
-
-	for i, want := range []string{first, second, first} {
-		if err := a.onKeyDown(ctx, "tab"); err != nil {
-			t.Fatal(err)
-		}
-
-		if got := activePathOf(a); got != want {
-			t.Fatalf("press %d: active = %q, want %q", i+1, got, want)
-		}
+	a.ctrl = true
+	if err := a.onKeyDown(ctx, "tab"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.paletteRows()[a.paletteIndex].Path; got != first {
+		t.Fatalf("initial selection = %q, want previous file %q", got, first)
+	}
+	if err := a.onKeyUp(ctx, "control"); err != nil {
+		t.Fatal(err)
+	}
+	if got := activePathOf(a); got != first {
+		t.Fatalf("active = %q after releasing Ctrl, want %q", got, first)
 	}
 }
 

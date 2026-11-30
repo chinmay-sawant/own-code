@@ -35,6 +35,7 @@ func (a *App) Close() {
 	}
 
 	a.closeOpenCodeRuntime()
+	a.cancelAllActivityTasks()
 	a.stopDirLoader()
 	a.lspShutdown()
 

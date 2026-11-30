@@ -9,7 +9,7 @@ Grouped by effort. Items marked (LSP) are prerequisites for `17-lsp.md`.
 - [ ] **Toast/notification center**: keep history; long-running tasks (indexing, search, replace) show progress with cancel.
 
 ## Editor surface
-- [ ] Minimap (optional toggle, off by default for the memory story). Render from cached line density, not full tokens.
+- [x] Minimap (optional toggle, off by default for the memory story). Render from cached line density, not full tokens. Evidence: `internal/app/minimap.go`, `TestMinimap*` (v0.0.2 item 2.7).
 - [x] Code folding with gutter chevrons (indent-based). Evidence: `internal/app/fold.go`, `fold_ops.go`, `fold_test.go`. One row<->line mapping layer (`rowPlan`, `rowOfLine`, `lineOfRow`) now backs the window slice, click/hover/goto hit testing, sticky scroll, caret visibility, vertical caret movement, and scroll-to-line; folded lines are skipped by the wrap plan (rows equal lines again when nothing is folded). Click a chevron or use palette Fold/Unfold/Fold All/Unfold All or Ctrl+Shift+[ / ]. The caret moves to the fold's first line when a fold hides it, and landing in a hidden line unfolds it. Fold state follows edits (kept when the header is unchanged, shifted by the line-count delta, dropped otherwise). Left: brace-based and LSP ranges, persisting folds in the session, folding the Markdown preview/diff views.
 - [x] Indent guides (one per indent level on leading spaces, both editor groups) and matching-bracket highlight at the caret while editing (`bracket_match.go`, `.indent-guide` / `.bracket-match` in `base.css`). Bracket-pair colorization and current-line highlight remain open.
 - [~] Whitespace rendering toggle: `View: Toggle Whitespace` shipped 2026-11-30 (spaces as dim dots, tabs as `→`; `display_whitespace.go`). Tabs are drawn as `→` and spaces as dots (B3c). Not done: a Settings-panel switch.
@@ -20,7 +20,7 @@ Grouped by effort. Items marked (LSP) are prerequisites for `17-lsp.md`.
 
 ## Explorer and Source Control
 - [ ] Drag and drop move/copy in the explorer; multi-select; inline rename (F2) and new file/folder inline row.
-- [ ] Outline and Timeline (file history) sections in the sidebar.
+- [x] Outline and Timeline (file history) sections in the sidebar. Evidence: `internal/app/side_sections.go`, `TestSideSectionsOutlineAndToggle`, `TestSideSectionsTimelineLoadsCommits` (v0.0.2 item 2.6).
 - [ ] SCM (partial: stage/unstage hunk (also in the diff hunk context menu) and stash list/apply/push shipped; lines, amend, branch create/delete, discard confirm, graph filter remain): stage/unstage hunks and lines (stage_commit exists at file level), stash, amend, branch create/delete, discard confirmation, and a graph filter by author/path.
 - [ ] Inline blame text at end of line (gutter blame exists).
 - [ ] Open the diff of any two files / any two commits / HEAD vs working tree from the palette. (Two commits/branches shipped as `>compare a b`; files and HEAD vs worktree remain.)

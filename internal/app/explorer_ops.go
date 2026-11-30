@@ -718,6 +718,7 @@ func (a *App) beginExplorerInput(ctx context.Context, mode, dir, target string) 
 	}
 
 	a.explorerInput = explorerInputState{Open: true, Mode: mode, Dir: dir, Target: target, Value: value}
+	a.prepareExplorerInputRow()
 	a.refresh()
 
 	if a.page == nil {

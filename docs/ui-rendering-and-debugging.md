@@ -121,3 +121,18 @@ does the same for blinkless. Nothing is merged to `master` in blinkless or ownfr
 - `z-index` on the chat panel regions blanked the panel (see the skill). The cause in the
   engine or host was not investigated.
 - `TestSettingsThemesAndSelection` fails on this branch independently of this work.
+
+## Tokens, icons and motion
+
+- **Spacing and radius tokens** live at the top of `components/css/base.css` (`--sp-1` to
+  `--sp-5`, `--radius-sm` to `--radius-pill`). New rules use them instead of raw pixel values.
+  The v0.0.2 swap of the existing single-value `border-radius` and `gap` declarations was
+  checked by dumping `/debug/ops/all` for three screens before and after: identical.
+- **File icons** come from `iconFor(path, lang)` in `internal/app/fileicons.go`. Each key needs
+  a `.lang-<key>` rule in `base.css` and a light-theme color in `lightIconColors`; tests fail
+  when one is missing.
+- **Motion** follows `docs/animation-budget.md`, enforced by `TestAnimationBudget` and
+  `TestIdleTickCPUStaysLow`.
+- A segment button with its own `overflow:hidden` painted its text into a wrong clip box when
+  a breadcrumb row held more than one segment; `.crumb-breadcrumbs .crumb-segment` therefore
+  paints unclipped and the row clips.

@@ -15,9 +15,9 @@
         {{else}}
         <div class="drow split">
           <span class="dnum {{.LeftKind}}">{{.LeftNo}}</span>
-          <span class="dcell {{.LeftKind}}">{{if not .LeftPad}}<span class="dlinetext">{{.Left}}</span>{{end}}</span>
+          <span class="dcell {{.LeftKind}}">{{if not .LeftPad}}<span class="dlinetext">{{.LeftHTML}}</span>{{end}}</span>
           <span class="dnum {{.RightKind}}">{{.RightNo}}</span>
-          <span class="dcell {{.RightKind}}">{{if not .RightPad}}<span class="dlinetext">{{.Right}}</span>{{end}}</span>
+          <span class="dcell {{.RightKind}}">{{if not .RightPad}}<span class="dlinetext">{{.RightHTML}}</span>{{end}}</span>
         </div>
         {{end}}
         {{end}}

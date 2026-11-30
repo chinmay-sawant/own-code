@@ -44,8 +44,13 @@ type View struct {
 
 	// ExplorerInputOpen/Title/Value/Error publish the inline new-file/rename
 	// prompt state for the sidebar template.
-	ExplorerInputOpen  bool
-	ExplorerInputTitle string
+	SideSecs          sideSectionsView
+	Minimap           minimapView
+	ExplorerInputOpen bool
+	// ExplorerInputPrompt keeps the boxed prompt above the tree. It is only
+	// used while the filter flattens the tree; otherwise the input is a row.
+	ExplorerInputPrompt bool
+	ExplorerInputTitle  string
 	// ExplorerInputValue is the live input text (data-bind target);
 	// ExplorerInputError is the inline validation message.
 	ExplorerInputValue string
@@ -62,12 +67,14 @@ type View struct {
 	Tabs            []tabRow
 	TabsPrev        bool
 	TabsNext        bool
+	TabsDropAppend  bool
 	ActiveTab       int
 	Active          string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
 	ActiveNameShort string
+	Crumbs          []breadcrumbSegment
 	CmdText         string
 	CmdTitle        string
 	NavBack         bool
@@ -82,14 +89,16 @@ type View struct {
 	LineCount       int
 	ByteSize        string
 	Encoding        string
+	EOL             string
 	Indent          string
 	Status          string
 	StatusClass     string
 	Truncated       bool
 
-	Rows        []codeRow
-	TrackTop    int
-	SpaceHeight int
+	Rows            []codeRow
+	BlameInlineRows []blameInlineRow
+	TrackTop        int
+	SpaceHeight     int
 	// Wrap is the first pane's effective soft wrap (the global setting in
 	// diff-like modes). WrapActive is the focused pane's, for the toggle
 	// button, and WrapFile says that file carries its own override.
@@ -171,6 +180,7 @@ type View struct {
 	Outline          []symbolRow
 	LSP              lspView
 	Toast            toastView
+	Notifications    notificationCenterView
 	Confirm          confirmView
 	SettingsOpen     bool
 	Themes           []themeRow
@@ -240,6 +250,7 @@ type View struct {
 	KeymapRows             []keymapRow
 	KeymapCapture          string
 	KeymapPending          string
+	KeymapImportPath       string
 	HelpRows               []keymapRow
 	LSPOn                  bool
 	LSPFormatOnSave        bool
@@ -345,18 +356,21 @@ type fileNavView struct {
 // that pane draws; the left group keeps the top-level View fields.
 type secondaryView struct {
 	EditorScroll    editorScrollView
+	Minimap         minimapView
 	Open            bool
 	Left            int
 	Width           int
 	Tabs            []tabRow
 	TabsPrev        bool
 	TabsNext        bool
+	TabsDropAppend  bool
 	ActiveTab       int
 	Active          string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
 	ActiveNameShort string
+	Crumbs          []breadcrumbSegment
 	Lang            string
 	LangLabel       string
 	Badge           string
@@ -366,9 +380,10 @@ type secondaryView struct {
 	StatusClass     string
 	Truncated       bool
 
-	Rows     []codeRow
-	TrackTop int
-	ScrollX  int
+	Rows            []codeRow
+	BlameInlineRows []blameInlineRow
+	TrackTop        int
+	ScrollX         int
 	// Wrap is the second pane's effective soft wrap.
 	Wrap bool
 	// BlameShow/BlameNote mirror the top-level blame gutter for the right
@@ -414,19 +429,21 @@ type imageView struct {
 
 // searchView is the workspace content search panel.
 type searchView struct {
-	Open         bool
-	Query        string
-	Case         bool
-	Index        int
-	Files        int
-	Total        int
-	Note         string
-	Truncated    bool
-	Busy         bool
-	Scroll       bool
-	ScrollTop    int
-	ScrollHeight int
-	Rows         []searchRow
+	Open          bool
+	Query         string
+	Case          bool
+	Index         int
+	Files         int
+	Total         int
+	Note          string
+	Truncated     bool
+	Busy          bool
+	ProgressDone  int
+	ProgressTotal int
+	Scroll        bool
+	ScrollTop     int
+	ScrollHeight  int
+	Rows          []searchRow
 	// Replace is the workspace replacement text; Regex and WholeWord are
 	// the shared workspace matcher toggles. Error carries an invalid-regex
 	// message. TotalAll counts every match the last pass saw (past the
@@ -435,18 +452,22 @@ type searchView struct {
 	// ReplaceTotal count the checked files and their preview hits.
 	// Skipped summarizes the apply eligibility report; CanUndoReplace and
 	// UndoNote drive the explicit workspace-undo button.
-	Replace        string
-	Regex          bool
-	WholeWord      bool
-	Error          string
-	TotalAll       int
-	Capped         bool
-	CanReplace     bool
-	ReplaceFiles   int
-	ReplaceTotal   int
-	Skipped        string
-	CanUndoReplace bool
-	UndoNote       string
+	Replace              string
+	Regex                bool
+	WholeWord            bool
+	Error                string
+	TotalAll             int
+	Capped               bool
+	CanReplace           bool
+	ReplaceBusy          bool
+	ReplaceApplying      bool
+	ReplaceProgressDone  int
+	ReplaceProgressTotal int
+	ReplaceFiles         int
+	ReplaceTotal         int
+	Skipped              string
+	CanUndoReplace       bool
+	UndoNote             string
 }
 
 // searchRow is one content-search match.
@@ -494,6 +515,12 @@ type treeRow struct {
 	// Selected marks a multi-select explorer row. Ctrl+click toggles it and
 	// Shift+click extends the range; Copy and Cut stage every selected row.
 	Selected bool
+	// Editing turns this row into the rename input. EditNew is the synthetic
+	// row that takes the name of a new file (or folder when Dir is set).
+	Editing bool
+	EditNew bool
+	// DropTarget marks the folder a drag would drop into.
+	DropTarget bool
 	// Dirty mirrors the tab-dot so the explorer shows unsaved edits even
 	// when the file's tab is scrolled out of the strip window.
 	Dirty bool
@@ -521,6 +548,23 @@ type tabRow struct {
 	Dirty       bool
 	Preview     bool
 	Pinned      bool
+	Dragging    bool
+	DropBefore  bool
+	DropAfter   bool
+}
+
+type breadcrumbSegment struct {
+	Index  int
+	Name   string
+	Path   string
+	Open   bool
+	Active bool
+	Last   bool
+	// Symbol marks a segment that names a symbol of the file; Line is where it
+	// is defined and Kind its outline kind.
+	Symbol bool
+	Line   int
+	Kind   string
 }
 
 // codeRow is one visual source row with its prebuilt spans. No is zero on a
@@ -538,10 +582,14 @@ type codeRow struct {
 	// richer hover text (short summary line plus full hash, author email,
 	// full date, body snippet, and the click hint) and BlameHash is the
 	// full commit hash, empty for uncommitted lines. All three are empty
-	// on wrapped continuation rows and while blame is off.
+	// on wrapped continuation rows and while blame is off. BlameInline is
+	// the author/date/summary painted after the source line, and
+	// BlameInlineEnd is its source-column position for horizontal scrolling.
 	Blame          string
 	BlameTitle     string
 	BlameHash      string
+	BlameInline    string
+	BlameInlineEnd int
 	ChangeClass    string
 	ChangeCurrent  bool
 	ChangeLine     int
@@ -560,6 +608,15 @@ type codeRow struct {
 	DiagHint  string
 	// Fold is "open" or "closed" on a row that opens a foldable region.
 	Fold string
+}
+
+type blameInlineRow struct {
+	Text  string
+	Title string
+	Left  int
+	Top   int
+	// Hint marks an inlay hint rather than a blame annotation.
+	Hint bool
 }
 
 // recentRow is one quick-open entry on the welcome panel.
@@ -634,6 +691,7 @@ type diffView struct {
 	Note          string
 	EmptyTitle    string
 	Source        string
+	BranchTitle   string
 	CommitHash    string
 	CommitShort   string
 	CommitSubject string
@@ -802,6 +860,8 @@ type commitDialogView struct {
 	FileCount int
 	Shortstat string
 	Error     string
+	Amend     bool
+	Note      string
 }
 
 // toastView is the transient message card.
@@ -813,6 +873,33 @@ type toastView struct {
 
 	// until is when the card auto-dismisses; zero means it stays.
 	until time.Time
+}
+
+// notificationCenterView publishes recent notices and active background work.
+type notificationCenterView struct {
+	Open   bool
+	Count  int
+	Tasks  []activityTaskRow
+	Recent []notificationRow
+}
+
+type activityTaskRow struct {
+	ID          int
+	Title       string
+	Message     string
+	Done        int
+	Total       int
+	Percent     int
+	HasProgress bool
+	Cancellable bool
+	Stopping    bool
+}
+
+type notificationRow struct {
+	Kind    string
+	Title   string
+	Message string
+	When    string
 }
 
 // confirmView is the destructive-action dialog, such as Discard. OkLabel

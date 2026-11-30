@@ -59,7 +59,7 @@
 .panel-tab.on { border-bottom-color: var(--accent); color: var(--text); }
 .panel-tab:hover, .panel-tab:focus-visible { background-color: var(--accent-soft); color: var(--text); }
 
-.term-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow: hidden; }
+.term-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 8px; overflow: hidden; }
 
 .term-tab {
   height: 26px;
@@ -113,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   color: var(--dim);
   font-size: 12px;
   line-height: 1;
@@ -130,7 +130,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: var(--muted);
   font-size: 11px;
   line-height: 1;
@@ -216,7 +216,7 @@
   flex: 0 0 22px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 10px;
   overflow: hidden;
   border-top: 1px solid var(--line-soft);
@@ -300,7 +300,7 @@
 .term-row .t-cursor, .term-row .cursor { background-color: var(--accent) !important; color: var(--bg) !important; opacity: 1; }
 
 /* Workspace problems shares the terminal dock and its resize handle. */
-.problem-summary { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px; overflow: hidden; white-space: nowrap; color: var(--muted); font-size: 10px; }
+.problem-summary { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-5); padding: 0 12px; overflow: hidden; white-space: nowrap; color: var(--muted); font-size: 10px; }
 .problem-summary b { color: var(--text); font-size: 11px; }
 .problem-list { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .problem-empty { padding: 14px; color: var(--muted); font-size: 11px; }
@@ -311,8 +311,8 @@
 .pbtext, .pbloc { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pbtext { color: var(--text); font-size: 11px; }
 .pbloc { color: var(--muted); font-size: 9.5px; }
-.problem-pager { height: 34px; flex: 0 0 34px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 14px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 10px; }
+.problem-pager { height: 34px; flex: 0 0 34px; display: flex; align-items: center; gap: var(--sp-3); padding: 0 10px 0 14px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 10px; }
 .problem-pager span { flex: 1; }
-.problem-pager button { width: 54px; height: 23px; flex: 0 0 54px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; color: var(--text); font-size: 10px; }
+.problem-pager button { width: 54px; height: 23px; flex: 0 0 54px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--text); font-size: 10px; }
 .problem-pager button:hover, .problem-pager button:focus-visible { background-color: var(--accent-soft); }
 .problem-pager button[disabled] { opacity: 0.45; cursor: default; }

@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 // replaceSkipped counts the files one workspace apply pass refused, by
@@ -66,6 +68,21 @@ type replacePlan struct {
 	Total       int
 	Lookup      map[string][]workspaceHit
 	ScanSkipped replaceSkipped
+	Workspace   *workspace
+	Query       string
+	Replacement string
+}
+
+type replaceScanReply struct {
+	Token       int
+	TaskID      int
+	Root        string
+	Base        *workspace
+	Query       string
+	Replacement string
+	Plan        *replacePlan
+	Err         string
+	Cancelled   bool
 }
 
 // fileChecked reports whether a path's file checkbox is on. A missing entry
@@ -232,53 +249,8 @@ func (a *App) openReplaceConfirm(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	a.sweepWorkspace()
-
-	plan, err := a.replaceRescan(ctx)
-	if err != nil {
-		a.showToast("error", "Replace", err.Error())
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	var files []string
-	total := 0
-
-	for _, path := range plan.Files {
-		if !a.fileChecked(path) {
-			continue
-		}
-
-		files = append(files, path)
-		total += len(plan.Hits[path])
-	}
-
-	if total == 0 {
-		a.showToast("info", "Replace", "No checked matches to replace.")
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if blocked := a.replaceBlockedFiles(files); len(blocked) > 0 {
-		a.showToast("error", "Save first", "Unsaved edits in: "+strings.Join(blocked, ", "))
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	sort.Strings(files)
-
-	a.confirmOpen = true
-	a.confirmKind = confirmKindReplaceAll
-	a.confirmPaths = files
-	a.confirmTitle = fmt.Sprintf("Replace %d in %d files?", total, len(files))
-	a.confirmMsg = fmt.Sprintf("This replaces %s with %q across %d files. Skipped files are listed after the apply. Undo restores every file with one button, not Ctrl+Z.",
-		pluralOccurrences(total), a.searchReplace, len(files))
-	a.refresh()
-
-	return a.page.Redraw(ctx)
+	a.retireReplaceScan()
+	return a.startReplaceScan(ctx)
 }
 
 // applyWorkspaceReplace runs the confirmed replace-all: dirty/sample guards,
@@ -293,18 +265,31 @@ func (a *App) applyWorkspaceReplace(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	unloaded := a.sweepWorkspace()
-
-	plan, err := a.replaceRescan(ctx)
-	if err != nil {
-		a.showToast("error", "Replace", err.Error())
+	plan := a.replacePlan
+	if plan == nil {
+		unloaded := a.sweepWorkspace()
+		var err error
+		plan, err = a.replaceRescan(ctx)
+		if err == nil {
+			plan.Query = a.searchQueryForScan()
+			plan.Replacement = a.searchReplace
+			plan.Workspace = a.ws
+			plan.ScanSkipped.Unloaded += unloaded
+		}
+		if err != nil {
+			a.showToast("error", "Replace", err.Error())
+			a.refresh()
+			return a.page.Redraw(ctx)
+		}
+	}
+	if plan.Workspace != a.ws || plan.Query != a.searchQueryForScan() || plan.Replacement != a.searchReplace {
+		a.showToast("info", "Replace review expired", "Scan the workspace again before applying this replacement.")
 		a.refresh()
 
 		return a.page.Redraw(ctx)
 	}
 
 	skipped := plan.ScanSkipped
-	skipped.Unloaded += unloaded
 
 	var files []string
 
@@ -333,98 +318,8 @@ func (a *App) applyWorkspaceReplace(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	m := compileMatcher(a.searchQueryForScan(), a.workspaceSearchOpts())
-	journal := make([]appliedFile, 0, len(files))
-	journalBytes := 0
-	journalOK := true
-	applied := 0
-	replaced := 0
-
-	for _, path := range files {
-		meta := a.ws.ByPath[path]
-		if meta == nil {
-			skipped.ReadErr++
-			continue
-		}
-
-		if meta.Ignored {
-			skipped.Ignored++
-			continue
-		}
-
-		if isImagePath(path) {
-			skipped.Binary++
-			continue
-		}
-
-		if !searchEligibleFile(meta) {
-			skipped.Large++
-			continue
-		}
-
-		raw, err := a.ws.readFile(path)
-		if err != nil {
-			skipped.ReadErr++
-			continue
-		}
-
-		if len(raw) > maxFileBytes {
-			skipped.Large++
-			continue
-		}
-
-		if isBinary(raw) {
-			skipped.Binary++
-			continue
-		}
-
-		next, count := replaceRawBytes(raw, m, a.searchReplace)
-		if count == 0 {
-			continue
-		}
-
-		if err := a.ws.writeFile(path, next); err != nil {
-			skipped.ReadErr++
-			continue
-		}
-
-		if journalBytes+len(raw)+len(next) > replaceJournalCapBytes {
-			journalOK = false
-		} else {
-			journal = append(journal, appliedFile{Path: path, Old: raw, New: next, Count: count})
-			journalBytes += len(raw) + len(next)
-		}
-
-		if _, open := a.docs[path]; open {
-			a.docs[path] = a.ws.openDoc(path)
-		}
-
-		applied++
-		replaced += count
-	}
-
-	a.replaceJournal = journal
-	a.replaceJournalOK = journalOK && len(journal) > 0
-	a.replaceJournalMsg = ""
-	if len(journal) > 0 && !journalOK {
-		a.replaceJournalMsg = "Undo unavailable: the change is over 5 MB."
-	}
-	a.replaceSkipped = skipped
-
-	a.runWorkspaceSearch(ctx)
-
-	msg := fmt.Sprintf("%s in %d files", pluralOccurrences(replaced), applied)
-	if skipped.Total() > 0 {
-		msg += " (" + skipped.String() + ")"
-	}
-	if len(journal) > 0 && !journalOK {
-		msg += ". " + a.replaceJournalMsg
-	}
-
-	a.showToast("success", "Replaced", msg)
-	a.refresh()
-
-	return a.page.Redraw(ctx)
+	reply := replaceApplyWork(ctx, a.ws, files, a.searchQueryForScan(), a.workspaceSearchOpts(), a.searchReplace, skipped, nil)
+	return a.completeReplaceApply(ctx, reply)
 }
 
 // undoWorkspaceReplace restores every journaled file to its pre-apply bytes.
@@ -442,7 +337,7 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	if a.ws.Sample {
+	if a.ws.Sample && (a.replaceJournalRoot == "" || a.replaceJournalRoot == a.ws.Root) {
 		a.showToast("info", "Sample workspace is read-only", "Undo is unavailable in the sample workspace.")
 		a.refresh()
 
@@ -455,24 +350,35 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 	for i := len(a.replaceJournal) - 1; i >= 0; i-- {
 		entry := a.replaceJournal[i]
 
-		if a.dirty[entry.Path] || (a.editing && a.editPath() == entry.Path) {
+		sameWorkspace := a.replaceJournalRoot == "" || a.ws.Root == a.replaceJournalRoot
+		if sameWorkspace && (a.dirty[entry.Path] || (a.editing && a.editPath() == entry.Path)) {
 			kept = append(kept, entry.Path)
 			continue
 		}
 
-		if err := a.ws.writeFile(entry.Path, entry.Old); err != nil {
+		var err error
+		if sameWorkspace {
+			err = a.ws.writeFileRaw(entry.Path, entry.Old)
+		} else {
+			target := filepath.Join(a.replaceJournalRoot, filepath.FromSlash(entry.Path))
+			err = remote.WriteFileAtomic(target, entry.Old, workspaceFileMode)
+		}
+		if err != nil {
 			kept = append(kept, entry.Path)
 			continue
 		}
 
-		if _, open := a.docs[entry.Path]; open {
-			a.docs[entry.Path] = a.ws.openDoc(entry.Path)
+		if sameWorkspace {
+			if _, open := a.docs[entry.Path]; open {
+				a.docs[entry.Path] = a.ws.openDoc(entry.Path)
+			}
 		}
 
 		restored++
 	}
 
 	a.replaceJournal = nil
+	a.replaceJournalRoot = ""
 	a.replaceJournalOK = false
 	a.replaceJournalMsg = ""
 	a.runWorkspaceSearch(ctx)

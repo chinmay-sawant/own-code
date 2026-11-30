@@ -225,6 +225,14 @@ func TestRevertHunkViaClick(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if !app.confirmOpen {
+		t.Fatal("click revert must ask first")
+	}
+
+	if err := app.confirmOK(ctx); err != nil {
+		t.Fatal(err)
+	}
+
 	if len(app.changes.Files) != 0 {
 		t.Fatalf("click revert left %d files", len(app.changes.Files))
 	}
@@ -777,6 +785,10 @@ func TestUnifiedLineRevertButtons(t *testing.T) {
 	}
 
 	if err := app.onClick(ctx, ownframe.Box{ID: box.ID, Action: box.Action}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.confirmOK(ctx); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,0 +1,164 @@
+package app
+
+import (
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// Minimap: an optional, off-by-default overview strip beside the editor. It
+// draws one thin bar per bucket of lines, sized from a cached per-line
+// density (indent and text length), never from tokens, so it costs a pass over
+// the lines once per edit. A band layer on top is clickable and a marker
+// shows the visible range.
+
+const (
+	paletteCmdMinimap = "view-minimap-toggle"
+
+	minimapW        = 64 // strip width in px
+	minimapRight    = 18 // gap to the scrollbar rail
+	minimapRowPx    = 2  // height of one bar
+	minimapBands    = 40 // clickable bands
+	minimapMaxCols  = 120
+	minimapIndentPx = 1 // px per indent column
+)
+
+// minimapLine is the cached shape of one line.
+type minimapLine struct {
+	indent uint8
+	length uint8 // text length after the indent, capped
+}
+
+// minimapDensity returns the cached per-line density of the document.
+func (d *fileDoc) minimapDensity() []minimapLine {
+	if d == nil || len(d.Lines) == 0 {
+		return nil
+	}
+
+	if d.mmKeyLines == len(d.Lines) && d.mmKeyPtr == &d.Lines[0] {
+		return d.mm
+	}
+
+	out := make([]minimapLine, len(d.Lines))
+
+	for i, line := range d.Lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		indent := min(len(line)-len(trimmed), minimapMaxCols)
+		out[i] = minimapLine{
+			indent: uint8(min(indent, 255)),
+			length: uint8(min(utf8.RuneCountInString(strings.TrimRight(trimmed, " \t")), minimapMaxCols)),
+		}
+	}
+
+	d.mm, d.mmKeyLines, d.mmKeyPtr = out, len(d.Lines), &d.Lines[0]
+
+	return out
+}
+
+type minimapRow struct {
+	Top   int
+	Left  int
+	Width int
+}
+
+type minimapBand struct {
+	Top    int
+	Height int
+	Line   int
+}
+
+type minimapView struct {
+	Show     bool
+	Right    int
+	Width    int
+	Height   int
+	Rows     []minimapRow
+	Bands    []minimapBand
+	ThumbTop int
+	ThumbH   int
+}
+
+// toggleMinimap flips the strip and saves the choice with the session.
+func (a *App) toggleMinimap() {
+	a.minimapOn = !a.minimapOn
+	a.persistSession()
+	a.refresh()
+}
+
+// minimapFor builds the strip for one editor group, or an empty view when it
+// is off or the group shows no text.
+func (a *App) minimapFor(group int) minimapView {
+	if !a.minimapOn || a.mode != "explorer" || a.preview {
+		return minimapView{}
+	}
+
+	doc := a.groupDoc(group)
+	if doc == nil || doc.Image != nil || len(doc.Lines) == 0 {
+		return minimapView{}
+	}
+
+	height := a.bodyHeight()
+	rowPx := a.zx(minimapRowPx)
+
+	if height < rowPx*8 {
+		return minimapView{}
+	}
+
+	density := doc.minimapDensity()
+	total := len(density)
+	buckets := min(total, height/rowPx)
+	perBucket := (total + buckets - 1) / buckets
+	buckets = (total + perBucket - 1) / perBucket
+
+	view := minimapView{Show: true, Right: a.zx(minimapRight), Width: a.zx(minimapW), Height: height}
+	px := a.zx(minimapIndentPx)
+
+	for b := range buckets {
+		from, to := b*perBucket, min((b+1)*perBucket, total)
+
+		var indent, length, n int
+
+		for _, line := range density[from:to] {
+			if line.length == 0 {
+				continue
+			}
+
+			indent += int(line.indent)
+			length += int(line.length)
+			n++
+		}
+
+		if n == 0 {
+			continue
+		}
+
+		left := min(indent/n*px, view.Width-px*4)
+		width := max(min(length/n*px+px, view.Width-left-px), px)
+
+		view.Rows = append(view.Rows, minimapRow{Top: b * height / buckets, Left: left, Width: width})
+	}
+
+	bands := min(minimapBands, buckets)
+	for i := range bands {
+		from := i * total / bands
+		view.Bands = append(view.Bands, minimapBand{Top: i * height / bands, Height: height/bands + 1, Line: from})
+	}
+
+	top := a.lineOfRow(doc, group, a.hoverScrollY(group)/a.zx(rowH))
+	visible := max(height/a.zx(rowH), 1)
+
+	view.ThumbTop = min(top*height/total, height-rowPx)
+	view.ThumbH = max(min(visible*height/total, height-view.ThumbTop), rowPx*2)
+
+	return view
+}
+
+// minimapJump scrolls the group under the click so the band's line is near
+// the top of the view.
+func (a *App) minimapJump(action string) {
+	rest := strings.TrimPrefix(action, "minimap:")
+
+	if line, err := strconv.Atoi(rest); err == nil && line >= 0 {
+		a.scrollToSourceLine(line)
+	}
+}

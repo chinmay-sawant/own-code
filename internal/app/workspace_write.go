@@ -71,6 +71,17 @@ func (w *workspace) createFile(path string, data []byte) error {
 // listed. Absolute paths are explicit external files and save in place. It
 // does not stage or commit anything in git.
 func (w *workspace) writeFile(path string, data []byte) error {
+	encoded, err := w.encodeForDisk(filepath.ToSlash(filepath.Clean(filepath.FromSlash(path))), data)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return w.writeFileRaw(path, encoded)
+}
+
+// writeFileRaw saves bytes exactly as given. The undo journal of a replace
+// holds on-disk bytes, so it must not be encoded a second time.
+func (w *workspace) writeFileRaw(path string, data []byte) error {
 	clean := filepath.Clean(filepath.FromSlash(path))
 	external := filepath.IsAbs(clean)
 	if !external && !w.writable() {

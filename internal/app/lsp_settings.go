@@ -22,6 +22,11 @@ type lspSettings struct {
 	// Enabled is nil (default on), or an explicit true/false.
 	Enabled *bool                        `json:"enabled,omitempty"`
 	Servers map[string]lspServerSettings `json:"servers,omitempty"`
+	// SemanticTokens (default on) and FoldingRanges (default on) use what a
+	// server provides; InlayHints is opt-in. See lsp_polish.go.
+	SemanticTokens *bool `json:"semanticTokens,omitempty"`
+	FoldingRanges  *bool `json:"foldingRanges,omitempty"`
+	InlayHints     *bool `json:"inlayHints,omitempty"`
 }
 
 // lspServerSettings overrides one registry entry. A key that names no
@@ -52,7 +57,7 @@ func (s *lspSettings) sanitize() *lspSettings {
 		return nil
 	}
 
-	out := &lspSettings{Enabled: s.Enabled}
+	out := &lspSettings{Enabled: s.Enabled, SemanticTokens: s.SemanticTokens, FoldingRanges: s.FoldingRanges, InlayHints: s.InlayHints}
 
 	for name, srv := range s.Servers {
 		if len(out.Servers) >= lspMaxServerOverrides {
@@ -174,7 +179,16 @@ func lspServerMatches(cfg lsp.ServerConfig, key string) bool {
 	return false
 }
 
-func lspSettingsEqual(a, b *lspSettings) bool { return reflect.DeepEqual(a, b) }
+// lspSettingsEqual compares what decides which servers run. The polish
+// switches change what is asked of a running server, so they must not
+// restart it.
+func lspSettingsEqual(a, b *lspSettings) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return reflect.DeepEqual(a.Enabled, b.Enabled) && reflect.DeepEqual(a.Servers, b.Servers)
+}
 
 // lspInstallHint is the one-line advice shown when a binary is missing.
 func lspInstallHint(name string) string {

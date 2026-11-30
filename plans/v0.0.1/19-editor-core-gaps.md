@@ -18,7 +18,7 @@ These sit under the LSP work; several are prerequisites.
 - [ ] Encoding and EOL: detect UTF-8 BOM/UTF-16/Latin-1, show in status bar, convert. Preserve original EOL on save (workspace replace already preserves CRLF).
 - [x] `.editorconfig` support (tab width, indent style, trim trailing whitespace on save; final newline is always written by the buffer).
 - [x] Format-on-save hook for external formatters (`gofmt`, `prettier`) before LSP formatting exists. `internal/app/format_save.go`; `format` block in `settings.json` (`onSave`, per-extension `formatters`); missing tool, non-zero exit, or timeout skips silently. LSP `textDocument/formatting` not wired.
-- [ ] Per-file undo history survives tab switch (verify) and optionally restarts (session). Verified 2026-11-30: undo lives in one app-level stack (`App.editUndo`), not per file.
+- [x] Per-file undo history survives tab switch. Done in v0.0.2 item 2.9: `internal/app/undo_history.go`, `TestUndoHistorySurvivesTabSwitch`. Not kept across restarts (still optional).
 
 ## Highlighting
 - [ ] Add languages: Rust, C/C++, Java, C#, Ruby, PHP, SQL, TOML, Dockerfile, Makefile, Lua. Keep each lexer small and table-driven so `syntax.go` (853 lines) stops growing; split into `internal/syntax/<lang>.go` with a shared tokenizer test harness.

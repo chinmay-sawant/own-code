@@ -322,6 +322,7 @@ func TestWorkspaceReplaceConfirm(t *testing.T) {
 	if err := app.openReplaceConfirm(ctx); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
+	pump(t, app, "replace scan", func() bool { return app.confirmOpen || !app.replaceBusy })
 
 	if !app.confirmOpen || app.confirmKind != confirmKindReplaceAll {
 		t.Fatalf("confirm open=%v kind=%q", app.confirmOpen, app.confirmKind)
@@ -339,6 +340,7 @@ func TestWorkspaceReplaceConfirm(t *testing.T) {
 	if err := app.confirmOK(ctx); err != nil {
 		t.Fatalf("confirm ok: %v", err)
 	}
+	pump(t, app, "replace apply", func() bool { return !app.replaceBusy })
 
 	if app.confirmOpen {
 		t.Fatal("confirm still open")

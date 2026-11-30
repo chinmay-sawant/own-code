@@ -431,7 +431,7 @@ func (a *App) explorerOrder() []string {
 		return out
 	}
 
-	total := countTreeOpen(a.ws.Tree, a.folders)
+	total := countTreeOpen(a.ws.Tree, a.folders) + a.explorerEditRows()
 
 	var rows []treeRow
 
@@ -441,7 +441,7 @@ func (a *App) explorerOrder() []string {
 
 	out := make([]string, 0, len(rows))
 	for _, row := range rows {
-		if row.Loading || row.LoadErr != "" || row.More {
+		if row.Loading || row.LoadErr != "" || row.More || row.EditNew {
 			continue
 		}
 		out = append(out, row.Path)

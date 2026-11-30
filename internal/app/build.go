@@ -1,6 +1,6 @@
 package app
 
-//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/context_menu.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html
+//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/context_menu.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html
 
 import (
 	"bytes"
@@ -39,7 +39,7 @@ func cachedShellHeadCSS() string {
 }
 
 // renderAppPage implements ownframe.Config.Render using the ownframegen-compiled
-// zero-reflection RenderAppBodyBuf across all 19 HTML component templates.
+// zero-reflection RenderAppBodyBuf across all 20 HTML component templates.
 func renderAppPage(w io.Writer, data any) error {
 	var src *View
 	switch d := data.(type) {
@@ -116,6 +116,7 @@ func buildHTML() string {
 	b.WriteString(file("components/html/terminal.html"))
 	b.WriteString(file("components/html/problems.html"))
 	b.WriteString(file("components/html/opencode_panel.html"))
+	b.WriteString(file("components/html/notifications.html"))
 	b.WriteString(`</div></body></html>`)
 
 	return b.String()

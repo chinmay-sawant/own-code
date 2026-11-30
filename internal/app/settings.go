@@ -670,7 +670,7 @@ func keymapCatalog() []keymapEntry {
 		{"focus-left", "Focus left editor", "Ctrl+1", false},
 		{"focus-right", "Focus right editor", "Ctrl+2", false},
 		{"cycle-pane", "Cycle editor pane", "F6", false},
-		{"previous-file", "Switch to previous file", "Ctrl+Tab", false},
+		{"previous-file", "Recent file switcher", "Ctrl+Tab", false},
 		{"goto-definition", "Go to definition", "Ctrl+D", false},
 		{"toggle-preview", "Toggle preview", "Ctrl+Shift+V", false},
 		{"paste-explorer", "Paste in explorer", "Ctrl+V", false},

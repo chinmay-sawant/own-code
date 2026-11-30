@@ -189,7 +189,7 @@ func indentForNewline(lang, curLine string) string {
 	last := trimmed[len(trimmed)-1]
 
 	switch lang {
-	case langGo, langJS, langCSS, langJSON, langHTML:
+	case langGo, langJS, langCSS, langJSON, langHTML, langRust, langC, langCpp, langJava, langCSharp, langPHP:
 		if last == '{' || last == '(' || last == '[' {
 			return base + tabSpaces
 		}

@@ -47,6 +47,7 @@ type fileMeta struct {
 	Ignored  bool
 	Lines    int
 	Encoding string
+	EOL      string
 	Indent   string
 }
 
@@ -151,6 +152,10 @@ func loadDiskWorkspace(root string) (*workspace, error) {
 // filter disables gitignore integration, git calls are skipped.
 func loadDiskWorkspaceWithLimitExcludes(root string, limit int, filter *scanExcludes) (*workspace, error) {
 	return loadDiskWorkspaceInner(root, limit, filter)
+}
+
+func loadDiskWorkspaceWithLimitProgress(ctx context.Context, root string, limit int, filter *scanExcludes, progress func(files int)) (*workspace, error) {
+	return loadDiskWorkspaceInnerContext(ctx, root, limit, filter, progress)
 }
 
 // loadDiskWorkspaceWithLimit scans a real directory and stops before the file
@@ -269,6 +274,10 @@ func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, 
 // loadDiskWorkspaceInner body: see the wrappers above. Custom scan
 // excludes hide files and pruned dirs at walk time; hard skips always win.
 func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*workspace, error) {
+	return loadDiskWorkspaceInnerContext(context.Background(), root, limit, filter, nil)
+}
+
+func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, filter *scanExcludes, progress func(files int)) (*workspace, error) {
 	if limit <= 0 {
 		limit = MaxWorkspaceFiles
 	}
@@ -292,6 +301,9 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 	started := time.Now()
 
 	err = remote.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
+		if ctx.Err() != nil {
+			return fs.SkipAll
+		}
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -362,11 +374,20 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 		}
 
 		w.addFile(rel, name, info.Size())
+		if progress != nil && len(w.Files)%32 == 0 {
+			progress(len(w.Files))
+		}
 
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("workspace %s: %w", abs, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if progress != nil {
+		progress(len(w.Files))
 	}
 
 	w.ScanMillis = time.Since(started).Milliseconds()
@@ -377,7 +398,13 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 	var ignored map[string]bool
 	if filter == nil || filter.useGitignore {
 		ignored = loadIgnoredPaths(abs)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		for path := range loadIgnoredDirs(abs, dirs) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if ignored == nil {
 				ignored = map[string]bool{}
 			}
@@ -1291,21 +1318,13 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 		return nil, nil, false, err
 	}
 
-	if isBinary(raw) {
+	text, enc, eol, ok := decodeText(raw)
+	if !ok {
 		return nil, nil, false, errBinaryFile
 	}
 
-	text := string(raw)
-	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.TrimSuffix(text, "\n")
-
-	switch {
-	case strings.HasPrefix(text, "\ufeff"):
-		meta.Encoding = "UTF-8 BOM"
-		text = strings.TrimPrefix(text, "\ufeff")
-	default:
-		meta.Encoding = "UTF-8"
-	}
+	meta.Encoding, meta.EOL = enc, eol
 
 	var lines []string
 	if text != "" {
@@ -1409,6 +1428,7 @@ type fileDoc struct {
 	Binary      bool
 	Err         string
 	Encoding    string
+	EOL         string
 	Indent      string
 	// Tabs maps a source line to the display columns where its tabs began
 	// (tab_cells.go). Nil when the file has none or the lines were replaced.
@@ -1425,7 +1445,15 @@ type fileDoc struct {
 	regsKeyLines int
 	regsKeyPtr   *string
 	Syntax       *syntaxCache
-	Image        *imageDoc
+	// ServerFolds are the regions a language server reported; they apply while
+	// the line count is still serverFoldN (lsp_polish.go).
+	ServerFolds map[int]int
+	// mm caches the minimap density of the lines (minimap.go).
+	mm          []minimapLine
+	mmKeyLines  int
+	mmKeyPtr    *string
+	serverFoldN int
+	Image       *imageDoc
 }
 
 // tokenizeLines highlights lines using the document's incremental token cache.
@@ -1478,6 +1506,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	doc.Tabs = tabs
 	doc.Truncated = truncated
 	doc.Encoding = meta.Encoding
+	doc.EOL = meta.EOL
 	doc.Indent = meta.Indent
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"runtime"
 	"strconv"
 	"strings"
@@ -217,6 +218,28 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.openBlameCommit(ctx, strings.TrimPrefix(action, "blame-commit:"))
 	case action == "toast-close":
 		a.clearToast()
+	case action == "notifications-toggle":
+		a.toggleNotificationCenter()
+	case action == "notifications-close":
+		a.closeNotificationCenter()
+	case action == "notifications-clear":
+		a.clearNotificationHistory()
+	case action == "search-cancel":
+		if a.searchTaskID != 0 {
+			a.cancelActivityTask(a.searchTaskID)
+		} else {
+			a.cancelSearch()
+		}
+	case action == "replace-cancel":
+		if a.replaceTaskID != 0 {
+			a.cancelActivityTask(a.replaceTaskID)
+		} else {
+			a.retireReplaceScan()
+		}
+	case strings.HasPrefix(action, "task-cancel:"):
+		if id, ok := actionIndex(action, "task-cancel:"); ok {
+			a.cancelActivityTask(id)
+		}
 	case action == "split-toggle":
 		a.toggleSplit()
 	case action == "split-divider":
@@ -772,7 +795,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if a.confirmKind == confirmKindReplaceAll {
 			a.closeConfirm()
 
-			return a.applyWorkspaceReplace(ctx)
+			return a.startReplaceApply(ctx)
 		}
 		if unsavedKind(a.confirmKind) {
 			if err := a.confirmUnsavedSave(ctx); err != nil {
@@ -900,6 +923,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 	case action == "focus-filter":
 		return a.focusFilter(ctx)
+	case strings.HasPrefix(action, "crumb-open:"):
+		return a.openBreadcrumbMenu(ctx, action, box)
 	case action == "copy-path":
 		a.copyActive(false)
 	case action == "copy-file":
@@ -956,6 +981,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.openCommitDiff(ctx, strings.TrimPrefix(action, "commit-open:"))
 	case strings.HasPrefix(action, "commit:"):
 		a.toggleCommit(ctx, strings.TrimPrefix(action, "commit:"))
+	case strings.HasPrefix(action, "recent-open:"):
+		return a.openRecentFile(ctx, strings.TrimPrefix(action, "recent-open:"))
 	case strings.HasPrefix(action, "open:"):
 		path := strings.TrimPrefix(action, "open:")
 		if (a.ctrl || a.shift) && !a.editing {
@@ -1046,6 +1073,12 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if idx, ok := actionIndex(action, "problem:"); ok {
 			a.openProblem(idx)
 		}
+	case strings.HasPrefix(action, "minimap:"):
+		a.minimapJump(action)
+	case strings.HasPrefix(action, "side-section:"):
+		a.toggleSideSection(strings.TrimPrefix(action, "side-section:"))
+	case strings.HasPrefix(action, "timeline:"):
+		a.openTimelineCommit(ctx, strings.TrimPrefix(action, "timeline:"))
 	case strings.HasPrefix(action, "outline:"):
 		if line, ok := actionIndex(action, "outline:"); ok {
 			a.outlineLine(line)
@@ -1120,6 +1153,23 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 		}
 
 		a.refresh()
+	case "keymap-import-file":
+		path := a.view.KeymapImportPath
+		a.view.KeymapImportPath = ""
+		a.page.Form().SetFormValue(box.ID, "")
+		if path == "" {
+			return nil
+		}
+		report, err := a.importVSCodeKeymapFile(path)
+		if err != nil {
+			a.showToast("error", "Keymap import failed", err.Error())
+		} else if report.Imported == 0 {
+			a.showToast("info", "No supported shortcuts", fmt.Sprintf("%d entries skipped; existing bindings were kept.", report.Skipped))
+		} else {
+			a.showToast("success", "Keymap imported", fmt.Sprintf("%d shortcuts applied; %d entries skipped.", report.Imported, report.Skipped))
+		}
+		a.refresh()
+		return a.page.Redraw(ctx)
 	case "editor":
 		a.applyEditText(a.view.EditText)
 	case "workspace-search":
@@ -1782,6 +1832,12 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		a.searchDragScale = float64(len(a.searchHits)-searchWindowRows) / float64(track-thumb)
 		return true, nil
 	}
+	if a.startTabDrag(box) {
+		return true, nil
+	}
+	if a.startTreeDrag(box) {
+		return true, nil
+	}
 	if a.onDragClaim(box) {
 		return true, nil
 	}
@@ -1914,6 +1970,21 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	// need the total travelled: accumulate it here, reset on drag start and end.
 	a.thumbDy += dy
 	travel := a.thumbDy
+	if a.explDrag != nil {
+		if a.moveTreeDrag(dx, dy) {
+			a.refresh()
+			return a.page.Redraw(ctx)
+		}
+		return nil
+	}
+	if a.tabDrag != nil {
+		a.moveTabDrag(dx, dy)
+		if a.tabDrag.Moved {
+			a.refresh()
+			return a.page.Redraw(ctx)
+		}
+		return nil
+	}
 
 	if a.splitDrag.active {
 		a.splitDrag.dx += dx
@@ -2128,6 +2199,19 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 // onDragEnd releases the history divider.
 func (a *App) onDragEnd(ctx context.Context) error {
 	a.thumbDy = 0
+	if a.explDrag != nil {
+		return a.finishTreeDrag(ctx)
+	}
+	if a.tabDrag != nil {
+		group, index, moved := a.finishTabDrag()
+		if moved {
+			a.selectTabIn(group, index)
+			a.persistSession()
+		} else {
+			a.refresh()
+		}
+		return a.page.Redraw(ctx)
+	}
 	if a.splitDrag.active {
 		a.splitDrag = splitDividerDrag{}
 		a.persistSession()
@@ -2217,6 +2301,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		a.shift = true
 
 		return nil
+	}
+	if a.notificationOpen && key == "escape" {
+		a.closeNotificationCenter()
+		return a.page.Redraw(ctx)
 	}
 
 	if a.popupKeyDown(key) {
@@ -2326,7 +2414,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		if a.confirmKind == confirmKindReplaceAll {
 			a.closeConfirm()
 
-			if err := a.applyWorkspaceReplace(ctx); err != nil {
+			if err := a.startReplaceApply(ctx); err != nil {
 				return err
 			}
 
@@ -2530,11 +2618,20 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
-	// Ctrl+Tab jumps to the previously used file; pressing it again toggles
-	// back, because opening a file moves it to the front of the recent list.
-	// Plain Tab stays with focus traversal and indent.
-	if a.ctrl && !a.shift && key == "tab" && a.keymapAllows("previous-file", key) {
-		return a.switchToPreviousFile(ctx)
+	// Ctrl+Tab opens the MRU list; while it is open, repeated chords cycle the
+	// selection and releasing Ctrl activates the selected file.
+	if a.ctrl && key == "tab" && a.keymapAllows("previous-file", key) {
+		if a.paletteOpen && a.paletteMode == paletteModeRecent {
+			delta := 1
+			if a.shift {
+				delta = -1
+			}
+			a.cycleRecentPalette(delta)
+
+			return a.page.Redraw(ctx)
+		}
+
+		return a.openRecentPalette(ctx)
 	}
 
 	// Ctrl+Shift+L opens or closes the agent chat. It sits after the terminal
@@ -2578,7 +2675,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	// chords (Ctrl+S and friends) keep working mid-edit; every other key
 	// belongs to the overlay input. Files-mode palettes never reach here
 	// while editing (Ctrl+P is unreachable mid-edit).
-	if a.paletteOpen && (a.paletteMode == paletteModeGoto || a.paletteMode == paletteModeSymbols) {
+	if a.paletteOpen && (a.paletteMode == paletteModeGoto || a.paletteMode == paletteModeSymbols || a.paletteMode == paletteModeRecent) {
 		switch key {
 		case "arrowdown":
 			a.movePalette(1)
@@ -2590,6 +2687,21 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 			return a.page.Redraw(ctx)
 		case "escape":
 			return a.closePalette(ctx)
+		case "enter":
+			if a.paletteMode == paletteModeRecent {
+				return a.submitRecentPalette(ctx)
+			}
+			return a.onSubmit(ctx)
+		case "tab":
+			if a.paletteMode == paletteModeRecent && a.ctrl {
+				delta := 1
+				if a.shift {
+					delta = -1
+				}
+				a.cycleRecentPalette(delta)
+
+				return a.page.Redraw(ctx)
+			}
 		default:
 			// Editor chords (Ctrl+S and friends) keep working mid-edit;
 			// every other key belongs to the overlay input.
@@ -2818,6 +2930,16 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 			return a.page.Redraw(ctx)
 		case "escape":
 			return a.closePalette(ctx)
+		case "tab":
+			if a.paletteMode == paletteModeRecent && a.ctrl {
+				delta := 1
+				if a.shift {
+					delta = -1
+				}
+				a.cycleRecentPalette(delta)
+
+				return a.page.Redraw(ctx)
+			}
 		case "enter":
 			return a.onSubmit(ctx)
 		default:
@@ -3187,12 +3309,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	return a.page.Redraw(ctx)
 }
 
-// onKeyUp clears the tracked modifiers and closes the palette on the release
-// so the input blur does not swallow the close.
+// onKeyUp clears modifiers and commits a recent-file selection when Ctrl is
+// released, matching the standard quick-switch interaction.
 func (a *App) onKeyUp(ctx context.Context, key string) error {
 	switch key {
 	case "control", "controlleft", "controlright", "meta", "metaleft", "metaright":
 		a.ctrl = false
+		if a.paletteOpen && a.paletteMode == paletteModeRecent {
+			return a.submitRecentPalette(ctx)
+		}
 	case "shift", "shiftleft", "shiftright":
 		a.shift = false
 	case "escape":
@@ -3228,6 +3353,8 @@ func (a *App) onSubmit(ctx context.Context) error {
 	// instead of inserting a newline.
 	if a.paletteOpen && a.page.Form().FocusID() == "palette" {
 		switch a.paletteMode {
+		case paletteModeRecent:
+			return a.submitRecentPalette(ctx)
 		case paletteModeGoto:
 			return a.submitGoto(ctx)
 		case paletteModeSymbols:
@@ -3517,10 +3644,7 @@ func (a *App) onToggleDir(path string) {
 		a.revealTreeFolder(path)
 	} else {
 		// Collapse cancels: drop the token and the Loading mark.
-		delete(a.dirLoads, path)
-		if node := findTreeNode(a.ws.Tree, path); node != nil {
-			node.Loading = false
-		}
+		a.cancelDirLoad(path)
 	}
 
 	a.refresh()

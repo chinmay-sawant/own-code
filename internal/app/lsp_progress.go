@@ -19,6 +19,7 @@ type lspExt struct {
 	acts codeActionState
 	fmtq formatState
 	sym  symbolState
+	pol  polishState
 	refs refsState
 	// prog is the live $/progress work per server, keyed by token.
 	prog map[*lspServer]map[string]lsp.Progress

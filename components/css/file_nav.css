@@ -19,7 +19,7 @@
   height: 34px;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sp-1);
   padding: 0 6px;
   border: 1px solid var(--accent-strong);
   border-radius: 10px;
@@ -35,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   color: var(--icon-strong);
   font-size: 17px;
   line-height: 1;
@@ -67,7 +67,7 @@
   flex: 0 0 150px;
   height: 18px;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: var(--text);
   font-size: 11px;
   font-weight: 600;

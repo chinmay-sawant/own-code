@@ -137,7 +137,7 @@ func themeCSS(id string) string {
 .lang-yaml { background:#d8efe8 !important; color:#146451 !important; }
 .lang-shell { background:#e5eed9 !important; color:#466420 !important; }
 .lang-plain { background:#e4e7eb !important; color:#485464 !important; }
-.lang-image { background:#fde3ee !important; color:#8a3a5a !important; }
+.lang-image { background:#fde3ee !important; color:#8a3a5a !important; }` + lightIconCSS() + `
 .t-code { background-color:rgba(0,0,0,0.07) !important; }`
 		}
 		if id == "ember-light" {
@@ -153,7 +153,7 @@ func themeCSS(id string) string {
 .lang-yaml { background:#dcecdf !important; color:#1e5c38 !important; }
 .lang-shell { background:#e8ebcf !important; color:#495a12 !important; }
 .lang-plain { background:#e9dfcd !important; color:#5a4c3c !important; }
-.lang-image { background:#f5dde4 !important; color:#7c3a50 !important; }
+.lang-image { background:#f5dde4 !important; color:#7c3a50 !important; }` + lightIconCSS() + `
 .t-code { background-color:rgba(58,44,24,0.10) !important; }`
 		}
 		glass := ""

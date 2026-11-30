@@ -3,11 +3,13 @@ package app
 import (
 	"context"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
@@ -409,6 +411,37 @@ func blameDisplay(line blameLine) string {
 	return line.Short
 }
 
+func blameInlineDisplay(line blameLine) string {
+	if line.Uncommitted {
+		return "Not committed"
+	}
+
+	parts := make([]string, 0, 3)
+	if line.Author != "" {
+		parts = append(parts, line.Author)
+	}
+	if line.Date != "" {
+		parts = append(parts, line.Date)
+	}
+	if line.Summary != "" {
+		parts = append(parts, line.Summary)
+	}
+	if len(parts) == 0 {
+		return line.Short
+	}
+
+	return strings.Join(parts, " · ")
+}
+
+func codeRowRuneCount(row codeRow) int {
+	count := 0
+	for _, part := range row.Segments {
+		count += utf8.RuneCountInString(part.Text)
+	}
+
+	return count
+}
+
 // blameTitle is the hover text for one line: the legacy short summary line
 // plus full hash, author email, full date, and the click hint. The first
 // line keeps the short hash, author, date, and summary so the gutter text
@@ -656,14 +689,18 @@ func (a *App) blameLinesFor(path string) []blameLine {
 	return entry.Lines
 }
 
-// decorateBlame adds the per-line blame annotation to the visible code rows.
-// Only the first visual row of a wrapped line carries the annotation
-// (continuation rows have No zero); gutter marks and line numbers are
-// untouched so all three compose.
+// decorateBlame adds gutter blame to the first visual row and inline blame
+// to the final visual row of each source line.
 func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 	_ = group
 
-	if !a.blameShows(doc) || len(rows) == 0 {
+	if !a.blameShows(doc) {
+		a.decorateInlay(doc, rows)
+
+		return
+	}
+
+	if len(rows) == 0 {
 		return
 	}
 
@@ -674,9 +711,6 @@ func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 
 	for i := range rows {
 		row := &rows[i]
-		if row.No == 0 {
-			continue
-		}
 
 		line := row.Line + 1
 		if line < 1 || line > len(lines) {
@@ -688,12 +722,50 @@ func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 			continue
 		}
 
-		row.Blame = blameDisplay(entry)
-		if !entry.Uncommitted {
-			row.BlameHash = entry.Hash
-		}
 		row.BlameTitle = blameTitleBody(entry, a.blameBody(entry.Hash))
+		if row.No > 0 {
+			row.Blame = blameDisplay(entry)
+			if !entry.Uncommitted {
+				row.BlameHash = entry.Hash
+			}
+		}
+		if row.Line >= 0 && row.Line < len(doc.Lines) {
+			row.BlameInlineEnd = utf8.RuneCountInString(doc.Lines[row.Line])
+			if row.Start+codeRowRuneCount(*row) == row.BlameInlineEnd {
+				row.BlameInline = blameInlineDisplay(entry)
+			}
+		}
 	}
+}
+
+func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blameInlineRow {
+	blame := a.blameShows(doc)
+	if len(rows) == 0 || (!blame && !a.inlayShows(doc)) {
+		return nil
+	}
+
+	left := a.editTextLeftPx()
+	if blame {
+		left += a.zx(blameGutterW)
+	}
+
+	rowHeight := a.zx(rowH)
+	inline := make([]blameInlineRow, 0)
+	for i, row := range rows {
+		if row.BlameInline == "" {
+			continue
+		}
+
+		inline = append(inline, blameInlineRow{
+			Text:  row.BlameInline,
+			Title: row.BlameTitle,
+			Left:  left + int(math.Ceil(float64(codeRowRuneCount(row))*a.zf(codeCellW))) - row.ScrollX + a.zx(12),
+			Top:   trackTop + i*rowHeight,
+			Hint:  !blame,
+		})
+	}
+
+	return inline
 }
 
 // blameBody returns the commit body for one blame hash from the loaded
@@ -800,6 +872,7 @@ func (a *App) invalidateBlame(path string) {
 	}
 
 	delete(a.blameCache, path)
+	a.invalidateTimeline(path)
 }
 
 // invalidateAllBlame drops every cached blame line, for workspace switches

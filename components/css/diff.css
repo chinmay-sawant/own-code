@@ -73,7 +73,7 @@ keeps the 20px row grid intact. */
   height: 16px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 11px;
@@ -167,7 +167,7 @@ cells, leaving the divider and number gutters available to this button. */
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 8px;
   height: var(--row-h);
   overflow: hidden;
@@ -176,7 +176,7 @@ cells, leaving the divider and number gutters available to this button. */
 .expand-btn {
   background: var(--accent-soft);
   border: 1px solid var(--accent-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   color: var(--accent);
   font-family: var(--mono);
   font-size: 10px;
@@ -199,7 +199,7 @@ cells, leaving the divider and number gutters available to this button. */
   font-weight: 600;
 }
 
-.agent-hunk-ctl { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; }
+.agent-hunk-ctl { display: inline-flex; gap: var(--sp-3); align-items: center; margin-left: 8px; }
 /* .line-revert is a 16px absolute glyph button; the text buttons need auto
    width. The state classes sit on .agent-hunk-ctl, a sibling that follows
    .dhunk, so state styling targets the ctl's own buttons (a sibling-first

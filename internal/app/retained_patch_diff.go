@@ -74,6 +74,10 @@ func buildDiffPatches(prev, next View) []ownframe.ElementPatch {
 		t := next.Encoding
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-encoding", Text: &t})
 	}
+	if prev.EOL != next.EOL {
+		t := next.EOL
+		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-eol", Text: &t})
+	}
 	if prev.Indent != next.Indent {
 		t := next.Indent
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-indent", Text: &t})

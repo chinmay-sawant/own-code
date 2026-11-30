@@ -133,6 +133,7 @@ func (a *App) dismissOpenMenu(id, action string) bool {
 	}
 
 	a.closeMenu()
+	a.crumbMenu.Open = false
 	a.refresh()
 
 	return true
@@ -141,7 +142,13 @@ func (a *App) dismissOpenMenu(id, action string) bool {
 // runMenuItem closes the menu and runs one row. Built-in edit rows use the
 // same buffer methods the shell menu used.
 func (a *App) runMenuItem(ctx context.Context, id string) error {
+	crumbMenu := a.crumbMenu
 	a.closeMenu()
+	if strings.HasPrefix(id, "breadcrumb-") {
+		a.crumbMenu = crumbMenu
+	} else {
+		a.crumbMenu.Open = false
+	}
 
 	if idx, ok := actionIndex(id, terminalProfileMenuPrefix); ok && strings.HasPrefix(id, terminalProfileMenuPrefix) && idx < len(a.termProfiles) {
 		shell := a.termProfiles[idx].Path
@@ -516,6 +523,8 @@ func (a *App) hunkContextMenu(id string) ([]contextMenuRow, bool) {
 	return []contextMenuRow{
 		{ID: contextMenuStageHunkID + rest, Label: "Stage Hunk", Enabled: true},
 		{ID: contextMenuUnstageHunkID + rest, Label: "Unstage Hunk", Enabled: true},
+		{ID: contextMenuStageLineID + rest, Label: "Stage Line", Enabled: true},
+		{ID: contextMenuUnstageLineID + rest, Label: "Unstage Line", Enabled: true},
 		{ID: contextMenuRevertHunkID + rest, Label: "Discard Hunk", Enabled: true},
 	}, true
 }
@@ -559,6 +568,10 @@ func (a *App) historyContextMenu(id string) ([]contextMenuRow, bool) {
 
 // MenuAction handles tab-closing, working-tree, and history actions.
 func (a *App) MenuAction(ctx context.Context, id string) error {
+	if handled, err := a.breadcrumbMenuAction(ctx, id); handled {
+		return err
+	}
+
 	switch {
 	case strings.HasPrefix(id, contextMenuMergeOpenID):
 		a.openMergeConflict(ctx, strings.TrimPrefix(id, contextMenuMergeOpenID))
@@ -616,10 +629,23 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 		}
 
 		return a.redrawMenuAction(ctx)
+	case strings.HasPrefix(id, contextMenuStageLineID), strings.HasPrefix(id, contextMenuUnstageLineID):
+		reverse := strings.HasPrefix(id, contextMenuUnstageLineID)
+		rest := strings.TrimPrefix(strings.TrimPrefix(id, contextMenuStageLineID), contextMenuUnstageLineID)
+
+		if index, oldNo, newNo, ok := parseHunkMenuRest(rest); ok {
+			if target, found := a.lineTargetFor(index, oldNo, newNo); found {
+				if err := a.stageLines(ctx, target, reverse); err != nil {
+					return err
+				}
+			}
+		}
+
+		return a.redrawMenuAction(ctx)
 	case strings.HasPrefix(id, contextMenuRevertHunkID):
 		if index, oldNo, newNo, ok := parseHunkMenuRest(strings.TrimPrefix(id, contextMenuRevertHunkID)); ok {
 			if sel, found := a.hunkBlockSelection(index, oldNo, newNo); found {
-				if err := a.revertHunk(ctx, index, sel); err != nil {
+				if err := a.requestRevertHunk(ctx, index, sel); err != nil {
 					return err
 				}
 			}

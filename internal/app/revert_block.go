@@ -47,7 +47,7 @@ func (a *App) revertClickedBlock(ctx context.Context, index int, id string) erro
 			if count == 0 {
 				start--
 			}
-			return a.revertHunk(ctx, index, hunk{OldStart: start, OldCount: count})
+			return a.requestRevertHunk(ctx, index, hunk{OldStart: start, OldCount: count})
 		}
 	}
 	return nil

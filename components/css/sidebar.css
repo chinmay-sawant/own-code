@@ -19,7 +19,7 @@
   flex: 0 0 34px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -33,7 +33,7 @@
   white-space: nowrap;
 }
 
-.side-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.side-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
 .side-count { color: var(--dim); font-size: 9px; }
 
 .side-btn {
@@ -42,7 +42,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: var(--icon);
 }
 
@@ -61,7 +61,7 @@
   gap: 7px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   color: var(--dim);
   overflow: hidden;
@@ -111,7 +111,7 @@
 }
 .filter-input[data-ownframe-field][data-ownframe-focus="1"] { outline: 1px solid var(--muted); outline-offset: -1px; border: 0; }
 
-.filter-x { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 3px; color: var(--dim); font-size: 13px; line-height: 1; }
+.filter-x { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--dim); font-size: 13px; line-height: 1; }
 .filter-x:hover { background-color: var(--panel-3); color: var(--text); }
 
 /* Inline explorer new-file / rename prompt ---------------------------------- */
@@ -121,11 +121,11 @@
   margin: 0 9px 6px;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-3);
 }
 
 .explorer-input-title { display: flex; align-items: center; min-height: 16px; color: var(--muted); font-size: 10px; font-weight: 650; line-height: normal; }
@@ -135,13 +135,31 @@
   height: 26px;
   padding: 0 8px;
   border: 1px solid var(--muted);
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background-color: var(--panel);
   color: var(--text);
   font-size: 11px;
   line-height: 24px;
   outline: none;
 }
+
+.trow.drop-target { background-color: var(--panel-3); color: var(--text); border-left-color: var(--accent); }
+.trow.editing { background-color: var(--panel-2); color: var(--text); }
+.trow.editing.invalid { border-left-color: var(--red); }
+.trow-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-sm);
+  background-color: var(--panel);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 18px;
+  outline: none;
+}
+.trow.editing.invalid .trow-input { border-color: var(--red); }
 
 .explorer-input-error { color: var(--red); font-size: 10px; line-height: 1.4; }
 
@@ -187,7 +205,7 @@ no position:sticky is used inside this list. */
 .tree-note {
   flex: 0 0 auto;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background-color: rgba(138, 147, 166, 0.10);
   color: var(--dim);
   font-family: var(--mono);
@@ -204,7 +222,7 @@ no position:sticky is used inside this list. */
   height: 6px;
   flex: 0 0 6px;
   display: inline-block;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background-color: var(--text);
 }
 
@@ -234,7 +252,7 @@ no position:sticky is used inside this list. */
   font-size: 9px;
   font-weight: 800;
   padding: 1px 0;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 .fstat.st-m { color: var(--amber); }
 .fstat.st-a { color: var(--green); }
@@ -257,7 +275,7 @@ no position:sticky is used inside this list. */
   width: 6px;
   min-height: 18px;
   display: block;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background-color: var(--thumb);
 }
 
@@ -281,6 +299,17 @@ no position:sticky is used inside this list. */
   line-height: 1.4;
 }
 
+.side-sections { flex: 0 0 auto; border-top: 1px solid var(--line); background-color: var(--panel); }
+.sec-head { display: flex; align-items: center; gap: var(--sp-3); width: 100%; height: 24px; padding: 0 10px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.sec-head:hover { background-color: var(--panel-2); color: var(--text); }
+.sec-title { flex: 1; min-width: 0; text-align: left; }
+.sec-count { color: var(--dim); font-size: 10px; }
+.sec-body { overflow: hidden; padding-bottom: 2px; }
+.sec-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: 22px; padding: 0 10px 0 6px; color: var(--muted); font-size: 11px; }
+.sec-row:hover { background-color: var(--panel-2); color: var(--text); }
+.sec-kind { flex: 0 0 auto; min-width: 34px; color: var(--dim); font-size: 9px; }
+.sec-empty { height: 22px; padding: 0 12px; color: var(--dim); font-size: 10.5px; line-height: 22px; }
+
 .side-foot {
   height: 32px;
   flex: 0 0 32px;
@@ -299,21 +328,21 @@ no position:sticky is used inside this list. */
 .note-one { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-hsplit { width: 100%; }
 .side-history { border-bottom: 0; border-top: 1px solid var(--line-soft); }
-.side-history .hist-head { gap: 4px; padding: 0 6px 0 10px; }
+.side-history .hist-head { gap: var(--sp-2); padding: 0 6px 0 10px; }
 .side-history .hist-hash { width: 42px; flex: 0 0 42px; }
-.side-history .hist-row { gap: 8px; padding: 0 6px 0 7px; }
+.side-history .hist-row { gap: var(--sp-4); padding: 0 6px 0 7px; }
 .side-history .hist-subject { font-size: 9.5px; }
 .side-history .hist-when, .side-history .hist-stat { display: none; }
 .side-history .hist-meta { padding-left: 17px; }
 .side-history .hist-file { padding: 0 6px 0 17px; gap: 5px; }
 .side-history .hist-file-name { font-size: 9.5px; }
 .side-history .hist-tip { left: 6px; right: 6px; bottom: 4px; }
-.branch-actions { display: flex; align-items: center; gap: 4px; padding: 0 10px 4px 12px; }
+.branch-actions { display: flex; align-items: center; gap: var(--sp-2); padding: 0 10px 4px 12px; }
 .side-history .branch-filter { height: auto; padding: 0 10px 4px 12px; }
 .ws-mark { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background-color: var(--green); }
 .ws-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 600; }
 .side-sep { margin: 0 2px; color: var(--line); }
-.tree-nav { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.tree-nav { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
 
 /* Source control ----------------------------------------------------------- */
 
@@ -322,17 +351,17 @@ no position:sticky is used inside this list. */
   height: 34px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 14px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 10px;
 }
 
-.sc-branch { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: 9.5px; white-space: nowrap; }
+.sc-branch { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: 9.5px; white-space: nowrap; }
 .sc-stats { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 9px; font-weight: 700; }
 
 .sc-pager { display: flex; align-items: center; gap: 3px; margin-left: 6px; }
-.sc-page-btn { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; color: var(--icon); font-size: 11px; line-height: 1; }
+.sc-page-btn { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--icon); font-size: 11px; line-height: 1; }
 .sc-page-btn:hover { border-color: var(--muted); color: var(--text); }
 .sc-page-num { color: var(--dim); font-size: 8.5px; }
 
@@ -357,7 +386,7 @@ no position:sticky is used inside this list. */
   flex: 0 0 28px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-3);
   padding: 0 10px 0 12px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -403,7 +432,7 @@ no position:sticky is used inside this list. */
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sp-1);
 }
 
 .change-tool {
@@ -412,7 +441,7 @@ no position:sticky is used inside this list. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: var(--icon);
   font-size: 13px;
   line-height: 1;
@@ -421,7 +450,7 @@ no position:sticky is used inside this list. */
 .change-tool:hover { background-color: var(--panel-3); color: var(--text); }
 .change-tool.danger:hover { color: var(--red); }
 
-.changes-tools-head { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.changes-tools-head { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
 .changes-head .changes-tools-head { margin-left: 0; }
 
 /* Commit button and commit dialog -------------------------------------------
@@ -437,7 +466,7 @@ no position:sticky is used inside this list. */
   justify-content: center;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background-color: var(--panel-2);
   color: var(--text);
   font-size: 10px;
@@ -454,7 +483,7 @@ no position:sticky is used inside this list. */
   margin-top: 8px;
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   color: var(--text);
   font-family: inherit;
@@ -471,7 +500,7 @@ no position:sticky is used inside this list. */
   height: 24px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-3);
   padding: 0 10px 0 12px;
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
@@ -487,7 +516,7 @@ no position:sticky is used inside this list. */
 .changes-selection {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-3);
   padding: 4px 10px 4px 12px;
   border-bottom: 1px solid var(--line-soft);
   background-color: var(--panel-2);
@@ -550,7 +579,7 @@ no position:sticky is used inside this list. */
    Go, so the box needs no scrolling of its own. */
 .cmp-cols { display: flex; color: var(--dim); font-size: 9px; padding-bottom: 4px; }
 .cmp-col { flex: 1 1 0; padding-left: 44px; }
-.cmp-rows { overflow: hidden; border: 1px solid var(--line-soft); border-radius: 6px; }
+.cmp-rows { overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--radius-lg); }
 .drow.cmp-gap { justify-content: center; background-color: var(--panel-2); color: var(--dim); font-size: 9.5px; }
 .cmp-note { margin-top: 6px; color: var(--dim); font-size: 9.5px; }
 
@@ -558,7 +587,7 @@ no position:sticky is used inside this list. */
   height: 44px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -568,17 +597,17 @@ no position:sticky is used inside this list. */
 .confirm-msg { color: var(--muted); font-size: 11px; line-height: 1.5; }
 .confirm-files { margin: 8px 0 0; padding: 0; list-style: none; color: var(--dim); font-family: var(--mono); font-size: 9.5px; }
 .confirm-files li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.confirm-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: var(--sp-4); }
 .confirm-btn {
   min-width: 72px;
   height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-3);
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   color: var(--text);
   font-size: 10px;
@@ -594,7 +623,7 @@ no position:sticky is used inside this list. */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-4);
   padding: 0 12px;
   border-top: 1px solid var(--line-soft);
   color: var(--dim);
@@ -603,7 +632,7 @@ no position:sticky is used inside this list. */
 .confirm-hint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .confirm-count { flex: 0 0 auto; }
 
-.change-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow: hidden; }
+.change-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); overflow: hidden; }
 .change-name { max-width: 100%; max-height: 26px; font-size: 10.5px; line-height: 13px; color: var(--text); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .change-dir { max-width: 100%; max-height: 22px; font-size: 9px; line-height: 11px; color: var(--dim); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .change.on .change-name { color: var(--text); }
@@ -616,7 +645,7 @@ no position:sticky is used inside this list. */
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-3);
   padding: 20px 18px;
   text-align: center;
   color: var(--dim);

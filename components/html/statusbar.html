@@ -6,6 +6,10 @@
   <span class="sb-item sb-path mono{{if not .HoverPath}} empty{{end}}" id="sb-hover-path">{{.HoverPath}}</span>
   {{if .WatchNote}}<span class="sb-item sb-watch" id="sb-watch">{{.WatchNote}}</span>{{end}}
   {{if .LSP.Progress}}<span class="sb-item sb-progress" id="sb-lsp-progress" role="status" title="{{.LSP.Progress}}">{{.LSP.Progress}}</span>{{end}}
+  <button class="sb-item sb-notifications{{if .Notifications.Open}} on{{end}}" id="sb-notifications" data-action="notifications-toggle" type="button" title="Activity and notification history" aria-label="Activity and notifications, {{.Notifications.Count}} items" aria-expanded="{{if .Notifications.Open}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>
+    <svg width="12" height="13" viewBox="0 0 14 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a4 4 0 0 1 8 0c0 4 1.5 4 1.5 6H1.5C1.5 10 3 10 3 6Z"/><path d="M5.5 14h3"/></svg>
+    {{if .Notifications.Count}}<span>{{.Notifications.Count}}</span>{{end}}
+  </button>
   {{if .LSP.Show}}<button class="sb-item sb-diag" id="sb-problems" data-action="problems-open" type="button" title="Problems: {{.LSP.Errors}} errors, {{.LSP.Warnings}} warnings" aria-label="Problems: {{.LSP.Errors}} errors, {{.LSP.Warnings}} warnings"{{if .Modal}} tabindex="-1"{{end}}><span class="sb-diag-err">✕ {{.LSP.Errors}}</span><span class="sb-diag-warn">! {{.LSP.Warnings}}</span></button>{{end}}
   {{if .Dirty}}<span class="sb-item sb-dirty" id="sb-dirty" title="{{.Dirty}} unsaved files">{{.Dirty}} unsaved</span>{{end}}
   {{if .ScanBudget}}<span class="sb-item sb-scan" id="sb-scan" title="{{.ScanBudget}}">{{.ScanBudget}}</span>{{end}}
@@ -21,6 +25,7 @@
   {{end}}
   {{if .Active}}{{if not .Image.On}}
   <span class="sb-item sb-extra" id="sb-encoding">{{.Encoding}}</span>
+  <span class="sb-item sb-extra" id="sb-eol">{{.EOL}}</span>
   <span class="sb-item sb-extra" id="sb-indent">{{.Indent}}</span>
   {{end}}{{end}}
   <button class="sb-item sb-dev{{if .DevOn}} on{{end}}" id="sb-devtools" data-action="devtools" type="button" title="Toggle developer tools" aria-pressed="{{if .DevOn}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>
@@ -28,12 +33,3 @@
   </button>
   <button class="sb-item sb-zoom" id="sb-zoom" data-action="settings-zoom" type="button" title="Zoom and font settings" aria-label="Zoom and font settings, currently {{.ZoomLabel}}"{{if .Modal}} tabindex="-1"{{end}}>{{.ZoomLabel}}</button>
 </footer>
-
-{{if .Toast.Show}}<div class="toast-layer" aria-live="polite" role="status">
-  <div class="toast {{.Toast.Kind}}{{if .Toast.Show}} on{{end}}">
-    <span class="toast-icon">{{if eq .Toast.Kind "success"}}✓{{else if eq .Toast.Kind "error"}}!{{else}}i{{end}}</span>
-    <span class="toast-text"><b>{{.Toast.Title}}</b><span>{{.Toast.Message}}</span></span>
-    <button class="toast-x" id="toast-close" data-action="toast-close" type="button" title="Close" aria-label="Dismiss notification"{{if .Modal}} tabindex="-1"{{end}}>×</button>
-  </div>
-</div>
-{{end}}
