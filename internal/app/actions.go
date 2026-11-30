@@ -71,7 +71,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 	if a.confirmOpen {
 		switch box.Action {
-		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save":
+		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "external-keep", "external-reload":
 		default:
 			if box.ID != "confirm-backdrop" {
 				return nil
@@ -778,6 +778,14 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 	case action == "confirm-dont-save":
 		if err := a.confirmUnsavedDontSave(ctx); err != nil {
+			return err
+		}
+	case action == "external-keep":
+		if err := a.externalKeep(ctx); err != nil {
+			return err
+		}
+	case action == "external-reload":
+		if err := a.externalReload(ctx); err != nil {
 			return err
 		}
 	case action == "confirm-cancel":
@@ -2303,6 +2311,14 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 				return err
 			}
 		} else if err := a.confirmDiscard(ctx); err != nil {
+			return err
+		}
+
+		return a.page.Redraw(ctx)
+	}
+
+	if a.confirmOpen && a.confirmKind == confirmKindExternal && !a.ctrl && !a.shift && key == "r" {
+		if err := a.externalReload(ctx); err != nil {
 			return err
 		}
 

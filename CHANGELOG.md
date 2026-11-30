@@ -44,6 +44,11 @@ a historical planning draft, not as a list of release blockers.
 - The MIT license.
 - `Ctrl+Tab` switches to the previously used file.
 - Tab context menu: Copy Path and Reveal in File Manager.
+- Changed-on-disk guard for unsaved edits: when another program changes (or
+  deletes) a file you are editing, own-code asks Reload / Keep Mine / Decide
+  Later, in the background and again at save time, so a save can no longer
+  silently overwrite the newer file. It goes through the same path layer as
+  file reads and writes, so it covers Windows paths into a WSL distro.
 - Word-wise editing: `Ctrl+Left`/`Ctrl+Right` move (with `Shift`, select) and
   `Ctrl+Delete` deletes forward; `Ctrl+Backspace` now also works right after
   punctuation, where it used to delete nothing.

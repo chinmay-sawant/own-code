@@ -23,7 +23,7 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 
 	if a.confirmOpen {
 		switch box.ID {
-		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "confirm-backdrop":
+		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "confirm-backdrop", "external-keep", "external-reload":
 			// Dialog presses must reach Click: a consumed press on the
 			// same id makes Click redraw only, which would freeze the
 			// dialog shut.

@@ -624,9 +624,19 @@ type App struct {
 
 	lspm *lspManager
 
-	sessionPath     string
-	sessionLast     string
-	sessionReady    bool
+	sessionPath  string
+	sessionLast  string
+	sessionReady bool
+	// External-change guard for dirty buffers (external_change.go).
+	diskBase        map[string]diskBaseline
+	extPrompted     map[string]diskBaseline
+	extPath         string
+	extCur          diskBaseline
+	extSave         bool
+	extResults      chan []extResult
+	extBusy         bool
+	extLast         time.Time
+	extTimer        *time.Timer
 	sessionRestored bool
 	scanLimit       int
 }

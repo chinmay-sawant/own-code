@@ -570,6 +570,11 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 		return nil
 	}
 
+	// Enter and the primary button keep the user's text: the safe answer.
+	if a.confirmKind == confirmKindExternal {
+		return a.externalKeep(ctx)
+	}
+
 	if a.confirmKind == confirmKindLSPRename {
 		return a.applyLSPRename(ctx)
 	}
@@ -641,6 +646,10 @@ func (a *App) confirmViewState() confirmView {
 
 	if a.confirmKind == confirmExplorerDelete {
 		label, hint = "Delete", "Enter delete · Esc cancel"
+	}
+
+	if a.confirmKind == confirmKindExternal {
+		label, hint = "Keep Mine", "Enter keep mine · R reload · Esc decide later"
 	}
 
 	files := append([]string(nil), a.confirmPaths...)

@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(113248)
+	b.Grow(113626)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4567,6 +4567,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <span class=\"confirm-actions\">\n        ")
 		if (v.Confirm.Kind == "unsaved-close-one") || (v.Confirm.Kind == "unsaved-close-many") {
 			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn danger\" id=\"confirm-dont-save\" data-action=\"confirm-dont-save\" type=\"button\">Don't Save</button>\n        <button class=\"confirm-btn primary\" id=\"confirm-save\" data-action=\"confirm-save\" type=\"button\">Save</button>\n        ")
+		} else if v.Confirm.Kind == "external-change" {
+			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Decide Later</button>\n        <button class=\"confirm-btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"confirm-btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
 		} else {
 			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn danger\" id=\"confirm-ok\" data-action=\"confirm-ok\" type=\"button\">")
 			if v.Confirm.OkLabel != "" {
