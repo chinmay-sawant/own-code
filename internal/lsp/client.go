@@ -259,7 +259,9 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 					"codeActionLiteralSupport": map[string]any{"codeActionKind": map[string]any{"valueSet": []string{"quickfix", "refactor", "source"}}},
 					"resolveSupport":           map[string]any{"properties": []string{"edit"}},
 				},
-				"documentSymbol": map[string]any{"hierarchicalDocumentSymbolSupport": true},
+				"formatting":      map[string]any{},
+				"rangeFormatting": map[string]any{},
+				"documentSymbol":  map[string]any{"hierarchicalDocumentSymbolSupport": true},
 				"completion": map[string]any{
 					"completionItem": map[string]any{
 						"snippetSupport":      true,

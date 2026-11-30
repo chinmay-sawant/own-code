@@ -55,6 +55,7 @@ const (
 	contextMenuCopyID        = contextMenuIDPrefix + "copy:"
 	contextMenuPasteID       = contextMenuIDPrefix + "paste:"
 	contextMenuSplitCloseID  = contextMenuIDPrefix + "split-close:"
+	contextMenuSplitSwapID   = contextMenuIDPrefix + "split-swap"
 
 	// Merge conflict rows in Source Control and merge-editor actions.
 	contextMenuMergeOpenID    = contextMenuIDPrefix + "merge-open:"
@@ -255,7 +256,7 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 	path := tabs[index]
 	pinned := a.isPinned(group, path)
 
-	rows := make([]contextMenuRow, 0, 7)
+	rows := make([]contextMenuRow, 0, 9)
 	if pinned {
 		rows = append(rows, contextMenuRow{ID: contextMenuUnpinID + contextMenuTabTarget(group, index), Label: "Unpin Tab", Hint: "Ctrl+K", Enabled: true})
 	} else {
@@ -273,6 +274,8 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 		},
 		contextMenuRow{ID: contextMenuCloseAllID + strconv.Itoa(group), Label: "Close All", Enabled: len(tabs) > 0},
 		contextMenuRow{ID: contextMenuReopenID, Label: "Reopen Closed Tab", Hint: "Ctrl+Shift+T", Enabled: len(a.closedTabs) > 0},
+		contextMenuRow{ID: contextMenuCopyPathID + path, Label: "Copy Path", Enabled: true},
+		contextMenuRow{ID: contextMenuRevealID + path, Label: revealMenuLabel(), Enabled: true},
 	)
 
 	return rows
@@ -348,6 +351,7 @@ func (a *App) splitContextMenu(id string) ([]contextMenuRow, bool) {
 		{ID: contextMenuSplitCloseID + strconv.Itoa(other) + ":merge", Label: "Close Other Pane", Enabled: true},
 		{ID: contextMenuSplitCloseID + strconv.Itoa(group) + ":drop", Label: "Drop This Pane's Tabs", Enabled: true},
 		{ID: contextMenuSplitCloseID + strconv.Itoa(other) + ":drop", Label: "Drop Other Pane's Tabs", Enabled: true},
+		{ID: contextMenuSplitSwapID, Label: "Swap Editors", Enabled: true},
 	}, true
 }
 
@@ -772,6 +776,13 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 		a.openExplorerDeleteConfirm(a.copyTargets(strings.TrimPrefix(id, contextMenuDeleteID)))
 
 		return a.redrawTreeMenu(ctx)
+	case id == contextMenuSplitSwapID:
+		a.swapSplitGroups()
+		if a.page == nil {
+			return nil
+		}
+
+		return a.page.Redraw(ctx)
 	case strings.HasPrefix(id, contextMenuSplitCloseID):
 		if side, mode, ok := parseSplitClose(strings.TrimPrefix(id, contextMenuSplitCloseID)); ok {
 			a.closeSplitSide(side, mode)

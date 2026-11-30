@@ -30,7 +30,9 @@ func (a *App) toggleEdit() {
 	}
 
 	raw, err := a.ws.readFile(doc.Path)
-	if a.isDirty(doc.Path) && doc.Err == "" {
+	diskRaw := raw
+	wasDirty := a.isDirty(doc.Path)
+	if wasDirty && doc.Err == "" {
 		raw = []byte(strings.Join(doc.Lines, "\n") + "\n")
 		err = nil
 	}
@@ -44,6 +46,15 @@ func (a *App) toggleEdit() {
 
 	a.edit = edit.NewBuffer(doc.Path, raw)
 	a.editing = true
+	// Remember what is on disk now, so a later outside change is noticed
+	// before a save can overwrite it. A dirty file keeps its older baseline.
+	if !wasDirty {
+		delete(a.diskBase, doc.Path)
+		delete(a.extPrompted, doc.Path)
+	}
+	if err == nil {
+		a.noteDiskBaseline(doc.Path, diskRaw)
+	}
 	// Entering edit mode auto-pins the file so a dirty preview survives.
 	a.autoPinForEdit(doc.Path)
 	a.editCaret = 0
@@ -182,6 +193,7 @@ func (a *App) commitEditBuffer() {
 	}
 
 	doc.Lines = lines
+	doc.Tabs = tabMapOf(a.edit.Lines)
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 	doc.ByteSize = int64(len(text))
@@ -200,6 +212,10 @@ func (a *App) saveEdit() {
 	}
 
 	path := a.edit.Path
+	if a.externalBlocksSave(path) {
+		return
+	}
+
 	a.trimEditForSave(path)
 	a.formatEditForSave(path)
 	data := a.edit.Save()
@@ -211,6 +227,7 @@ func (a *App) saveEdit() {
 		return
 	}
 
+	a.rebaseDisk(path, data)
 	a.edit.MarkSaved()
 	a.setDirty(path, false)
 	a.docs[path] = a.ws.openDoc(path)

@@ -14,11 +14,11 @@ func TestContextMenuTabRows(t *testing.T) {
 	app.openFile("backend/probe.go")
 
 	rows := app.ContextMenuFor("tab-0")
-	if len(rows) != 7 {
-		t.Fatalf("rows = %d, want 7", len(rows))
+	if len(rows) != 9 {
+		t.Fatalf("rows = %d, want 9", len(rows))
 	}
 
-	labels := []string{"Unpin Tab", "Close", "Close Others", "Close All to the Left", "Close All to the Right", "Close All", "Reopen Closed Tab"}
+	labels := []string{"Unpin Tab", "Close", "Close Others", "Close All to the Left", "Close All to the Right", "Close All", "Reopen Closed Tab", "Copy Path", revealMenuLabel()}
 	for i, label := range labels {
 		if rows[i].Label != label {
 			t.Errorf("row %d label = %q, want %q", i, rows[i].Label, label)
@@ -96,8 +96,8 @@ func TestContextMenuCloseOthersNeedsTwoTabs(t *testing.T) {
 	app := newTestApp(t)
 
 	rows := app.ContextMenuFor("tab-0")
-	if len(rows) != 7 {
-		t.Fatalf("rows = %d, want 7", len(rows))
+	if len(rows) != 9 {
+		t.Fatalf("rows = %d, want 9", len(rows))
 	}
 
 	if rows[2].Enabled {
@@ -110,8 +110,8 @@ func TestContextMenuCloseAll(t *testing.T) {
 	app.openFile("backend/probe.go")
 
 	rows := app.ContextMenuFor("tab-0")
-	if len(rows) != 7 {
-		t.Fatalf("rows = %d, want 7", len(rows))
+	if len(rows) != 9 {
+		t.Fatalf("rows = %d, want 9", len(rows))
 	}
 
 	// Close All is explicit and closes pinned tabs too.
@@ -302,4 +302,41 @@ func menuLabelBaseline(display *ownframe.Display, box ownframe.Box, label string
 	}
 
 	return 0, false
+}
+
+func TestContextMenuTabCopyPath(t *testing.T) {
+	ownframe.UseMemory(true)
+	defer ownframe.UseMemory(false)
+
+	app := newTestApp(t)
+	app.openFile("backend/probe.go")
+
+	var row contextMenuRow
+
+	for _, r := range app.ContextMenuFor("tab-0") {
+		if r.Label == "Copy Path" {
+			row = r
+		}
+	}
+
+	if row.ID != contextMenuCopyPathID+app.tabs[0] {
+		t.Fatalf("copy row id = %q, want the first tab's path", row.ID)
+	}
+
+	if err := app.MenuAction(context.Background(), row.ID); err != nil {
+		t.Fatalf("MenuAction: %v", err)
+	}
+
+	if got, err := ownframe.Read(); err != nil || got != app.tabs[0] {
+		t.Fatalf("clipboard = %q, %v; want %q", got, err, app.tabs[0])
+	}
+}
+
+func TestContextMenuTabRevealRow(t *testing.T) {
+	app := newTestApp(t)
+
+	rows := app.ContextMenuFor("tab-0")
+	if len(rows) != 9 || rows[8].ID != contextMenuRevealID+app.tabs[0] {
+		t.Fatalf("reveal row = %+v", rows[len(rows)-1])
+	}
 }

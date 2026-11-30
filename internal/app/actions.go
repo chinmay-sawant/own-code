@@ -71,7 +71,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 	if a.confirmOpen {
 		switch box.Action {
-		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save":
+		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "external-keep", "external-reload", "external-compare", "external-compare-back":
 		default:
 			if box.ID != "confirm-backdrop" {
 				return nil
@@ -557,18 +557,27 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 		return nil
 	case strings.HasPrefix(action, "theme:"):
-		name := validTheme(strings.TrimPrefix(action, "theme:"))
-		a.theme = name
-		if err := a.page.SetTheme(a.activeThemeCSS()); err != nil {
+		if err := a.chooseTheme(strings.TrimPrefix(action, "theme:")); err != nil {
 			return err
 		}
-		// Gestures write session + global; the session wins on restore.
-		a.persistSession()
-		a.persistSettings()
-		a.refresh()
+	case action == "theme-mode:os" || action == "theme-mode:fixed":
+		a.setThemeMode(strings.TrimPrefix(action, "theme-mode:"))
+		return a.redrawSettings(ctx)
 	case action == "lsp-master-toggle" || strings.HasPrefix(action, "lsp-server-toggle:"):
 		_, err := a.lspSettingsAction(ctx, action)
 		return err
+	case action == "settings-toggle-linenumbers":
+		a.toggleLineNumbers()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-whitespace":
+		a.toggleWhitespace()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-wrapfile":
+		a.toggleWrapThisFile()
+		return a.redrawSettings(ctx)
+	case action == "settings-toggle-lspformat":
+		a.toggleLSPFormatOnSave()
+		return a.redrawSettings(ctx)
 	case strings.HasPrefix(action, "settings-tab:"):
 		a.settingsTab = strings.TrimPrefix(action, "settings-tab:")
 		a.resetSettingsScroll()
@@ -689,7 +698,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "palette-close":
 		return a.closePalette(ctx)
 	case action == "diff-refresh":
-		a.ReloadChanges(ctx, true)
+		a.requestAsyncReloadChanges(ctx, true)
 	case strings.HasPrefix(action, "merge-open:"):
 		a.openMergeConflict(ctx, strings.TrimPrefix(action, "merge-open:"))
 	case action == "merge-close":
@@ -780,6 +789,18 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if err := a.confirmUnsavedDontSave(ctx); err != nil {
 			return err
 		}
+	case action == "external-keep":
+		if err := a.externalKeep(ctx); err != nil {
+			return err
+		}
+	case action == "external-reload":
+		if err := a.externalReload(ctx); err != nil {
+			return err
+		}
+	case action == "external-compare":
+		a.openExternalCompare()
+	case action == "external-compare-back":
+		a.closeExternalCompare()
 	case action == "confirm-cancel":
 		a.closeConfirm()
 	case strings.HasPrefix(action, "stage-file:"):
@@ -1190,6 +1211,15 @@ func findBoxID(boxes []ownframe.Box, id string) (ownframe.Box, bool) {
 // this page.
 func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	if a.confirmOpen {
+		// The changed-on-disk comparison scrolls; every other dialog just
+		// keeps the page from panning behind it.
+		if a.confirmKind == confirmKindExternal && a.extCompare.open && dy != 0 {
+			a.extCompare.scrollBy(a.extCompare.wheelRows(-dy * treeWheelRows))
+			a.refresh()
+
+			return true, a.page.Redraw(ctx)
+		}
+
 		return true, nil
 	}
 
@@ -1258,7 +1288,7 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		return handled, err
 	}
 
-	if !a.wrap && ((dx != 0) || (a.shift && dy != 0)) && a.isOverEditor(x, y) {
+	if !a.wrapNow() && ((dx != 0) || (a.shift && dy != 0)) && a.isOverEditor(x, y) {
 		delta := -dx
 		if dx == 0 && a.shift && dy != 0 {
 			delta = -dy
@@ -2282,6 +2312,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
+	if handled, err := a.externalCompareKey(ctx, key); handled || err != nil {
+		return err
+	}
+
 	if a.confirmOpen && key == "escape" {
 		a.closeConfirm()
 
@@ -2303,6 +2337,14 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 				return err
 			}
 		} else if err := a.confirmDiscard(ctx); err != nil {
+			return err
+		}
+
+		return a.page.Redraw(ctx)
+	}
+
+	if a.confirmOpen && a.confirmKind == confirmKindExternal && !a.ctrl && !a.shift && key == "r" {
+		if err := a.externalReload(ctx); err != nil {
 			return err
 		}
 
@@ -2488,11 +2530,34 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
+	// Ctrl+Tab jumps to the previously used file; pressing it again toggles
+	// back, because opening a file moves it to the front of the recent list.
+	// Plain Tab stays with focus traversal and indent.
+	if a.ctrl && !a.shift && key == "tab" && a.keymapAllows("previous-file", key) {
+		return a.switchToPreviousFile(ctx)
+	}
+
 	// Ctrl+Shift+L opens or closes the agent chat. It sits after the terminal
 	// branch (a focused shell swallows every key first) and before editing,
 	// so it works from the editor. Rebinding kills the old chord.
 	if a.ctrl && a.shift && key == "l" && a.keymapAllows(actionAgentChat, key) {
 		return a.toggleAgentChat(ctx)
+	}
+
+	// Swap Editors and the two display toggles. Same place as the agent chat
+	// chord: after the terminal branch, before editing, so they work from the
+	// editor, and never inside the OpenCode composer. Ctrl+Shift+\ is matched
+	// before Ctrl+\ (split), which ignores Shift.
+	if a.ctrl && a.shift && !isOpenCodeTextFocus(a.page.Form().FocusID()) {
+		for _, c := range []struct{ key, action string }{
+			{"backslash", actionSwapEditors},
+			{"n", actionToggleLineNumbers},
+			{"b", actionToggleWhitespace},
+		} {
+			if key == c.key && a.keymapAllows(c.action, key) {
+				return a.runKeymapAction(ctx, c.action)
+			}
+		}
 	}
 
 	// OpenCode text inputs own all normal typing (including bare letters like
@@ -3000,13 +3065,13 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	case "arrowup":
 		a.scrollFocusedGroup(-a.zx(scrollStep))
 	case "arrowleft":
-		if !a.wrap {
+		if !a.wrapNow() {
 			a.scrollHorizontal(-a.zx(hscrollStep))
 
 			return a.page.Redraw(ctx)
 		}
 	case "arrowright":
-		if !a.wrap {
+		if !a.wrapNow() {
 			a.scrollHorizontal(a.zx(hscrollStep))
 
 			return a.page.Redraw(ctx)
@@ -3067,7 +3132,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 			return nil
 		}
 		if a.mode == "changes" {
-			a.ReloadChanges(ctx, true)
+			a.requestAsyncReloadChanges(ctx, true)
 		} else {
 			a.reloadActive(ctx)
 		}

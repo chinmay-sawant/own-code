@@ -114,13 +114,13 @@ func (a *App) pointerLineColIn(group int, boxX, boxY, x, y float64) (int, int, b
 		return 0, 0, false
 	}
 
-	textLeft := boxX + float64(a.zx(editTextLeft))
+	textLeft := boxX + float64(a.editTextLeftPx())
 	if a.blameShows(doc) {
 		textLeft += float64(a.zx(blameGutterW))
 	}
 
 	scrollX := 0
-	if !a.wrap {
+	if !a.wrapForGroup(group) {
 		scrollX = a.scrollXFor(group)
 	}
 

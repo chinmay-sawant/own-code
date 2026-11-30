@@ -11,7 +11,7 @@ a historical planning draft, not as a list of release blockers.
 
 ### Added
 - LSP support: diagnostics, hover, completion, definition/declaration/type
-  definition, references, rename, document and workspace symbols, formatting,
+  definition, references, rename, document and workspace symbols, formatting on request,
   signature help, code actions, snippets, and progress reporting.
 - Diff hunk context menu: Unstage Hunk. Welcome card lists six core
   shortcuts.
@@ -42,6 +42,42 @@ a historical planning draft, not as a list of release blockers.
   and `SHA256SUMS` as GitHub Release assets.
 - `CONTRIBUTING.md` and `docs/architecture.md`.
 - The MIT license.
+- `Ctrl+Tab` switches to the previously used file.
+- Tab context menu: Copy Path and Reveal in File Manager.
+- Language-server formatting: `LSP: Format Document` and `LSP: Format
+  Selection` (the caret line when nothing is selected). The server's edits
+  apply to the open buffer as one undo step and nothing is written until you
+  save. Format on save uses the external `gofmt`/`prettier` hook by default;
+  `"format": {"lsp": true}` (or `LSP: Toggle Format on Save via Language
+  Server`) makes save ask the language server first, waiting at most about
+  two seconds and falling back to the external formatter. The prompt has a Compare button
+  that shows the disk version and the unsaved text side by side.
+- Per-file soft wrap: `View: Toggle Wrap for This File` and `View: Use Global
+  Wrap for This File`. `Z` flips whichever setting the active file uses.
+- Swap the two editor groups of a split: `View: Swap Editor Groups`, or
+  Swap Editors in the pane's right-click menu.
+- `View: Toggle Line Numbers` and `View: Toggle Whitespace` palette commands,
+  remembered per workspace. Hiding line numbers gives the column's room back to
+  the code. The whitespace view draws tabs as `→` and spaces as dots.
+- Changed-on-disk guard for unsaved edits: when another program changes (or
+  deletes) a file you are editing, own-code asks Reload / Keep Mine / Decide
+  Later, in the background and again at save time, so a save can no longer
+  silently overwrite the newer file. It goes through the same path layer as
+  file reads and writes, so it covers Windows paths into a WSL distro.
+- Word-wise editing: `Ctrl+Left`/`Ctrl+Right` move (with `Shift`, select) and
+  `Ctrl+Delete` deletes forward; `Ctrl+Backspace` now also works right after
+  punctuation, where it used to delete nothing.
+- Session files carry a schema version; one saved by a newer own-code is left
+  untouched.
+- Toggle comment inside a fenced code block of a Markdown file uses that
+  language's comment style instead of `<!-- -->`.
+
+### Fixed
+- A first run in a new workspace no longer turns soft wrap (and other
+  defaults) off: an empty saved state was being restored over the defaults.
+- A damaged session file no longer stops the session and `settings.json` from
+  saving for the rest of the run: the file is kept as `.corrupt` and the app
+  starts fresh with a notice.
 
 ### Changed
 - Upgrade `ownframe` to `v0.0.8`, which pins Blinkless `v0.1.10`.

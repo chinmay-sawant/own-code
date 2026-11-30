@@ -17,6 +17,7 @@ type lspExt struct {
 	snip snippetSession
 	sig  signatureState
 	acts codeActionState
+	fmtq formatState
 	sym  symbolState
 	refs refsState
 	// prog is the live $/progress work per server, keyed by token.

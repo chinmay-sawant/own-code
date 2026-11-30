@@ -50,6 +50,14 @@ const (
 	paletteCmdBlame              = "blame-toggle"
 	// View command id for the sticky-scroll toggle.
 	paletteCmdStickyScroll = "toggle-sticky"
+	// View command ids for the line-number digits and whitespace dots.
+	paletteCmdLineNumbers = "toggle-line-numbers"
+	// Per-file soft wrap: set an override, or drop it.
+	paletteCmdWrapFile  = "toggle-wrap-file"
+	paletteCmdWrapReset = "reset-wrap-file"
+	// Split command id: exchange the left and right editors.
+	paletteCmdSwapGroups = "swap-editor-groups"
+	paletteCmdWhitespace = "toggle-whitespace"
 	// LSP command id: opens the language-server trace.
 	paletteCmdLSPLog = "lsp-log"
 )
@@ -1042,6 +1050,11 @@ func paletteCommandCatalog() []paletteRow {
 		{Cmd: paletteCmdBlame, Name: "View: Toggle Blame", Dir: "Show the last commit for every line (B)"},
 		{Cmd: paletteCmdLSPLog, Name: "LSP: Show log", Dir: "Open the language server trace"},
 		{Cmd: paletteCmdStickyScroll, Name: "View: Toggle Sticky Scroll", Dir: "Pin the enclosing symbols above the editor (T)"},
+		{Cmd: paletteCmdSwapGroups, Name: "View: Swap Editor Groups", Dir: "Exchange the left and right editors of a split"},
+		{Cmd: paletteCmdWrapFile, Name: "View: Toggle Wrap for This File", Dir: "Give this file its own soft-wrap setting (Z then flips it)"},
+		{Cmd: paletteCmdWrapReset, Name: "View: Use Global Wrap for This File", Dir: "Drop this file's own wrap setting"},
+		{Cmd: paletteCmdLineNumbers, Name: "View: Toggle Line Numbers", Dir: "Show or hide the digits in the editor gutter"},
+		{Cmd: paletteCmdWhitespace, Name: "View: Toggle Whitespace", Dir: "Draw spaces as dots (tabs show as runs of dots)"},
 	}, append(append(lspCommandCatalog(), popupDemoCatalog()...), foldCatalog()...)...)
 }
 
@@ -1181,6 +1194,31 @@ func (a *App) runPaletteCommand(ctx context.Context, id string) error {
 	case paletteCmdStickyScroll:
 		closePalette()
 		a.toggleStickyScroll()
+
+		return redraw()
+	case paletteCmdSwapGroups:
+		closePalette()
+		a.swapSplitGroups()
+
+		return redraw()
+	case paletteCmdWrapFile:
+		closePalette()
+		a.toggleWrapThisFile()
+
+		return redraw()
+	case paletteCmdWrapReset:
+		closePalette()
+		a.clearWrapThisFile()
+
+		return redraw()
+	case paletteCmdLineNumbers:
+		closePalette()
+		a.toggleLineNumbers()
+
+		return redraw()
+	case paletteCmdWhitespace:
+		closePalette()
+		a.toggleWhitespace()
 
 		return redraw()
 	case paletteCmdReopenTab:

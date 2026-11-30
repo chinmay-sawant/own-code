@@ -273,3 +273,78 @@ func TestHistoryFromHostProfile(t *testing.T) {
 		t.Fatal("unknown session reported found")
 	}
 }
+
+// The app's external-change guard compares a (size, mtime ns) stamp and a
+// content hash taken through this layer. Over the host protocol the stamp must
+// equal the host's own, hold still between calls (or an idle file would look
+// edited), and move when the file changes.
+func TestStatStampIsExactAndStableOverTheHost(t *testing.T) {
+	pipeHost(t)
+	dir := t.TempDir()
+	ui := uiPath(dir) + `\f.txt`
+
+	if err := WriteFile(ui, []byte("one"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	host, err := os.Stat(filepath.Join(dir, "f.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := Stat(ui)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first.Size() != host.Size() || first.ModTime().UnixNano() != host.ModTime().UnixNano() {
+		t.Fatalf("stamp over the host = (%d, %d), host file = (%d, %d)",
+			first.Size(), first.ModTime().UnixNano(), host.Size(), host.ModTime().UnixNano())
+	}
+
+	for range 3 {
+		again, err := Stat(ui)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if again.Size() != first.Size() || again.ModTime().UnixNano() != first.ModTime().UnixNano() {
+			t.Fatal("stamp moved between two stats of an untouched file")
+		}
+	}
+
+	// A write by another program on the host side shows up in the stamp and
+	// the bytes read back through the layer.
+	hostPath := filepath.Join(dir, "f.txt")
+	if err := os.WriteFile(hostPath, []byte("three"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	later := first.ModTime().Add(time.Minute)
+	if err := os.Chtimes(hostPath, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	changed, err := Stat(ui)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if changed.Size() != 5 || changed.ModTime().UnixNano() == first.ModTime().UnixNano() {
+		t.Fatalf("a host-side write left the stamp unchanged: %d, %d", changed.Size(), changed.ModTime().UnixNano())
+	}
+
+	got, err := ReadFileCapped(ui, 513<<10)
+	if err != nil || string(got) != "three" {
+		t.Fatalf("read after a host-side write = %q, %v", got, err)
+	}
+
+	// A file removed behind the layer's back reports as not-exist.
+	if err := os.Remove(hostPath); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Stat(ui); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("removed file: %v, want ErrNotExist", err)
+	}
+}

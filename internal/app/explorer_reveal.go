@@ -31,9 +31,12 @@ var (
 // revealCommand is one file-manager launch. wait marks a command whose exit
 // status decides whether the next fallback runs; viewers start detached.
 type revealCommand struct {
-	name string
-	args []string
-	wait bool
+	name            string
+	args            []string
+	wait            bool
+	windowsExplorer bool
+	targetPath      string
+	isDir           bool
 }
 
 // wslExplorerPath is the usual Windows Explorer location for a WSL guest
@@ -136,11 +139,54 @@ func windowsExplorerCommand(path string, isDir bool) revealCommand {
 // windowsExplorerCommandAt is windowsExplorerCommand with an explicit
 // executable path, for the WSL interop fallback.
 func windowsExplorerCommandAt(name, path string, isDir bool) revealCommand {
+	target := normalizeWindowsExplorerPath(path)
 	if isDir {
-		return revealCommand{name: name, args: []string{path}}
+		return revealCommand{
+			name:            name,
+			args:            []string{target},
+			windowsExplorer: true,
+			targetPath:      target,
+			isDir:           true,
+		}
 	}
 
-	return revealCommand{name: name, args: []string{"/select,", path}}
+	return revealCommand{
+		name:            name,
+		args:            []string{"/select," + target},
+		windowsExplorer: true,
+		targetPath:      target,
+	}
+}
+
+// normalizeWindowsExplorerPath converts slashes and rewrites the legacy
+// \\wsl$\ UNC host to \\wsl.localhost\, which Windows 11 Explorer handles
+// reliably for both folder opens and /select,.
+func normalizeWindowsExplorerPath(target string) string {
+	normalized := strings.ReplaceAll(target, "/", `\`)
+	lower := strings.ToLower(normalized)
+	if strings.HasPrefix(lower, `\\wsl$\`) {
+		return wsl.WSLDistrosRootAlt + normalized[len(wsl.WSLDistrosRoot):]
+	}
+
+	if lower == `\\wsl$` {
+		return wsl.WSLDistrosRootAlt
+	}
+
+	return normalized
+}
+
+// windowsExplorerCmdLine formats the raw Windows command line for explorer.exe.
+// Explorer parses /select,"<path>" directly rather than standard argv quoting,
+// where Go would otherwise quote the entire "/select,<path>" token whenever
+// path contains spaces.
+func windowsExplorerCmdLine(exe, target string, isDir bool) string {
+	cleanExe := strings.ReplaceAll(exe, `"`, "")
+	cleanTarget := strings.ReplaceAll(target, `"`, "")
+	if isDir {
+		return `"` + cleanExe + `" "` + cleanTarget + `"`
+	}
+
+	return `"` + cleanExe + `" /select,"` + cleanTarget + `"`
 }
 
 // linuxRevealCommands opens a folder with xdg-open. A file asks the
@@ -228,7 +274,7 @@ func launchReveal(commands []revealCommand) error {
 		}
 
 		cmd := exec.Command(exe, candidate.args...) //nolint:gosec // fixed helper binaries; the workspace path is one argument
-		hideConsoleWindow(cmd)
+		applyRevealCmdLine(cmd, exe, candidate)
 
 		if err := revealStart(cmd); err != nil {
 			continue

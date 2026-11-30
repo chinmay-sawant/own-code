@@ -140,6 +140,10 @@ func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 		// Gutter and code geometry.
 		{".gutter-mark", []string{" width:", " !important; flex-basis:", " !important;"}, []int{16, 16}},
 		{".ln", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important; line-height:var(--row-h) !important;"}, []int{44, 44, 10}},
+		{".ln.slim", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important;"}, []int{14, 14, 0}},
+		{".fold-mark.slim", []string{" left:", " !important;"}, []int{16}},
+		{".code-body.noln .edit-surface, .code-body.noln .edit-line-hit", []string{" left:", " !important;"}, []int{30}},
+		{".code-body.noln.blame .edit-surface, .code-body.noln.blame .edit-line-hit", []string{" left:", " !important;"}, []int{102}},
 		{".blame", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important;"}, []int{72, 72, 8}},
 		{".code-body.blame .edit-surface, .code-body.blame .edit-line-hit", []string{" left:", " !important;"}, []int{132}},
 		{".cline", []string{" padding-right:", " !important;"}, []int{22}},

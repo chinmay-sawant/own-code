@@ -77,6 +77,9 @@ var paletteCmdChords = map[string]string{
 	paletteCmdBlame:          "toggle-blame",
 	paletteCmdStickyScroll:   "toggle-sticky",
 	paletteCmdStageHunk:      "stage-hunk",
+	paletteCmdSwapGroups:     actionSwapEditors,
+	paletteCmdLineNumbers:    actionToggleLineNumbers,
+	paletteCmdWhitespace:     actionToggleWhitespace,
 }
 
 var paletteFixedKeys = map[string]string{

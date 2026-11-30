@@ -49,6 +49,11 @@
         <div class="settings-toggles">
           <button class="settings-toggle" id="lsp-master" data-action="lsp-master-toggle" type="button" aria-pressed="{{if .LSPOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPOn}}✓{{end}}</span>Enable language servers</button>
         </div>
+        <div class="settings-sub">Format on save</div>
+        <div class="settings-caption">Save asks the language server to format first, then falls back to the external formatter.</div>
+        <div class="settings-toggles">
+          <button class="settings-toggle" id="lsp-format-save" data-action="settings-toggle-lspformat" type="button" aria-pressed="{{if .LSPFormatOnSave}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPFormatOnSave}}✓{{end}}</span>Format on save through the language server</button>
+        </div>
         {{range .LSPRows}}
         <div class="settings-key" id="lsp-row-{{.Name}}">
           <span class="settings-key-text"><b>{{.Name}} · {{.Langs}}</b><span>{{.Status}}{{if .Hint}} · {{.Hint}}{{end}}</span></span>
@@ -88,11 +93,15 @@
         <div class="settings-about" id="settings-about"><b>{{.AppName}} {{.AppVersion}}</b><span>{{.AppScope}}</span></div>
         {{else}}
         <div class="settings-title">Color theme</div>
-        <div class="settings-caption">Choose the colors for the editor and interface.</div>
+        <div class="settings-caption">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>
+        <div class="settings-stepper" role="group" aria-label="Theme mode">
+          <button class="settings-btn{{if not .ThemeOS}} primary{{end}}" id="theme-mode-fixed" data-action="theme-mode:fixed" type="button" aria-pressed="{{if .ThemeOS}}false{{else}}true{{end}}">Fixed</button>
+          <button class="settings-btn{{if .ThemeOS}} primary{{end}}" id="theme-mode-os" data-action="theme-mode:os" type="button" aria-pressed="{{if .ThemeOS}}true{{else}}false{{end}}">Match OS light/dark</button>
+        </div>
         {{range .Themes}}
         <button class="settings-theme{{if .Active}} selected{{end}}" id="theme-{{.ID}}" data-action="theme:{{.ID}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">
-          <span class="settings-swatch swatch-{{.ID}}" aria-hidden="true"></span>
-          <span class="settings-theme-text"><b>{{.Name}}</b><span>{{.Description}}</span></span><span class="settings-check">{{if .Active}}✓{{end}}</span>
+          <span class="settings-preview" style="background-color:{{.Bg}}" aria-hidden="true"><span class="pv-line pv-a" style="background-color:{{.Keyword}}"></span><span class="pv-line pv-b" style="background-color:{{.Function}}"></span><span class="pv-line pv-c" style="background-color:{{.String}}"></span><span class="pv-line pv-d" style="background-color:{{.Text}}"></span></span>
+          <span class="settings-theme-text"><b>{{.Name}}{{if .Slot}} · {{.Slot}}{{end}}</b><span>{{.Description}}</span></span><span class="settings-check">{{if .Active}}✓{{end}}</span>
         </button>
         {{end}}
         <div class="settings-sub">Font size <span class="settings-count">{{.FontLabel}}</span></div>
@@ -133,6 +142,13 @@
           {{range .FPSOptions}}
           <button class="settings-btn{{if .Active}} primary{{end}}" id="fps-{{.Value}}" data-action="fps:{{.Value}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">{{.Label}}</button>
           {{end}}
+        </div>
+        <div class="settings-sub">Editor display</div>
+        <div class="settings-caption">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>
+        <div class="settings-toggles">
+          <button class="settings-toggle" id="settings-toggle-linenumbers" data-action="settings-toggle-linenumbers" type="button" aria-pressed="{{if .LineNumbersOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LineNumbersOn}}✓{{end}}</span>Line numbers</button>
+          <button class="settings-toggle" id="settings-toggle-whitespace" data-action="settings-toggle-whitespace" type="button" aria-pressed="{{if .WhitespaceOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .WhitespaceOn}}✓{{end}}</span>Show whitespace</button>
+          <button class="settings-toggle" id="settings-toggle-wrapfile" data-action="settings-toggle-wrapfile" type="button" aria-pressed="{{if .WrapFileOn}}true{{else}}false{{end}}"{{if not .WrapFileAvail}} disabled{{end}}><span class="settings-check">{{if .WrapFileOn}}✓{{end}}</span>Wrap this file</button>
         </div>
         {{end}}
         {{if .SettingsNote}}<div class="settings-note" id="settings-note" role="status">{{.SettingsNote}}</div>{{end}}

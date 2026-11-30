@@ -42,7 +42,11 @@ const (
 // formatSettings is the "format" block of settings.json.
 type formatSettings struct {
 	// OnSave is nil (default on) or an explicit true/false.
-	OnSave     *bool                    `json:"onSave,omitempty"`
+	OnSave *bool `json:"onSave,omitempty"`
+	// LSP makes save ask the language server to format first (opt-in). When
+	// the server cannot, or does not answer within a couple of seconds, the
+	// external formatter below runs as it always did.
+	LSP        bool                     `json:"lsp,omitempty"`
 	Formatters map[string]formatterSpec `json:"formatters,omitempty"`
 }
 
@@ -60,7 +64,7 @@ func (s *formatSettings) sanitize() *formatSettings {
 		return nil
 	}
 
-	out := &formatSettings{OnSave: s.OnSave}
+	out := &formatSettings{OnSave: s.OnSave, LSP: s.LSP}
 
 	for ext, spec := range s.Formatters {
 		if len(out.Formatters) >= formatMaxEntries {
@@ -193,6 +197,13 @@ func (a *App) formatEditForSave(path string) {
 		return
 	}
 
+	// Opt-in: ask the language server first. It reports true when it handled
+	// the buffer (formatted, or already formatted); any failure falls through
+	// to the external formatter below, so a save is never worse than before.
+	if a.formatEditViaLSP(path) {
+		return
+	}
+
 	spec, ok := a.formatterFor(path)
 	if !ok {
 		return
@@ -216,6 +227,14 @@ func (a *App) formatEditForSave(path string) {
 		return
 	}
 
+	a.installFormatted(text, out)
+}
+
+// installFormatted replaces the edit buffer with formatted text, keeping the
+// caret and anchor on their line and column, clamped to the new text. It does
+// nothing when the formatted text equals the old text (apart from the final
+// newline).
+func (a *App) installFormatted(text, out string) {
 	out = strings.TrimSuffix(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
 	if out == strings.TrimSuffix(text, "\n") {
 		return

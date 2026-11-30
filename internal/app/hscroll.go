@@ -33,7 +33,7 @@ func (a *App) scrollHorizontalFor(group, dx int) {
 		group = 0
 	}
 
-	if a.wrap {
+	if a.wrapForGroup(group) {
 		if a.split {
 			a.scrollXGrp[group] = 0
 		} else {
@@ -52,7 +52,7 @@ func (a *App) scrollXFor(group int) int {
 		return a.scrollXGrp[group]
 	}
 
-	if a.wrap {
+	if a.wrapForGroup(group) {
 		return 0
 	}
 
@@ -66,7 +66,7 @@ func (a *App) ScrollHorizontal(dx int) {
 
 // ScrollX returns the current horizontal scroll offset in pixels.
 func (a *App) ScrollX() int {
-	if a.wrap {
+	if a.wrapForGroup(a.focusedScrollGroup()) {
 		return 0
 	}
 
@@ -90,7 +90,7 @@ func (a *App) setScrollXFor(group, x int) {
 		group = 0
 	}
 
-	if a.wrap {
+	if a.wrapForGroup(group) {
 		if a.split {
 			a.scrollXGrp[group] = 0
 		} else {
@@ -213,7 +213,7 @@ func (a *App) hscrollWindow(cellW float64, cols int) (col, rem int) {
 
 // hscrollWindowFor is hscrollWindow for one editor group.
 func (a *App) hscrollWindowFor(group int, cellW float64, cols int) (col, rem int) {
-	if a.wrap || cellW <= 0 || cols <= 0 {
+	if a.wrapForGroup(group) || cellW <= 0 || cols <= 0 {
 		return 0, 0
 	}
 

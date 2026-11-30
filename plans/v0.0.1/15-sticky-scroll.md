@@ -19,7 +19,8 @@
   offsets, per-group `Sticky` in `View`/`secondaryView`), with the
   gutter/line-number toggle and zoom scaling (headers reuse
   `var(--row-h)`, `.gutter-mark`/`.ln` spans, and the zoom font table).
-- Disabled in diff (`changes`), preview, and merge modes; empty,
+- Markdown preview pins headings too (`stickyPreviewTopLine`, plan 24 F4).
+- Disabled in diff (`changes`) and merge modes; empty,
   binary, error, and symbol-free files show nothing (no placeholder rows).
 - No new dependencies.
 

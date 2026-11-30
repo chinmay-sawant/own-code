@@ -537,6 +537,8 @@ func (a *App) closeConfirm() {
 	a.confirmBulkPaths = nil
 	a.confirmMerge = false
 	a.confirmProceed = nil
+	a.extRaw = nil
+	a.extCompare = extCompareState{}
 	a.refresh()
 }
 
@@ -568,6 +570,11 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 
 	if unsavedKind(a.confirmKind) {
 		return nil
+	}
+
+	// Enter and the primary button keep the user's text: the safe answer.
+	if a.confirmKind == confirmKindExternal {
+		return a.externalKeep(ctx)
 	}
 
 	if a.confirmKind == confirmKindLSPRename {
@@ -643,6 +650,20 @@ func (a *App) confirmViewState() confirmView {
 		label, hint = "Delete", "Enter delete · Esc cancel"
 	}
 
+	var compare bool
+	var compareRows []compareRow
+	var compareNote string
+
+	if a.confirmKind == confirmKindExternal {
+		label, hint = "Keep Mine", "Enter keep mine · R reload · Esc decide later"
+
+		if a.extCompare.open {
+			compare = true
+			compareRows, compareNote = a.extCompare.window()
+			hint = "↑ ↓ PgUp PgDn scroll · Enter keep mine · R reload · Esc back"
+		}
+	}
+
 	files := append([]string(nil), a.confirmPaths...)
 	if len(files) > limit {
 		files = files[:limit]
@@ -657,6 +678,10 @@ func (a *App) confirmViewState() confirmView {
 		Count:   len(a.confirmPaths),
 		OkLabel: label,
 		OkHint:  hint,
+
+		Compare:     compare,
+		CompareRows: compareRows,
+		CompareNote: compareNote,
 	}
 }
 

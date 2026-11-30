@@ -153,3 +153,103 @@ func TestCommentToggleJSONToasts(t *testing.T) {
 		doc.Lang = languageOf(app.edit.Path)
 	}
 }
+
+func TestMarkdownFenceLangs(t *testing.T) {
+	lines := []string{
+		"# Title",    // 0 prose
+		"```go",      // 1 marker
+		"x := 1",     // 2 go
+		"```",        // 3 marker
+		"text",       // 4 prose
+		"~~~~python", // 5 marker
+		"```",        // 6 python: a shorter, different marker does not close
+		"y = 2",      // 7 python
+		"~~~~",       // 8 marker
+		"```",        // 9 marker, empty info
+		"raw",        // 10 plain
+		"```",        // 11 marker
+		"```go",      // 12 marker, never closed
+		"z := 3",     // 13 go
+	}
+
+	want := []string{"", "", langGo, "", "", "", langPython, langPython, "", "", langPlain, "", "", langGo}
+
+	if got := markdownFenceLangs(lines); !reflect.DeepEqual(got, want) {
+		t.Fatalf("fence langs = %q, want %q", got, want)
+	}
+}
+
+func TestMarkdownSelectionStyle(t *testing.T) {
+	lines := []string{"intro", "```go", "a", "b", "```", "outro"}
+
+	cases := []struct {
+		name       string
+		start, end int
+		lang       string
+	}{
+		{"prose", 0, 0, langMarkdown},
+		{"inside go block", 2, 3, langGo},
+		{"marker line is prose", 1, 1, langMarkdown},
+		{"prose and code", 0, 2, langMarkdown},
+		{"code and closing marker", 3, 4, langMarkdown},
+	}
+
+	for _, c := range cases {
+		if got := markdownSelectionStyle(lines, c.start, c.end); got != c.lang {
+			t.Fatalf("%s: got %q, want %q", c.name, got, c.lang)
+		}
+	}
+}
+
+func TestCommentToggleMarkdownFence(t *testing.T) {
+	const doc = "intro\n```go\nx := 1\n```\n```\nraw\n```\n"
+
+	app := newTestApp(t)
+	ctx := context.Background()
+	enterEditAtFirstLine(t, app)
+
+	runes := []rune(doc)
+	lineStart := func(n int) int {
+		pos := 0
+		for ; n > 0; n-- {
+			for runes[pos] != '\n' {
+				pos++
+			}
+
+			pos++
+		}
+
+		return pos
+	}
+
+	toggle := func(from, to int) string {
+		t.Helper()
+		app.edit.SetText(doc)
+		app.editAnchor = from
+		app.editCaret = to
+
+		if err := app.toggleLineComment(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		return app.edit.Text()
+	}
+
+	if got := toggle(lineStart(2), lineStart(2)); got != "intro\n```go\n// x := 1\n```\n```\nraw\n```\n" {
+		t.Fatalf("go block line = %q", got)
+	}
+
+	if got := toggle(0, 0); got != "<!-- intro -->\n```go\nx := 1\n```\n```\nraw\n```\n" {
+		t.Fatalf("prose line = %q", got)
+	}
+
+	// Prose plus code keeps the Markdown style over every non-blank line.
+	if got := toggle(0, lineStart(3)); got != "<!-- intro -->\n<!-- ```go -->\n<!-- x := 1 -->\n```\n```\nraw\n```\n" {
+		t.Fatalf("mixed selection = %q", got)
+	}
+
+	// A fence with no language has no comment style.
+	if got := toggle(lineStart(5), lineStart(5)); got != doc {
+		t.Fatalf("plain fence changed the buffer: %q", got)
+	}
+}

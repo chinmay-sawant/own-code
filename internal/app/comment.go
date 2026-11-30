@@ -160,6 +160,25 @@ func (a *App) toggleLineComment(ctx context.Context) error {
 		endLine--
 	}
 
+	if a.editLang() == langMarkdown {
+		texts := make([]string, len(lines))
+		for i, line := range lines {
+			texts[i] = line.Text
+		}
+
+		fenced := markdownSelectionStyle(texts, startLine, endLine)
+
+		if fenced != langMarkdown {
+			style, ok = commentStyleFor(fenced)
+			if !ok {
+				a.noCommentStyleToast(fenced)
+				a.refresh()
+
+				return a.page.Redraw(ctx)
+			}
+		}
+	}
+
 	raw := make([]string, 0, endLine-startLine+1)
 	for i := startLine; i <= endLine; i++ {
 		raw = append(raw, lines[i].Text)
@@ -182,6 +201,74 @@ func (a *App) toggleLineComment(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// markdownFenceLangs returns, for every line of a Markdown document, the
+// language of the fenced code block that contains it, or "" for prose. The
+// fence marker lines themselves count as prose: they are Markdown syntax.
+// A fence closes on a marker of the same character that is at least as long
+// as the opener, as CommonMark specifies.
+func markdownFenceLangs(lines []string) []string {
+	out := make([]string, len(lines))
+
+	var (
+		open   bool
+		marker byte
+		width  int
+		lang   string
+	)
+
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+
+		if !open {
+			if isFenceLine(trimmed) {
+				marker = trimmed[0]
+				width = len(trimmed) - len(strings.TrimLeft(trimmed, string(marker)))
+				lang = markdownFenceLang(fenceInfoOf(trimmed))
+				open = true
+			}
+
+			continue
+		}
+
+		if isFenceLine(trimmed) && trimmed[0] == marker {
+			run := len(trimmed) - len(strings.TrimLeft(trimmed, string(marker)))
+			if run >= width && strings.TrimSpace(trimmed[run:]) == "" {
+				open = false
+
+				continue
+			}
+		}
+
+		out[i] = lang
+	}
+
+	return out
+}
+
+// markdownSelectionStyle names the language whose comment style applies to
+// the selected lines of a Markdown buffer: the language of the fenced block
+// when the whole range sits inside one block, otherwise langMarkdown. A range
+// that mixes prose and code keeps the Markdown style, as select-all does in
+// other editors, and the toggle stays reversible.
+func markdownSelectionStyle(lines []string, startLine, endLine int) string {
+	langs := markdownFenceLangs(lines)
+	if startLine < 0 || endLine >= len(langs) || startLine > endLine {
+		return langMarkdown
+	}
+
+	for i := startLine; i <= endLine; i++ {
+		if langs[i] != langs[startLine] {
+			return langMarkdown
+		}
+	}
+
+	if langs[startLine] == "" {
+		return langMarkdown
+	}
+
+	return langs[startLine]
 }
 
 // noCommentStyleToast explains why a language refuses the toggle.

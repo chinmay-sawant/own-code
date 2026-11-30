@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/chinmay-sawant/ownframe"
@@ -468,9 +469,14 @@ type App struct {
 	// selects the Settings panel section; settingsNote is the panel note.
 	// keymapCapture holds the action awaiting a capture chord;
 	// keymapPending* hold a conflicted rebind awaiting Swap/Replace/Cancel.
-	settingsPath          string
-	settings              globalSettings
-	settingsLast          string
+	settingsPath string
+	settings     globalSettings
+	settingsLast string
+	// Match-OS theme mode (theme_os.go).
+	themeOS               bool
+	themeLight            string
+	themeDark             string
+	osTheme               osThemeState
 	settingsTab           string
 	settingsNote          string
 	openCode              openCodeRuntime
@@ -563,7 +569,14 @@ type App struct {
 	wrap        bool
 	// stickyOff disables the pinned enclosing-symbol headers. Default
 	// false: headers show whenever the mode and file allow them.
-	stickyOff    bool
+	stickyOff bool
+	// lineNumbersOff hides the line-number digits (the gutter keeps its
+	// width so carets, clicks, and folds stay aligned). whitespaceOn draws
+	// spaces as dim dots. Both persist in the session.
+	lineNumbersOff bool
+	// wrapByFile holds per-file soft-wrap overrides (wrap_file.go).
+	wrapByFile   map[string]bool
+	whitespaceOn bool
 	scrollX      int
 	viewportCols int
 	findOpen     bool
@@ -575,11 +588,12 @@ type App struct {
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 
-	watch        *remote.Watcher
-	watchCancel  context.CancelFunc
-	watchUpdates chan watchUpdate
-	watchNote    string
-	watchErr     *AppError
+	watch                 *remote.Watcher
+	watchCancel           context.CancelFunc
+	watchUpdates          chan watchUpdate
+	watchNote             string
+	watchErr              *AppError
+	reloadChangesInFlight atomic.Bool
 
 	// Async directory loader: single background worker, per-path tokens.
 	// walkTree and onToggleDir enqueue only; receiveDirLoads installs.
@@ -622,9 +636,21 @@ type App struct {
 
 	lspm *lspManager
 
-	sessionPath     string
-	sessionLast     string
-	sessionReady    bool
+	sessionPath  string
+	sessionLast  string
+	sessionReady bool
+	// External-change guard for dirty buffers (external_change.go).
+	diskBase        map[string]diskBaseline
+	extPrompted     map[string]diskBaseline
+	extPath         string
+	extCur          diskBaseline
+	extSave         bool
+	extResults      chan []extResult
+	extBusy         bool
+	extLast         time.Time
+	extTimer        *time.Timer
+	extRaw          []byte
+	extCompare      extCompareState
 	sessionRestored bool
 	scanLimit       int
 }
@@ -1195,7 +1221,7 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 	a.lastScroll = offsetY
 
 	cols := 0
-	if a.wrap {
+	if a.wrapNow() {
 		cols = a.codeCols()
 	}
 
@@ -1287,7 +1313,9 @@ func (a *App) buildView() View {
 		Dirty:                a.dirtyCount(),
 		Toast:                a.toast,
 		LSP:                  a.lspViewData(),
-		Wrap:                 a.wrap,
+		Wrap:                 a.wrapFirstPane(),
+		WrapActive:           a.wrapNow(),
+		WrapFile:             a.hasWrapOverride(a.activeWrapPath()),
 		ScrollX:              0,
 		FindQuery:            clampFieldLen(a.findQuery),
 		FindOpen:             a.findOpen,
@@ -1319,6 +1347,7 @@ func (a *App) buildView() View {
 	}
 	if a.settingsOpen {
 		v.Themes = a.themeRows()
+		v.ThemeOS = a.themeOS
 		v.FPSOptions = fpsRows(a.EffectiveMaxFPS())
 		v.KeymapRows = a.keymapRows()
 		v.HelpRows = a.helpRows()
@@ -1342,7 +1371,7 @@ func (a *App) buildView() View {
 		}
 	}
 
-	if !a.wrap {
+	if !a.wrapForGroup(0) {
 		v.ScrollX = a.scrollXFor(0)
 	}
 
@@ -1445,7 +1474,16 @@ func (a *App) buildView() View {
 	v.TerminalZoomLabel = a.zoomPerViewLabel("terminal")
 	if a.settingsOpen && a.settingsTabName() == "lsp" {
 		v.LSPOn = lspEnabled(a.settings.LSP)
+		v.LSPFormatOnSave = a.settings.Format != nil && a.settings.Format.LSP
 		v.LSPRows = a.lspSettingsRows()
+	}
+	if a.settingsOpen {
+		v.LineNumbersOn = !a.lineNumbersOff
+		v.WhitespaceOn = a.whitespaceOn
+		if path := a.activeWrapPath(); path != "" {
+			v.WrapFileAvail = true
+			v.WrapFileOn = a.wrapForPath(path)
+		}
 	}
 	v.KeymapCapture = a.keymapCapture
 	v.KeymapPending = a.keymapPendingMessage()
@@ -1489,6 +1527,7 @@ func (a *App) buildView() View {
 func (a *App) fillCode(v *View) {
 	doc := a.groupDoc(0)
 	v.BlameOn = a.blameOn
+	v.LineNumbers = !a.lineNumbersOff
 	v.BlameNote, v.BlameShow = a.blameStatus(doc)
 	if doc == nil {
 		v.Welcome = true
@@ -1531,8 +1570,11 @@ func (a *App) fillCode(v *View) {
 		// keeps its own gutter.
 		v.BlameNote, v.BlameShow = "", false
 		doc.ensurePreview(cols)
-		start, end, track := a.windowSliceForGroup(0, len(doc.Preview))
-		v.TrackTop = track
+		// Pinned headings take headroom above the rows, as in the source view.
+		sticky := a.stickyForGroup(0)
+		v.Sticky = sticky
+		start, end, _ := a.windowSliceReserve(0, len(doc.Preview), len(sticky))
+		v.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
 			v.PreviewRows = doc.Preview[start:end]
@@ -1574,6 +1616,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
 		a.decorateFolds(doc, v.Rows)
+		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 
 		return
@@ -1583,7 +1626,7 @@ func (a *App) fillCode(v *View) {
 
 	for i := start; i < end; i++ {
 		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
-		if !a.wrap {
+		if !a.wrapForGroup(0) {
 			row.ScrollX = a.scrollXFor(0)
 		}
 		v.Rows = append(v.Rows, row)
@@ -1597,6 +1640,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)
 	a.decorateFolds(doc, v.Rows)
+	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
 }
@@ -1604,7 +1648,7 @@ func (a *App) fillCode(v *View) {
 // sliceUnwrappedCodeRowsFor is sliceUnwrappedCodeRows for one editor group,
 // so split panes slice against their own horizontal offset.
 func (a *App) sliceUnwrappedCodeRowsFor(rows []codeRow, cols, group int) {
-	if a.wrap {
+	if a.wrapForGroup(group) {
 		return
 	}
 
@@ -2626,21 +2670,15 @@ func (a *App) toggleWrap() {
 		return
 	}
 
-	line := a.topSourceLine()
-	a.wrap = !a.wrap
-	if a.wrap {
-		a.scrollX = 0
-		a.scrollXGrp = [2]int{}
-	}
-	a.viewportCols = 0
-
-	if doc := a.activeDoc(); doc != nil {
-		a.scrollTo(a.rowOfLine(doc, a.activeGroup(), line) * a.zx(rowH))
+	// Z flips what the active file is using: its own override when it has
+	// one, the global setting otherwise (wrap_file.go).
+	if path := a.activeWrapPath(); path != "" && a.hasWrapOverride(path) {
+		a.changeWrap(func() { a.wrapByFile[path] = !a.wrapByFile[path] })
 
 		return
 	}
 
-	a.scrollTo(line * a.zx(rowH))
+	a.changeWrap(func() { a.wrap = !a.wrap })
 }
 
 // setScrollY updates the group-0 scroll offset and page scroll position
@@ -3132,6 +3170,39 @@ func (a *App) addRecent(path string) {
 	}
 
 	a.recent = next
+}
+
+// previousFile returns the most recently used file other than the active
+// one that still exists in the workspace.
+func (a *App) previousFile() (string, bool) {
+	current := ""
+	if tabs, active := a.groupTabs(a.activeGroup()), a.groupActive(a.activeGroup()); active >= 0 && active < len(tabs) {
+		current = tabs[active]
+	}
+
+	for _, path := range a.recent {
+		if path != current && a.ws.ByPath[path] != nil {
+			return path, true
+		}
+	}
+
+	return "", false
+}
+
+// switchToPreviousFile opens the previously used file, or says there is none.
+func (a *App) switchToPreviousFile(ctx context.Context) error {
+	path, ok := a.previousFile()
+	if !ok {
+		a.showToast("info", "Previous file", "No other recently used file.")
+		a.refresh()
+
+		return a.page.Redraw(ctx)
+	}
+
+	a.openFile(path)
+	a.refresh()
+
+	return a.page.Redraw(ctx)
 }
 
 // activeDoc returns the document behind the focused group's active tab.

@@ -2,6 +2,9 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -41,14 +44,27 @@ func (a *App) EnableSession() {
 
 	state, err := loadSession(path)
 	if err != nil {
-		a.showToast("info", "Session not restored", err.Error())
+		a.recoverSession(path, err)
+
+		return
+	}
+
+	if state.Version > sessionVersion {
+		// Written by a newer own-code: keep the file and never save over it.
+		a.showToast("info", "Session not restored",
+			"It was saved by a newer own-code and is left untouched.")
 
 		return
 	}
 
 	raw := state
 	state = state.sanitize(a.ws.Root)
-	if state.Root == "" || !sameWorkspace(state.Root, a.ws.Root) {
+
+	// A saved session always names its root. An empty one means there was no
+	// session (a first run in this workspace): sanitize fills the current
+	// root in, which would make the zero state look real and restore it over
+	// the defaults (soft wrap off, details closed, and so on).
+	if raw.Root == "" || state.Root == "" || !sameWorkspace(state.Root, a.ws.Root) {
 		a.sessionReady = true
 		a.persistSession()
 		a.persistSettings()
@@ -60,6 +76,30 @@ func (a *App) EnableSession() {
 	a.sessionReady = true
 	a.sessionRestored = true
 	a.persistSession()
+}
+
+// recoverSession handles a session file that failed to load. A damaged file
+// is set aside as <name>.corrupt (so nothing is lost), the user is told, and
+// saving resumes from a fresh state. Without that, sessionReady stayed false
+// and neither the session nor settings.json was ever written again. Other
+// errors (for example an unreadable file) keep saving off, since overwriting
+// could destroy a file that is merely inaccessible.
+func (a *App) recoverSession(path string, err error) {
+	if !errors.Is(err, errSessionCorrupt) {
+		a.showToast("info", "Session not restored", err.Error())
+
+		return
+	}
+
+	detail := "Starting fresh."
+	if renameErr := os.Rename(path, path+".corrupt"); renameErr == nil {
+		detail = "Starting fresh. The old file was kept as " + filepath.Base(path) + ".corrupt."
+	}
+
+	a.showToast("error", "Session file was damaged", detail)
+	a.sessionReady = true
+	a.persistSession()
+	a.persistSettings()
 }
 
 // restoreStateWithFallback applies one saved snapshot. Fields the session
@@ -187,6 +227,18 @@ func (a *App) restoreState(state sessionState) {
 	a.searchWholeWord = state.SearchWholeWord
 	a.wrap = state.Wrap
 	a.stickyOff = state.NoSticky
+	a.lineNumbersOff = state.NoLineNumbers
+	a.wrapByFile = nil
+	for path, wrap := range state.WrapByFile {
+		if a.ws != nil && a.ws.ByPath[path] != nil {
+			if a.wrapByFile == nil {
+				a.wrapByFile = map[string]bool{}
+			}
+
+			a.wrapByFile[path] = wrap
+		}
+	}
+	a.whitespaceOn = state.Whitespace
 	a.preview = state.Preview
 	a.diffSplit = state.DiffSplit
 	a.historyManual = state.HistoryManual
@@ -281,6 +333,7 @@ func (a *App) persistSession() {
 // sessionState snapshots the fields that survive a restart.
 func (a *App) sessionState() sessionState {
 	state := sessionState{
+		Version:         sessionVersion,
 		Root:            a.ws.Root,
 		Mode:            a.mode,
 		Theme:           a.theme,
@@ -296,6 +349,9 @@ func (a *App) sessionState() sessionState {
 		DevTools:        a.devOn,
 		Wrap:            a.wrap,
 		NoSticky:        a.stickyOff,
+		NoLineNumbers:   a.lineNumbersOff,
+		WrapByFile:      a.sortedWrapOverrides(),
+		Whitespace:      a.whitespaceOn,
 		FindCase:        a.findCase,
 		FindRegex:       a.replaceRegex,
 		FindWholeWord:   a.replaceWholeWord,

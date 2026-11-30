@@ -1276,23 +1276,23 @@ func skipExt(name string) bool {
 
 // readLines reads one file as display lines. Tabs become spaces and a trailing
 // CR is stripped.
-func (w *workspace) readLines(path string) ([]string, bool, error) {
+func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error) {
 	meta := w.ByPath[path]
 	if meta == nil {
-		return nil, false, fmt.Errorf("no file %s", path)
+		return nil, nil, false, fmt.Errorf("no file %s", path)
 	}
 
 	if meta.Big {
-		return nil, false, fmt.Errorf("%s is larger than %d KB", path, maxFileBytesKB)
+		return nil, nil, false, fmt.Errorf("%s is larger than %d KB", path, maxFileBytesKB)
 	}
 
 	raw, err := w.readFile(path)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 
 	if isBinary(raw) {
-		return nil, false, errBinaryFile
+		return nil, nil, false, errBinaryFile
 	}
 
 	text := string(raw)
@@ -1320,10 +1320,12 @@ func (w *workspace) readLines(path string) ([]string, bool, error) {
 		truncated = true
 	}
 
+	tabs := tabMapOf(lines)
+
 	for i, line := range lines {
 		lines[i] = expandTabs(line)
 		if len(lines[i]) > maxLineBytes {
-			return nil, false, fmt.Errorf(
+			return nil, nil, false, fmt.Errorf(
 				"line %d is %s, over the %d KB line limit",
 				i+1, humanSize(int64(len(lines[i]))), maxLineKB,
 			)
@@ -1332,7 +1334,7 @@ func (w *workspace) readLines(path string) ([]string, bool, error) {
 
 	meta.Lines = len(lines)
 
-	return lines, truncated, nil
+	return lines, tabs, truncated, nil
 }
 
 // diskPath maps a workspace path to the filesystem path behind it. Absolute
@@ -1408,7 +1410,10 @@ type fileDoc struct {
 	Err         string
 	Encoding    string
 	Indent      string
-	Wrap        *wrapPlan
+	// Tabs maps a source line to the display columns where its tabs began
+	// (tab_cells.go). Nil when the file has none or the lines were replaced.
+	Tabs map[int][]int
+	Wrap *wrapPlan
 	// Folded maps a collapsed region's first line to its text, so an edit
 	// can tell whether the fold still applies. Fold view state is cached
 	// below and rebuilt when Lines or the fold set change.
@@ -1459,7 +1464,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 		return w.openImageDoc(doc, path)
 	}
 
-	lines, truncated, err := w.readLines(path)
+	lines, tabs, truncated, err := w.readLines(path)
 	if err != nil {
 		doc.Err = err.Error()
 		if errors.Is(err, errBinaryFile) {
@@ -1470,6 +1475,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	}
 
 	doc.Lines = lines
+	doc.Tabs = tabs
 	doc.Truncated = truncated
 	doc.Encoding = meta.Encoding
 	doc.Indent = meta.Indent

@@ -35,6 +35,10 @@ func (a *App) savePath(path string) bool {
 		return false
 	}
 
+	if a.externalBlocksSave(path) {
+		return false
+	}
+
 	if a.edit != nil && a.edit.Path == path {
 		data := a.edit.Save()
 
@@ -45,6 +49,7 @@ func (a *App) savePath(path string) bool {
 			return false
 		}
 
+		a.rebaseDisk(path, data)
 		a.edit.MarkSaved()
 		a.setDirty(path, false)
 		a.docs[path] = a.ws.openDoc(path)
@@ -70,6 +75,7 @@ func (a *App) savePath(path string) bool {
 		return false
 	}
 
+	a.rebaseDisk(path, data)
 	a.setDirty(path, false)
 	a.docs[path] = a.ws.openDoc(path)
 	a.invalidateSymbols(path)

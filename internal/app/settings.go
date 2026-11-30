@@ -80,8 +80,13 @@ func (e *excludeSettings) UnmarshalJSON(data []byte) error {
 
 // globalSettings is the versioned settings.json schema.
 type globalSettings struct {
-	Version     int                `json:"version"`
-	Theme       string             `json:"theme,omitempty"`
+	Version int    `json:"version"`
+	Theme   string `json:"theme,omitempty"`
+	// ThemeMode is "os" to follow the system light/dark setting, else fixed.
+	// ThemeLight and ThemeDark are the themes used for each scheme.
+	ThemeMode   string             `json:"themeMode,omitempty"`
+	ThemeLight  string             `json:"themeLight,omitempty"`
+	ThemeDark   string             `json:"themeDark,omitempty"`
 	FontSize    float64            `json:"fontSize,omitempty"`
 	Zoom        float64            `json:"zoom,omitempty"`
 	ZoomPerView map[string]float64 `json:"zoomPerView,omitempty"`
@@ -241,6 +246,15 @@ func (s globalSettings) sanitize() globalSettings {
 		// fields; unknown fields were already ignored at decode.
 	}
 	s.Theme = validTheme(s.Theme)
+	if s.ThemeMode != themeModeOS {
+		s.ThemeMode = ""
+	}
+	if s.ThemeLight != "" {
+		s.ThemeLight = validTheme(s.ThemeLight)
+	}
+	if s.ThemeDark != "" {
+		s.ThemeDark = validTheme(s.ThemeDark)
+	}
 	s.LSP = s.LSP.sanitize()
 	s.Format = s.Format.sanitize()
 	s.OpenCode = s.OpenCode.sanitize()
@@ -650,9 +664,13 @@ func keymapCatalog() []keymapEntry {
 		{"save-file", "Save file", "Ctrl+S", false},
 		{"toggle-edit", "Toggle edit mode", "Ctrl+E", false},
 		{"toggle-split", "Split editor", "Ctrl+\\", false},
+		{actionSwapEditors, "Swap editors", "Ctrl+Shift+\\", false},
+		{actionToggleLineNumbers, "Toggle line numbers", "Ctrl+Shift+N", false},
+		{actionToggleWhitespace, "Toggle whitespace", "Ctrl+Shift+B", false},
 		{"focus-left", "Focus left editor", "Ctrl+1", false},
 		{"focus-right", "Focus right editor", "Ctrl+2", false},
 		{"cycle-pane", "Cycle editor pane", "F6", false},
+		{"previous-file", "Switch to previous file", "Ctrl+Tab", false},
 		{"goto-definition", "Go to definition", "Ctrl+D", false},
 		{"toggle-preview", "Toggle preview", "Ctrl+Shift+V", false},
 		{"paste-explorer", "Paste in explorer", "Ctrl+V", false},
@@ -780,12 +798,15 @@ func isSingleLetterChord(chord string) bool {
 // deleting the entry.
 func (a *App) settingsSnapshot() globalSettings {
 	s := globalSettings{
-		Version:  settingsVersion,
-		Theme:    validTheme(a.theme),
-		FontSize: a.baseFontSize(),
-		Zoom:     a.uiZoom(),
-		Excludes: excludeSettings{UseGitignore: true},
-		MaxFPS:   NormalizeFPS(a.settings.MaxFPS),
+		Version:    settingsVersion,
+		Theme:      validTheme(a.theme),
+		ThemeMode:  a.themeModeValue(),
+		ThemeLight: a.themeLight,
+		ThemeDark:  a.themeDark,
+		FontSize:   a.baseFontSize(),
+		Zoom:       a.uiZoom(),
+		Excludes:   excludeSettings{UseGitignore: true},
+		MaxFPS:     NormalizeFPS(a.settings.MaxFPS),
 	}
 	if len(a.zoomPerView) > 0 {
 		s.ZoomPerView = map[string]float64{}
@@ -875,6 +896,9 @@ func (a *App) applySettings(s globalSettings) {
 	s = s.sanitize()
 	a.settings = s
 	a.theme = validTheme(s.Theme)
+	a.themeOS = s.ThemeMode == themeModeOS
+	a.themeLight, a.themeDark = s.ThemeLight, s.ThemeDark
+	a.osTheme = osThemeState{}
 	a.fontSize = s.FontSize
 	if s.Zoom != 0 {
 		a.zoom = s.Zoom
@@ -1003,6 +1027,15 @@ func (a *App) runKeymapAction(ctx context.Context, action string) error {
 	case "toggle-split":
 		a.toggleSplit()
 		return a.page.Redraw(ctx)
+	case actionSwapEditors:
+		a.swapSplitGroups()
+		return a.page.Redraw(ctx)
+	case actionToggleLineNumbers:
+		a.toggleLineNumbers()
+		return a.page.Redraw(ctx)
+	case actionToggleWhitespace:
+		a.toggleWhitespace()
+		return a.page.Redraw(ctx)
 	case "focus-left":
 		a.setFocusGroup(0)
 		return a.page.Redraw(ctx)
@@ -1018,6 +1051,8 @@ func (a *App) runKeymapAction(ctx context.Context, action string) error {
 		return a.page.Redraw(ctx)
 	case "goto-definition":
 		return a.gotoDefinitionAtCaret(ctx)
+	case "previous-file":
+		return a.switchToPreviousFile(ctx)
 	case "toggle-preview", "toggle-preview-key":
 		a.togglePreview()
 		return a.page.Redraw(ctx)

@@ -16,6 +16,11 @@ type openCodeTranscriptScroll struct {
 	detached        bool // false: follow the end
 	top             int  // pixel offset while detached
 	viewH, contentH int
+	// viewX, viewY and viewW are the viewport box the rail is placed from. The
+	// rail's Left and Top come from them, so a viewport that only moved or
+	// changed width (the dock or the window resized) must republish the rail
+	// even when the heights are unchanged.
+	viewX, viewY, viewW int
 }
 
 func (s *openCodeTranscriptScroll) maxTop() int { return max(s.contentH-s.viewH, 0) }
@@ -41,6 +46,15 @@ func (s *openCodeTranscriptScroll) follow() { s.detached, s.top = false, 0 }
 
 // atEnd reports whether the user is reading the latest output.
 func (s *openCodeTranscriptScroll) atEnd() bool { return !s.detached }
+
+// place records the viewport box and reports whether it moved or changed
+// width since the last call.
+func (s *openCodeTranscriptScroll) place(x, y, w int) bool {
+	moved := x != s.viewX || y != s.viewY || w != s.viewW
+	s.viewX, s.viewY, s.viewW = x, y, w
+
+	return moved
+}
 
 // measure stores new geometry and reports whether the effective offset or
 // geometry changed.
@@ -68,7 +82,8 @@ func (a *App) updateOpenCodeTranscriptMetrics() bool {
 	if !ok {
 		return false
 	}
-	return a.openCode.scroll.measure(int(vp.H), int(inner.H)) || menus
+	moved := a.openCode.scroll.place(int(vp.X), int(vp.Y), int(vp.W))
+	return a.openCode.scroll.measure(int(vp.H), int(inner.H)) || moved || menus
 }
 
 // openCodeWheelAt scrolls the transcript when the wheel lands on it.

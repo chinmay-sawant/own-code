@@ -30,8 +30,8 @@ func TestContextMenuBridgeTabRows(t *testing.T) {
 	}
 
 	rows := app.contextMenuForPage("tab-1")
-	if len(rows) != 7 {
-		t.Fatalf("handler rows = %d, want 7", len(rows))
+	if len(rows) != 9 {
+		t.Fatalf("handler rows = %d, want 9", len(rows))
 	}
 
 	if !strings.HasPrefix(rows[0].ID, "code-view:tab-unpin:") {
@@ -48,7 +48,7 @@ func TestContextMenuBridgeTabRows(t *testing.T) {
 	}
 
 	rows = bridge.ContextMenuFor("tab-1")
-	if len(rows) != 7 {
+	if len(rows) != 9 {
 		t.Fatalf("page rows = %d, want 7", len(rows))
 	}
 
@@ -77,8 +77,8 @@ func TestContextMenuBridgeCloseAllGroupOne(t *testing.T) {
 	}
 
 	rows := app.contextMenuForPage("tab2-0")
-	if len(rows) != 7 {
-		t.Fatalf("handler rows = %d, want 7", len(rows))
+	if len(rows) != 9 {
+		t.Fatalf("handler rows = %d, want 9", len(rows))
 	}
 
 	closeAll := rows[5]

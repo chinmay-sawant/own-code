@@ -321,3 +321,73 @@ func TestChangeSetDelta(t *testing.T) {
 		t.Fatal("expected delta for different hunk lines")
 	}
 }
+
+func TestGitMetadataStampChangesOnCommit(t *testing.T) {
+	dir, _ := historyRepo(t)
+
+	first := gitMetadataStamp(dir)
+	if first == "" {
+		t.Fatal("expected non-empty git metadata stamp")
+	}
+	if again := gitMetadataStamp(dir); again != first {
+		t.Fatalf("stamp changed without repo changes: %q vs %q", first, again)
+	}
+
+	writeFile(t, dir, "stamp.txt", "v1\n")
+	runGit(t, dir, "add", "stamp.txt")
+	runGit(t, dir, "commit", "-q", "-m", "add stamp file")
+
+	afterCommit := gitMetadataStamp(dir)
+	if afterCommit == first {
+		t.Fatal("expected git metadata stamp to change after commit")
+	}
+}
+
+func TestWatcherPeriodicPollingDetectsCommitWithoutFSNotify(t *testing.T) {
+	dir, _ := historyRepo(t)
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app.ReloadChanges(context.Background(), false)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Run watchLoop directly in poll-only mode (watcher == nil), matching the
+	// WSL UNC fallback where ReadDirectoryChangesW is unavailable.
+	app.watchUpdates = make(chan watchUpdate, 1)
+	app.watchCancel = cancel
+	go app.watchLoop(ctx, nil, app.ws.Root, app.ws.Limit, app.ws, app.changes)
+	defer app.StopWatcher()
+
+	// Make a clean commit (empty working tree before and after) so only HEAD/ref moves.
+	runGit(t, dir, "commit", "--allow-empty", "-q", "-m", "auto-commit test")
+
+	waitWatch(t, app, func() bool {
+		return len(app.commits.Commits) > 0 && app.commits.Commits[0].Subject == "auto-commit test"
+	})
+}
+
+func TestPollChangedDirs(t *testing.T) {
+	prev := changeSet{
+		Files: []changedFile{
+			{Path: "README.md", Status: "M"},
+			{Path: "internal/app/old.go", Status: "A"},
+		},
+	}
+	next := changeSet{
+		Files: []changedFile{
+			{Path: "README.md", Status: "M"},
+			{Path: "internal/wsl/new.go", Status: "A"},
+		},
+	}
+
+	got := pollChangedDirs(prev, next)
+	want := []string{"internal/app", "internal/wsl"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("pollChangedDirs = %v, want %v", got, want)
+	}
+}

@@ -30,6 +30,19 @@ func themeCatalog() []theme {
 type themeRow struct {
 	ID, Name, Description string
 	Active                bool
+	// Preview colors: the theme's own background, three syntax colors, text.
+	Bg, Keyword, Function, String, Text string
+	// Slot is "Light" or "Dark" while match-OS is on and this theme is the one
+	// used for that scheme.
+	Slot string
+}
+
+func (a *App) themeModeValue() string {
+	if a.themeOS {
+		return themeModeOS
+	}
+
+	return ""
 }
 
 func validTheme(id string) string {
@@ -44,7 +57,18 @@ func validTheme(id string) string {
 func (a *App) themeRows() []themeRow {
 	rows := make([]themeRow, 0, len(themeCatalog()))
 	for _, t := range themeCatalog() {
-		rows = append(rows, themeRow{t.ID, t.Name, t.Description, t.ID == validTheme(a.theme)})
+		row := themeRow{ID: t.ID, Name: t.Name, Description: t.Description, Active: t.ID == validTheme(a.theme),
+			Bg: t.Background, Keyword: t.Keyword, Function: t.Function, String: t.String, Text: t.Text}
+		if a.themeOS {
+			switch t.ID {
+			case a.themeSlot(false):
+				row.Slot = "Light"
+			case a.themeSlot(true):
+				row.Slot = "Dark"
+			}
+		}
+
+		rows = append(rows, row)
 	}
 	return rows
 }

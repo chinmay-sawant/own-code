@@ -25,6 +25,7 @@ func (a *App) setDirty(path string, d bool) {
 		}
 
 		a.dirty[path] = true
+		a.noteDiskBaseline(path, nil)
 
 		return
 	}

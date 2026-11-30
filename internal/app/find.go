@@ -598,6 +598,8 @@ func sortBufferReps(reps []bufferRep, n int) []bufferRep {
 // disk, so the source view shows the replaced text and the file reads dirty.
 func refreshDocLines(doc *fileDoc, lines []string) {
 	doc.Lines = lines
+	// The lines are already expanded, so tab positions are gone until reload.
+	doc.Tabs = nil
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 

@@ -410,6 +410,9 @@ func (a *App) openCodeMenuMetrics() bool {
 			if inner, ok := a.page.BoxByID(openCodeHistoryMenuInnerID); ok {
 				changed = a.openCode.historyScroll.measure(int(vp.H), int(inner.H)) || changed
 			}
+			if a.openCode.historyScroll.place(int(vp.X), int(vp.Y), int(vp.W)) {
+				changed = true
+			}
 		}
 	}
 	return changed

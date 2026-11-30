@@ -345,6 +345,9 @@ func lspCommandCatalog() []paletteRow {
 		{Cmd: paletteCmdLSPReferences, Name: "LSP: Find References", Dir: "List references of the symbol at the caret (Shift+F12)"},
 		{Cmd: paletteCmdLSPRename, Name: "LSP: Rename Symbol", Dir: "Rename the symbol at the caret in every file (F2)"},
 		{Cmd: paletteCmdLSPCodeAction, Name: "LSP: Code Actions (Quick Fix)", Dir: "List fixes and refactors at the caret (Ctrl+.)"},
+		{Cmd: paletteCmdLSPFormat, Name: "LSP: Format Document", Dir: "Format the whole file with the language server"},
+		{Cmd: paletteCmdLSPFormatSave, Name: "LSP: Toggle Format on Save via Language Server", Dir: "Save asks the language server to format first; the external formatter is the fallback"},
+		{Cmd: paletteCmdLSPFormatSel, Name: "LSP: Format Selection", Dir: "Format the selection (or the caret line) with the language server"},
 		{Cmd: paletteCmdLSPSignature, Name: "LSP: Signature Help", Dir: "Show the parameters of the call at the caret"},
 		{Cmd: paletteCmdLSPWorkspace, Name: "LSP: Go to Symbol in Workspace", Dir: "Search symbols across the workspace (Ctrl+T)"},
 		{Cmd: paletteCmdLSPDocSymbols, Name: "LSP: Go to Symbol in File", Dir: "Search symbols in this file (Ctrl+Shift+O)"},
@@ -386,6 +389,19 @@ func (a *App) runLSPPaletteCommand(ctx context.Context, id string) (bool, error)
 		closeIt()
 
 		return true, a.signatureHelpAtCaret(ctx)
+	case paletteCmdLSPFormat:
+		closeIt()
+
+		return true, a.formatWithLSP(ctx, false)
+	case paletteCmdLSPFormatSel:
+		closeIt()
+
+		return true, a.formatWithLSP(ctx, true)
+	case paletteCmdLSPFormatSave:
+		closeIt()
+		a.toggleLSPFormatOnSave()
+
+		return true, a.page.Redraw(ctx)
 	case paletteCmdLSPWorkspace:
 		closeIt()
 

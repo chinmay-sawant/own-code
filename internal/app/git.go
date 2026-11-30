@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
+	"github.com/chinmay-sawant/own-code/internal/wsl"
 
 	"github.com/chinmay-sawant/own-code/internal/merge"
 )
@@ -299,9 +301,7 @@ func (b *cappedBuffer) Write(p []byte) (int, error) {
 
 // gitBytesCapped runs one git command and caps its stdout.
 func gitBytesCapped(ctx context.Context, root string, limit int, args ...string) ([]byte, bool, error) {
-	full := append([]string{"-C", root}, args...)
-	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
-	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	cmd := gitCommand(ctx, root, args)
 	hideConsoleWindow(cmd.Cmd)
 
 	buf := &cappedBuffer{limit: limit}
@@ -314,12 +314,32 @@ func gitBytesCapped(ctx context.Context, root string, limit int, args ...string)
 	return buf.buf, buf.truncated, nil
 }
 
+// gitCommand builds one git invocation for root. A \\wsl$ root that no WSL host
+// owns (the Windows binary's native fallback) runs git inside the distro with
+// wsl.exe: Windows git on that share fails its ownership check or is missing,
+// and in-distro git is what an editor's WSL mode uses. Every other root runs
+// plain git with -C.
+func gitCommand(ctx context.Context, root string, args []string) *remote.Cmd {
+	env := []string{"GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"}
+	if runtime.GOOS == "windows" && !remote.IsRemotePath(root) {
+		if distro, sub, ok := wsl.ParseWSLRoot(root); ok {
+			full := append([]string{"-d", distro, "--exec", "env"}, env...)
+			full = append(full, "git", "-C", sub)
+			full = append(full, args...)
+			return remote.CommandContext(ctx, "wsl.exe", full...) //nolint:gosec // fixed launcher; distro and path come from the operator's own root
+		}
+	}
+	full := append([]string{"-C", root}, args...)
+	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
+	cmd.Env = append(os.Environ(), env...)
+
+	return cmd
+}
+
 // gitBytes runs one git command. The arguments are fixed by the caller and
 // -C carries the operator-selected workspace root.
 func gitBytes(ctx context.Context, root string, args ...string) ([]byte, error) {
-	full := append([]string{"-C", root}, args...)
-	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
-	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	cmd := gitCommand(ctx, root, args)
 	hideConsoleWindow(cmd.Cmd)
 
 	out, err := cmd.Output()
@@ -333,9 +353,7 @@ func gitBytes(ctx context.Context, root string, args ...string) ([]byte, error) 
 // gitBytesStdin runs one git command with input on stdin. It is used for
 // check-ignore batches, where one process answers for every scanned directory.
 func gitBytesStdin(ctx context.Context, root, input string, args ...string) ([]byte, error) {
-	full := append([]string{"-C", root}, args...)
-	cmd := remote.CommandContext(ctx, "git", full...) //nolint:gosec // fixed binary, fixed subcommand, operator-selected -C
-	cmd.Env = append(os.Environ(), "GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	cmd := gitCommand(ctx, root, args)
 	cmd.Stdin = strings.NewReader(input)
 	hideConsoleWindow(cmd.Cmd)
 

@@ -1,22 +1,50 @@
 {{if .Confirm.Show}}
 <div class="confirm-layer" id="confirm-layer">
   <button class="confirm-backdrop" id="confirm-backdrop" data-action="confirm-cancel" type="button" aria-label="Cancel"></button>
-  <div class="confirm-panel" id="confirm-panel" role="dialog" aria-modal="true" aria-label="{{.Confirm.Title}}">
+  <div class="confirm-panel{{if .Confirm.Compare}} wide{{end}}" id="confirm-panel" role="dialog" aria-modal="true" aria-label="{{.Confirm.Title}}">
     <div class="confirm-head">
       <div class="confirm-title">{{.Confirm.Title}}</div>
     </div>
     <div class="confirm-body">
+      {{if .Confirm.Compare}}
+      <div class="cmp-cols"><span class="cmp-col">On disk</span><span class="cmp-col">Your unsaved text</span></div>
+      <div class="cmp-rows" id="compare-rows">
+        {{range .Confirm.CompareRows}}
+        {{if .Gap}}
+        <div class="drow cmp-gap"><span class="cmp-gap-text">{{.Gap}}</span></div>
+        {{else}}
+        <div class="drow split">
+          <span class="dnum {{.LeftKind}}">{{.LeftNo}}</span>
+          <span class="dcell {{.LeftKind}}">{{if not .LeftPad}}<span class="dlinetext">{{.Left}}</span>{{end}}</span>
+          <span class="dnum {{.RightKind}}">{{.RightNo}}</span>
+          <span class="dcell {{.RightKind}}">{{if not .RightPad}}<span class="dlinetext">{{.Right}}</span>{{end}}</span>
+        </div>
+        {{end}}
+        {{end}}
+      </div>
+      <div class="cmp-note">{{.Confirm.CompareNote}}</div>
+      {{else}}
       <div class="confirm-msg">{{.Confirm.Message}}</div>
       {{if .Confirm.Files}}
       <ul class="confirm-files">
         {{range .Confirm.Files}}<li>{{.}}</li>{{end}}
       </ul>
       {{end}}
+      {{end}}
       <span class="confirm-actions">
         {{if or (eq .Confirm.Kind "unsaved-close-one") (eq .Confirm.Kind "unsaved-close-many")}}
         <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="confirm-btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
         <button class="confirm-btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
+        {{else if and (eq .Confirm.Kind "external-change") .Confirm.Compare}}
+        <button class="confirm-btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>
+        <button class="confirm-btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
+        <button class="confirm-btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
+        {{else if eq .Confirm.Kind "external-change"}}
+        <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Decide Later</button>
+        <button class="confirm-btn" id="external-compare" data-action="external-compare" type="button">Compare</button>
+        <button class="confirm-btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
+        <button class="confirm-btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
         {{else}}
         <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="confirm-btn danger" id="confirm-ok" data-action="confirm-ok" type="button">{{if .Confirm.OkLabel}}{{.Confirm.OkLabel}}{{else}}Discard{{end}}</button>

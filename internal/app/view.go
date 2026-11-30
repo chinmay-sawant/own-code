@@ -90,14 +90,22 @@ type View struct {
 	Rows        []codeRow
 	TrackTop    int
 	SpaceHeight int
-	Wrap        bool
-	ScrollX     int
+	// Wrap is the first pane's effective soft wrap (the global setting in
+	// diff-like modes). WrapActive is the focused pane's, for the toggle
+	// button, and WrapFile says that file carries its own override.
+	Wrap       bool
+	WrapActive bool
+	WrapFile   bool
+	ScrollX    int
 	// BlameOn is the blame gutter toggle. BlameShow reports whether the
 	// column paints for the open file; BlameNote carries the busy or
 	// unavailable reason (loading, sample, binary, or large file).
 	BlameOn   bool
 	BlameShow bool
 	BlameNote string
+	// LineNumbers is false when the digits are hidden. The gutter keeps its
+	// width, so the text origin and every hit test stay where they were.
+	LineNumbers bool
 	// Sticky pins the enclosing symbol chain above the code while it
 	// scrolls. Empty in diff, preview, and merge modes and in files with
 	// no symbols.
@@ -166,6 +174,7 @@ type View struct {
 	Confirm          confirmView
 	SettingsOpen     bool
 	Themes           []themeRow
+	ThemeOS          bool
 	// ThumbColor and PanelColor carry theme colors into inline SVG paints;
 	// the SVG rasterizer does not resolve currentColor or var().
 	ThumbColor   string
@@ -233,6 +242,11 @@ type View struct {
 	KeymapPending          string
 	HelpRows               []keymapRow
 	LSPOn                  bool
+	LSPFormatOnSave        bool
+	LineNumbersOn          bool
+	WhitespaceOn           bool
+	WrapFileAvail          bool
+	WrapFileOn             bool
 	LSPRows                []lspServerRow
 	AppName                string
 	AppVersion             string
@@ -355,6 +369,8 @@ type secondaryView struct {
 	Rows     []codeRow
 	TrackTop int
 	ScrollX  int
+	// Wrap is the second pane's effective soft wrap.
+	Wrap bool
 	// BlameShow/BlameNote mirror the top-level blame gutter for the right
 	// pane: per-group docs can differ (binary on one side, text on the
 	// other), so each pane carries its own state.
@@ -812,4 +828,9 @@ type confirmView struct {
 	Count   int
 	OkLabel string
 	OkHint  string
+	// Compare is true while the changed-on-disk prompt shows its side-by-side
+	// comparison; CompareRows is the visible window of it.
+	Compare     bool
+	CompareRows []compareRow
+	CompareNote string
 }

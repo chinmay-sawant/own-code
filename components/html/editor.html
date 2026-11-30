@@ -121,7 +121,7 @@
       {{else}}
       <span class="tabs-fill"></span>
       {{if .Previewable}}<button class="crumb-btn{{if .Preview}} on{{end}}" id="preview-toggle" data-action="preview-toggle" type="button" title="Markdown preview (M or Ctrl+Shift+V)" aria-pressed="{{if .Preview}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if .Preview}}Source{{else}}Preview{{end}}</button>{{end}}
-      {{if not .Image.On}}<button class="crumb-btn{{if .Wrap}} on{{end}}" id="wrap-toggle" data-action="wrap-toggle" type="button" title="Soft wrap (Z)" aria-label="Soft wrap {{if .Wrap}}on{{else}}off{{end}}" aria-pressed="{{if .Wrap}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Wrap</button>
+      {{if not .Image.On}}<button class="crumb-btn{{if .WrapActive}} on{{end}}" id="wrap-toggle" data-action="wrap-toggle" type="button" title="{{if .WrapFile}}Soft wrap for this file (Z){{else}}Soft wrap (Z){{end}}" aria-label="Soft wrap {{if .WrapActive}}on{{else}}off{{end}}{{if .WrapFile}}, set for this file{{end}}" aria-pressed="{{if .WrapActive}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Wrap{{if .WrapFile}} ·{{end}}</button>
       <button class="crumb-btn{{if .BlameOn}} on{{end}}" id="blame-toggle" data-action="blame-toggle" type="button" title="Toggle blame (B)" aria-label="Toggle blame {{if .BlameOn}}on{{else}}off{{end}}" aria-pressed="{{if .BlameOn}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Blame</button>
       {{if .BlameNote}}<span class="crumb-meta blame-note" id="blame-note" title="{{.BlameNote}}">{{.BlameNote}}</span>{{end}}{{end}}
       <button class="crumb-btn" id="copy-path" data-action="copy-path" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy path</button>
@@ -134,7 +134,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame{{end}}" id="code-body">
+  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame{{end}}{{if not .LineNumbers}} noln{{end}}" id="code-body">
     {{if eq .Mode "merge"}}
     <div class="merge-editor{{if .Merge.Unavailable}} unavailable{{end}}" id="merge-editor">
       <div class="track merge-track" style="top:{{.Merge.TrackTop}}px">
@@ -289,8 +289,8 @@
         {{range .Rows}}
         <div class="crow {{.ChangeClass}}{{if .ChangeCurrent}} current{{end}}">
           {{if .Mark}}<button class="gutter-mark {{.MarkClass}}" id="gutter-{{.ChangeLine}}" data-action="inline-card:{{.ChangeLine}}" type="button" title="{{.Hint}}" aria-label="{{.Hint}}" tabindex="-1">{{.Mark}}</button>{{else}}<span class="gutter-mark{{if .DiagClass}} {{.DiagClass}}{{end}}"{{if .DiagHint}} title="{{.DiagHint}}"{{end}}>{{.DiagMark}}</span>{{end}}
-          <button class="ln{{if not .No}} cont{{end}}" id="ln-{{.Line}}-{{.Start}}" data-action="inline-card-line:{{.Line}}" type="button" title="Show line details" aria-label="Show line details" tabindex="-1">{{if .No}}{{.No}}{{end}}</button>
-          {{if .Fold}}<button class="fold-mark {{.Fold}}" id="fold-{{.Line}}" data-action="fold-toggle:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
+          <button class="ln{{if not .No}} cont{{end}}{{if not $.LineNumbers}} slim{{end}}" id="ln-{{.Line}}-{{.Start}}" data-action="inline-card-line:{{.Line}}" type="button" title="Show line details" aria-label="Show line details" tabindex="-1">{{if $.LineNumbers}}{{if .No}}{{.No}}{{end}}{{end}}</button>
+          {{if .Fold}}<button class="fold-mark {{.Fold}}{{if not $.LineNumbers}} slim{{end}}" id="fold-{{.Line}}" data-action="fold-toggle:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
           {{if .Blame}}<span class="blame" title="{{.BlameTitle}}">{{.Blame}}</span>{{else if $.BlameShow}}<span class="blame"></span>{{end}}
           <span class="cline">{{if .Selection}}<span class="edit-selection" style="left:{{.SelectionLeft}}px;width:{{.SelectionWidth}}px"></span>{{end}}<span class="clinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span>{{if .Caret}}<span class="edit-caret" style="left:{{.CaretLeft}}px"></span>{{end}}</span>
         </div>
@@ -313,8 +313,8 @@
         {{range .Rows}}
         <div class="crow {{.ChangeClass}}{{if .ChangeCurrent}} current{{end}}">
           {{if .Mark}}<button class="gutter-mark {{.MarkClass}}" id="gutter-{{.ChangeLine}}" data-action="inline-card:{{.ChangeLine}}" type="button" title="{{.Hint}}" aria-label="{{.Hint}}" tabindex="-1">{{.Mark}}</button>{{else}}<span class="gutter-mark{{if .DiagClass}} {{.DiagClass}}{{end}}"{{if .DiagHint}} title="{{.DiagHint}}"{{end}}>{{.DiagMark}}</span>{{end}}
-          <button class="ln{{if not .No}} cont{{end}}" id="ln-{{.Line}}-{{.Start}}" data-action="inline-card-line:{{.Line}}" type="button" title="Show line details" aria-label="Show line details" tabindex="-1">{{if .No}}{{.No}}{{end}}</button>
-          {{if .Fold}}<button class="fold-mark {{.Fold}}" id="fold-{{.Line}}" data-action="fold-toggle:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
+          <button class="ln{{if not .No}} cont{{end}}{{if not $.LineNumbers}} slim{{end}}" id="ln-{{.Line}}-{{.Start}}" data-action="inline-card-line:{{.Line}}" type="button" title="Show line details" aria-label="Show line details" tabindex="-1">{{if $.LineNumbers}}{{if .No}}{{.No}}{{end}}{{end}}</button>
+          {{if .Fold}}<button class="fold-mark {{.Fold}}{{if not $.LineNumbers}} slim{{end}}" id="fold-{{.Line}}" data-action="fold-toggle:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
           {{if .BlameHash}}<button class="blame" id="blame-{{.Line}}-{{.Start}}" data-action="blame-commit:{{.BlameHash}}" type="button" title="{{.BlameTitle}}" aria-label="Open commit {{.BlameHash}}" tabindex="-1">{{.Blame}}</button>{{else if .Blame}}<span class="blame uncommitted" title="{{.BlameTitle}}">{{.Blame}}</span>{{else if $.BlameShow}}<span class="blame"></span>{{end}}
           <span class="cline"><span class="clinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span></span>
           <button class="edit-line-hit" id="edit-line-{{.Line}}" data-action="edit-begin-line:{{.Line}}" type="button" title="Edit line {{if .No}}{{.No}}{{end}}" aria-label="Edit line {{if .No}}{{.No}}{{end}}" tabindex="-1"></button>
@@ -328,7 +328,7 @@
       {{range .Sticky}}
       <button class="srow" id="sticky-{{.Line}}" data-action="sticky:{{.Line}}" type="button" title="Jump to {{.Name}} (line {{.No}})" aria-label="Jump to {{.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>
         <span class="gutter-mark"></span>
-        <span class="ln">{{.No}}</span>
+        <span class="ln{{if not $.LineNumbers}} slim{{end}}">{{if $.LineNumbers}}{{.No}}{{end}}</span>
         <span class="sticky-kind">{{.Kind}}</span>
         <span class="sticky-name">{{.Name}}</span>
       </button>
@@ -383,7 +383,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Second.BlameShow}} blame{{end}}" id="code-body-2">
+  <div class="code-body{{if .Second.BlameShow}} blame{{end}}{{if not $.LineNumbers}} noln{{end}}" id="code-body-2">
     {{if .Second.Welcome}}
       <div class="welcome">
         <div class="welcome-card">
@@ -416,10 +416,10 @@
         {{range .Second.Rows}}
         <div class="crow {{.ChangeClass}}{{if .ChangeCurrent}} current{{end}}">
           <span class="gutter-mark {{.MarkClass}}{{if .DiagClass}} {{.DiagClass}}{{end}}"{{if .DiagHint}} title="{{.DiagHint}}"{{end}}>{{.Mark}}{{if not .Mark}}{{.DiagMark}}{{end}}</span>
-          <span class="ln{{if not .No}} cont{{end}}">{{if .No}}{{.No}}{{end}}</span>
-          {{if .Fold}}<button class="fold-mark {{.Fold}}" id="fold2-{{.Line}}" data-action="fold-toggle2:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
+          <span class="ln{{if not .No}} cont{{end}}{{if not $.LineNumbers}} slim{{end}}">{{if $.LineNumbers}}{{if .No}}{{.No}}{{end}}{{end}}</span>
+          {{if .Fold}}<button class="fold-mark {{.Fold}}{{if not $.LineNumbers}} slim{{end}}" id="fold2-{{.Line}}" data-action="fold-toggle2:{{.Line}}" type="button" title="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}}" aria-label="{{if eq .Fold "closed"}}Unfold{{else}}Fold{{end}} line {{.No}}" tabindex="-1">{{if eq .Fold "closed"}}▸{{else}}▾{{end}}</button>{{end}}
           {{if .Blame}}<span class="blame" title="{{.BlameTitle}}">{{.Blame}}</span>{{else if $.Second.BlameShow}}<span class="blame"></span>{{end}}
-          <span class="cline"><span class="clinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span></span>
+          <span class="cline"><span class="clinetext"{{if not $.Second.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Segments}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span></span>
         </div>
         {{end}}
       </div>
@@ -429,7 +429,7 @@
       {{range .Second.Sticky}}
       <button class="srow" id="sticky2-{{.Line}}" data-action="sticky2:{{.Line}}" type="button" title="Jump to {{.Name}} (line {{.No}})" aria-label="Jump to {{.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>
         <span class="gutter-mark"></span>
-        <span class="ln">{{.No}}</span>
+        <span class="ln{{if not $.LineNumbers}} slim{{end}}">{{if $.LineNumbers}}{{.No}}{{end}}</span>
         <span class="sticky-kind">{{.Kind}}</span>
         <span class="sticky-name">{{.Name}}</span>
       </button>

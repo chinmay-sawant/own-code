@@ -23,6 +23,7 @@ func TestSettingsThemesAndSelection(t *testing.T) {
 		t.Fatalf("settings does not fit: %+v", panel)
 	}
 	for _, theme := range themeCatalog() {
+		scrollSettingsInto(t, a, "theme-"+theme.ID, panel)
 		clickID(t, a, "theme-"+theme.ID)
 		if err := a.page.Redraw(ctx); err != nil {
 			t.Fatal(err)
@@ -45,6 +46,47 @@ func TestSettingsThemesAndSelection(t *testing.T) {
 	if a.settingsOpen {
 		t.Fatal("escape did not close settings")
 	}
+}
+
+// scrollSettingsInto wheels the settings tab until the box id sits inside the
+// panel. The settings content clips its overflow and scrolls by a Go-owned
+// offset, so a button below the fold is not clickable: a click there lands on
+// the backdrop and closes the dialog, as it would for a real pointer.
+func scrollSettingsInto(t *testing.T, a *App, id string, panel ownframe.Box) {
+	t.Helper()
+
+	ctx := context.Background()
+	cx, cy := panel.X+panel.W/2, panel.Y+panel.H/2
+
+	for range 60 {
+		box, ok := boxByID(a.page.Boxes(), id)
+		if !ok {
+			t.Fatalf("no box %s", id)
+		}
+
+		mid := box.Y + box.H/2
+
+		var dy float64
+
+		switch {
+		case mid >= panel.Y+panel.H-box.H/2:
+			dy = -1
+		case mid <= panel.Y+box.H:
+			dy = 1
+		default:
+			return
+		}
+
+		if _, err := a.onWheel(ctx, cx, cy, 0, dy); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := a.page.Redraw(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Fatalf("could not scroll %s into the settings panel", id)
 }
 
 func TestThemeSessionRoundTrip(t *testing.T) {
