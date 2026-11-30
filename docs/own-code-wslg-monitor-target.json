@@ -1,0 +1,65 @@
+{
+  "reference_version": 1,
+  "captured_on": "2026-11-30",
+  "scope": "Workstation-specific WSLg display mapping. Rediscover the live window before each session.",
+  "environment": {
+    "runtime": "WSL2/WSLg",
+    "display": ":0",
+    "monitors": [
+      {
+        "role": "1920 monitor",
+        "xrandr_name": "XWAYLAND1",
+        "width_px": 1920,
+        "height_px": 1080,
+        "origin_px": { "x": 0, "y": 320 }
+      },
+      {
+        "role": "2560 monitor",
+        "xrandr_name": "XWAYLAND0",
+        "width_px": 2560,
+        "height_px": 1600,
+        "origin_px": { "x": 1920, "y": 0 }
+      }
+    ]
+  },
+  "target_window_last_observed": {
+    "title": "Code Review",
+    "class_instance": "ebitengine-application",
+    "class_name": "Ebitengine-Application",
+    "window_id": "0x40000e",
+    "geometry_px": {
+      "absolute_x": 0,
+      "absolute_y": 320,
+      "width": 1920,
+      "height": 1032
+    },
+    "xwininfo_relative_to_parent_px": { "x": 32, "y": 32 },
+    "wrapper_last_observed": {
+      "window_id": "0x200028",
+      "geometry_px": {
+        "absolute_x": -32,
+        "absolute_y": 288,
+        "width": 1984,
+        "height": 1096
+      }
+    }
+  },
+  "commands": {
+    "list_monitors": "xrandr --listmonitors",
+    "find_windows": "xwininfo -root -tree",
+    "inspect_window": "xwininfo -id <window_id>",
+    "capture_window": "import -window <window_id> -silent <output.png>",
+    "click_window_local": "xdotool mousemove --window <window_id> <x> <y> click 1",
+    "drag_window_local": "xdotool mousemove --window <window_id> <start_x> <start_y> mousedown 1 mousemove --sync --window <window_id> <end_x> <end_y> mouseup 1",
+    "pointer_location": "xdotool getmouselocation --shell"
+  },
+  "observed_input": {
+    "pointer": "Window-local pointer clicks and tab drags worked during this session.",
+    "keyboard": "xdotool key/type events did not reach the app during this session; verify focus and test a harmless field before relying on keyboard-only flows."
+  },
+  "cautions": [
+    "Monitor names, window IDs, geometry, and placement are runtime state. Re-read xrandr and xwininfo before each session.",
+    "The user placed the app on the 1920 monitor. Preserve its live placement.",
+    "A targeted X11 window capture does not include a host-native file picker outside that window."
+  ]
+}

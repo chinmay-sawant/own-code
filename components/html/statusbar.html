@@ -32,28 +32,3 @@
   </button>
   <button class="sb-item sb-zoom" id="sb-zoom" data-action="settings-zoom" type="button" title="Zoom and font settings" aria-label="Zoom and font settings, currently {{.ZoomLabel}}"{{if .Modal}} tabindex="-1"{{end}}>{{.ZoomLabel}}</button>
 </footer>
-
-{{if .Toast.Show}}<div class="toast-layer" aria-live="polite" role="status">
-  <div class="toast {{.Toast.Kind}}{{if .Toast.Show}} on{{end}}">
-    <span class="toast-icon">{{if eq .Toast.Kind "success"}}✓{{else if eq .Toast.Kind "error"}}!{{else}}i{{end}}</span>
-    <span class="toast-text"><b>{{.Toast.Title}}</b><span>{{.Toast.Message}}</span></span>
-    <button class="toast-x" id="toast-close" data-action="toast-close" type="button" title="Close" aria-label="Dismiss notification"{{if .Modal}} tabindex="-1"{{end}}>×</button>
-  </div>
-</div>
-{{end}}
-
-{{if .Notifications.Open}}<div class="notification-layer" id="notification-layer">
-  <button class="notification-backdrop" id="notification-backdrop" data-action="notifications-close" type="button" aria-label="Close activity and notification history"></button>
-  <section class="notification-panel" id="notification-panel" role="dialog" aria-label="Activity and notification history">
-    <div class="notification-head"><b>Activity</b><button class="notification-clear" id="notification-clear" data-action="notifications-clear" type="button" title="Clear completed notifications">Clear history</button><button class="toast-x" id="notification-close" data-action="notifications-close" type="button" aria-label="Close activity">×</button></div>
-    {{if .Notifications.Tasks}}<div class="notification-section">In progress</div>
-    {{range .Notifications.Tasks}}<div class="activity-task" id="activity-task-{{.ID}}">
-      <div class="activity-task-copy"><b>{{.Title}}</b><span>{{.Message}}</span>{{if .HasProgress}}<span class="activity-task-count">{{.Done}} of {{.Total}}</span><div class="activity-progress"><span style="width:{{.Percent}}%"></span></div>{{end}}</div>
-      {{if .Cancellable}}<button class="activity-cancel" id="activity-cancel-{{.ID}}" data-action="task-cancel:{{.ID}}" type="button">Cancel</button>{{else if .Stopping}}<span class="activity-stopping">Stopping</span>{{end}}
-    </div>{{end}}{{end}}
-    <div class="notification-section">Recent</div>
-    <div class="notification-list">
-      {{range .Notifications.Recent}}<div class="notification-row {{.Kind}}"><span class="notification-kind">{{if eq .Kind "success"}}✓{{else if eq .Kind "error"}}!{{else}}·{{end}}</span><span class="notification-copy"><b>{{.Title}}</b><span>{{.Message}}</span></span><time>{{.When}}</time></div>{{else}}<div class="notification-empty">No notifications yet.</div>{{end}}
-    </div>
-  </section>
-</div>{{end}}
