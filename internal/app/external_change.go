@@ -219,6 +219,8 @@ func (a *App) externalBlocksSave(path string) bool {
 // prompt came from a save, so Keep Mine also performs it.
 func (a *App) openExternalPrompt(path string, probe diskProbe, saveAfter bool) {
 	a.extPath, a.extCur, a.extSave = path, probe.cur, saveAfter
+	a.extRaw = probe.raw
+	a.extCompare = extCompareState{}
 
 	a.confirmOpen = true
 	a.confirmKind = confirmKindExternal

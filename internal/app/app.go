@@ -644,6 +644,8 @@ type App struct {
 	extBusy         bool
 	extLast         time.Time
 	extTimer        *time.Timer
+	extRaw          []byte
+	extCompare      extCompareState
 	sessionRestored bool
 	scanLimit       int
 }

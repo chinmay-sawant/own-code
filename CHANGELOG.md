@@ -48,7 +48,8 @@ a historical planning draft, not as a list of release blockers.
   Selection` (the caret line when nothing is selected). The server's edits
   apply to the open buffer as one undo step and nothing is written until you
   save. Format on save still uses the external `gofmt`/`prettier` hook; it
-  does not go through the language server.
+  does not go through the language server. The prompt has a Compare button
+  that shows the disk version and the unsaved text side by side.
 - Per-file soft wrap: `View: Toggle Wrap for This File` and `View: Use Global
   Wrap for This File`. `Z` flips whichever setting the active file uses.
 - Swap the two editor groups of a split: `View: Swap Editor Groups`, or

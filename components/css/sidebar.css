@@ -543,6 +543,17 @@ no position:sticky is used inside this list. */
   .confirm-panel { left: 20px; margin-left: 0; }
 }
 
+.confirm-panel.wide { left: calc(50% - 420px); width: 840px; }
+
+/* Changed-on-disk compare: the rows reuse the diff view's split-row classes
+   (.drow.split, .dnum, .dcell, .dlinetext in diff.css). The window is paged in
+   Go, so the box needs no scrolling of its own. */
+.cmp-cols { display: flex; color: var(--dim); font-size: 9px; padding-bottom: 4px; }
+.cmp-col { flex: 1 1 0; padding-left: 44px; }
+.cmp-rows { overflow: hidden; border: 1px solid var(--line-soft); border-radius: 6px; }
+.drow.cmp-gap { justify-content: center; background-color: var(--panel-2); color: var(--dim); font-size: 9.5px; }
+.cmp-note { margin-top: 6px; color: var(--dim); font-size: 9.5px; }
+
 .confirm-head {
   height: 44px;
   display: flex;

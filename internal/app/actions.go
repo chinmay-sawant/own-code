@@ -71,7 +71,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 	if a.confirmOpen {
 		switch box.Action {
-		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "external-keep", "external-reload":
+		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "external-keep", "external-reload", "external-compare", "external-compare-back":
 		default:
 			if box.ID != "confirm-backdrop" {
 				return nil
@@ -788,6 +788,10 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if err := a.externalReload(ctx); err != nil {
 			return err
 		}
+	case action == "external-compare":
+		a.openExternalCompare()
+	case action == "external-compare-back":
+		a.closeExternalCompare()
 	case action == "confirm-cancel":
 		a.closeConfirm()
 	case strings.HasPrefix(action, "stage-file:"):
@@ -1198,6 +1202,15 @@ func findBoxID(boxes []ownframe.Box, id string) (ownframe.Box, bool) {
 // this page.
 func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	if a.confirmOpen {
+		// The changed-on-disk comparison scrolls; every other dialog just
+		// keeps the page from panning behind it.
+		if a.confirmKind == confirmKindExternal && a.extCompare.open && dy != 0 {
+			a.extCompare.scrollBy(a.extCompare.wheelRows(-dy * treeWheelRows))
+			a.refresh()
+
+			return true, a.page.Redraw(ctx)
+		}
+
 		return true, nil
 	}
 
@@ -2288,6 +2301,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		}
 
 		return a.page.Redraw(ctx)
+	}
+
+	if handled, err := a.externalCompareKey(ctx, key); handled || err != nil {
+		return err
 	}
 
 	if a.confirmOpen && key == "escape" {

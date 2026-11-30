@@ -822,4 +822,9 @@ type confirmView struct {
 	Count   int
 	OkLabel string
 	OkHint  string
+	// Compare is true while the changed-on-disk prompt shows its side-by-side
+	// comparison; CompareRows is the visible window of it.
+	Compare     bool
+	CompareRows []compareRow
+	CompareNote string
 }
