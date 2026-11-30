@@ -15,7 +15,7 @@ Grouped by effort. Items marked (LSP) are prerequisites for `17-lsp.md`.
 - [ ] Whitespace rendering toggle. Verified 2026-11-30: not shipped (no setting, palette command or renderer).
 - [ ] Sticky scroll exists (`15-sticky-scroll.md`); extend it to Markdown headings.
 - [ ] Breadcrumb dropdowns: click a symbol segment to list siblings.
-- [~] Tab context menu: Close Others / Close to Right / Copy Path / Reveal / Pin. Drag to reorder and drag between groups. Shipped: Pin/Unpin, Close, Close Others, Close All to the Left/Right, Close All, Reopen Closed Tab (`internal/app/context_menu.go`; `context_menu_test.go`, `preview_tabs_test.go`). Not found 2026-11-30: Copy Path and Reveal on a tab, and drag to reorder or between groups.
+- [~] Tab context menu: Close Others / Close to Right / Copy Path / Reveal / Pin. Drag to reorder and drag between groups. Shipped: Pin/Unpin, Close, Close Others, Close All to the Left/Right, Close All, Reopen Closed Tab (`internal/app/context_menu.go`; `context_menu_test.go`, `preview_tabs_test.go`). Copy Path and Reveal on a tab shipped 2026-11-30 (`TestContextMenuTabCopyPath`). Not found: drag to reorder or between groups.
 - [ ] Vertical split and grid layouts (today: one second group; scroll shared per limits).
 
 ## Explorer and Source Control

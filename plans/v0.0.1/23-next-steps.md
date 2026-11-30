@@ -40,16 +40,25 @@
 
 ## Phase B — Small (one feature, a few files each)
 
-- [ ] B1. Add Copy Path and Reveal to the tab context menu (the rest of the
-  menu already exists in `internal/app/context_menu.go`; the handlers
-  `copyTreePath` and `revealExplorerPath` exist for the explorer).
+- [x] B1. Add Copy Path and Reveal to the tab context menu. Evidence:
+  `internal/app/context_menu.go` (two rows reusing `copyTreePath` and
+  `revealExplorerPath`), tests `TestContextMenuTabCopyPath`,
+  `TestContextMenuTabRevealRow`; row-count assertions updated 7 to 9.
+  A tab whose file is outside the workspace toasts "not in the workspace".
 - [ ] B2. Reload / Diff / Keep prompt when a file changes on disk while its
   buffer is dirty. The guard in `watch.go` already refuses to overwrite.
 - [ ] B3. Line-number toggle and whitespace-rendering toggle in settings
   (verified not shipped).
 - [ ] B4. Per-file wrap override on top of the global `Z` toggle.
 - [ ] B5. Swap-groups action for splits.
-- [ ] B6. Toast on a corrupt session file, plus a version field for migration.
+- [x] B6. Corrupt session file recovery and a version field. Found while
+  checking: a damaged file left `sessionReady` false, so neither the session
+  nor `settings.json` saved again for the whole run. Now the file is renamed to
+  `<name>.corrupt`, an error toast shows, and saving resumes; a read error that
+  is not corruption keeps saving off; `version` is written (`sessionVersion` =
+  1) and a newer version is left untouched. Evidence: `app_session.go`
+  (`recoverSession`), `session.go`, `session_recover_test.go` (4 tests). No
+  migration steps exist yet because there is only one version.
 - [ ] B7. Word-wise movement and deletion (`Ctrl+Left/Right/Backspace`);
   verified absent.
 - [ ] B8. LSP `textDocument/formatting` (document and selection). Verified

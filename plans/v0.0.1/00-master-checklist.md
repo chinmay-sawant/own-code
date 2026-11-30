@@ -181,11 +181,11 @@ go run ./cmd/own-code -root ./testdata/sample
 
 > Files: `internal/app/session.go` (`sessionState`, `saveSession`/`loadSession`, `sanitize`), `app_session.go` (`persistSession`, `restoreState`, `sessionState`), `project_recent.go`, `quick_roots.go`
 
-- [~] Unified settings store: one JSON file (display + editor + autosave + preview + split + recent), versioned, atomic write, corrupt-file → defaults + toast (never crash) — _`settings.json` plus per-workspace session; a corrupt session returns an error, toast fallback not verified_
+- [~] Unified settings store: one JSON file (display + editor + autosave + preview + split + recent), versioned, atomic write, corrupt-file → defaults + toast (never crash) — _`settings.json` plus per-workspace session; a corrupt session is now set aside as `.corrupt` with a toast and saving resumes (`session_recover_test.go`, 2026-11-30)_
 - [x] Session restore: open tabs both groups, actives, focus, scroll, wrap/zoom/theme, preview open, pinned set — `sanitize` drops missing paths, clamps indexes/ratios (`clampSessionIndex/Ratio/Zoom`, `capSessionPaths`, `cleanSessionPaths`)
 - [x] Recent projects: MRU 10 (`recentProjectsMax`), missing-dir eviction (`TestLoadRecentProjectsDropsMissing`), startup root resolution (`ResolveStartupRoot`), `-root` override wins
 - [x] Dirty is never persisted as content: dirty files restore as saved-on-disk + optional "was dirty" marker; no phantom edits _(session stores paths only, never buffer content)_
-- [~] Migrate + docs: old session files migrate or reset with notice; settings documented in README/docs (location, keys, reset procedure) — _no session migration or version field found_
+- [~] Migrate + docs: old session files migrate or reset with notice; settings documented in README/docs (location, keys, reset procedure) — _`version` field added (2026-11-30); no migration steps yet because only version 1 exists_
 - [x] Tests: save/load round-trip, sanitize missing + clamp cases, corrupt-file fallback, `session/project_recent/rescan_test.go` green
 
 ---
