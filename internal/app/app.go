@@ -1292,10 +1292,10 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 	prev := a.view
 	a.view = a.buildView()
 
-	// A pure scroll step in the plain file view patches the visible rows in
-	// place; the page keeps its layout and no redraw is needed. A resize, a
-	// split, or a tree that has not rendered the last view all redraw.
-	if !resized && !a.split && a.patchCodeScroll(&prev, &a.view) {
+	// A pure scroll step in the plain file view or diff view patches the
+	// visible rows in place; the page keeps its layout and no redraw is needed.
+	// A resize, a split, or a tree that has not rendered the last view all redraw.
+	if !resized && !a.split && (a.patchCodeScroll(&prev, &a.view) || a.patchDiffScroll(&prev, &a.view)) {
 		return false
 	}
 
@@ -2812,12 +2812,13 @@ func (a *App) scrollTo(y int) {
 func (a *App) resetScroll() {
 	a.resetFind()
 	a.changeNav = changeNavigation{}
+	needScrollReset := a.scrollY != 0 || a.lastScroll != 0
 	a.scrollY = 0
 	a.scrollGroup[0] = 0
 	a.scrollGroup[1] = 0
 	a.splitWheelAccum = [2]float64{}
 	a.scrollTarget = 0
-	a.scrollPending = true
+	a.scrollPending = needScrollReset
 	a.scrollX = 0
 	a.scrollXGrp = [2]int{}
 	for group := 0; group < 2; group++ {
@@ -2825,7 +2826,9 @@ func (a *App) resetScroll() {
 			a.tabScroll[group] = map[string]int{}
 		}
 	}
-	a.page.ScrollTo(0, 0)
+	if needScrollReset {
+		a.page.ScrollTo(0, 0)
+	}
 	a.repositionInlineCard()
 }
 

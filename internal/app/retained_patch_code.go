@@ -51,6 +51,39 @@ func renderCodeRowsHTML(v *View) string {
 	return b.String()
 }
 
+// renderCodeCrumbsHTML is the markup inside #crumb-path.
+func renderCodeCrumbsHTML(v *View) string {
+	var b bytes.Buffer
+	if len(v.Crumbs) > 0 {
+		b.Grow(len(v.Crumbs) * 180)
+	}
+	renderRenderAppBodySub_CodeCrumbs(&b, v)
+
+	return b.String()
+}
+
+// renderCodeStickyHTML is the markup inside #code-sticky-host.
+func renderCodeStickyHTML(v *View) string {
+	var b bytes.Buffer
+	if len(v.Sticky) > 0 {
+		b.Grow(len(v.Sticky) * 320)
+	}
+	renderRenderAppBodySub_CodeSticky(&b, v)
+
+	return b.String()
+}
+
+// renderCodeInlaysHTML is the markup inside #code-inlays.
+func renderCodeInlaysHTML(v *View) string {
+	var b bytes.Buffer
+	if len(v.BlameInlineRows) > 0 {
+		b.Grow(len(v.BlameInlineRows) * 180)
+	}
+	renderRenderAppBodySub_CodeInlays(&b, v)
+
+	return b.String()
+}
+
 // plainCodeRows reports that the editor body is the plain file-row track
 // (#code-rows) rather than the diff, merge, welcome, empty, image, edit, or
 // preview body.
@@ -61,20 +94,22 @@ func plainCodeRows(v *View) bool {
 
 // canPatchCodeScroll reports that next differs from prev only in what a scroll
 // step changes inside the plain file view: the visible rows, the track offset,
-// and the editor scrollbar thumb position. Any other difference (a pinned
-// header, a blame or inlay overlay, the minimap, a find bar, the theme, a
-// different file) returns false so the caller does a full refresh.
+// the pinned sticky headers, inline blame/inlay overlays, the minimap viewport
+// thumb, the editor scrollbar thumb position, and the open changed-files
+// navigator. Any other difference (find bar, modal, theme, different file,
+// minimap toggle/resize) returns false so the caller does a full refresh.
 func canPatchCodeScroll(prev, next *View) bool {
 	if !plainCodeRows(prev) || !plainCodeRows(next) || prev.Modal || next.Modal {
 		return false
 	}
 
-	if len(prev.BlameInlineRows) != 0 || len(next.BlameInlineRows) != 0 ||
-		prev.Minimap.Show || next.Minimap.Show {
+	if prev.Minimap.Show != next.Minimap.Show {
 		return false
 	}
-
-	if !reflect.DeepEqual(prev.Sticky, next.Sticky) {
+	if prev.FindOpen != next.FindOpen {
+		return false
+	}
+	if next.FindOpen && !reflect.DeepEqual(prev.Crumbs, next.Crumbs) {
 		return false
 	}
 
@@ -92,6 +127,11 @@ func canPatchCodeScroll(prev, next *View) bool {
 	for _, v := range []*View{&a, &b} {
 		v.Rows = nil
 		v.TrackTop = 0
+		v.Sticky = nil
+		v.Crumbs = nil
+		v.BlameInlineRows = nil
+		v.Minimap.ThumbTop = 0
+		v.Minimap.ThumbH = 0
 		v.EditorScroll = editorScrollView{}
 		v.FileNav = fileNavView{}
 	}
@@ -100,12 +140,17 @@ func canPatchCodeScroll(prev, next *View) bool {
 }
 
 // patchCodeScroll publishes a scroll step by replacing only the visible rows,
-// the track offset, and the scrollbar thumb in the retained tree, instead of
-// re-executing the page. It returns false, leaving the page untouched, when
-// the change is not a pure scroll step or ownframe refuses the patch.
+// the track offset, sticky headers, inline inlays, minimap thumb, and scrollbar
+// thumb in the retained tree, instead of re-executing the page. It returns
+// false, leaving the page untouched, when the change is not a pure scroll step
+// or ownframe refuses the patch.
 func (a *App) patchCodeScroll(prev, next *View) bool {
+	return a.patchCodeScrollErr(prev, next) == nil
+}
+
+func (a *App) patchCodeScrollErr(prev, next *View) error {
 	if !scrollPatchOn || a.page == nil || !a.treeShowsView() || !canPatchCodeScroll(prev, next) {
-		return false
+		return ownframe.ErrPatchRefused
 	}
 
 	rows := renderCodeRowsHTML(next)
@@ -114,6 +159,113 @@ func (a *App) patchCodeScroll(prev, next *View) bool {
 		{Attribute: "style", Value: "top:" + strconv.Itoa(next.TrackTop) + "px"},
 	}
 	patches := []ownframe.ElementPatch{{ID: "code-rows", Edits: edits}}
+
+	if !reflect.DeepEqual(prev.Sticky, next.Sticky) {
+		sticky := renderCodeStickyHTML(next)
+		style := ""
+		if len(next.Sticky) == 0 {
+			style = "border-bottom:0;box-shadow:none"
+		}
+		patches = append(patches, ownframe.ElementPatch{
+			ID: "code-sticky",
+			Edits: []ownframe.ElementEdit{
+				{InnerHTML: &sticky},
+				{Attribute: "style", Value: style},
+			},
+		})
+	}
+
+	if !reflect.DeepEqual(prev.Crumbs, next.Crumbs) {
+		crumbs := renderCodeCrumbsHTML(next)
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "crumbs",
+			Edits: []ownframe.ElementEdit{{InnerHTML: &crumbs}},
+		})
+	}
+
+	if !reflect.DeepEqual(prev.BlameInlineRows, next.BlameInlineRows) {
+		inlays := renderCodeInlaysHTML(next)
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "code-inlays",
+			Edits: []ownframe.ElementEdit{{InnerHTML: &inlays}},
+		})
+	}
+
+	if next.Minimap.Show && (prev.Minimap.ThumbTop != next.Minimap.ThumbTop || prev.Minimap.ThumbH != next.Minimap.ThumbH) {
+		style := "top:" + strconv.Itoa(next.Minimap.ThumbTop) + "px;height:" + strconv.Itoa(next.Minimap.ThumbH) + "px"
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "minimap-view",
+			Edits: []ownframe.ElementEdit{{Attribute: "style", Value: style}},
+		})
+	}
+
+	if prev.EditorScroll != next.EditorScroll && next.EditorScroll.Show {
+		style := "top:" + strconv.Itoa(next.EditorScroll.Top) + "px;height:" + strconv.Itoa(next.EditorScroll.Height) + "px"
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "editor-scroll-thumb",
+			Edits: []ownframe.ElementEdit{{Attribute: "style", Value: style}},
+		})
+	}
+
+	if next.FileNav.Open && prev.FileNav != next.FileNav {
+		nav := renderFileNavInnerHTML(next.FileNav)
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "file-nav",
+			Edits: []ownframe.ElementEdit{{InnerHTML: &nav}},
+		})
+	}
+
+	return a.page.PatchElements(context.Background(), patches)
+}
+
+// canPatchDiffScroll reports that next differs from prev only in what a pure
+// scroll step changes in diff mode (mode == "changes" with files): the visible
+// diff rows, the track top offset, the editor scrollbar thumb position, and
+// the open changed-files navigator.
+func canPatchDiffScroll(prev, next *View) bool {
+	if prev.Mode != "changes" || next.Mode != "changes" || prev.Modal || next.Modal {
+		return false
+	}
+	if !prev.Diff.HasFiles || !next.Diff.HasFiles || prev.Diff.Split != next.Diff.Split {
+		return false
+	}
+	if prev.EditorScroll.Show != next.EditorScroll.Show || prev.EditorScroll.Height != next.EditorScroll.Height {
+		return false
+	}
+	if prev.FileNav.Open != next.FileNav.Open {
+		return false
+	}
+
+	a, b := *prev, *next
+	for _, v := range []*View{&a, &b} {
+		v.Diff.Rows = nil
+		v.Diff.TrackTop = 0
+		v.EditorScroll = editorScrollView{}
+		v.FileNav = fileNavView{}
+	}
+
+	return reflect.DeepEqual(a, b)
+}
+
+// patchDiffScroll publishes a diff-mode scroll step by patching #diff-rows,
+// #diff-track top offset, the scrollbar thumb, and #file-nav in place.
+func (a *App) patchDiffScroll(prev, next *View) bool {
+	if !scrollPatchOn || a.page == nil || !a.treeShowsView() || !canPatchDiffScroll(prev, next) {
+		return false
+	}
+
+	rows := renderDiffRowsHTML(*next)
+	patches := []ownframe.ElementPatch{{
+		ID:    "diff-rows",
+		Edits: []ownframe.ElementEdit{{InnerHTML: &rows}},
+	}}
+
+	if prev.Diff.TrackTop != next.Diff.TrackTop {
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "diff-track",
+			Edits: []ownframe.ElementEdit{{Attribute: "style", Value: "top:" + strconv.Itoa(next.Diff.TrackTop) + "px"}},
+		})
+	}
 
 	if prev.EditorScroll != next.EditorScroll && next.EditorScroll.Show {
 		style := "top:" + strconv.Itoa(next.EditorScroll.Top) + "px;height:" + strconv.Itoa(next.EditorScroll.Height) + "px"

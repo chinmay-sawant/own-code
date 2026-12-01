@@ -134,6 +134,26 @@ func TestCanPatchCodeScroll(t *testing.T) {
 		t.Fatal("rows, track offset, and thumb top alone should patch")
 	}
 
+	stickyNext := base
+	stickyNext.Sticky = []stickyRow{{Line: 1, No: 2, Kind: "func", Name: "foo"}}
+	if !canPatchCodeScroll(&base, &stickyNext) {
+		t.Fatal("sticky header change should patch")
+	}
+
+	inlayNext := base
+	inlayNext.BlameInlineRows = []blameInlineRow{{Text: "x", Left: 10, Top: 20}}
+	if !canPatchCodeScroll(&base, &inlayNext) {
+		t.Fatal("inline blame / inlay change should patch")
+	}
+
+	minimapBase := base
+	minimapBase.Minimap = minimapView{Show: true, Right: 18, Width: 64, Height: 400, ThumbTop: 10, ThumbH: 40}
+	minimapNext := minimapBase
+	minimapNext.Minimap.ThumbTop = 24
+	if !canPatchCodeScroll(&minimapBase, &minimapNext) {
+		t.Fatal("minimap thumb move should patch")
+	}
+
 	cases := map[string]func(v *View){
 		"modal":          func(v *View) { v.Modal = true },
 		"other file":     func(v *View) { v.Active = "other.go" },
@@ -143,9 +163,7 @@ func TestCanPatchCodeScroll(t *testing.T) {
 		"editing":        func(v *View) { v.Editing = true },
 		"diff mode":      func(v *View) { v.Mode = "changes" },
 		"thumb resized":  func(v *View) { v.EditorScroll.Height++ },
-		"pinned header":  func(v *View) { v.Sticky = []stickyRow{{Line: 1}} },
-		"blame overlay":  func(v *View) { v.BlameInlineRows = []blameInlineRow{{Text: "x"}} },
-		"minimap":        func(v *View) { v.Minimap.Show = true },
+		"minimap toggle": func(v *View) { v.Minimap.Show = true },
 		"status changed": func(v *View) { v.Status = "changed" },
 	}
 
@@ -198,7 +216,7 @@ func scrollFrameGeometry(boxes []ownframe.Box) map[string]ownframe.Box {
 	got := map[string]ownframe.Box{}
 
 	for _, box := range boxes {
-		for _, prefix := range []string{"ln-", "clinetext-", "edit-line-", "fold-", "gutter-", "sticky-", "file-nav", "editor-scroll-thumb", "code-sticky"} {
+		for _, prefix := range []string{"ln-", "clinetext-", "edit-line-", "fold-", "gutter-", "sticky-", "file-nav", "editor-scroll-thumb", "code-sticky", "crumb-symbol-", "crumb-path"} {
 			if strings.HasPrefix(box.ID, prefix) {
 				got[box.ID] = box
 
@@ -272,5 +290,127 @@ func TestOnScrollPatchMatchesFullRedrawAcrossScroll(t *testing.T) {
 
 	if patched == 0 {
 		t.Fatal("no step took the patch path")
+	}
+	if fallback != 0 {
+		t.Fatalf("expected 0 fallbacks across plain file scroll (including sticky changes), got %d", fallback)
+	}
+}
+
+// TestOnScrollPatchesMinimapInPlace checks that scrolling with the minimap
+// visible patches both #code-rows and #minimap-view in place with exact layout
+// parity against a full redraw.
+func TestOnScrollPatchesMinimapInPlace(t *testing.T) {
+	if !scrollPatchOn {
+		t.Skip("OWNCODE_SCROLL_PATCH=0")
+	}
+
+	app := newTestApp(t)
+	app.openFile("backend/probe.go")
+	app.toggleMinimap()
+	ctx := context.Background()
+
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	row := app.zx(rowH)
+	app.scrollPending = false
+	offset := 15 * row
+	app.Page().Scroll().SetScrollOffset(0, offset)
+
+	if app.onScroll(offset, app.viewportH) {
+		t.Fatal("scroll with minimap open fell back to a full redraw")
+	}
+
+	gotThumb, ok := boxByID(app.Page().Boxes(), "minimap-view")
+	if !ok {
+		t.Fatal("minimap-view missing after patch")
+	}
+
+	app.refresh()
+	app.Page().Scroll().SetScrollOffset(0, offset)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	wantThumb, ok := boxByID(app.Page().Boxes(), "minimap-view")
+	if !ok {
+		t.Fatal("minimap-view missing after full redraw")
+	}
+	if gotThumb.Y != wantThumb.Y || gotThumb.H != wantThumb.H {
+		t.Fatalf("minimap-view patched (Y=%.1f H=%.1f) != full (Y=%.1f H=%.1f)", gotThumb.Y, gotThumb.H, wantThumb.Y, wantThumb.H)
+	}
+}
+
+// TestOnScrollPatchesDiffRowsInPlace checks that wheel-sized scroll steps in
+// diff mode patch #diff-rows and #diff-track in place instead of requesting a
+// full page redraw, and match a full redraw's geometry.
+func TestOnScrollPatchesDiffRowsInPlace(t *testing.T) {
+	if !scrollPatchOn {
+		t.Skip("OWNCODE_SCROLL_PATCH=0")
+	}
+
+	app := newTestApp(t)
+	ctx := context.Background()
+	app.setMode(ctx, "changes")
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Pick the file with the most diff rows so scrolling actually advances the window.
+	bestPath := ""
+	bestRows := 0
+	for _, f := range app.changes.Files {
+		app.selectDiff(f.Path)
+		if len(app.diffRows) > bestRows {
+			bestRows = len(app.diffRows)
+			bestPath = f.Path
+		}
+	}
+	if bestPath != "" {
+		app.selectDiff(bestPath)
+	}
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	row := app.zx(rowH)
+	app.scrollPending = false
+
+	// Scroll 3 rows down (a wheel notch is ~48px > 2 rows).
+	offset := app.clampScroll(3 * row)
+	if offset == 0 {
+		t.Skip("sample diff fits inside viewport without scrolling")
+	}
+	app.Page().Scroll().SetScrollOffset(0, offset)
+
+	if app.onScroll(offset, app.viewportH) {
+		t.Fatal("diff scroll step was not patched (a redraw was requested)")
+	}
+
+	gotTrack, ok := boxByID(app.Page().Boxes(), "diff-track")
+	if !ok {
+		t.Fatal("diff-track missing after patch")
+	}
+	gotThumb, hasThumb := boxByID(app.Page().Boxes(), "editor-scroll-thumb")
+
+	app.refresh()
+	app.Page().Scroll().SetScrollOffset(0, offset)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	wantTrack, ok := boxByID(app.Page().Boxes(), "diff-track")
+	if !ok {
+		t.Fatal("diff-track missing after full redraw")
+	}
+	if gotTrack.Y != wantTrack.Y {
+		t.Fatalf("diff-track Y patched %.1f != full %.1f", gotTrack.Y, wantTrack.Y)
+	}
+	if hasThumb {
+		wantThumb, ok := boxByID(app.Page().Boxes(), "editor-scroll-thumb")
+		if !ok || gotThumb.Y != wantThumb.Y || gotThumb.H != wantThumb.H {
+			t.Fatalf("editor-scroll-thumb patched %+v != full %+v", gotThumb, wantThumb)
+		}
 	}
 }

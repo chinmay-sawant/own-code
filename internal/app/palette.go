@@ -387,16 +387,56 @@ func (a *App) movePalette(delta int) {
 		return
 	}
 
-	a.paletteIndex += delta
-	if a.paletteIndex < 0 {
-		a.paletteIndex = 0
+	next := a.paletteIndex + delta
+	if next < 0 {
+		next = 0
 	}
 
-	if a.paletteIndex >= len(rows) {
-		a.paletteIndex = len(rows) - 1
+	if next >= len(rows) {
+		next = len(rows) - 1
 	}
 
+	if next == a.paletteIndex {
+		return
+	}
+
+	a.paletteIndex = next
 	a.refresh()
+}
+
+// movePalettePatched moves the selected suggestion and patches #palette-list
+// in place when possible, returning true when no full page redraw is needed.
+func (a *App) movePalettePatched(ctx context.Context, delta int) bool {
+	rows := a.paletteRows()
+	if len(rows) == 0 {
+		return true
+	}
+
+	next := a.paletteIndex + delta
+	if next < 0 {
+		next = 0
+	}
+
+	if next >= len(rows) {
+		next = len(rows) - 1
+	}
+
+	if next == a.paletteIndex {
+		return true
+	}
+
+	a.paletteIndex = next
+	prev := a.view
+	a.view = a.buildView()
+	if a.patchPaletteList(ctx, &prev, &a.view) {
+		return true
+	}
+
+	a.publishPreviewImages()
+	a.publishView()
+	a.persistSession()
+
+	return false
 }
 
 // recentPaletteRows returns existing workspace files in most-recently-used

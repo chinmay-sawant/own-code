@@ -1152,7 +1152,14 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 			a.symbolQuery = next
 		}
 
-		a.refresh()
+		prev := a.view
+		a.view = a.buildView()
+		if a.patchPaletteList(ctx, &prev, &a.view) {
+			return nil
+		}
+		a.publishPreviewImages()
+		a.publishView()
+		a.persistSession()
 	case "keymap-import-file":
 		path := a.view.KeymapImportPath
 		a.view.KeymapImportPath = ""
@@ -2921,11 +2928,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	if a.paletteOpen {
 		switch key {
 		case "arrowdown":
-			a.movePalette(1)
+			if a.movePalettePatched(ctx, 1) {
+				return nil
+			}
 
 			return a.page.Redraw(ctx)
 		case "arrowup":
-			a.movePalette(-1)
+			if a.movePalettePatched(ctx, -1) {
+				return nil
+			}
 
 			return a.page.Redraw(ctx)
 		case "escape":
@@ -3168,12 +3179,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 	switch key {
 	case "1":
-		if !a.keymapAllows("mode-explorer", key) {
+		if !a.keymapAllows("mode-explorer", key) || a.mode == "explorer" {
 			return nil
 		}
 		a.setMode(ctx, "explorer")
 	case "2":
-		if !a.keymapAllows("mode-changes", key) {
+		if !a.keymapAllows("mode-changes", key) || a.mode == "changes" {
 			return nil
 		}
 		a.setMode(ctx, "changes")

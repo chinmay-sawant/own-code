@@ -88,46 +88,7 @@
       <span class="tabs-fill"></span>
       <button class="crumb-btn" id="empty-refresh" data-action="diff-refresh" type="button"{{if .Modal}} tabindex="-1"{{end}}>Refresh</button>
       {{end}}
-    {{else if .Active}}
-      <span class="cstat {{.StatusClass}}">{{.Status}}</span>
-      <span class="lang-pill lang-{{.Lang}}">{{.LangLabel}}</span>
-      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
-      {{if .Editing}}
-      <span class="tabs-fill"></span>
-      {{if .EditDirty}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}
-      {{if .Previewable}}<button class="crumb-btn" id="preview-toggle" data-action="preview-toggle" type="button" title="Markdown preview (M or Ctrl+Shift+V)"{{if .Modal}} tabindex="-1"{{end}}>{{if .Preview}}Source{{else}}Preview{{end}}</button>{{end}}
-      <button class="crumb-btn save-btn" id="edit-save" data-action="edit-save" type="button" title="Save (Ctrl+S)">Save</button>
-      <button class="crumb-btn" id="edit-toggle" data-action="edit-toggle" type="button" title="Back to the source view (Esc)">Done</button>
-      <span class="crumb-meta">{{.LineCount}} lines · Ctrl+S saves</span>
-      {{else if .FindOpen}}
-      <div class="findbar{{if .ReplaceOpen}} with-replace{{end}}" id="findbar">
-        <input id="find" class="find-input" type="text" data-bind="FindQuery" placeholder="Find in file" autocomplete="off" spellcheck="false" aria-label="Find in file"{{if .Modal}} tabindex="-1"{{end}} maxlength="255">
-        <span class="find-count mono" id="find-count" aria-live="polite" aria-atomic="true">{{.FindCurrent}}/{{.FindTotal}}</span>
-        <button class="find-btn{{if .FindCase}} on{{end}}" id="find-case" data-action="find-case" type="button" title="Match case (Alt+C)" aria-label="Match case" aria-pressed="{{if .FindCase}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Aa</button>
-        <button class="find-btn{{if .ReplaceRegex}} on{{end}}" id="find-regex" data-action="find-regex" type="button" title="Use regular expression (Alt+R)" aria-label="Use regular expression" aria-pressed="{{if .ReplaceRegex}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>.*</button>
-        <button class="find-btn{{if .ReplaceWholeWord}} on{{end}}" id="find-word" data-action="find-word" type="button" title="Match whole word (Alt+W)" aria-label="Match whole word" aria-pressed="{{if .ReplaceWholeWord}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>W</button>
-        <button class="find-btn" id="find-prev" data-action="find-prev" type="button" title="Previous match" aria-label="Previous match"{{if .Modal}} tabindex="-1"{{end}}>↑</button>
-        <button class="find-btn" id="find-next" data-action="find-next" type="button" title="Next match" aria-label="Next match"{{if .Modal}} tabindex="-1"{{end}}>↓</button>
-        <button class="find-btn" id="find-close" data-action="find-close" type="button" title="Close find" aria-label="Close find"{{if .Modal}} tabindex="-1"{{end}}>×</button>
-        {{if .ReplaceOpen}}
-        <span class="replace-row" id="replace-row">
-          <input id="find-replace" class="find-input replace-input" type="text" data-bind="ReplaceQuery" placeholder="Replace in file" autocomplete="off" spellcheck="false" aria-label="Replace in file"{{if .Modal}} tabindex="-1"{{end}} maxlength="255">
-          <button class="find-btn text" id="replace-one" data-action="replace-one" type="button" title="Replace next (Enter)" aria-label="Replace next"{{if .FindError}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Replace</button>
-          <button class="find-btn text" id="replace-all" data-action="replace-all" type="button" title="Replace all (Ctrl+Enter)" aria-label="Replace all"{{if .FindError}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>All</button>
-        </span>
-        {{if .FindError}}<span class="find-error" id="find-error" role="alert">{{.FindError}}</span>{{end}}
-        {{end}}
-      </div>
-      {{else}}
-      <span class="tabs-fill"></span>
-      {{if .Previewable}}<button class="crumb-btn{{if .Preview}} on{{end}}" id="preview-toggle" data-action="preview-toggle" type="button" title="Markdown preview (M or Ctrl+Shift+V)" aria-pressed="{{if .Preview}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if .Preview}}Source{{else}}Preview{{end}}</button>{{end}}
-      {{if not .Image.On}}<button class="crumb-btn{{if .WrapActive}} on{{end}}" id="wrap-toggle" data-action="wrap-toggle" type="button" title="{{if .WrapFile}}Soft wrap for this file (Z){{else}}Soft wrap (Z){{end}}" aria-label="Soft wrap {{if .WrapActive}}on{{else}}off{{end}}{{if .WrapFile}}, set for this file{{end}}" aria-pressed="{{if .WrapActive}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Wrap{{if .WrapFile}} ·{{end}}</button>
-      <button class="crumb-btn{{if .BlameOn}} on{{end}}" id="blame-toggle" data-action="blame-toggle" type="button" title="Toggle blame (B)" aria-label="Toggle blame {{if .BlameOn}}on{{else}}off{{end}}" aria-pressed="{{if .BlameOn}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Blame</button>
-      {{if .BlameNote}}<span class="crumb-meta blame-note" id="blame-note" title="{{.BlameNote}}">{{.BlameNote}}</span>{{end}}{{end}}
-      <button class="crumb-btn" id="copy-path" data-action="copy-path" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy path</button>
-      <button class="crumb-btn" id="copy-file" data-action="copy-file" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy file</button>
-      {{if .Image.On}}<span class="crumb-meta">{{.Image.Format}} · {{.Image.NaturalW}} × {{.Image.NaturalH}} · {{.Image.Scale}}% · {{.ByteSize}}</span>{{else}}<span class="crumb-meta">{{.LineCount}} lines · {{.ByteSize}}</span>{{end}}
-      {{end}}
+    {{else if .Active}}{{template "code-crumbs" .}}
     {{else if .Split}}
       <span class="crumb-path">Second editor group</span>
       <span class="tabs-fill"></span>
@@ -312,20 +273,9 @@
       <div class="track" id="code-rows" style="top:{{.TrackTop}}px">{{template "code-rows" .}}</div>
       {{if .CanEdit}}<button class="edit-surface" id="edit-surface" data-action="edit-begin" type="button" title="Click to edit" aria-label="Edit {{.Active}}"{{if .Modal}} tabindex="-1"{{end}}></button>{{end}}
     {{end}}
-    {{range .BlameInlineRows}}<span class="blame-inline{{if .Hint}} inlay-hint{{end}}" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}
-    {{if .Sticky}}
-    <div class="code-sticky" id="code-sticky">
-      {{range .Sticky}}
-      <button class="srow" id="sticky-{{.Line}}" data-action="sticky:{{.Line}}" type="button" title="Jump to {{.Name}} (line {{.No}})" aria-label="Jump to {{.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>
-        <span class="gutter-mark"></span>
-        <span class="ln{{if not $.LineNumbers}} slim{{end}}">{{if $.LineNumbers}}{{.No}}{{end}}</span>
-        <span class="sticky-kind">{{.Kind}}</span>
-        <span class="sticky-name">{{.Name}}</span>
-      </button>
-      {{end}}
-    </div>
-    {{end}}
-    {{if .Minimap.Show}}<div class="minimap" id="minimap" style="right:{{.Minimap.Right}}px;width:{{.Minimap.Width}}px;height:{{.Minimap.Height}}px" aria-label="Minimap">{{range .Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" style="top:{{.Minimap.ThumbTop}}px;height:{{.Minimap.ThumbH}}px"></span>{{range .Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
+    <div id="code-inlays" style="position:absolute;top:0;left:0;width:0;height:0">{{template "code-inlays" .}}</div>
+    <div class="code-sticky" id="code-sticky"{{if not .Sticky}} style="border-bottom:0;box-shadow:none"{{end}}>{{template "code-sticky" .}}</div>
+    {{if .Minimap.Show}}<div class="minimap" id="minimap" style="right:{{.Minimap.Right}}px;width:{{.Minimap.Width}}px;height:{{.Minimap.Height}}px" aria-label="Minimap">{{range .Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" id="minimap-view" style="top:{{.Minimap.ThumbTop}}px;height:{{.Minimap.ThumbH}}px"></span>{{range .Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
     {{if .EditorScroll.Show}}<button class="editor-scroll-thumb" id="editor-scroll-thumb" type="button" aria-label="Scroll editor" tabindex="-1" style="top:{{.EditorScroll.Top}}px;height:{{.EditorScroll.Height}}px"><svg width="8" height="{{.EditorScroll.Height}}" aria-hidden="true"><rect width="8" height="{{.EditorScroll.Height}}" fill="{{.ThumbColor}}"/></svg></button>{{end}}
   </div>
 </section>
@@ -445,3 +395,53 @@
         </div>
         {{end}}
 {{end}}
+{{define "code-crumbs"}}
+      <span class="cstat {{.StatusClass}}">{{.Status}}</span>
+      <span class="lang-pill lang-{{.Lang}}">{{.LangLabel}}</span>
+      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+      {{if .Editing}}
+      <span class="tabs-fill"></span>
+      {{if .EditDirty}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}
+      {{if .Previewable}}<button class="crumb-btn" id="preview-toggle" data-action="preview-toggle" type="button" title="Markdown preview (M or Ctrl+Shift+V)"{{if .Modal}} tabindex="-1"{{end}}>{{if .Preview}}Source{{else}}Preview{{end}}</button>{{end}}
+      <button class="crumb-btn save-btn" id="edit-save" data-action="edit-save" type="button" title="Save (Ctrl+S)">Save</button>
+      <button class="crumb-btn" id="edit-toggle" data-action="edit-toggle" type="button" title="Back to the source view (Esc)">Done</button>
+      <span class="crumb-meta">{{.LineCount}} lines · Ctrl+S saves</span>
+      {{else if .FindOpen}}
+      <div class="findbar{{if .ReplaceOpen}} with-replace{{end}}" id="findbar">
+        <input id="find" class="find-input" type="text" data-bind="FindQuery" placeholder="Find in file" autocomplete="off" spellcheck="false" aria-label="Find in file"{{if .Modal}} tabindex="-1"{{end}} maxlength="255">
+        <span class="find-count mono" id="find-count" aria-live="polite" aria-atomic="true">{{.FindCurrent}}/{{.FindTotal}}</span>
+        <button class="find-btn{{if .FindCase}} on{{end}}" id="find-case" data-action="find-case" type="button" title="Match case (Alt+C)" aria-label="Match case" aria-pressed="{{if .FindCase}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Aa</button>
+        <button class="find-btn{{if .ReplaceRegex}} on{{end}}" id="find-regex" data-action="find-regex" type="button" title="Use regular expression (Alt+R)" aria-label="Use regular expression" aria-pressed="{{if .ReplaceRegex}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>.*</button>
+        <button class="find-btn{{if .ReplaceWholeWord}} on{{end}}" id="find-word" data-action="find-word" type="button" title="Match whole word (Alt+W)" aria-label="Match whole word" aria-pressed="{{if .ReplaceWholeWord}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>W</button>
+        <button class="find-btn" id="find-prev" data-action="find-prev" type="button" title="Previous match" aria-label="Previous match"{{if .Modal}} tabindex="-1"{{end}}>↑</button>
+        <button class="find-btn" id="find-next" data-action="find-next" type="button" title="Next match" aria-label="Next match"{{if .Modal}} tabindex="-1"{{end}}>↓</button>
+        <button class="find-btn" id="find-close" data-action="find-close" type="button" title="Close find" aria-label="Close find"{{if .Modal}} tabindex="-1"{{end}}>×</button>
+        {{if .ReplaceOpen}}
+        <span class="replace-row" id="replace-row">
+          <input id="find-replace" class="find-input replace-input" type="text" data-bind="ReplaceQuery" placeholder="Replace in file" autocomplete="off" spellcheck="false" aria-label="Replace in file"{{if .Modal}} tabindex="-1"{{end}} maxlength="255">
+          <button class="find-btn text" id="replace-one" data-action="replace-one" type="button" title="Replace next (Enter)" aria-label="Replace next"{{if .FindError}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Replace</button>
+          <button class="find-btn text" id="replace-all" data-action="replace-all" type="button" title="Replace all (Ctrl+Enter)" aria-label="Replace all"{{if .FindError}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>All</button>
+        </span>
+        {{if .FindError}}<span class="find-error" id="find-error" role="alert">{{.FindError}}</span>{{end}}
+        {{end}}
+      </div>
+      {{else}}
+      <span class="tabs-fill"></span>
+      {{if .Previewable}}<button class="crumb-btn{{if .Preview}} on{{end}}" id="preview-toggle" data-action="preview-toggle" type="button" title="Markdown preview (M or Ctrl+Shift+V)" aria-pressed="{{if .Preview}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if .Preview}}Source{{else}}Preview{{end}}</button>{{end}}
+      {{if not .Image.On}}<button class="crumb-btn{{if .WrapActive}} on{{end}}" id="wrap-toggle" data-action="wrap-toggle" type="button" title="{{if .WrapFile}}Soft wrap for this file (Z){{else}}Soft wrap (Z){{end}}" aria-label="Soft wrap {{if .WrapActive}}on{{else}}off{{end}}{{if .WrapFile}}, set for this file{{end}}" aria-pressed="{{if .WrapActive}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Wrap{{if .WrapFile}} ·{{end}}</button>
+      <button class="crumb-btn{{if .BlameOn}} on{{end}}" id="blame-toggle" data-action="blame-toggle" type="button" title="Toggle blame (B)" aria-label="Toggle blame {{if .BlameOn}}on{{else}}off{{end}}" aria-pressed="{{if .BlameOn}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Blame</button>
+      {{if .BlameNote}}<span class="crumb-meta blame-note" id="blame-note" title="{{.BlameNote}}">{{.BlameNote}}</span>{{end}}{{end}}
+      <button class="crumb-btn" id="copy-path" data-action="copy-path" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy path</button>
+      <button class="crumb-btn" id="copy-file" data-action="copy-file" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy file</button>
+      {{if .Image.On}}<span class="crumb-meta">{{.Image.Format}} · {{.Image.NaturalW}} × {{.Image.NaturalH}} · {{.Image.Scale}}% · {{.ByteSize}}</span>{{else}}<span class="crumb-meta">{{.LineCount}} lines · {{.ByteSize}}</span>{{end}}
+      {{end}}
+{{end}}
+{{define "code-inlays"}}{{range .BlameInlineRows}}<span class="blame-inline{{if .Hint}} inlay-hint{{end}}" style="left:{{.Left}}px;top:{{.Top}}px" title="{{.Title}}">{{.Text}}</span>{{end}}{{end}}
+{{define "code-sticky"}}{{range .Sticky}}
+      <button class="srow" id="sticky-{{.Line}}" data-action="sticky:{{.Line}}" type="button" title="Jump to {{.Name}} (line {{.No}})" aria-label="Jump to {{.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>
+        <span class="gutter-mark"></span>
+        <span class="ln{{if not $.LineNumbers}} slim{{end}}">{{if $.LineNumbers}}{{.No}}{{end}}</span>
+        <span class="sticky-kind">{{.Kind}}</span>
+        <span class="sticky-name">{{.Name}}</span>
+      </button>
+      {{end}}{{end}}

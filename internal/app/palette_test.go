@@ -289,7 +289,7 @@ func TestPaletteLongDirTruncates(t *testing.T) {
 		if len(b.ID) <= 8 || b.ID[:8] != "palette-" {
 			continue
 		}
-		if id := b.ID; id == "palette-panel" || id == "palette-layer" || id == "palette-back" || id == "palette-close" {
+		if id := b.ID; id == "palette-panel" || id == "palette-layer" || id == "palette-back" || id == "palette-close" || id == "palette-list" || id == "palette-foot" {
 			continue
 		}
 		if b.H != 38 {
