@@ -511,7 +511,7 @@ func (a *App) pollTerminal(ctx context.Context) error {
 	if a.patchTerminalBody(ctx, prev, next) {
 		return nil
 	}
-	a.page.SetData(&a.view)
+	a.publishView()
 	return a.page.RedrawIfChanged(ctx)
 }
 

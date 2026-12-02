@@ -445,7 +445,11 @@ type App struct {
 	// Missing views follow the global zoom. CSS-only v1; zx/zf stay global.
 	zoomPerView map[string]float64
 
-	scrollY             int
+	scrollY int
+	// viewGen is the page render generation when the view was last published;
+	// viewUnrendered says no render has happened since. See publishView.
+	viewGen             uint64
+	viewUnrendered      bool
 	viewportH           int
 	scrollPending       bool
 	scrollTarget        int
@@ -1231,7 +1235,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 func (a *App) refresh() {
 	a.view = a.buildView()
 	a.publishPreviewImages()
-	a.page.SetData(&a.view)
+	a.publishView()
 	a.persistSession()
 }
 
@@ -1272,8 +1276,7 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 	}
 
 	if !a.split {
-		if a.mode == "changes" && !a.inlineCard.Show && viewH == a.viewportH && cols == a.viewportCols &&
-			offsetY/a.zx(rowH) == a.scrollY/a.zx(rowH) {
+		if a.sameRowScroll(offsetY, viewH, cols) {
 			a.scrollY = offsetY
 			a.scrollGroup[0] = offsetY
 			return false
@@ -1281,14 +1284,56 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 		a.scrollY = offsetY
 		a.scrollGroup[0] = offsetY
 	}
+	resized := viewH != a.viewportH || cols != a.viewportCols
 	a.viewportH = viewH
 	a.viewportCols = cols
 	a.repositionInlineCard()
+
+	prev := a.view
 	a.view = a.buildView()
+
+	// A pure scroll step in the plain file view or diff view patches the
+	// visible rows in place; the page keeps its layout and no redraw is needed.
+	// A resize, a split, or a tree that has not rendered the last view all redraw.
+	if !resized && !a.split && (a.patchCodeScroll(&prev, &a.view) || a.patchDiffScroll(&prev, &a.view)) {
+		return false
+	}
+
 	a.publishPreviewImages()
-	a.page.SetData(&a.view)
+	a.publishView()
 
 	return true
+}
+
+// sameRowScroll reports that moving the page offset to offsetY leaves the
+// rendered row window unchanged, so the frame needs no rebuild or layout. The
+// row window is offset/rowH, so a pixel move inside one row (trackpad, touch,
+// scrollbar drag) shows the same rows. A mouse wheel notch is 48px, more than
+// two rows, so it never takes this path. The editor thumb may lag by up to one
+// row of travel until the next row change.
+//
+// It declines for merge mode, an open inline card (its position follows the
+// pixel offset), and either offset at or beyond the page scroll limit, where
+// windowSliceReserve pins the window to the tail.
+func (a *App) sameRowScroll(offsetY, viewH, cols int) bool {
+	if a.mode != "changes" && a.mode != "explorer" {
+		return false
+	}
+
+	if a.inlineCard.Show || viewH != a.viewportH || cols != a.viewportCols {
+		return false
+	}
+
+	if limit := a.pageScrollLimit(); limit > 0 && (offsetY >= limit || a.scrollY >= limit) {
+		return false
+	}
+
+	row := a.zx(rowH)
+	if row <= 0 {
+		return false
+	}
+
+	return offsetY/row == a.scrollY/row
 }
 
 // buildView assembles one frame from the current state.
@@ -2767,12 +2812,13 @@ func (a *App) scrollTo(y int) {
 func (a *App) resetScroll() {
 	a.resetFind()
 	a.changeNav = changeNavigation{}
+	needScrollReset := a.scrollY != 0 || a.lastScroll != 0
 	a.scrollY = 0
 	a.scrollGroup[0] = 0
 	a.scrollGroup[1] = 0
 	a.splitWheelAccum = [2]float64{}
 	a.scrollTarget = 0
-	a.scrollPending = true
+	a.scrollPending = needScrollReset
 	a.scrollX = 0
 	a.scrollXGrp = [2]int{}
 	for group := 0; group < 2; group++ {
@@ -2780,7 +2826,9 @@ func (a *App) resetScroll() {
 			a.tabScroll[group] = map[string]int{}
 		}
 	}
-	a.page.ScrollTo(0, 0)
+	if needScrollReset {
+		a.page.ScrollTo(0, 0)
+	}
 	a.repositionInlineCard()
 }
 
@@ -4059,7 +4107,7 @@ func (a *App) refreshDiffOrPatch(prev View) {
 	a.view = next
 	if !a.patchDiffView(context.Background(), prev, next) {
 		a.publishPreviewImages()
-		a.page.SetData(&a.view)
+		a.publishView()
 	}
 	a.persistSession()
 }

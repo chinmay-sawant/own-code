@@ -974,7 +974,7 @@ func (a *App) applyWatchChanges(ctx context.Context, changes changeSet) {
 	a.scrollY = a.clampScroll(a.scrollY)
 	a.reconcileMergeAfterReload()
 	a.view = a.buildView()
-	a.page.SetData(&a.view)
+	a.publishView()
 	_ = a.page.Redraw(ctx)
 }
 

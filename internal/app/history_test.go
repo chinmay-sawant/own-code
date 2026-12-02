@@ -689,9 +689,8 @@ func TestScrollAfterOpeningLongFile(t *testing.T) {
 		t.Fatalf("no scroll spacer box with height %.0f", space)
 	}
 
-	if !app.onScroll(200, defaultHeight) {
-		t.Fatal("scroll callback reported no change")
-	}
+	// The step is published by patch (false) or by a redraw request (true).
+	app.onScroll(200, defaultHeight)
 
 	if app.scrollY != 200 || len(app.View().Rows) == 0 || app.View().Rows[0].No <= 1 {
 		t.Fatalf("scrollY=%d first=%d", app.scrollY, app.View().Rows[0].No)

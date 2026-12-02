@@ -236,9 +236,9 @@ func TestScrollWindow(t *testing.T) {
 	}
 
 	before := view.Rows[0].No
-	if !app.onScroll(2200, defaultHeight) {
-		t.Fatal("scroll callback reported no change")
-	}
+	// A pure row move is published by patch (false) or by a redraw request
+	// (true); either way the row window must advance.
+	app.onScroll(2200, defaultHeight)
 
 	if app.View().Rows[0].No <= before {
 		t.Fatalf("first row did not advance: %d -> %d", before, app.View().Rows[0].No)
