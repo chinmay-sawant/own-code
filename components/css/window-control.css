@@ -544,6 +544,9 @@
   white-space: nowrap;
 }
 
+/* OwnFrame uses fixed paint owners for hit testing. Give the button a paint
+   operation so clicks on its icon or label resolve to the button. */
+button.sb-item { background-image: linear-gradient(transparent, transparent); }
 button.sb-item:hover { background-color: var(--panel-3); color: var(--text); }
 .sb-branch { color: var(--accent); font-family: var(--mono); font-size: 9.5px; }
 .sb-changed { color: var(--amber); }
