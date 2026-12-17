@@ -888,11 +888,11 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "find-close":
 		return a.closeFind(ctx)
 	case action == "find-prev":
-		a.findStep(-1)
+		a.patchFindStep(ctx, -1)
 
 		return a.page.Form().Focus(ctx, "find")
 	case action == "find-next":
-		a.findStep(1)
+		a.patchFindStep(ctx, 1)
 
 		return a.page.Form().Focus(ctx, "find")
 	case action == "find-case":
@@ -1117,9 +1117,7 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 			return nil
 		}
 
-		a.findQuery = next
-		a.reindexFind()
-		a.refresh()
+		a.patchFindQuery(ctx, next)
 	case "find-replace":
 		next := clampFieldLen(a.view.ReplaceQuery)
 		if next == a.replaceQuery {
@@ -1820,6 +1818,17 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		}
 		return a.startEditorScrollDrag(group), nil
 	}
+	if box.ID == "minimap" || box.ID == "minimap-view" || box.ID == "minimap-2" || box.ID == "minimap-view-2" || strings.HasPrefix(box.Action, "minimap:") {
+		group := 0
+		if box.ID == "minimap-2" || box.ID == "minimap-view-2" {
+			group = 1
+		} else if a.split && box.ID == "" {
+			if mm2, ok := a.page.BoxByID("minimap-2"); ok && box.X >= mm2.X {
+				group = 1
+			}
+		}
+		return a.startMinimapDrag(group), nil
+	}
 	if box.ID == "split-divider" && a.split && a.mode == "explorer" {
 		a.splitDrag = splitDividerDrag{active: true, start: a.splitRatio}
 		if err := a.page.Form().Focus(ctx, "split-divider"); err != nil {
@@ -2062,6 +2071,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		a.moveEditorScrollDrag(dy)
 		return a.page.Redraw(ctx)
 	}
+	if a.minimapDrag.active {
+		a.moveMinimapDrag(dy)
+		return a.page.Redraw(ctx)
+	}
 	if a.searchDrag {
 		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))
 		return a.page.Redraw(ctx)
@@ -2254,6 +2267,7 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	}
 
 	a.editorDrag.active = false
+	a.minimapDrag.active = false
 	wasSelect := a.dragSelect
 	wasSearch := a.searchDrag
 	wasBrowse := a.browseDrag
@@ -3522,8 +3536,11 @@ func (a *App) copyActive(wholeFile bool) {
 	}
 
 	if !wholeFile {
-		ownframe.Write(path)
-		a.showToast("success", "Path copied", path)
+		if err := ownframe.Write(path); err != nil {
+			a.showToast("error", "Cannot copy", err.Error())
+		} else {
+			a.showToast("success", "Path copied", path)
+		}
 		a.refresh()
 
 		return
@@ -3537,8 +3554,11 @@ func (a *App) copyActive(wholeFile bool) {
 		return
 	}
 
-	ownframe.Write(string(raw))
-	a.showToast("success", "File copied", path)
+	if err := ownframe.Write(string(raw)); err != nil {
+		a.showToast("error", "Cannot copy", err.Error())
+	} else {
+		a.showToast("success", "File copied", path)
+	}
 	a.refresh()
 }
 

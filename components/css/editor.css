@@ -366,6 +366,11 @@
 .mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--muted); }
 .mm-band { position: absolute; left: 0; right: 0; width: 100%; cursor: pointer; }
 .editor-scroll-thumb { position: absolute; right: 8px; width: 8px; z-index: 40; background-color: var(--thumb); cursor: ns-resize; }
+.code-body.minimap-on .track,
+.code-body.minimap-on .code-sticky,
+.code-body.minimap-on .preview,
+.code-body.minimap-on .edit-surface,
+.code-body.minimap-on .edit-line-hit { right: 82px; }
 
 /* Code body ---------------------------------------------------------------- */
 

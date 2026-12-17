@@ -29,27 +29,32 @@ type CompletionItem struct {
 	Label            string `json:"label"`
 	Kind             int    `json:"kind,omitempty"`
 	Detail           string `json:"detail,omitempty"`
+	Documentation    string `json:"documentation,omitempty"`
 	SortText         string `json:"sortText,omitempty"`
 	FilterText       string `json:"filterText,omitempty"`
 	InsertText       string `json:"insertText,omitempty"`
 	InsertTextFormat int    `json:"insertTextFormat,omitempty"`
 	// TextEdit is the primary edit. For an InsertReplaceEdit the replace
 	// range is used.
-	TextEdit            *TextEdit  `json:"-"`
+	TextEdit            *TextEdit  `json:"textEdit,omitempty"`
 	AdditionalTextEdits []TextEdit `json:"additionalTextEdits,omitempty"`
 	// CommitCharacters accept the item when typed; Data round-trips through
 	// completionItem/resolve.
 	CommitCharacters []string        `json:"commitCharacters,omitempty"`
 	Data             json.RawMessage `json:"data,omitempty"`
+	// Raw preserves the original JSON object for completionItem/resolve.
+	Raw json.RawMessage `json:"-"`
 }
 
-// UnmarshalJSON accepts both TextEdit and InsertReplaceEdit in textEdit.
+// UnmarshalJSON accepts both TextEdit and InsertReplaceEdit in textEdit, and
+// both string and MarkupContent in documentation.
 func (c *CompletionItem) UnmarshalJSON(data []byte) error {
 	type plain CompletionItem
 
 	aux := struct {
 		*plain
-		TextEdit *struct {
+		Documentation json.RawMessage `json:"documentation"`
+		TextEdit      *struct {
 			NewText string `json:"newText"`
 			Range   *Range `json:"range"`
 			Replace *Range `json:"replace"`
@@ -59,6 +64,10 @@ func (c *CompletionItem) UnmarshalJSON(data []byte) error {
 
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+
+	if len(aux.Documentation) > 0 {
+		c.Documentation = docString(aux.Documentation)
 	}
 
 	if te := aux.TextEdit; te != nil {
@@ -74,6 +83,10 @@ func (c *CompletionItem) UnmarshalJSON(data []byte) error {
 		if r != nil {
 			c.TextEdit = &TextEdit{Range: *r, NewText: te.NewText}
 		}
+	}
+
+	if len(data) > 0 {
+		c.Raw = append([]byte(nil), data...)
 	}
 
 	return nil

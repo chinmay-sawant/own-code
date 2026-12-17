@@ -95,7 +95,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame-on{{end}}{{if not .LineNumbers}} noln{{end}}" id="code-body">
+  <div class="code-body{{if .Editing}} editing{{end}}{{if .BlameShow}} blame-on{{end}}{{if not .LineNumbers}} noln{{end}}{{if .Minimap.Show}} minimap-on{{end}}" id="code-body">
     {{if eq .Mode "merge"}}
     <div class="merge-editor{{if .Merge.Unavailable}} unavailable{{end}}" id="merge-editor">
       <div class="track merge-track" style="top:{{.Merge.TrackTop}}px">
@@ -324,7 +324,7 @@
     {{end}}
   </div>
 
-  <div class="code-body{{if .Second.BlameShow}} blame-on{{end}}{{if not $.LineNumbers}} noln{{end}}" id="code-body-2">
+  <div class="code-body{{if .Second.BlameShow}} blame-on{{end}}{{if not $.LineNumbers}} noln{{end}}{{if .Second.Minimap.Show}} minimap-on{{end}}" id="code-body-2">
     {{if .Second.Welcome}}
       <div class="welcome">
         <div class="welcome-card">
@@ -378,7 +378,7 @@
       {{end}}
     </div>
     {{end}}
-    {{if .Second.Minimap.Show}}<div class="minimap" id="minimap-2" style="right:{{.Second.Minimap.Right}}px;width:{{.Second.Minimap.Width}}px;height:{{.Second.Minimap.Height}}px" aria-label="Minimap">{{range .Second.Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" style="top:{{.Second.Minimap.ThumbTop}}px;height:{{.Second.Minimap.ThumbH}}px"></span>{{range .Second.Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
+    {{if .Second.Minimap.Show}}<div class="minimap" id="minimap-2" style="right:{{.Second.Minimap.Right}}px;width:{{.Second.Minimap.Width}}px;height:{{.Second.Minimap.Height}}px" aria-label="Minimap">{{range .Second.Minimap.Rows}}<span class="mm-row" style="top:{{.Top}}px;left:{{.Left}}px;width:{{.Width}}px"></span>{{end}}<span class="mm-view" id="minimap-view-2" style="top:{{.Second.Minimap.ThumbTop}}px;height:{{.Second.Minimap.ThumbH}}px"></span>{{range .Second.Minimap.Bands}}<button class="mm-band" data-action="minimap:{{.Line}}" type="button" tabindex="-1" aria-label="Go to line {{.Line}}" style="top:{{.Top}}px;height:{{.Height}}px"></button>{{end}}</div>{{end}}
     {{if .Second.EditorScroll.Show}}<button class="editor-scroll-thumb" id="editor-scroll-thumb-2" type="button" aria-label="Scroll second editor" tabindex="-1" style="top:{{.Second.EditorScroll.Top}}px;height:{{.Second.EditorScroll.Height}}px"><svg width="8" height="{{.Second.EditorScroll.Height}}" aria-hidden="true"><rect width="8" height="{{.Second.EditorScroll.Height}}" fill="{{.ThumbColor}}"/></svg></button>{{end}}
   </div>
 </section>

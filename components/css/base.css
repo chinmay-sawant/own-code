@@ -1,11 +1,33 @@
 :root {
-  /* Shared spacing and radius tokens. Use these instead of raw pixel values
-     so the scale stays consistent; see docs/ui-rendering-and-debugging.md. */
+  /* Shared spacing, padding, typography, and radius tokens. Use these instead
+     of raw pixel values so the scale stays consistent; see
+     docs/ui-rendering-and-debugging.md. */
   --sp-1: 2px;
   --sp-2: 4px;
   --sp-3: 6px;
   --sp-4: 8px;
   --sp-5: 12px;
+  --sp-6: 16px;
+  --pad-2xs: 0 4px;
+  --pad-xs: 0 6px;
+  --pad-sm: 0 8px;
+  --pad-md: 0 10px;
+  --pad-lg: 0 12px;
+  --pad-xl: 0 14px;
+  --pad-2xl: 0 16px;
+  --pad-box-sm: 6px 8px;
+  --pad-box: 8px 10px;
+  --fs-3xs: 7.5px;
+  --fs-2xs: 8px;
+  --fs-xs: 8.5px;
+  --fs-sm: 9px;
+  --fs-caption: 9.5px;
+  --fs-md: 10px;
+  --fs-sub: 10.5px;
+  --fs-lg: 11px;
+  --fs-base: 12px;
+  --fs-xl: 13px;
+  --fs-2xl: 14px;
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 6px;
@@ -98,7 +120,7 @@ html, body { margin: 0; padding: 0; background-color: var(--bg); }
 body {
   color: var(--text);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: var(--fs-base);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -176,14 +198,14 @@ button.ln:focus-visible,
   justify-content: center;
   border-radius: var(--radius-md);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
 }
 
-.ficon.sm { width: 16px; height: 16px; flex-basis: 16px; font-size: 8px; }
-.ficon.lg { width: 30px; height: 30px; flex-basis: 30px; font-size: 11px; border-radius: 7px; }
+.ficon.sm { width: 16px; height: 16px; flex-basis: 16px; font-size: var(--fs-2xs); }
+.ficon.lg { width: 30px; height: 30px; flex-basis: 30px; font-size: var(--fs-lg); border-radius: 7px; }
 
 .lang-go, .lang-mod, .lang-dockerfile, .lang-c { background: #0a2830; color: #5bd6f5; }
 .lang-python, .lang-license, .lang-toml { background: #2a2410; color: #f0c674; }
@@ -244,10 +266,10 @@ button.ln:focus-visible,
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  padding: 0 4px;
+  padding: var(--pad-2xs);
   border-radius: var(--radius-md);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   font-weight: 800;
   line-height: 1;
 }

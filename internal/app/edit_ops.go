@@ -29,11 +29,11 @@ func (a *App) toggleEdit() {
 		return
 	}
 
-	raw, err := a.ws.readFile(doc.Path)
-	diskRaw := raw
+	diskRaw, diskErr := a.ws.readFile(doc.Path)
+	raw, err := diskRaw, diskErr
 	wasDirty := a.isDirty(doc.Path)
 	if wasDirty && doc.Err == "" {
-		raw = []byte(strings.Join(doc.Lines, "\n") + "\n")
+		raw = []byte(docRawEditText(doc))
 		err = nil
 	}
 
@@ -45,6 +45,15 @@ func (a *App) toggleEdit() {
 	}
 
 	a.edit = edit.NewBuffer(doc.Path, raw)
+	if wasDirty {
+		if diskErr == nil {
+			a.edit.Original = edit.NewBuffer(doc.Path, diskRaw).Original
+			a.edit.Dirty = a.edit.Text() != a.edit.Original
+		} else {
+			a.edit.Original = ""
+			a.edit.Dirty = true
+		}
+	}
 	a.editing = true
 	// Remember what is on disk now, so a later outside change is noticed
 	// before a save can overwrite it. A dirty file keeps its older baseline.
@@ -52,7 +61,7 @@ func (a *App) toggleEdit() {
 		delete(a.diskBase, doc.Path)
 		delete(a.extPrompted, doc.Path)
 	}
-	if err == nil {
+	if diskErr == nil {
 		a.noteDiskBaseline(doc.Path, diskRaw)
 	}
 	// Entering edit mode auto-pins the file so a dirty preview survives.
@@ -251,4 +260,65 @@ func (a *App) dirtyCount() int {
 	}
 
 	return n
+}
+
+// docRawEditText reconstructs the LF-normalized unexpanded edit buffer text
+// from a folded document, restoring tab characters recorded in doc.Tabs.
+func docRawEditText(doc *fileDoc) string {
+	if doc == nil || len(doc.Lines) == 0 {
+		return ""
+	}
+
+	if len(doc.Tabs) == 0 {
+		return edit.JoinLines(doc.Lines)
+	}
+
+	raw := make([]string, len(doc.Lines))
+	for i, line := range doc.Lines {
+		raw[i] = collapseTabs(line, doc.Tabs[i])
+	}
+
+	return edit.JoinLines(raw)
+}
+
+// collapseTabs reverses expandTabs for a single line using the sorted display
+// column starts recorded by tabStartsOf.
+func collapseTabs(expanded string, starts []int) string {
+	if len(starts) == 0 {
+		return expanded
+	}
+
+	runes := []rune(expanded)
+	var b strings.Builder
+	b.Grow(len(expanded))
+
+	si := 0
+	for i := 0; i < len(runes); {
+		if si < len(starts) && i == starts[si] && i+tabWidth <= len(runes) && allSpaces(runes[i:i+tabWidth]) {
+			b.WriteByte('\t')
+			i += tabWidth
+			si++
+
+			continue
+		}
+
+		for si < len(starts) && starts[si] <= i {
+			si++
+		}
+
+		b.WriteRune(runes[i])
+		i++
+	}
+
+	return b.String()
+}
+
+func allSpaces(runes []rune) bool {
+	for _, r := range runes {
+		if r != ' ' {
+			return false
+		}
+	}
+
+	return true
 }

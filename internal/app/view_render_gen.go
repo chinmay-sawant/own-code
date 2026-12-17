@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(117897)
+	b.Grow(117939)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1891,6 +1891,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if !(v.LineNumbers) {
 		b.WriteString(" noln")
 	}
+	if v.Minimap.Show {
+		b.WriteString(" minimap-on")
+	}
 	b.WriteString("\" id=\"code-body\">\n    ")
 	if v.Mode == "merge" {
 		b.WriteString("\n    <div class=\"merge-editor")
@@ -2893,6 +2896,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if !(v.LineNumbers) {
 			b.WriteString(" noln")
 		}
+		if v.Second.Minimap.Show {
+			b.WriteString(" minimap-on")
+		}
 		b.WriteString("\" id=\"code-body-2\">\n    ")
 		if v.Second.Welcome {
 			b.WriteString("\n      <div class=\"welcome\">\n        <div class=\"welcome-card\">\n          <h1>Second group</h1>\n          <p>Open a file from the explorer or click a tab in this pane.</p>\n        </div>\n      </div>\n    ")
@@ -3153,7 +3159,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item68.Width), 10))
 				b.WriteString("px\"></span>")
 			}
-			b.WriteString("<span class=\"mm-view\" style=\"top:")
+			b.WriteString("<span class=\"mm-view\" id=\"minimap-view-2\" style=\"top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.ThumbTop), 10))
 			b.WriteString("px;height:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Minimap.ThumbH), 10))

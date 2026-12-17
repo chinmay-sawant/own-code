@@ -5,6 +5,24 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Lazy `completionItem/resolve` support on completion selection and navigation when advertised by the language server.
+- Minimap drag scrubbing on the strip and thumb for both primary and split editor panes, plus dedicated symbol breadcrumb unit tests.
+- Font-size (`--fs-*`) and padding (`--pad-*`) CSS tokens across component stylesheets and light-theme file-icon contrast tests.
+
+### Changed
+- Patch file rows, scrollbar thumb, changed-files navigator, sticky headers, breadcrumbs, minimap, diff scroll, and command palette updates in place instead of triggering full-page redraws on eligible scroll and palette moves (PR #20).
+- Patch open find-bar updates and terminal scrollback in place and cut duplicate redraws across find/replace, context-menu actions, and terminal toggle.
+- Narrow the editor text and sticky-header area when the minimap is enabled so wrapped and unwrapped lines stop before the minimap strip.
+- Split documentation out of `README.md` into focused guides under `docs/` (PR #19), and audited `docs/keys.md` and `docs/limits.md` against the codebase.
+- Pin `ownframe` (`v0.0.17-0.20261217095610-69199b9e99e8`), `blinkless` (`v0.2.1-0.20261217070910-efcbd426a788`), and `skialess` (`v0.1.0`) locally for Go `1.26.12`.
+
+### Fixed
+- Restore status-bar button clicks by giving each status-bar button a transparent paint operation so OwnFrame resolves clicks on icons and labels to the button (PR #20).
+- Map LSP semantic token UTF-16 columns across tab-expanded lines instead of skipping lines containing tabs.
+- Preserve raw `\t` indentation, EOL style, and per-file undo/redo history when switching tabs while dirty.
+- Convert `TestThemeRowHoverKeepsLabel` into a deterministic regression test asserting `Midnight` row label visibility on hover/leave in the Glass theme without writing scratch screenshots.
+
 ## [0.0.2] - 2026-11-30
 
 ### Added

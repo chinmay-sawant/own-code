@@ -1,8 +1,12 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestParsePrepareRename(t *testing.T) {
@@ -55,5 +59,112 @@ func TestParseCodeActions(t *testing.T) {
 	if got[0].Edit == nil || !got[0].IsPreferred || got[1].Command == nil || got[1].Command.Command != "do.it" ||
 		got[2].Command == nil || got[2].Command.Command != "c2" || !got[3].Disabled {
 		t.Fatalf("actions = %+v", got)
+	}
+}
+
+func TestCompletionResolveCapabilityAndDocs(t *testing.T) {
+	c := &Client{}
+	c.Result.Capabilities = json.RawMessage(`{"completionProvider":{"resolveProvider":true}}`)
+
+	if !c.SupportsCompletionResolve() {
+		t.Fatal("SupportsCompletionResolve must be true")
+	}
+
+	c.Result.Capabilities = json.RawMessage(`{"completionProvider":{"resolveProvider":false}}`)
+	if c.SupportsCompletionResolve() {
+		t.Fatal("SupportsCompletionResolve must be false")
+	}
+
+	items := ParseCompletion(json.RawMessage(`[
+		{"label":"alpha","documentation":"plain doc","data":{"id":1}},
+		{"label":"beta","documentation":{"kind":"markdown","value":"**md** doc"}}
+	]`))
+	if len(items) != 2 || items[0].Documentation != "plain doc" || items[1].Documentation != "**md** doc" {
+		t.Fatalf("items = %+v", items)
+	}
+
+	if len(items[0].Raw) == 0 {
+		t.Fatal("Raw must be preserved for completionItem/resolve")
+	}
+}
+
+func TestResolveCompletionRoundTrip(t *testing.T) {
+	cr, sw := io.Pipe()
+	sr, cw := io.Pipe()
+	srv := NewConn(sr, sw)
+
+	var seenParams json.RawMessage
+
+	go func() {
+		defer func() { _ = sw.Close() }()
+
+		for {
+			m, err := srv.Read()
+			if err != nil {
+				return
+			}
+
+			switch m.Method {
+			case "completionItem/resolve":
+				seenParams = m.Params
+
+				var req struct {
+					Label string `json:"label"`
+				}
+				_ = json.Unmarshal(m.Params, &req)
+
+				if req.Label == "fail" {
+					_ = srv.Write(&Message{ID: m.ID, Error: &ResponseError{Code: -32603, Message: "boom"}})
+					continue
+				}
+
+				_ = srv.Write(&Message{
+					ID: m.ID,
+					Result: json.RawMessage(`{
+						"label":"Println",
+						"detail":"func(a ...any) (n int, err error)",
+						"documentation":{"kind":"markdown","value":"Println formats using default formats."},
+						"additionalTextEdits":[{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":0}},"newText":"import \"fmt\"\n"}]
+					}`),
+				})
+			case "shutdown":
+				_ = srv.Write(&Message{ID: m.ID, Result: json.RawMessage("null")})
+			case "exit":
+				return
+			}
+		}
+	}()
+
+	c := NewClient(cr, cw, Options{})
+	t.Cleanup(c.Close)
+
+	items := ParseCompletion(json.RawMessage(`[{"label":"Println","kind":3,"insertText":"Println($1)","insertTextFormat":2,"data":{"id":"p1"},"extraField":"keep"}]`))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resolved, err := c.ResolveCompletion(ctx, items[0])
+	if err != nil {
+		t.Fatalf("ResolveCompletion: %v", err)
+	}
+
+	if !json.Valid(seenParams) || string(seenParams) == "" || !strings.Contains(string(seenParams), `"extraField":"keep"`) {
+		t.Fatalf("resolve params did not round-trip Raw: %s", seenParams)
+	}
+
+	if resolved.Label != "Println" || resolved.Kind != 3 || resolved.InsertText != "Println($1)" {
+		t.Fatalf("base fields lost: %+v", resolved)
+	}
+
+	if resolved.Detail != "func(a ...any) (n int, err error)" ||
+		resolved.Documentation != "Println formats using default formats." ||
+		len(resolved.AdditionalTextEdits) != 1 ||
+		resolved.AdditionalTextEdits[0].NewText != "import \"fmt\"\n" {
+		t.Fatalf("resolved fields = %+v", resolved)
+	}
+
+	orig := CompletionItem{Label: "fail", Detail: "orig"}
+	gotErrItem, err := c.ResolveCompletion(ctx, orig)
+	if err == nil || gotErrItem.Label != "fail" || gotErrItem.Detail != "orig" {
+		t.Fatalf("error fallback = %+v err=%v", gotErrItem, err)
 	}
 }

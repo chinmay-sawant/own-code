@@ -119,9 +119,10 @@ const (
 // App owns the workspace, the open documents, and the page. Every handler
 // ends in one refresh; no timer and no background goroutine is involved.
 type App struct {
-	page       *ownframe.Page
-	ws         *workspace
-	editorDrag editorScrollDrag
+	page        *ownframe.Page
+	ws          *workspace
+	editorDrag  editorScrollDrag
+	minimapDrag editorScrollDrag
 
 	changes            changeSet
 	branchChanges      changeSet

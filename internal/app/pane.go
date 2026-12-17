@@ -183,7 +183,7 @@ func (a *App) groupEditorWidth(group int) int {
 // codeColsForGroup returns the cell count for one editor group. A group that
 // is showing Markdown preview uses the preview row's own padding and marker.
 func (a *App) codeColsForGroup(group int) int {
-	width := a.groupEditorWidth(group)
+	width := a.groupEditorWidth(group) - a.minimapReserveWidth(group)
 	if doc := a.groupDoc(group); doc != nil && doc.Lang == langMarkdown && a.preview && a.activeGroup() == group {
 		return a.previewColsForDoc(width, doc)
 	}

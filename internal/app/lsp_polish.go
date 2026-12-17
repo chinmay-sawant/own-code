@@ -246,9 +246,9 @@ func semanticClass(tokType string, mods []string) string {
 	return ""
 }
 
-// applySemanticTokens recolors the document's cached tokens. Lines with tabs
-// are skipped: their text is expanded for display, so server columns no longer
-// line up. It reports whether anything changed.
+// applySemanticTokens recolors the document's cached tokens, mapping server
+// UTF-16 columns from the unexpanded source line onto the tab-expanded
+// doc.Lines. It reports whether anything changed.
 func applySemanticTokens(doc *fileDoc, toks []lsp.SemanticToken) bool {
 	if len(doc.Tokens) != len(doc.Lines) {
 		return false
@@ -265,11 +265,7 @@ func applySemanticTokens(doc *fileDoc, toks []lsp.SemanticToken) bool {
 	changed := false
 
 	for line, list := range byLine {
-		if len(doc.Tabs[line]) > 0 {
-			continue
-		}
-
-		next := overlaySemantic(doc.Lines[line], doc.Tokens[line], list)
+		next := overlaySemanticTabs(doc.Lines[line], doc.Tabs[line], doc.Tokens[line], list)
 		if !sameSegments(next, doc.Tokens[line]) {
 			doc.Tokens[line] = next
 			changed = true
@@ -283,6 +279,10 @@ func applySemanticTokens(doc *fileDoc, toks []lsp.SemanticToken) bool {
 // parameter only recolors text the lexer left plain, so keywords, strings and
 // comments keep their class.
 func overlaySemantic(line string, segs []segment, toks []lsp.SemanticToken) []segment {
+	return overlaySemanticTabs(line, nil, segs, toks)
+}
+
+func overlaySemanticTabs(line string, tabs []int, segs []segment, toks []lsp.SemanticToken) []segment {
 	runes := []rune(line)
 	classes := make([]string, len(runes))
 	pos := 0
@@ -308,8 +308,8 @@ func overlaySemantic(line string, segs []segment, toks []lsp.SemanticToken) []se
 			continue
 		}
 
-		from := lsp.UTF16ToRuneCol(line, tok.Start)
-		to := lsp.UTF16ToRuneCol(line, tok.Start+tok.Length)
+		from := utf16ToExpandedRuneCol(runes, tabs, tok.Start)
+		to := utf16ToExpandedRuneCol(runes, tabs, tok.Start+tok.Length)
 
 		for i := from; i < to && i < len(runes); i++ {
 			if (class == classVar || class == classLit) && classes[i] != classPlain {
@@ -332,6 +332,50 @@ func overlaySemantic(line string, segs []segment, toks []lsp.SemanticToken) []se
 	}
 
 	return finishLine(out)
+}
+
+// utf16ToExpandedRuneCol maps a UTF-16 code-unit offset on the original
+// unexpanded line to a rune column in the tab-expanded line. Each entry in tabs
+// marks the expanded rune column where a source '\t' (1 UTF-16 unit, expanded to
+// tabWidth spaces) starts.
+func utf16ToExpandedRuneCol(runes []rune, tabs []int, u16 int) int {
+	if u16 <= 0 {
+		return 0
+	}
+
+	n, ti := 0, 0
+
+	for i := 0; i < len(runes); {
+		for ti < len(tabs) && tabs[ti] < i {
+			ti++
+		}
+
+		if ti < len(tabs) && tabs[ti] == i {
+			if n+1 > u16 {
+				return i
+			}
+
+			n++
+			ti++
+			i = min(i+tabWidth, len(runes))
+
+			continue
+		}
+
+		w := 1
+		if runes[i] >= 0x10000 {
+			w = 2
+		}
+
+		if n+w > u16 {
+			return i
+		}
+
+		n += w
+		i++
+	}
+
+	return len(runes)
 }
 
 func sameSegments(a, b []segment) bool {

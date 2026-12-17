@@ -378,13 +378,76 @@ func (c *Client) ExecuteCommand(ctx context.Context, cmd Command) error {
 	return c.Call(ctx, "workspace/executeCommand", map[string]any{"command": cmd.Command, "arguments": args}, &raw)
 }
 
-// ResolveCompletion requests completionItem/resolve. The returned item only
-// carries the fields servers fill lazily (detail, additionalTextEdits).
+// ResolveCompletion requests completionItem/resolve and merges any lazily
+// filled fields (such as detail, documentation, additionalTextEdits) onto it.
 func (c *Client) ResolveCompletion(ctx context.Context, it CompletionItem) (CompletionItem, error) {
+	var param any = it
+	if len(it.Raw) > 0 {
+		param = it.Raw
+	}
+
 	var out CompletionItem
-	if err := c.Call(ctx, "completionItem/resolve", it, &out); err != nil {
+	if err := c.Call(ctx, "completionItem/resolve", param, &out); err != nil {
 		return it, err
 	}
 
-	return out, nil
+	return mergeCompletionItem(it, out), nil
+}
+
+func mergeCompletionItem(base, resolved CompletionItem) CompletionItem {
+	merged := base
+
+	if resolved.Label != "" {
+		merged.Label = resolved.Label
+	}
+
+	if resolved.Kind != 0 {
+		merged.Kind = resolved.Kind
+	}
+
+	if resolved.Detail != "" {
+		merged.Detail = resolved.Detail
+	}
+
+	if resolved.Documentation != "" {
+		merged.Documentation = resolved.Documentation
+	}
+
+	if resolved.SortText != "" {
+		merged.SortText = resolved.SortText
+	}
+
+	if resolved.FilterText != "" {
+		merged.FilterText = resolved.FilterText
+	}
+
+	if resolved.InsertText != "" {
+		merged.InsertText = resolved.InsertText
+	}
+
+	if resolved.InsertTextFormat != 0 {
+		merged.InsertTextFormat = resolved.InsertTextFormat
+	}
+
+	if resolved.TextEdit != nil {
+		merged.TextEdit = resolved.TextEdit
+	}
+
+	if len(resolved.AdditionalTextEdits) > 0 {
+		merged.AdditionalTextEdits = resolved.AdditionalTextEdits
+	}
+
+	if len(resolved.CommitCharacters) > 0 {
+		merged.CommitCharacters = resolved.CommitCharacters
+	}
+
+	if len(resolved.Data) > 0 {
+		merged.Data = resolved.Data
+	}
+
+	if len(resolved.Raw) > 0 {
+		merged.Raw = resolved.Raw
+	}
+
+	return merged
 }

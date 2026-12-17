@@ -228,7 +228,12 @@ func (a *App) stageTreeCopy(paths []string, isCut bool) {
 	}
 
 	a.stageExplorerCopies(kept, isCut)
-	ownframe.Write(strings.Join(kept, "\n"))
+	if err := ownframe.Write(strings.Join(kept, "\n")); err != nil {
+		a.showToast("error", "Cannot copy", err.Error())
+		a.refresh()
+
+		return
+	}
 
 	verb := "copied"
 	if isCut {
@@ -267,7 +272,12 @@ func (a *App) copyTreePath(path string) {
 	}
 
 	text := strings.Join(kept, "\n")
-	ownframe.Write(text)
+	if err := ownframe.Write(text); err != nil {
+		a.showToast("error", "Cannot copy path", err.Error())
+		a.refresh()
+
+		return
+	}
 
 	if len(kept) == 1 {
 		a.showToast("success", "Path copied", kept[0])
@@ -339,7 +349,12 @@ func (a *App) copyTreeAbsPath(path string) {
 	}
 
 	text := strings.Join(abs, "\n")
-	ownframe.Write(text)
+	if err := ownframe.Write(text); err != nil {
+		a.showToast("error", "Cannot copy path", err.Error())
+		a.refresh()
+
+		return
+	}
 
 	if len(abs) == 1 {
 		a.showToast("success", "Absolute path copied", abs[0])

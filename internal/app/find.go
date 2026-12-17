@@ -76,23 +76,38 @@ func (a *App) openFind(ctx context.Context) error {
 		return nil
 	}
 
-	if !a.findOpen {
+	wasOpen := a.findOpen
+	if !wasOpen {
 		a.findReturn = a.page.Form().FocusID()
 		a.findOpen = true
 	}
 
-	a.reindexFind()
-	a.refresh()
+	if wasOpen {
+		if !a.applyFindBarUpdate(ctx, func() { a.reindexFind() }) {
+			if err := a.page.Redraw(ctx); err != nil {
+				return err
+			}
+		}
+	} else {
+		a.reindexFind()
+		a.refresh()
 
-	if err := a.page.Redraw(ctx); err != nil {
-		return err
+		if err := a.page.Redraw(ctx); err != nil {
+			return err
+		}
 	}
 
-	if err := a.page.Form().Focus(ctx, "find"); err != nil {
-		return err
+	if a.page.Form().FocusID() != "find" {
+		if err := a.page.Form().Focus(ctx, "find"); err != nil {
+			return err
+		}
 	}
 
-	return a.page.Edit().SelectAll(ctx)
+	if a.findQuery != "" || a.page.Form().FormValue("find") != "" {
+		return a.page.Edit().SelectAll(ctx)
+	}
+
+	return nil
 }
 
 // openReplace shows the find bar with the replace row and focuses the find
@@ -115,6 +130,8 @@ func (a *App) openReplace(ctx context.Context) error {
 		return nil
 	}
 
+	wasReplace := a.findOpen && a.replaceOpen
+	seeded := false
 	if !a.findOpen {
 		a.findReturn = a.page.Form().FocusID()
 		a.findOpen = true
@@ -125,22 +142,37 @@ func (a *App) openReplace(ctx context.Context) error {
 			seed = clampFieldLen(seed)
 			a.findQuery = seed
 			a.page.Form().SetFormValue("find", seed)
+			seeded = true
 		}
 	}
 
 	a.replaceOpen = true
-	a.reindexFind()
-	a.refresh()
+	if wasReplace && !seeded {
+		if !a.applyFindBarUpdate(ctx, func() { a.reindexFind() }) {
+			if err := a.page.Redraw(ctx); err != nil {
+				return err
+			}
+		}
+	} else {
+		a.reindexFind()
+		a.refresh()
 
-	if err := a.page.Redraw(ctx); err != nil {
-		return err
+		if err := a.page.Redraw(ctx); err != nil {
+			return err
+		}
 	}
 
-	if err := a.page.Form().Focus(ctx, "find"); err != nil {
-		return err
+	if a.page.Form().FocusID() != "find" {
+		if err := a.page.Form().Focus(ctx, "find"); err != nil {
+			return err
+		}
 	}
 
-	return a.page.Edit().SelectAll(ctx)
+	if a.findQuery != "" || a.page.Form().FormValue("find") != "" {
+		return a.page.Edit().SelectAll(ctx)
+	}
+
+	return nil
 }
 
 // replaceSeedQuery returns the single-line edit selection for seeding the
@@ -171,6 +203,11 @@ func (a *App) replaceSeedQuery() (string, bool) {
 // when possible. The match toggles stay sticky across open and close and are
 // persisted in the session; only the queries and hits are cleared.
 func (a *App) closeFind(ctx context.Context) error {
+	if !a.findOpen && !a.replaceOpen && a.findQuery == "" && a.replaceQuery == "" &&
+		a.findError == "" && len(a.findHits) == 0 {
+		return nil
+	}
+
 	previous := a.findReturn
 	a.findOpen = false
 	a.replaceOpen = false
@@ -196,14 +233,15 @@ func (a *App) closeFind(ctx context.Context) error {
 // findStep moves to the next or previous match and reveals it.
 func (a *App) findStep(delta int) {
 	if len(a.findHits) == 0 {
-		a.refresh()
+		if a.view.FindCurrent != 0 || a.view.FindTotal != 0 {
+			a.refresh()
+		}
 
 		return
 	}
 
 	a.findIndex = (a.findIndex + delta + len(a.findHits)) % len(a.findHits)
 	hit := a.findHits[a.findIndex]
-	a.refresh()
 	a.scrollToSourceLine(hit.Line)
 }
 
@@ -247,14 +285,17 @@ func (a *App) toggleMatchKeys(ctx context.Context, key string) error {
 
 	switch focus {
 	case "find", "find-replace":
-		a.toggleFileMatchKey(key)
-		a.refresh()
+		if a.applyFindBarUpdate(ctx, func() { a.toggleFileMatchKey(key) }) {
+			return nil
+		}
 
 		if err := a.page.Redraw(ctx); err != nil {
 			return err
 		}
 
-		_ = a.page.Form().Focus(ctx, focus)
+		if a.page.Form().FocusID() != focus {
+			_ = a.page.Form().Focus(ctx, focus)
+		}
 
 		return nil
 	case "workspace-search", "workspace-replace":
@@ -265,7 +306,9 @@ func (a *App) toggleMatchKeys(ctx context.Context, key string) error {
 			return err
 		}
 
-		_ = a.page.Form().Focus(ctx, focus)
+		if a.page.Form().FocusID() != focus {
+			_ = a.page.Form().Focus(ctx, focus)
+		}
 
 		return nil
 	}
@@ -278,8 +321,9 @@ func (a *App) toggleMatchKeys(ctx context.Context, key string) error {
 	}
 
 	if a.findOpen {
-		a.toggleFileMatchKey(key)
-		a.refresh()
+		if a.applyFindBarUpdate(ctx, func() { a.toggleFileMatchKey(key) }) {
+			return nil
+		}
 
 		return a.page.Redraw(ctx)
 	}
@@ -370,10 +414,7 @@ func (a *App) replaceOne(ctx context.Context) error {
 		matched := string([]rune(doc.Lines[hit.Line])[hit.Start:hit.End])
 		insert := m.expandReplacement(matched, a.replaceQuery)
 
-		if err := a.replaceEditRanges(ctx, []bufferRep{{Start: start, End: end, Insert: insert}}); err != nil {
-			return err
-		}
-
+		a.applyEditRanges([]bufferRep{{Start: start, End: end, Insert: insert}})
 		a.reindexFind()
 		a.clampFindIndex()
 		a.refresh()
@@ -451,10 +492,7 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 		}
 
 		count := len(reps)
-		if err := a.replaceEditRanges(ctx, reps); err != nil {
-			return err
-		}
-
+		a.applyEditRanges(reps)
 		a.reindexFind()
 		a.showToast("success", "Replaced", pluralOccurrences(count)+" in "+doc.Path)
 		a.refresh()
@@ -503,7 +541,6 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 // The index now points at the next match, so Replace keeps advancing.
 func (a *App) clampFindIndex() {
 	if len(a.findHits) == 0 {
-		a.refresh()
 		return
 	}
 
@@ -511,8 +548,32 @@ func (a *App) clampFindIndex() {
 		a.findIndex = len(a.findHits) - 1
 	}
 
-	a.refresh()
-	a.scrollToSourceLine(a.findHits[a.findIndex].Line)
+	a.setScrollToSourceLine(a.findHits[a.findIndex].Line)
+}
+
+// setScrollToSourceLine updates the group-0 scroll offset to reveal line
+// without triggering an intermediate refresh.
+func (a *App) setScrollToSourceLine(line int) {
+	target := line
+
+	if doc := a.activeDoc(); a.preview && doc != nil && doc.Lang == langMarkdown && len(doc.PreviewLine) > 0 {
+		if line >= 0 && line < len(doc.PreviewLine) && doc.PreviewLine[line] >= 0 {
+			target = doc.PreviewLine[line]
+		}
+	} else if doc := a.activeDoc(); doc != nil {
+		if line < 0 {
+			line = 0
+		}
+
+		if line >= len(doc.Lines) {
+			line = len(doc.Lines) - 1
+		}
+
+		doc.revealLine(line)
+		target = a.rowOfLine(doc, a.activeGroup(), line)
+	}
+
+	a.setScrollY(target * a.zx(rowH))
 }
 
 // hitBufferRange maps one display-coordinate hit (doc.Lines carry
@@ -527,12 +588,24 @@ func (a *App) hitBufferRange(text string, hit findHit) (int, int) {
 }
 
 // replaceEditRanges applies several rune-offset replacements to the live
-// buffer with exactly one undo point for the whole gesture. Offsets refer to
-// the text before any replacement; they are applied end-to-start so earlier
-// offsets stay valid.
+// buffer with exactly one undo point for the whole gesture and redraws once.
 func (a *App) replaceEditRanges(ctx context.Context, reps []bufferRep) error {
-	if a.edit == nil || len(reps) == 0 {
+	if !a.applyEditRanges(reps) {
 		return nil
+	}
+
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
+// applyEditRanges applies several rune-offset replacements to the live buffer
+// with exactly one undo point for the whole gesture without refreshing or
+// redrawing. Offsets refer to the text before any replacement; they are applied
+// end-to-start so earlier offsets stay valid.
+func (a *App) applyEditRanges(reps []bufferRep) bool {
+	if a.edit == nil || len(reps) == 0 {
+		return false
 	}
 
 	text := a.edit.Text()
@@ -541,7 +614,7 @@ func (a *App) replaceEditRanges(ctx context.Context, reps []bufferRep) error {
 	ordered := append([]bufferRep(nil), reps...)
 	sortBufferReps(ordered, n)
 	if len(ordered) == 0 {
-		return nil
+		return false
 	}
 
 	a.pushUndo()
@@ -569,9 +642,8 @@ func (a *App) replaceEditRanges(ctx context.Context, reps []bufferRep) error {
 	}
 	a.commitEditBuffer()
 	a.ensureEditCaretVisible()
-	a.refresh()
 
-	return a.page.Redraw(ctx)
+	return true
 }
 
 // sortBufferReps clamps replacements to the buffer and orders them

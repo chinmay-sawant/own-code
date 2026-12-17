@@ -80,29 +80,57 @@ type minimapView struct {
 
 // toggleMinimap flips the strip and saves the choice with the session.
 func (a *App) toggleMinimap() {
+	line := a.topSourceLine()
 	a.minimapOn = !a.minimapOn
+	if a.wrapNow() {
+		a.viewportCols = a.codeCols()
+	} else {
+		a.viewportCols = 0
+	}
 	a.persistSession()
+	if doc := a.activeDoc(); doc != nil && a.mode == "explorer" {
+		a.scrollTo(a.rowOfLine(doc, a.activeGroup(), line) * a.zx(rowH))
+
+		return
+	}
+
 	a.refresh()
+}
+
+// minimapShows reports whether group currently displays the minimap strip.
+func (a *App) minimapShows(group int) bool {
+	if !a.minimapOn || a.mode != "explorer" || a.preview {
+		return false
+	}
+
+	doc := a.groupDoc(group)
+	if doc == nil || doc.Image != nil || len(doc.Lines) == 0 {
+		return false
+	}
+
+	return a.bodyHeight() >= a.zx(minimapRowPx)*8
+}
+
+// minimapReserveWidth returns the horizontal space reserved for group's
+// minimap strip and its gap to the scrollbar rail, or 0 when hidden.
+func (a *App) minimapReserveWidth(group int) int {
+	if !a.minimapShows(group) {
+		return 0
+	}
+
+	return a.zx(minimapW) + a.zx(minimapRight)
 }
 
 // minimapFor builds the strip for one editor group, or an empty view when it
 // is off or the group shows no text.
 func (a *App) minimapFor(group int) minimapView {
-	if !a.minimapOn || a.mode != "explorer" || a.preview {
+	if !a.minimapShows(group) {
 		return minimapView{}
 	}
 
 	doc := a.groupDoc(group)
-	if doc == nil || doc.Image != nil || len(doc.Lines) == 0 {
-		return minimapView{}
-	}
-
 	height := a.bodyHeight()
 	rowPx := a.zx(minimapRowPx)
-
-	if height < rowPx*8 {
-		return minimapView{}
-	}
 
 	density := doc.minimapDensity()
 	total := len(density)
@@ -161,4 +189,27 @@ func (a *App) minimapJump(action string) {
 	if line, err := strconv.Atoi(rest); err == nil && line >= 0 {
 		a.scrollToSourceLine(line)
 	}
+}
+
+// startMinimapDrag begins a vertical scrub drag on group's minimap strip.
+func (a *App) startMinimapDrag(group int) bool {
+	mm := a.minimapFor(group)
+	limit, offset := a.scrollBounds(group)
+	if !mm.Show || limit <= 0 || mm.Height <= 0 {
+		return false
+	}
+
+	travel := mm.Height - mm.ThumbH
+	if travel <= 0 {
+		travel = mm.Height
+	}
+
+	a.minimapDrag = editorScrollDrag{active: true, group: group, start: offset, limit: limit, travel: travel}
+
+	return true
+}
+
+// moveMinimapDrag updates the dragged group's scroll offset from dy.
+func (a *App) moveMinimapDrag(dy float64) {
+	a.moveScrollDrag(&a.minimapDrag, dy)
 }

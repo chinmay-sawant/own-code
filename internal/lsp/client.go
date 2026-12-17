@@ -274,6 +274,7 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 					"completionItem": map[string]any{
 						"snippetSupport":      true,
 						"documentationFormat": []string{"plaintext"},
+						"resolveSupport":      map[string]any{"properties": []string{"documentation", "detail", "additionalTextEdits"}},
 					},
 				},
 			},

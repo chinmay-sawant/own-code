@@ -26,7 +26,7 @@
 
 .side-title {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   font-weight: 750;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -34,7 +34,7 @@
 }
 
 .side-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
-.side-count { color: var(--dim); font-size: 9px; }
+.side-count { color: var(--dim); font-size: var(--fs-sm); }
 
 .side-btn {
   width: 20px;
@@ -59,7 +59,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 8px;
+  padding: var(--pad-sm);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background-color: var(--panel-2);
@@ -97,7 +97,7 @@
   outline: 0;
   background-color: transparent;
   color: var(--text);
-  font-size: 10.5px;
+  font-size: var(--fs-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -111,7 +111,7 @@
 }
 .filter-input[data-ownframe-field][data-ownframe-focus="1"] { outline: 1px solid var(--muted); outline-offset: -1px; border: 0; }
 
-.filter-x { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--dim); font-size: 13px; line-height: 1; }
+.filter-x { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--dim); font-size: var(--fs-xl); line-height: 1; }
 .filter-x:hover { background-color: var(--panel-3); color: var(--text); }
 
 /* Inline explorer new-file / rename prompt ---------------------------------- */
@@ -119,7 +119,7 @@
 .explorer-input {
   flex: 0 0 auto;
   margin: 0 9px 6px;
-  padding: 8px;
+  padding: var(--sp-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background-color: var(--panel-2);
@@ -128,17 +128,17 @@
   gap: var(--sp-3);
 }
 
-.explorer-input-title { display: flex; align-items: center; min-height: 16px; color: var(--muted); font-size: 10px; font-weight: 650; line-height: normal; }
+.explorer-input-title { display: flex; align-items: center; min-height: 16px; color: var(--muted); font-size: var(--fs-md); font-weight: 650; line-height: normal; }
 
 .explorer-input-field {
   width: 100%;
   height: 26px;
-  padding: 0 8px;
+  padding: var(--pad-sm);
   border: 1px solid var(--muted);
   border-radius: var(--radius-md);
   background-color: var(--panel);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-lg);
   line-height: 24px;
   outline: none;
 }
@@ -150,18 +150,18 @@
   flex: 1;
   min-width: 0;
   height: 20px;
-  padding: 0 6px;
+  padding: var(--pad-xs);
   border: 1px solid var(--muted);
   border-radius: var(--radius-sm);
   background-color: var(--panel);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-lg);
   line-height: 18px;
   outline: none;
 }
 .trow.editing.invalid .trow-input { border-color: var(--red); }
 
-.explorer-input-error { color: var(--red); font-size: 10px; line-height: 1.4; }
+.explorer-input-error { color: var(--red); font-size: var(--fs-md); line-height: 1.4; }
 
 /* Tree --------------------------------------------------------------------- */
 
@@ -204,7 +204,7 @@ no position:sticky is used inside this list. */
 .trow.ignored:hover { background-color: var(--panel-3); color: var(--text); }
 .tree-note {
   flex: 0 0 auto;
-  padding: 0 4px;
+  padding: var(--pad-2xs);
   border-radius: var(--radius-sm);
   background-color: rgba(138, 147, 166, 0.10);
   color: var(--dim);
@@ -234,7 +234,7 @@ no position:sticky is used inside this list. */
   overflow: hidden;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--fs-lg);
   line-height: 13px;
 }
 .trow.dir .tname { font-weight: 600; }
@@ -249,7 +249,7 @@ no position:sticky is used inside this list. */
   margin-left: auto;
   text-align: center;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   font-weight: 800;
   padding: 1px 0;
   border-radius: var(--radius-sm);
@@ -283,7 +283,7 @@ no position:sticky is used inside this list. */
 .tree-tag {
   padding: 5px 13px 7px;
   color: var(--dim);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -295,20 +295,20 @@ no position:sticky is used inside this list. */
   border: 1px dashed var(--line);
   border-radius: 5px;
   color: var(--dim);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: 1.4;
 }
 
 .side-sections { flex: 0 0 auto; border-top: 1px solid var(--line); background-color: var(--panel); }
-.sec-head { display: flex; align-items: center; gap: var(--sp-3); width: 100%; height: 24px; padding: 0 10px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.sec-head { display: flex; align-items: center; gap: var(--sp-3); width: 100%; height: 24px; padding: var(--pad-md); color: var(--muted); font-size: var(--fs-md); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
 .sec-head:hover { background-color: var(--panel-2); color: var(--text); }
 .sec-title { flex: 1; min-width: 0; text-align: left; }
-.sec-count { color: var(--dim); font-size: 10px; }
-.sec-body { overflow: hidden; padding-bottom: 2px; }
-.sec-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: 22px; padding: 0 10px 0 6px; color: var(--muted); font-size: 11px; }
+.sec-count { color: var(--dim); font-size: var(--fs-md); }
+.sec-body { overflow: hidden; padding-bottom: var(--sp-1); }
+.sec-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: 22px; padding: 0 10px 0 6px; color: var(--muted); font-size: var(--fs-lg); }
 .sec-row:hover { background-color: var(--panel-2); color: var(--text); }
-.sec-kind { flex: 0 0 auto; min-width: 34px; color: var(--dim); font-size: 9px; }
-.sec-empty { height: 22px; padding: 0 12px; color: var(--dim); font-size: 10.5px; line-height: 22px; }
+.sec-kind { flex: 0 0 auto; min-width: 34px; color: var(--dim); font-size: var(--fs-sm); }
+.sec-empty { height: 22px; padding: var(--pad-lg); color: var(--dim); font-size: var(--fs-sub); line-height: 22px; }
 
 .side-foot {
   height: 32px;
@@ -316,10 +316,10 @@ no position:sticky is used inside this list. */
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 14px;
+  padding: var(--pad-xl);
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -331,11 +331,11 @@ no position:sticky is used inside this list. */
 .side-history .hist-head { gap: var(--sp-2); padding: 0 6px 0 10px; }
 .side-history .hist-hash { width: 42px; flex: 0 0 42px; }
 .side-history .hist-row { gap: var(--sp-4); padding: 0 6px 0 7px; }
-.side-history .hist-subject { font-size: 9.5px; }
+.side-history .hist-subject { font-size: var(--fs-caption); }
 .side-history .hist-when, .side-history .hist-stat { display: none; }
 .side-history .hist-meta { padding-left: 17px; }
 .side-history .hist-file { padding: 0 6px 0 17px; gap: 5px; }
-.side-history .hist-file-name { font-size: 9.5px; }
+.side-history .hist-file-name { font-size: var(--fs-caption); }
 .side-history .hist-tip { left: 6px; right: 6px; bottom: 4px; }
 .branch-actions { display: flex; align-items: center; gap: var(--sp-2); padding: 0 10px 4px 12px; }
 .side-history .branch-filter { height: auto; padding: 0 10px 4px 12px; }
@@ -352,18 +352,18 @@ no position:sticky is used inside this list. */
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: 0 14px;
+  padding: var(--pad-xl);
   border-bottom: 1px solid var(--line-soft);
-  font-size: 10px;
+  font-size: var(--fs-md);
 }
 
-.sc-branch { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: 9.5px; white-space: nowrap; }
-.sc-stats { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 9px; font-weight: 700; }
+.sc-branch { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: var(--fs-caption); white-space: nowrap; }
+.sc-stats { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; }
 
 .sc-pager { display: flex; align-items: center; gap: 3px; margin-left: 6px; }
-.sc-page-btn { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--icon); font-size: 11px; line-height: 1; }
+.sc-page-btn { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--icon); font-size: var(--fs-lg); line-height: 1; }
 .sc-page-btn:hover { border-color: var(--muted); color: var(--text); }
-.sc-page-num { color: var(--dim); font-size: 8.5px; }
+.sc-page-num { color: var(--dim); font-size: var(--fs-xs); }
 
 .sample-pill {
   margin: 8px 10px 4px;
@@ -375,7 +375,7 @@ no position:sticky is used inside this list. */
   border: 1px dashed var(--line);
   border-radius: 5px;
   color: var(--dim);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.01em;
 }
 
@@ -391,10 +391,10 @@ no position:sticky is used inside this list. */
   border-bottom: 1px solid var(--line-soft);
 }
 
-.changes-title { color: var(--text); font-size: 9.5px; font-weight: 650; }
+.changes-title { color: var(--text); font-size: var(--fs-caption); font-weight: 650; }
 .changes-title:hover { color: var(--accent); }
-.changes-count { color: var(--dim); font-size: 8.5px; }
-.side-tag { color: var(--amber); font-family: var(--mono); font-size: 7.5px; text-transform: uppercase; }
+.changes-count { color: var(--dim); font-size: var(--fs-xs); }
+.side-tag { color: var(--amber); font-family: var(--mono); font-size: var(--fs-3xs); text-transform: uppercase; }
 
 .changes { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 3px 0; }
 
@@ -443,7 +443,7 @@ no position:sticky is used inside this list. */
   justify-content: center;
   border-radius: var(--radius-md);
   color: var(--icon);
-  font-size: 13px;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 
@@ -464,37 +464,37 @@ no position:sticky is used inside this list. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 8px;
+  padding: var(--pad-sm);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background-color: var(--panel-2);
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .commit-btn:hover { border-color: var(--muted); background-color: var(--panel-3); }
 
-.commit-summary { margin: 2px 0 0; color: var(--dim); font-size: 9.5px; }
+.commit-summary { margin: 2px 0 0; color: var(--dim); font-size: var(--fs-caption); }
 
 .commit-message {
   width: 100%;
   min-height: 64px;
   margin-top: 8px;
-  padding: 6px 8px;
+  padding: var(--pad-box-sm);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   color: var(--text);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-lg);
   line-height: 1.5;
   resize: vertical;
 }
 
 .commit-message:focus { border-color: var(--accent); outline: none; }
 
-.commit-error { margin-top: 6px; color: var(--red); font-size: 10px; }
+.commit-error { margin-top: 6px; color: var(--red); font-size: var(--fs-md); }
 
 .changes-section-head {
   height: 24px;
@@ -504,7 +504,7 @@ no position:sticky is used inside this list. */
   padding: 0 10px 0 12px;
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -521,7 +521,7 @@ no position:sticky is used inside this list. */
   border-bottom: 1px solid var(--line-soft);
   background-color: var(--panel-2);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
 }
 
 .changes-selection-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -577,25 +577,25 @@ no position:sticky is used inside this list. */
 /* Changed-on-disk compare: the rows reuse the diff view's split-row classes
    (.drow.split, .dnum, .dcell, .dlinetext in diff.css). The window is paged in
    Go, so the box needs no scrolling of its own. */
-.cmp-cols { display: flex; color: var(--dim); font-size: 9px; padding-bottom: 4px; }
+.cmp-cols { display: flex; color: var(--dim); font-size: var(--fs-sm); padding-bottom: var(--sp-2); }
 .cmp-col { flex: 1 1 0; padding-left: 44px; }
 .cmp-rows { overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--radius-lg); }
-.drow.cmp-gap { justify-content: center; background-color: var(--panel-2); color: var(--dim); font-size: 9.5px; }
-.cmp-note { margin-top: 6px; color: var(--dim); font-size: 9.5px; }
+.drow.cmp-gap { justify-content: center; background-color: var(--panel-2); color: var(--dim); font-size: var(--fs-caption); }
+.cmp-note { margin-top: 6px; color: var(--dim); font-size: var(--fs-caption); }
 
 .confirm-head {
   height: 44px;
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: 0 12px;
+  padding: var(--pad-lg);
   border-bottom: 1px solid var(--line-soft);
 }
 
-.confirm-title { color: var(--text); font-size: 12px; font-weight: 700; }
+.confirm-title { color: var(--text); font-size: var(--fs-base); font-weight: 700; }
 .confirm-body { padding: 10px 12px 12px; }
-.confirm-msg { color: var(--muted); font-size: 11px; line-height: 1.5; }
-.confirm-files { margin: 8px 0 0; padding: 0; list-style: none; color: var(--dim); font-family: var(--mono); font-size: 9.5px; }
+.confirm-msg { color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; }
+.confirm-files { margin: 8px 0 0; padding: 0; list-style: none; color: var(--dim); font-family: var(--mono); font-size: var(--fs-caption); }
 .confirm-files li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .confirm-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: var(--sp-4); }
 .confirm-btn {
@@ -605,12 +605,12 @@ no position:sticky is used inside this list. */
   align-items: center;
   justify-content: center;
   gap: var(--sp-3);
-  padding: 0 12px;
+  padding: var(--pad-lg);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background-color: var(--panel-2);
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .confirm-btn:hover { border-color: var(--muted); background-color: var(--panel-3); }
@@ -624,19 +624,19 @@ no position:sticky is used inside this list. */
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: 0 12px;
+  padding: var(--pad-lg);
   border-top: 1px solid var(--line-soft);
   color: var(--dim);
-  font-size: 9px;
+  font-size: var(--fs-sm);
 }
 .confirm-hint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .confirm-count { flex: 0 0 auto; }
 
 .change-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); overflow: hidden; }
-.change-name { max-width: 100%; max-height: 26px; font-size: 10.5px; line-height: 13px; color: var(--text); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
-.change-dir { max-width: 100%; max-height: 22px; font-size: 9px; line-height: 11px; color: var(--dim); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.change-name { max-width: 100%; max-height: 26px; font-size: var(--fs-sub); line-height: 13px; color: var(--text); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.change-dir { max-width: 100%; max-height: 22px; font-size: var(--fs-sm); line-height: 11px; color: var(--dim); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .change.on .change-name { color: var(--text); }
-.change-num { width: 30px; flex: 0 0 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--mono); font-size: 8.5px; font-weight: 700; }
+.change-num { width: 30px; flex: 0 0 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
 .change .cstat { flex: 0 0 auto; }
 
 .clean {
@@ -660,12 +660,12 @@ no position:sticky is used inside this list. */
   border-radius: 50%;
   background-color: var(--green-bg);
   color: var(--green);
-  font-size: 14px;
+  font-size: var(--fs-2xl);
   font-weight: 800;
 }
 
 .clean-mark.unavailable { background-color: var(--accent-soft); color: var(--accent); }
-.clean b { color: var(--muted); font-size: 11px; }
-.clean-note { width: 100%; max-width: 210px; min-width: 0; font-size: 9.5px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.clean b { color: var(--muted); font-size: var(--fs-lg); }
+.clean-note { width: 100%; max-width: 210px; min-width: 0; font-size: var(--fs-caption); line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 
 .clean-path { display: block; margin: 4px 0; color: var(--muted); overflow-wrap: anywhere; }

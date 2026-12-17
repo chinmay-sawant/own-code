@@ -23,7 +23,7 @@
 
 .hist-kicker {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   font-weight: 750;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -35,25 +35,25 @@
   overflow: hidden;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   line-height: 1.3;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.hist-pages { color: var(--dim); font-size: 8.5px; }
-.hist-sample { color: var(--amber); font-family: var(--mono); font-size: 8px; }
+.hist-pages { color: var(--dim); font-size: var(--fs-xs); }
+.hist-sample { color: var(--amber); font-family: var(--mono); font-size: var(--fs-2xs); }
 
 .hist-btn {
   height: 19px;
   display: inline-flex;
   align-items: center;
-  padding: 0 6px;
+  padding: var(--pad-xs);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 
@@ -70,7 +70,7 @@
   border-left: 2px solid transparent;
   border-bottom: 1px solid var(--line-soft);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   text-align: left;
   cursor: pointer;
 }
@@ -78,7 +78,7 @@
 .history-current.on { border-left-color: var(--accent); color: var(--text); background-color: var(--panel-3); }
 .history-current-icon { flex: 0 0 12px; color: var(--accent); }
 .history-current-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
-.history-current-count { color: var(--muted); font-size: 8.5px; }
+.history-current-count { color: var(--muted); font-size: var(--fs-xs); }
 .history-current-arrow { color: var(--muted); font-size: 15px; line-height: 1; }
 
 .hist-list { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 4px 0; }
@@ -96,28 +96,28 @@
   outline: 0;
   background-color: var(--panel-2);
   color: var(--text);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .branch-input:focus { border-color: var(--accent-strong); }
-.branch-row { width: 100%; height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 12px; color: var(--muted); }
+.branch-row { width: 100%; height: 26px; display: flex; align-items: center; gap: 7px; padding: var(--pad-lg); color: var(--muted); }
 .branch-row:hover { background-color: var(--panel-2); color: var(--text); }
 .branch-row.current { color: var(--text); }
-.branch-mark { width: 9px; flex: 0 0 9px; color: var(--accent); font-size: 8px; }
+.branch-mark { width: 9px; flex: 0 0 9px; color: var(--accent); font-size: var(--fs-2xs); }
 .branch-name {
   flex: 1;
   min-width: 0;
   max-height: 24px;
   overflow: hidden;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   line-height: 1.3;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.branch-tag { color: var(--dim); font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+.branch-tag { color: var(--dim); font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: 0.06em; }
 .branch-track {
   flex: 0 1 auto;
   min-width: 0;
@@ -126,12 +126,12 @@
   overflow: hidden;
   color: var(--green);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.branch-more { padding: 4px 12px 6px 28px; color: var(--dim); font-size: 8.5px; }
+.branch-more { padding: 4px 12px 6px 28px; color: var(--dim); font-size: var(--fs-xs); }
 
 /* The selected commit reads as a highlighted row. A left border here looks
    like a stray vertical line against the rail, so selection uses the row
@@ -174,7 +174,7 @@
   width: 52px;
   flex: 0 0 52px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 
@@ -191,7 +191,7 @@
   justify-content: center;
   overflow: hidden;
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-md);
 }
 
 .hist-line {
@@ -205,9 +205,9 @@
 }
 
 .hist-row:hover .hist-subject { color: var(--text); }
-.hist-when { flex: 0 0 auto; color: var(--dim); font-family: var(--mono); font-size: 8.5px; }
-.hist-stat { flex: 0 0 auto; display: flex; gap: 5px; font-family: var(--mono); font-size: 8.5px; font-weight: 700; }
-.hist-chev { width: 10px; flex: 0 0 10px; color: var(--dim); font-size: 9px; text-align: center; }
+.hist-when { flex: 0 0 auto; color: var(--dim); font-family: var(--mono); font-size: var(--fs-xs); }
+.hist-stat { flex: 0 0 auto; display: flex; gap: 5px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
+.hist-chev { width: 10px; flex: 0 0 10px; color: var(--dim); font-size: var(--fs-sm); text-align: center; }
 
 .hist-meta {
   height: 22px;
@@ -215,7 +215,7 @@
   overflow: hidden;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   line-height: 22px;
   white-space: nowrap;
 }
@@ -238,7 +238,7 @@
   min-width: 0;
   max-height: 24px;
   overflow: hidden;
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -252,18 +252,18 @@
   max-height: 22px;
   overflow: hidden;
   color: var(--dim);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.hist-file-stat { display: flex; gap: 5px; font-family: var(--mono); font-size: 8px; font-weight: 700; }
+.hist-file-stat { display: flex; gap: 5px; font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 700; }
 
 .hist-more, .hist-error {
   padding: 2px 12px 4px 23px;
   color: var(--dim);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
 }
 
 .hist-error { color: var(--amber); }
@@ -282,7 +282,7 @@
   align-items: stretch;
   overflow: hidden;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: 18px;
   white-space: nowrap;
   color: var(--text);
@@ -294,11 +294,11 @@
   padding-right: 5px;
   text-align: right;
   color: var(--dim);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
 }
 
 .hdsign { width: 14px; flex: 0 0 14px; text-align: center; color: var(--dim); font-weight: 700; }
-.hdcell { position: relative; flex: 1; min-width: 0; overflow: hidden; padding-right: 8px; }
+.hdcell { position: relative; flex: 1; min-width: 0; overflow: hidden; padding-right: var(--sp-4); }
 .hdtext { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; white-space: pre; font-family: var(--mono); }
 
 .hdrow.add { background-color: var(--green-bg); }
@@ -306,9 +306,9 @@
 .hdrow.del { background-color: var(--red-bg); }
 .hdrow.del .hdnum, .hdrow.del .hdsign { color: var(--red); }
 .hdrow.hunk { background-color: var(--accent-soft); }
-.hdhunk { padding-left: 8px; color: var(--accent); font-size: 8.5px; }
+.hdhunk { padding-left: var(--sp-4); color: var(--accent); font-size: var(--fs-xs); }
 .hdrow.meta { background-color: var(--tint-amber-06); }
-.hdmeta { padding-left: 8px; color: var(--amber); font-size: 8.5px; }
+.hdmeta { padding-left: var(--sp-4); color: var(--amber); font-size: var(--fs-xs); }
 
 .hist-open {
   margin: 3px 8px 5px 23px;
@@ -319,7 +319,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
 }
 
 .hist-open:hover { border-color: var(--accent-strong); color: var(--accent); }
@@ -327,7 +327,7 @@
 .hist-empty {
   padding: 18px 16px;
   color: var(--dim);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: 1.5;
 }
 
@@ -339,16 +339,16 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 8px 10px;
+  padding: var(--pad-box);
   border: 1px solid var(--line);
   border-left: 2px solid var(--accent);
   border-radius: 7px;
   background-color: var(--panel);
 }
 
-.hist-tip b { width: 100%; color: var(--text); font-size: 10px; font-weight: 600; line-height: 1.3; white-space: normal; }
-.hist-tip span { width: 100%; max-height: 58px; overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.45; white-space: normal; }
-.hist-tip em { color: var(--dim); font-family: var(--mono); font-size: 8px; font-style: normal; }
+.hist-tip b { width: 100%; color: var(--text); font-size: var(--fs-md); font-weight: 600; line-height: 1.3; white-space: normal; }
+.hist-tip span { width: 100%; max-height: 58px; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; white-space: normal; }
+.hist-tip em { color: var(--dim); font-family: var(--mono); font-size: var(--fs-2xs); font-style: normal; }
 
 /* A hover card for one history row. It sits at the page root rather than
    inside the rail, because the rail clips its children. The model sets left,
@@ -373,7 +373,7 @@
   display: block;
   overflow: hidden;
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-md);
   font-weight: 600;
   line-height: 14px;
   white-space: nowrap;
@@ -383,7 +383,7 @@
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: 14px;
   white-space: nowrap;
 }
@@ -391,7 +391,7 @@
 .commit-tip-float span.tip-subject {
   color: var(--text);
   font-weight: 600;
-  font-size: 10px;
+  font-size: var(--fs-md);
 }
 
 .commit-tip-float em {
@@ -399,7 +399,7 @@
   overflow: hidden;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
   font-style: normal;
   line-height: 14px;
   white-space: nowrap;
@@ -419,7 +419,7 @@
 }
 
 .hsplit:hover { background-color: var(--accent-soft); }
-.hsplit-grip { width: 34px; height: 9px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 10px; line-height: 1; }
+.hsplit-grip { width: 34px; height: 9px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: var(--fs-md); line-height: 1; }
 .hsplit:hover .hsplit-grip { color: var(--accent); }
 
 .crumb-commit {
@@ -430,14 +430,14 @@
   border-radius: var(--radius-sm);
   background-color: var(--accent-soft);
   color: var(--accent);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
 }
 
 .crumb-subject {
   max-width: 280px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
 }
 
@@ -449,11 +449,11 @@
 @media (max-width: 1050px) {
   .hist-kicker { display: none; }
   #history-working { display: none; }
-  .hist-subject { font-size: 10px; }
+  .hist-subject { font-size: var(--fs-md); }
   .crumb-subject { max-width: 140px; }
 }
 
 @media (max-width: 900px) {
   .hist-when, .hist-stat { display: none; }
-  .hist-btn { padding: 0 4px; }
+  .hist-btn { padding: var(--pad-2xs); }
 }

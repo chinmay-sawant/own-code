@@ -20,7 +20,7 @@
   overflow: hidden;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-base);
   line-height: var(--row-h);
   color: var(--text);
 }
@@ -34,7 +34,7 @@
   text-align: right;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-md);
   line-height: var(--row-h);
 }
 
@@ -47,11 +47,11 @@
   text-align: right;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-md);
   line-height: var(--row-h);
 }
 
-.pln.cont { color: var(--dim); font-size: 9px; }
+.pln.cont { color: var(--dim); font-size: var(--fs-sm); }
 
 button.pln { padding: 0 10px 0 0; border: 0; background: transparent; cursor: pointer; }
 button.pln:hover { color: var(--text); }
@@ -104,15 +104,15 @@ button.pln:focus { outline: 0; }
 .prow-summary .pmark { color: var(--accent); }
 
 .prow-code { background-color: var(--panel-2); }
-.prow-code .ptext { color: var(--syntax-string); font-family: var(--mono); font-size: 11px; }
+.prow-code .ptext { color: var(--syntax-string); font-family: var(--mono); font-size: var(--fs-lg); }
 .prow-code .pmark { background-color: var(--panel-2); }
 
 .prow-quote .ptext { color: var(--muted); }
 .prow-quote .pmark { color: var(--accent); }
 
 .prow-rule .ptext { color: var(--dim); }
-.prow-table .ptext { color: var(--muted); font-family: var(--mono); font-size: 11px; }
-.prow-diagram .ptext { color: var(--accent); font-family: var(--mono); font-size: 11px; }
+.prow-table .ptext { color: var(--muted); font-family: var(--mono); font-size: var(--fs-lg); }
+.prow-diagram .ptext { color: var(--accent); font-family: var(--mono); font-size: var(--fs-lg); }
 .prow-diagram .pmark { color: var(--accent); }
 .pdiag { display: block; height: var(--row-h); }
 .prow-li .pmark { color: var(--accent); }
