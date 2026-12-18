@@ -7341,15 +7341,23 @@ func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 				b.WriteString("</span>")
 			}
 		}
-		b.WriteString("\n      <button class=\"crumb-btn\" id=\"copy-path\" data-action=\"copy-path\" type=\"button\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
+		b.WriteString("\n      ")
+		if !(v.Split) {
+			b.WriteString("<button class=\"crumb-btn\" id=\"copy-path\" data-action=\"copy-path\" type=\"button\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">Copy path</button>")
 		}
-		b.WriteString(">Copy path</button>\n      <button class=\"crumb-btn\" id=\"copy-file\" data-action=\"copy-file\" type=\"button\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
+		b.WriteString("\n      ")
+		if !(v.Split) {
+			b.WriteString("<button class=\"crumb-btn\" id=\"copy-file\" data-action=\"copy-file\" type=\"button\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">Copy file</button>")
 		}
-		b.WriteString(">Copy file</button>\n      ")
+		b.WriteString("\n      ")
 		if v.Image.On {
 			b.WriteString("<span class=\"crumb-meta\">")
 			b.WriteString(html.EscapeString(v.Image.Format))

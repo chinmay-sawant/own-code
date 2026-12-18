@@ -532,14 +532,14 @@
   font-size: var(--fs-md);
 }
 
-.statusbar { padding: var(--pad-2xs); }
+.statusbar { padding: 0 4px; }
 
 .sb-item {
   height: var(--status-h);
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: var(--pad-md);
+  padding: 0 10px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -579,7 +579,7 @@ button.sb-item:hover { background-color: var(--panel-3); color: var(--text); }
 
 .toast-layer {
   position: fixed;
-  left: 16px;
+  left: 64px;
   bottom: calc(var(--status-h) + 10px);
   z-index: 40;
   pointer-events: none;
@@ -660,5 +660,5 @@ button.sb-item:hover { background-color: var(--panel-3); color: var(--text); }
 
 @media (max-width: 800px) {
   .sb-extra { display: none; }
-  .sb-item { padding: var(--pad-xs); }
+  .sb-item { padding: 0 6px; }
 }

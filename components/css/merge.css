@@ -207,7 +207,7 @@
 }
 
 .merge-actions {
-  gap: var(--sp-2);
+  gap: 6px;
   padding-left: 10px;
   padding-right: 10px;
   background: var(--panel-2);
@@ -217,18 +217,18 @@
 .merge-actions.current { box-shadow: inset 2px 0 0 var(--red); }
 
 .merge-btn {
-  height: 16px;
+  height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--pad-xs);
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--mono);
   font-size: var(--fs-xs);
-  line-height: 14px;
+  line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }

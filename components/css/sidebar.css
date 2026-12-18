@@ -666,6 +666,6 @@ no position:sticky is used inside this list. */
 
 .clean-mark.unavailable { background-color: var(--accent-soft); color: var(--accent); }
 .clean b { color: var(--muted); font-size: var(--fs-lg); }
-.clean-note { width: 100%; max-width: 210px; min-width: 0; font-size: var(--fs-caption); line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.clean-note { width: 100%; max-width: 210px; min-width: 0; font-size: var(--fs-caption); line-height: 1.45; white-space: normal; overflow-wrap: break-word; }
 
 .clean-path { display: block; margin: 4px 0; color: var(--muted); overflow-wrap: anywhere; }

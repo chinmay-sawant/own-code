@@ -539,8 +539,8 @@
       {{if not .Image.On}}<button class="crumb-btn{{if .WrapActive}} on{{end}}" id="wrap-toggle" data-action="wrap-toggle" type="button" title="{{if .WrapFile}}Soft wrap for this file (Z){{else}}Soft wrap (Z){{end}}" aria-label="Soft wrap {{if .WrapActive}}on{{else}}off{{end}}{{if .WrapFile}}, set for this file{{end}}" aria-pressed="{{if .WrapActive}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Wrap{{if .WrapFile}} ·{{end}}</button>
       <button class="crumb-btn{{if .BlameOn}} on{{end}}" id="blame-toggle" data-action="blame-toggle" type="button" title="Toggle blame (B)" aria-label="Toggle blame {{if .BlameOn}}on{{else}}off{{end}}" aria-pressed="{{if .BlameOn}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>Blame</button>
       {{if .BlameNote}}<span class="crumb-meta blame-note" id="blame-note" title="{{.BlameNote}}">{{.BlameNote}}</span>{{end}}{{end}}
-      <button class="crumb-btn" id="copy-path" data-action="copy-path" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy path</button>
-      <button class="crumb-btn" id="copy-file" data-action="copy-file" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy file</button>
+      {{if not .Split}}<button class="crumb-btn" id="copy-path" data-action="copy-path" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy path</button>{{end}}
+      {{if not .Split}}<button class="crumb-btn" id="copy-file" data-action="copy-file" type="button"{{if .Modal}} tabindex="-1"{{end}}>Copy file</button>{{end}}
       {{if .Image.On}}<span class="crumb-meta">{{.Image.Format}} · {{.Image.NaturalW}} × {{.Image.NaturalH}} · {{.Image.Scale}}% · {{.ByteSize}}</span>{{else}}<span class="crumb-meta">{{.LineCount}} lines · {{.ByteSize}}</span>{{end}}
       {{end}}
 {{end}}

@@ -390,7 +390,7 @@
 
 .minimap { position: absolute; top: 0; z-index: 30; overflow: hidden; background-color: var(--panel); border-left: 1px solid var(--line); }
 .mm-row { position: absolute; height: 1px; background-color: var(--dim); }
-.mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--muted); }
+.mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--line); background-color: var(--accent-soft); }
 .mm-band { position: absolute; left: 0; right: 0; width: 100%; cursor: pointer; }
 .editor-scroll-thumb { position: absolute; right: 8px; width: 8px; z-index: 40; background-color: var(--thumb); cursor: ns-resize; }
 .code-body.minimap-on .track,
