@@ -3,8 +3,10 @@
 package terminal
 
 import (
+	"errors"
 	"os"
 	"os/exec"
+	"syscall"
 
 	"github.com/creack/pty"
 )
@@ -41,3 +43,21 @@ func defaultShell() string {
 }
 
 func interactiveShellArgs(_ string) []string { return nil }
+
+// killProcessGroup terminates the PTY session's process group so child
+// processes spawned by the shell cannot keep the slave PTY open after Close.
+func killProcessGroup(p *os.Process) error {
+	if p == nil {
+		return nil
+	}
+	if p.Pid <= 0 {
+		return p.Kill()
+	}
+	if err := p.Signal(syscall.Signal(0)); errors.Is(err, os.ErrProcessDone) {
+		return os.ErrProcessDone
+	}
+	if err := syscall.Kill(-p.Pid, syscall.SIGKILL); err != nil {
+		return p.Kill()
+	}
+	return nil
+}

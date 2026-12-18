@@ -43,3 +43,4 @@
 |------|---------|---------|
 | 2026-11-30 | Moved | Phase 4 gates of the v0.0.2 plan became Phase 1 here (4.1–4.4 → 1.1–1.4). |
 | 2026-12-17 | Parallel pass | Ran 5 parallel subagents (LSP semantic tokens on tabs + `completionItem/resolve`, minimap narrowing + drag + breadcrumb tests, overlay/find/terminal redraw optimizations, dirty tab/CRLF undo preservation + CSS tokens + light icon contrast, docs/changelog audit) and verified full serial suite + `go vet` + `gofmt` + `go mod tidy -diff` on working tree. |
+| 2026-12-18 | Reliability/Perf/DAP | Fixed `internal/terminal` PTY process-group kill race (`10/10` + `-race`), profiled `perf-redraw-cost.md` open items, added `internal/dap` DAP client + Delve test, and verified `18/18` packages pass uncached (`xvfb-run -a go test -count=1 -p 1 ./...`) plus `make lint` (`0 issues`). |
