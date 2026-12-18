@@ -326,3 +326,42 @@ func TestPaletteLongDirTruncates(t *testing.T) {
 		t.Error("long dir text not found in palette rows")
 	}
 }
+
+func TestPaletteFooterCommandSingular(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	if err := app.onClick(ctx, ownframe.Box{Action: "palette-open"}); err != nil {
+		t.Fatal(err)
+	}
+
+	app.paletteQuery = ">minimap"
+	app.refresh()
+
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if !app.View().Palette.Command {
+		t.Fatal("palette view should mark command mode for > rows")
+	}
+
+	display := app.Page().Probe().Display()
+	if display == nil {
+		t.Fatal("page fell back to a bitmap")
+	}
+
+	found := false
+
+	for _, op := range display.Ops {
+		if strings.Contains(op.Text, "1 command") {
+			found = true
+
+			break
+		}
+	}
+
+	if !found {
+		t.Fatal("palette footer does not say '1 command' for a single command result")
+	}
+}

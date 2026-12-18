@@ -117,6 +117,7 @@ func (f *fakeDAPAdapter) serve(ctx context.Context, sw *io.PipeWriter) {
 		select {
 		case <-ctx.Done():
 			return
+
 		default:
 		}
 		m, err := f.conn.Read()
@@ -692,5 +693,78 @@ func TestDAPDebugLiveDelveUI(t *testing.T) {
 	dv = app.View().Debug
 	if dv.Active || dv.Paused || dv.Running || dv.Status != "idle" || len(dv.Stack) != 0 {
 		t.Fatalf("debug view after Shift+F5 = %+v", dv)
+	}
+}
+
+// waitDebugTick waits for a debug view condition driving only the frame
+// tick (tickWatch), never calling pollDebugEvents directly. It proves the
+// tick drains queued DAP events autonomously, as in the live window.
+func waitDebugTick(t *testing.T, app *App, cond func(debugView) bool) debugView {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := app.Page().Testing().Tick(context.Background()); err != nil {
+			t.Fatalf("tick: %v", err)
+		}
+		dv := app.View().Debug
+		if cond(dv) {
+			return dv
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for debug state via tick; got %+v", app.View().Debug)
+	return debugView{}
+}
+
+func TestDAPDebugTickDrainsStoppedEvent(t *testing.T) {
+	app, _ := newDAPTestApp(t)
+	ctx := context.Background()
+
+	clickID(t, app, "act-details")
+	app.toggleBreakpointAt("main.go", 5)
+
+	if err := app.onKeyDown(ctx, "f5"); err != nil {
+		t.Fatalf("f5: %v", err)
+	}
+	dv := waitDebugTick(t, app, func(d debugView) bool { return d.Paused })
+	if dv.Path != "main.go" || dv.Line != 5 {
+		t.Fatalf("stopped view = %+v", dv)
+	}
+	if len(dv.Stack) != 2 || dv.Stack[0].Name != "main.run" {
+		t.Fatalf("stack = %+v", dv.Stack)
+	}
+	if len(dv.Variables) != 2 || dv.Variables[0].Name != "x" || dv.Variables[0].Value != "42" {
+		t.Fatalf("variables = %+v", dv.Variables)
+	}
+
+	if err := app.onKeyDown(ctx, "f10"); err != nil {
+		t.Fatalf("f10: %v", err)
+	}
+	dv = waitDebugTick(t, app, func(d debugView) bool { return d.Paused && d.Line == 6 })
+	if dv.StopReason != "step" {
+		t.Fatalf("stop reason after F10 via tick = %q, want step", dv.StopReason)
+	}
+}
+
+func TestDAPDebugF9TokenViewUsesPointerLine(t *testing.T) {
+	app, _ := newDAPTestApp(t)
+	ctx := context.Background()
+
+	if app.editing {
+		app.finishEdit()
+	}
+	if app.editing {
+		t.Fatal("expected token view for F9 pointer-line test")
+	}
+
+	// Pointer rests on line 5 (0-based 4) in token view, which has no caret.
+	app.viewPointerHook = func() (int, int, bool) { return 4, 0, true }
+
+	if err := app.onKeyDown(ctx, "f9"); err != nil {
+		t.Fatalf("f9: %v", err)
+	}
+	bps := app.View().Debug.Breakpoints
+	if len(bps) != 1 || bps[0].Path != "main.go" || bps[0].Line != 5 {
+		t.Fatalf("breakpoints = %+v, want main.go:5 from pointer line, not line 1", bps)
 	}
 }

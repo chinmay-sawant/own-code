@@ -505,6 +505,12 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 				Keys: []string{"s"},
 				Mod:  keyModAny,
 				Run: func(a *App, ctx context.Context, _ string) error {
+					if a.mode == "explorer" {
+						if doc := a.activeDoc(); doc != nil {
+							a.selectDiff(doc.Path)
+						}
+					}
+
 					if a.mode == "changes" {
 						a.setSplit(true)
 					}
@@ -515,6 +521,12 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 				Keys: []string{"u"},
 				Mod:  keyModAny,
 				Run: func(a *App, ctx context.Context, _ string) error {
+					if a.mode == "explorer" {
+						if doc := a.activeDoc(); doc != nil {
+							a.selectDiff(doc.Path)
+						}
+					}
+
 					if a.mode == "changes" {
 						a.setSplit(false)
 					}

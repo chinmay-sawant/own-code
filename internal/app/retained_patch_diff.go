@@ -496,7 +496,11 @@ func renderDiffCrumbsHTML(v View) string {
 	}
 	b.WriteString(`<button class="crumb-btn" id="crumb-refresh" data-action="diff-refresh" type="button">Refresh</button><span class="crumb-meta">`)
 	b.WriteString(strconv.Itoa(d.Hunks))
-	b.WriteString(` hunks</span>`)
+	if d.Hunks == 1 {
+		b.WriteString(` hunk</span>`)
+	} else {
+		b.WriteString(` hunks</span>`)
+	}
 	return b.String()
 }
 

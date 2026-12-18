@@ -74,7 +74,8 @@
   font-size: var(--fs-base);
   line-height: 16px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .popup-line.code { font-family: var(--mono); font-size: var(--fs-lg); }
 .popup-divider { height: 1px; margin: 2px 0; background-color: var(--line-soft); }

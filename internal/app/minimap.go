@@ -99,12 +99,18 @@ func (a *App) toggleMinimap() {
 
 // minimapShows reports whether group currently displays the minimap strip.
 func (a *App) minimapShows(group int) bool {
-	if !a.minimapOn || a.mode != "explorer" || a.preview {
+	if !a.minimapOn || a.mode != "explorer" {
 		return false
 	}
 
 	doc := a.groupDoc(group)
 	if doc == nil || doc.Image != nil || len(doc.Lines) == 0 {
+		return false
+	}
+
+	// The preview flag persists across files by design; only an actually
+	// previewed Markdown group hides the strip.
+	if a.previewActive(group, doc) {
 		return false
 	}
 

@@ -519,6 +519,18 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			}
 
 			return nil
+		case "p":
+			// Ctrl+P opens quick open from edit mode. The palette lives in
+			// the token-view chrome, so the buffer folds first (dirty text
+			// kept); finishing edit also keeps the stray "p" from reaching
+			// onType as inserted text.
+			if !a.keymapAllows("quick-open", key) {
+				return nil
+			}
+
+			a.finishEdit()
+
+			return a.openPalette(ctx)
 		case "m":
 			// Ctrl+M jumps to the matching bracket; Ctrl+Shift+M selects
 			// to it. Brackets inside strings and comments are skipped.

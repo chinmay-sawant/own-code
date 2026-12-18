@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -232,6 +233,82 @@ func TestMergeEditorAcceptsChoices(t *testing.T) {
 
 	if !app.View().Merge.CanStage {
 		t.Fatal("resolved result should be stageable")
+	}
+}
+
+func TestMergeEditorShowsResultLines(t *testing.T) {
+	dir := textConflictRepo(t)
+	app := newMergeTestApp(t, dir)
+	ctx := context.Background()
+
+	app.openMergeConflict(ctx, mergeTestPath)
+
+	var texts, nos []string
+
+	firsts := 0
+
+	for _, row := range app.mergeRowModels() {
+		if row.Kind == mergeRowSide && row.Side == "result" {
+			texts = append(texts, row.Text)
+			nos = append(nos, row.No)
+
+			if row.SideFirst {
+				firsts++
+			}
+		}
+	}
+
+	// Context between the two diff3 conflict blocks (working-file lines
+	// 8-14) renders as result rows between the conflicts.
+	wantBetween := []string{"two", "three", "four", "five", "six", "seven", "eight"}
+	if !slices.Equal(texts, wantBetween) {
+		t.Fatalf("between-conflict result rows = %v, want %v", texts, wantBetween)
+	}
+
+	if !slices.Equal(nos, []string{"8", "9", "10", "11", "12", "13", "14"}) {
+		t.Fatalf("result row numbers = %v, want 8..14", nos)
+	}
+
+	if firsts != 1 {
+		t.Fatalf("result SideFirst count = %d, want 1", firsts)
+	}
+
+	app.mergeAccept(merge.Ours, 0)
+	app.openMergeConflict(ctx, mergeTestPath)
+
+	for len(app.mergeConflicts) > 0 {
+		app.mergeAccept(merge.Ours, 0)
+	}
+
+	if len(app.mergeConflicts) != 0 {
+		t.Fatalf("conflicts after accepts = %d, want 0", len(app.mergeConflicts))
+	}
+
+	texts, nos, firsts = nil, nil, 0
+
+	for _, row := range app.mergeRowModels() {
+		if row.Kind == mergeRowSide && row.Side == "result" {
+			texts = append(texts, row.Text)
+			nos = append(nos, row.No)
+
+			if row.SideFirst {
+				firsts++
+			}
+		}
+	}
+
+	// Zero-conflict rows cover the whole resolved file.
+	wantAll := []string{"ours one", "two", "three", "four", "five", "six", "seven", "eight", "ours nine"}
+	if !slices.Equal(texts, wantAll) {
+		t.Fatalf("resolved result rows = %v, want %v", texts, wantAll)
+	}
+
+	if !slices.Equal(nos, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9"}) {
+		t.Fatalf("resolved result numbers = %v, want 1..9", nos)
+	}
+
+	if firsts != 1 {
+		t.Fatalf("resolved result SideFirst count = %d, want 1", firsts)
 	}
 }
 
@@ -536,7 +613,7 @@ func TestMergeSideLabelOnlyOnFirstLine(t *testing.T) {
 	app := newMergeTestApp(t, dir)
 	app.openMergeConflict(context.Background(), mergeTestPath)
 
-	var oursFirst, theirsFirst []bool
+	var oursFirst, theirsFirst, resultFirst []bool
 	for _, row := range app.mergeRows {
 		if row.Kind != mergeRowSide {
 			continue
@@ -546,6 +623,8 @@ func TestMergeSideLabelOnlyOnFirstLine(t *testing.T) {
 			oursFirst = append(oursFirst, row.SideFirst)
 		case "theirs":
 			theirsFirst = append(theirsFirst, row.SideFirst)
+		case "result":
+			resultFirst = append(resultFirst, row.SideFirst)
 		default:
 			t.Fatalf("unexpected side %q without compare mode", row.Side)
 		}
@@ -559,5 +638,10 @@ func TestMergeSideLabelOnlyOnFirstLine(t *testing.T) {
 	}
 	if !theirsFirst[0] || theirsFirst[1] {
 		t.Fatalf("theirs SideFirst = %v, want [true false]", theirsFirst)
+	}
+	// Context lines before and after the conflict render as result rows,
+	// labeled only on the very first one.
+	if len(resultFirst) != 2 || !resultFirst[0] || resultFirst[1] {
+		t.Fatalf("result SideFirst = %v, want [true false] over 2 context lines", resultFirst)
 	}
 }

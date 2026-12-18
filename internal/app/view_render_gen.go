@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128659)
+	b.Grow(128671)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1883,8 +1883,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(" tabindex=\"-1\"")
 			}
 			b.WriteString(">Refresh</button>\n      <span class=\"crumb-meta\">")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
-			b.WriteString(" hunks</span>\n      ")
+			if v.Diff.Hunks == 1 {
+				b.WriteString("1 hunk")
+			} else {
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
+				b.WriteString(" hunks")
+			}
+			b.WriteString("</span>\n      ")
 		} else {
 			b.WriteString("\n      <span class=\"crumb-path\">Source control</span>\n      <span class=\"tabs-fill\"></span>\n      <button class=\"crumb-btn\" id=\"empty-refresh\" data-action=\"diff-refresh\" type=\"button\"")
 			if v.Modal {
@@ -2053,6 +2058,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString("Current")
 					} else if item28.Side == "theirs" {
 						b.WriteString("Incoming")
+					} else if item28.Side == "result" {
+						b.WriteString("Result")
 					} else {
 						b.WriteString("Base")
 					}
@@ -7617,16 +7624,36 @@ func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {
 	var numBuf [32]byte
 	b.WriteString("<span>")
 	if v.Palette.Mode == "symbols" {
-		b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
-		b.WriteString(" symbols")
+		if len(v.Palette.Rows) == 1 {
+			b.WriteString("1 symbol")
+		} else {
+			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.WriteString(" symbols")
+		}
 	} else if v.Palette.Mode == "goto" {
 		b.WriteString(":42 jumps to line 42 · :42:7 adds column 7")
 	} else if v.Palette.Mode == "recent" {
-		b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
-		b.WriteString(" recent files")
+		if len(v.Palette.Rows) == 1 {
+			b.WriteString("1 recent file")
+		} else {
+			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.WriteString(" recent files")
+		}
 	} else {
-		b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
-		b.WriteString(" files · single-click opens preview · type &gt; for tab commands")
+		if v.Palette.Command {
+			if len(v.Palette.Rows) == 1 {
+				b.WriteString("1 command")
+			} else {
+				b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+				b.WriteString(" commands")
+			}
+		} else if len(v.Palette.Rows) == 1 {
+			b.WriteString("1 file")
+		} else {
+			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.WriteString(" files")
+		}
+		b.WriteString(" · single-click opens preview · type &gt; for tab commands")
 	}
 	b.WriteString("</span><span>")
 	if v.Palette.Mode == "goto" {

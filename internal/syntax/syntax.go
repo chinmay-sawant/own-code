@@ -292,14 +292,23 @@ func (c *Cache) Tokenize(lines []string) [][]Segment {
 		return out
 	}
 
-	// Incremental re-tokenization starting at firstDirty.
+	// Incremental re-tokenization starting at firstDirty. Clean lines whose
+	// starting state still matches the cached state keep their tokens, and
+	// scanning continues past them: a later non-contiguous dirty line must
+	// still be rescanned even when an earlier dirty run has resynced.
 	st := c.States[firstDirty]
-	i := firstDirty
-	for i < n {
+	for i := firstDirty; i < n; i++ {
 		isDirty := (c.Dirty != nil && c.Dirty[i]) || lines[i] != c.Lines[i] || c.States[i] != st
 		if !isDirty {
-			// Clean line whose starting state matches cached state.
-			break
+			// Clean line: advance to the next line's cached starting
+			// state, or scan for the end state on the last line.
+			if i+1 < n {
+				st = c.States[i+1]
+			} else {
+				_, st = ScanLineWithState(c.Lang, st, i, lines[i])
+			}
+
+			continue
 		}
 
 		c.States[i] = st
@@ -307,7 +316,6 @@ func (c *Cache) Tokenize(lines []string) [][]Segment {
 		segs, next := ScanLineWithState(c.Lang, st, i, lines[i])
 		c.TokenCache[i] = segs
 		st = next
-		i++
 	}
 
 	c.Dirty = make(map[int]bool)

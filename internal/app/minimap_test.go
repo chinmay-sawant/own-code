@@ -69,6 +69,43 @@ func TestMinimapOffByDefaultAndToggles(t *testing.T) {
 	}
 }
 
+// The preview flag persists across files by design. It must only hide the
+// minimap while a Markdown file is actually previewed, not on other files
+// opened afterwards.
+func TestMinimapShowsOnTextFileAfterMarkdownPreviewElsewhere(t *testing.T) {
+	app := minimapApp(t)
+
+	writeFile(t, app.ws.Root, "README.md", "# Title\n\nsome text\n")
+
+	app.openFile("README.md")
+	app.togglePreview()
+
+	if !app.preview {
+		t.Fatal("setup: preview flag should be on")
+	}
+
+	app.openFile("big.txt")
+	app.toggleMinimap()
+
+	if !app.View().Minimap.Show {
+		t.Fatal("minimap hidden by stale preview flag on a text file")
+	}
+
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := boxByID(app.Page().Boxes(), "minimap"); !ok {
+		t.Fatal("minimap strip missing for big.txt after preview elsewhere")
+	}
+
+	app.openFile("README.md")
+
+	if app.View().Minimap.Show {
+		t.Fatal("minimap must hide while Markdown preview is showing")
+	}
+}
+
 func TestMinimapDensityIsCachedAndBucketed(t *testing.T) {
 	app := minimapApp(t)
 	doc := app.docs["big.txt"]
