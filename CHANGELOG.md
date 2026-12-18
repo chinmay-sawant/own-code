@@ -7,7 +7,8 @@ All notable changes are listed here. The format follows
 
 ### Added
 - Pure-Go `PieceTable` buffer (`internal/edit/piece_table.go`) backing `edit.Buffer` for multi-megabyte files with lazy line slices, incremental `Apply(Edit)`, property tests, and benchmarks, lifting editable file limits to 4 MB / 100,000 lines and adding read-only Large File Mode up to 50 MB.
-- Debug Adapter Protocol (DAP) client and framing foundation (`internal/dap`) with fake-adapter and Delve integration tests.
+- Debug Adapter Protocol (DAP) client and framing foundation (`internal/dap`) plus UI session controller and `#debug-panel` inside Details (`F5`/`Shift+F5`/`F9`/`F10`/`F11`/`Shift+F11`, breakpoints, call stack, variables, eval).
+- SSH remote host transport in `internal/remote` (`ssh://[user@]host[:port]/abs/path` VFS, command execution, and PTY sessions over `own-code -remote-server`).
 - Redraw profiling suite (`internal/app/perf_redraw_profile_test.go`) and updated measurements in `plans/v0.0.3/perf-redraw-cost.md`.
 - Multi-cursor and column/box selection (`internal/edit/multicursor.go`, `Ctrl+Alt+Up/Down`, `Ctrl+Alt+D`, `Ctrl+Alt+L`, pointer `Alt+Click` and `Alt+Shift+Drag`, Find-in-Selection `Alt+L`, multi-caret rendering, movement, indent, and per-cursor undo/redo).
 - Table-driven action/key/click dispatcher (`internal/app/action_table.go`), vertical and 3–4 pane grid HTML/CSS rendering (`splitAxisVertical`, `splitAxisGrid`), and multi-pane session persistence.
@@ -16,6 +17,7 @@ All notable changes are listed here. The format follows
 - Font-size (`--fs-*`) and padding (`--pad-*`) CSS tokens across component stylesheets and light-theme file-icon contrast tests.
 
 ### Changed
+- Route keyboard scrolling (`ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`/`Home`/`End`) through `patchCodeScroll` (`0` full redraws when eligible) and eliminate multi-megabyte buffer copies/scans in `onType` / `applyEditRange` / `commitEditLine` (~5x faster typing latency and ~17x fewer allocs on 2 MiB files).
 - Patch file rows, scrollbar thumb, changed-files navigator, sticky headers, breadcrumbs, minimap, diff scroll, and command palette updates in place instead of triggering full-page redraws on eligible scroll and palette moves (PR #20).
 - Patch open find-bar updates and terminal scrollback in place and cut duplicate redraws across find/replace, context-menu actions, and terminal toggle.
 - Narrow the editor text and sticky-header area when the minimap is enabled so wrapped and unwrapped lines stop before the minimap strip.

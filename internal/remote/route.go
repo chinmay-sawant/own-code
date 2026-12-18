@@ -2,8 +2,10 @@ package remote
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"runtime"
 	"strings"
 	"sync"
@@ -56,9 +58,7 @@ func sessionFor(distro string) *session {
 	return s
 }
 
-// Connect returns the live host for a distro, starting one if needed.
-func Connect(distro string) (*Client, error) {
-	s := sessionFor(distro)
+func connectSession(s *session, dial func() (*Client, error), onConnect func(*Client)) (*Client, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cl != nil && s.cl.Alive() {
@@ -71,15 +71,47 @@ func Connect(distro string) (*Client, error) {
 	if s.failErr != nil && time.Since(s.failAt) < failBackoff {
 		return nil, s.failErr
 	}
-	cl, err := Dial(distro)
+	cl, err := dial()
 	if err != nil {
 		s.failAt, s.failErr = time.Now(), err
 		return nil, err
 	}
-	cl.Distro = distro
+	if onConnect != nil {
+		onConnect(cl)
+	}
 	s.failErr = nil
 	s.cl = cl
 	return cl, nil
+}
+
+// Connect returns the live host for a distro, starting one if needed.
+func Connect(distro string) (*Client, error) {
+	s := sessionFor(distro)
+	return connectSession(s, func() (*Client, error) {
+		return Dial(distro)
+	}, func(cl *Client) {
+		cl.Distro = distro
+	})
+}
+
+// ConnectTarget connects to either an ssh:// path/target or a WSL path/distro.
+func ConnectTarget(target string) (*Client, error) {
+	if sshTarget, _, ok := ParseSSHPath(target); ok {
+		return ConnectSSH(sshTarget)
+	}
+	if len(target) >= len(sshScheme) && strings.EqualFold(target[:len(sshScheme)], sshScheme) {
+		return nil, fmt.Errorf("%w: invalid ssh target %q", ErrNoHost, target)
+	}
+	if distro, _, ok := wsl.ParseWSLRoot(target); ok {
+		return Connect(distro)
+	}
+	if strings.ContainsAny(target, "@:[") {
+		return ConnectSSH(target)
+	}
+	if Enabled() {
+		return Connect(target)
+	}
+	return ConnectSSH(target)
 }
 
 // Retry clears a recorded start failure so the next call dials again.
@@ -112,6 +144,15 @@ func CloseAll() {
 // routePath maps a UI path to its host. ok is false for local paths and when
 // the host cannot start, so callers fall back to the os package.
 func routePath(p string) (*Client, string, bool) {
+	if SSHEnabled() {
+		if target, sub, ok := ParseSSHPath(p); ok {
+			cl, err := ConnectSSH(target)
+			if err != nil {
+				return nil, "", false
+			}
+			return cl, sub, true
+		}
+	}
 	if !Enabled() || len(p) < 5 {
 		return nil, "", false
 	}
@@ -134,8 +175,8 @@ func routeDir(dir string) (*Client, string, bool) {
 	return routePath(dir)
 }
 
-// IsRemotePath reports whether p lives on a WSL host the UI is connected to
-// (or can connect to).
+// IsRemotePath reports whether p lives on a remote host (WSL or SSH) the UI
+// is connected to (or can connect to).
 func IsRemotePath(p string) bool {
 	_, _, ok := routePath(p)
 	return ok
@@ -147,8 +188,12 @@ func HostPath(p string) (string, bool) {
 	return sub, ok
 }
 
-// UIPath maps a host path back to the \\wsl$ form the UI uses.
+// UIPath maps a host path back to the UI form (ssh://... or \\wsl$\...) the UI uses.
 func (cl *Client) UIPath(hostPath string) string {
+	if cl.SSHTarget != "" {
+		clean := path.Clean("/" + strings.ReplaceAll(hostPath, `\`, "/"))
+		return sshScheme + cl.SSHTarget + clean
+	}
 	host := cl.uiHostName()
 	return host + `\` + cl.Distro + strings.ReplaceAll(hostPath, "/", `\`)
 }
@@ -173,6 +218,12 @@ func (cl *Client) uiHostName() string {
 
 // argToHost rewrites an argument that is itself a UI path of this host.
 func argToHost(cl *Client, arg string) string {
+	if cl.SSHTarget != "" {
+		if target, sub, ok := ParseSSHPath(arg); ok && target == cl.SSHTarget {
+			return sub
+		}
+		return arg
+	}
 	if !strings.HasPrefix(arg, `\\`) && !strings.HasPrefix(arg, `//`) {
 		return arg
 	}

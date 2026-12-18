@@ -7,9 +7,10 @@ import (
 	"sync"
 )
 
-// PTY is an interactive shell running in a WSL host behind a pseudo-terminal.
-// It satisfies the terminal package's session transport: Read returns the
-// shell's output, Write sends keystrokes, Resize changes the window size.
+// PTY is an interactive shell running in a remote host (WSL or SSH) behind
+// a pseudo-terminal. It satisfies the terminal package's session transport:
+// Read returns the shell's output, Write sends keystrokes, Resize changes the
+// window size.
 type PTY struct {
 	cl *Client
 	id uint64

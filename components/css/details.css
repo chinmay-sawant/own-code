@@ -60,3 +60,47 @@
 .olno { color: var(--dim); font-size: var(--fs-xs); }
 
 .det-empty { padding: var(--sp-6); color: var(--dim); font-size: var(--fs-caption); line-height: 1.5; }
+
+/* Debugger section inside Details drawer ---------------------------------- */
+
+.debug-panel { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 58%; overflow: hidden; border-top: 1px solid var(--line-soft); padding-bottom: var(--sp-4); }
+.debug-head { border-top: 0; }
+.debug-status { font-family: var(--mono); font-size: var(--fs-xs); color: var(--dim); text-transform: uppercase; }
+.debug-status.running { color: var(--green); }
+.debug-status.paused { color: var(--amber); }
+
+.debug-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); padding: 2px 16px 6px; }
+.debug-btn { height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: var(--pad-xs); border: 1px solid var(--line); border-radius: var(--radius-sm); background-color: var(--panel-2); color: var(--text); font-size: var(--fs-xs); font-weight: 600; line-height: 1; }
+.debug-btn:hover { background-color: var(--panel-3); }
+.debug-btn:disabled { opacity: 0.45; }
+.debug-btn.primary { border-color: var(--accent-strong); background-color: var(--accent-soft); color: var(--accent); }
+.debug-btn.danger { border-color: var(--red-bg); color: var(--red); }
+
+.debug-meta { padding: 2px 16px 4px; color: var(--amber); font-size: var(--fs-xs); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-err { padding: 3px 16px; color: var(--red); font-size: var(--fs-xs); overflow-wrap: break-word; word-break: normal; }
+.debug-sec { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 3px; border-top: 1px solid var(--line-soft); color: var(--dim); font-size: var(--fs-2xs); font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.debug-list { max-height: 92px; overflow: hidden; padding: 2px 0; }
+.debug-row { width: 100%; height: 22px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 16px; color: var(--muted); font-size: var(--fs-sm); }
+.debug-row:hover { background-color: var(--panel-2); }
+.debug-frame.active { background-color: var(--accent-soft); color: var(--text); }
+.debug-bp-dot { width: 16px; height: 18px; flex: 0 0 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); font-size: var(--fs-sm); }
+.debug-bp-dot.on { color: var(--red); }
+.debug-row-main { flex: 1; min-width: 0; height: 20px; display: flex; align-items: center; gap: var(--sp-1); color: var(--muted); font-size: var(--fs-sm); }
+.debug-row-main:hover { color: var(--text); }
+.debug-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-row-lno { flex: 0 0 auto; color: var(--dim); font-size: var(--fs-xs); }
+
+.debug-var { display: flex; align-items: baseline; gap: var(--sp-2); padding: 2px 16px; font-size: var(--fs-xs); overflow: hidden; }
+.debug-var-name { flex: 0 0 auto; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+.debug-var-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.debug-var-type { flex: 0 0 auto; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+
+.debug-eval-row { display: flex; align-items: center; gap: var(--sp-2); padding: 4px 16px; }
+.debug-eval-input { flex: 1; min-width: 0; height: 22px; padding: var(--pad-xs); border: 1px solid var(--line); border-radius: var(--radius-sm); background-color: var(--panel-2); color: var(--text); font-family: var(--mono); font-size: var(--fs-sm); }
+.debug-eval-input:focus { outline: 0; border-color: var(--accent); }
+.debug-eval-res { padding: 2px 16px 4px; color: var(--green); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.debug-output { max-height: 76px; overflow: hidden; margin: 2px 16px 0; padding: 4px 6px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background-color: var(--panel-2); }
+.debug-out-line { margin: 0; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-empty { padding: 3px 16px 6px; color: var(--dim); font-size: var(--fs-xs); line-height: 1.4; }

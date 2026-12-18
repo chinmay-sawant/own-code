@@ -459,12 +459,10 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 			},
 			{Keys: []string{"3"}, Mod: keyModAny, CatalogAction: "toggle-details", ConsumeIfBlocked: true, ActionID: "toggle-details"},
 			{Keys: []string{"arrowdown"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroup(a.zx(scrollStep))
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupPatched(ctx, a.zx(scrollStep))
 			}},
 			{Keys: []string{"arrowup"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroup(-a.zx(scrollStep))
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupPatched(ctx, -a.zx(scrollStep))
 			}},
 			{Keys: []string{"arrowleft"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
 				if !a.wrapNow() {
@@ -479,20 +477,16 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 				return a.page.Redraw(ctx)
 			}},
 			{Keys: []string{"pagedown"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroup(a.zx(pageScroll))
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupPatched(ctx, a.zx(pageScroll))
 			}},
 			{Keys: []string{"pageup"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroup(-a.zx(pageScroll))
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupPatched(ctx, -a.zx(pageScroll))
 			}},
 			{Keys: []string{"home"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroupTo(0)
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupToPatched(ctx, 0)
 			}},
 			{Keys: []string{"end"}, Mod: keyModAny, Run: func(a *App, ctx context.Context, _ string) error {
-				a.scrollFocusedGroupToEnd()
-				return a.page.Redraw(ctx)
+				return a.scrollFocusedGroupToEndPatched(ctx)
 			}},
 			{Keys: []string{"f"}, Mod: keyModAny, CatalogAction: "focus-filter", ConsumeIfBlocked: true, ActionID: "focus-filter"},
 			{Keys: []string{"w"}, Mod: keyModAny, CatalogAction: "close-tab", ConsumeIfBlocked: true, ActionID: "close-tab"},

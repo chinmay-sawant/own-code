@@ -381,8 +381,13 @@ func TestPerfRedraw_PageDown(t *testing.T) {
 			}
 
 			d := statsDelta(s0, s1)
-			if g1-g0 != 1 || d.Redraws != 1 || d.FullLayouts != 1 {
-				t.Fatalf("PageDown gen=+%d redraws=%d fullLayouts=%d, want 1/1/1", g1-g0, d.Redraws, d.FullLayouts)
+			var wantRedraws uint64
+			if !tc.patchOn {
+				wantRedraws = 1
+			}
+			if g1-g0 != 1 || d.Redraws != wantRedraws || d.FullLayouts != wantRedraws {
+				t.Fatalf("PageDown gen=+%d redraws=%d fullLayouts=%d, want 1/%d/%d",
+					g1-g0, d.Redraws, d.FullLayouts, wantRedraws, wantRedraws)
 			}
 			t.Logf("[%s] single PageDown (scrollY %d->%d): %s alloc=%dKB (%d objs) gen=+%d redraws=%d fullLayouts=%d parses=%d layouts=%d",
 				tc.name, y0, app.scrollY, dur, bytes/1024, objs, g1-g0, d.Redraws, d.FullLayouts, d.Parses, d.Layouts)

@@ -44,6 +44,8 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+Shift+B`** | Show or hide whitespace dots |
 | **`Ctrl+1` `Ctrl+2`** | Focus the left or right editor (works even when the terminal has focus) |
 | **`F6`** | Cycle the focused editor pane while split |
+| **`F5` / `Shift+F5`** | Start or continue debugging (`Shift+F5` stops the active debug session) |
+| **`F9` / `F10` / `F11` / `Shift+F11`** | Toggle line breakpoint (`F9`), step over (`F10`), step into (`F11`), or step out (`Shift+F11`) |
 | **`Ctrl+Tab`** | Open the recent-file switcher; repeat to cycle (`Ctrl+Shift+Tab` reverses) and release `Ctrl` to switch |
 | **`Ctrl+K`** | Pin or unpin the focused tab |
 | **`Ctrl+Shift+T`** | Reopen the last closed tab |

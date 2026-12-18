@@ -430,6 +430,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		return a.opencodePanelAction(ctx, action)
 	case strings.HasPrefix(action, "opencode-"):
 		return a.opencodeAction(ctx, action)
+	case strings.HasPrefix(action, "debug-"):
+		return a.handleDebugAction(ctx, action)
 	case action == "settings-rescan":
 		if err := a.applyExcludesRescan(ctx); err != nil {
 			return err
@@ -1992,6 +1994,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	}
 
 	if handled, err := a.dispatchKeyStage(ctx, keyStagePreEdit, key); handled || err != nil {
+		return err
+	}
+
+	if handled, err := a.handleDebugKey(ctx, key); handled || err != nil {
 		return err
 	}
 

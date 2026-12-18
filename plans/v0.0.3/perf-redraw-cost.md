@@ -37,15 +37,15 @@ via `PatchElements`; `sameRowScroll` also skips sub-row steps.
 | Sidebar 1/2/3 switch (3 keys) | **3** (0 on no-op) | 2.2 ms | **10.9 ms/op** avg (`4.69 MB/op`); `1` in explorer is **0** redraws |
 | Wrap toggle (`z`) | 2 | 0.5 ms | Unchanged |
 | Line numbers toggle (`Ctrl+Shift+N`, editor focus) | **1** | **11.1 ms** | **18.2 ms/op** bench (`4.71 MB/op`, 1 full layout, 1 parse) |
-| Single `PageDown` (editor focus, wrap on) | **1** | **13.2 ms** | **20.1 ms/op** bench (`4.79 MB/op`, bypasses `patchCodeScroll`) |
-| Single `PageDown` (editor focus, wrap off) | **1** | **14.7 ms** | **10.1 ms/op** bench (`4.78 MB/op`, bypasses `patchCodeScroll`) |
+| Single `PageDown` (editor focus, wrap on) | **0** (1 gen) | — | **8.15 ms** (`4.13 MB`) / **7.07 ms/op** bench (`5.06 MB/op`, 0 full layouts, 0 parses; was **13.2 ms** / **20.1 ms/op**, 1 redraw) |
+| Single `PageDown` (editor focus, wrap off) | **0** (1 gen) | — | **6.64 ms** (`2.97 MB`) / **7.13 ms/op** bench (`5.04 MB/op`, 0 full layouts, 0 parses; was **14.7 ms** / **10.1 ms/op**, 1 redraw) |
 
 ### Newly measured: typing in edit mode & animation tick
 
 | Action | Redraws | Latency (single / bench) | Alloc / op |
 |---|---|---|---|
-| Type 1 char (`onType`, 10 KB / 290 lines) | **1** | **11.6 ms** / **10.5 ms/op** | **6.1–6.7 MB** (`14.8k` allocs) |
-| Type 1 char (`onType`, 2 MiB / 18,950 lines, `PieceTable`) | **1** | **123.0 ms** / **89.6 ms/op** | **113–138 MB** (`51k` allocs) |
+| Type 1 char (`onType`, 10 KB / 290 lines) | **1** | **11.5 ms** / **9.27 ms/op** (was **11.6 ms** / **10.5 ms/op**) | **5.4–6.3 MB** (`14.3k` allocs) |
+| Type 1 char (`onType`, 2 MiB / 18,950 lines, `PieceTable`) | **1** | **15.35 ms** / **16.30 ms/op** (was **123.0 ms** / **89.6 ms/op**) | **8.04–9.41 MB** (`13.8k` allocs; was **113–138 MB**, `51k` allocs) |
 | Animation tick (`Testing().Tick`, idle read mode) | **0** | **521 ns** / **465.7 ns/op** | **0 B/tick** (`0` allocs) |
 | Animation tick (`Testing().Tick`, active `edit-blink`) | **0** | **2.09 µs** / **894.8 ns/op** | **96 B/tick** (`1` alloc) |
 
@@ -79,7 +79,7 @@ Why the live Windows window still saw p95 (17–42 ms) and p99 (~145 ms) with `O
      | Wheel up, 5 s | 48 | 14-15 | 4.3-4.4 ms | 3.0-3.3 ms |
      | Fine (12 px steps), 8 s | 54-57 | 7 | 3.9-4.3 ms | 2.6-2.8 ms |
 
-   - **Remaining gap:** Keyboard scroll actions (`PageDown`, `PageUp`, `Home`, `End`, `ArrowUp`, `ArrowDown` in `action_table.go:461-496`) call `scrollFocusedGroup` -> `scrollTo` -> `refresh()` -> `Page.Redraw(ctx)` instead of `PatchElements`, so `PageDown` still costs **13.2–20.1 ms** and triggers a full layout + parse.
+   - **Done (keyboard scroll):** `arrowdown`, `arrowup`, `pagedown`, `pageup`, `home`, and `end` in `action_table.go` (`keyStagePlain`) now route through `scrollFocusedGroupPatched` / `scrollFocusedGroupToPatched` / `scrollFocusedGroupToEndPatched` -> `scrollToPatched`, taking `sameRowScroll` + `patchCodeScroll` / `patchDiffScroll` when eligible (**0** full redraws, **0** full layouts, **0** parses; `PageDown` bench **7.07 ms/op** wrap on, **7.13 ms/op** wrap off; repeat boundary keys at top/bottom are **0-gen** no-ops; split/unrendered views fall back to `refresh()` + `Page.Redraw(ctx)`). Also fixed `viewRenderStamp` in `publishView`/`treeShowsView` so skipped unchanged `Redraw` calls do not leave `viewUnrendered` stuck true.
 2. **Overlays that re-lay out the whole page** (`retained_patch_overlays.go`, `retained_patch_palette.go`, `retained_patch.go`).
    - **Mostly done** (tested in `retained_patch_overlays_test.go` and `retained_patch_palette_test.go`):
      - Patched in place (`0` full layouts / `0` parses): `movePalettePatched` (**1.12 ms/op**), same-row-count `patchPaletteList`, `patchFindQuery` (**10.8 ms/op** on 381 KB), `patchFindStep`, `toggleMatchKeys` (unless `#find-error` toggles), `patchTerminalBody`, and `scrollTerminalPatched`.
@@ -87,14 +87,14 @@ Why the live Windows window still saw p95 (17–42 ms) and p99 (~145 ms) with `O
 3. **Sidebar switches** (`action_table.go:435-460`, `retained_patch_palette_test.go`).
    - **Done:** Pressing `1` while already in explorer is a **0-redraw** no-op (`TestSidebarModeSwitchSkipsNoOpRedraw`), and `2` -> `3` -> `1` uses **1 redraw per transition** (**10.9 ms/op** avg, `4.69 MB/op`) instead of 8 redraws for 3 keys.
 4. **ownframe / blinkless subtree reuse (`Page.Redraw` / `RelayoutElements`) — recommendation:**
-   - **Defer blinkless subtree reuse until after two higher-ROI fixes in `own-code`:**
-     1. Route `PageDown`/`PageUp`/`Home`/`End`/`ArrowUp`/`ArrowDown` through `patchCodeScroll` (cuts `PageDown` from ~20 ms full redraw to ~7 ms patched with 0 parses).
-     2. Stop whole-buffer rewrites on keystrokes in `replaceEditRange` / `commitEditBuffer` / `buildView` (use `edit.Buffer.Apply` incrementally, keep `wrapPlan` incremental instead of `doc.Wrap = nil`, avoid `v.EditText = a.edit.Text()` on every keystroke). That removes the **90–123 ms / 113–138 MB** typing cost before layout even runs.
+   - **Completed `own-code` fixes (before blinkless subtree reuse):**
+     1. **Done:** Routed `PageDown`/`PageUp`/`Home`/`End`/`ArrowUp`/`ArrowDown` through `patchCodeScroll`/`patchDiffScroll` (`PageDown` dropped from **20.1 ms/op** full redraw to **7.07 ms/op** patched with `0` parses / `0` full layouts).
+     2. **Done (in `text_edit.go` & `edit_ops.go`):** Switched single-cursor `insertEditText` / `replaceEditRange` (`applyEditRange`) / `onBackspace` / `onCut` / `onCopy` / plain `delete` onto `PieceTable`-backed `edit.Buffer.Apply` with incremental undo (`invValid` on `editRecord`, avoiding `edit.Diff` / `Edit.Invert`), gated `autoPairType` on bracket/quote runes via `mayAutoPair`, replaced `[]rune(text)` and `strings.Split` in `offsetLineCol` / `displayLineColAt` / `displayColumn` / `lineTextAt` / `decorateEditRows` / `beginEditAt` with zero-alloc scans, binary-searched `caretVisualRow` (was 25.6% CPU scanning 25k wrapped rows), and added single-line `commitEditLine` with incremental `doc.Lines`, `doc.Tabs`, `doc.Syntax`/`doc.Tokens`, `doc.mm`, and `patchWrapPlanLines` (preserving `doc.Wrap`). `BenchmarkPerf_Typing_2MB` dropped from **89.6 ms/op** (**123.0 ms** single, **113–138 MB/op**, `51k` allocs) to **16.30 ms/op** (**15.35 ms** single, **8.04–9.41 MB/op**, `13.8k` allocs). Remaining ~8 MB/op is `pt.Text()` once per frame (`2 MB`, for `buildView`'s `v.EditText` in `app.go`) plus `ownframe.Page.Redraw` (`~6 MB`).
    - **Where blinkless subtree reuse *is* warranted later:** Remaining single-redraw actions (`ToggleLineNumbers`, structural overlay toggles, sidebar switches, typing `Redraw`) all spend **~9–20 ms / 4.7–6.1 MB** in `DisplayListOptions` -> `resolveStylesCtxCount` (`~29%` CPU in `PageDown`), and `PatchElements` (`RelayoutElements` -> `relayoutSpliceOne` -> `matchedRules`) still allocates **3.4–4.7 MB** per scroll step (`38.6%` GC CPU). Once (1) and (2) are fixed in `own-code`, blinkless subtree reuse + lighter `RelayoutElements` splicing is the right next step if sub-5 ms frame budgets are needed across typing and structural UI toggles.
 5. **Do not spend time** on the batcher or on `internal/replay` draw calls for own-code's current screens (note: `AnimationTick` is already **466 ns** idle / **895 ns, 96 B** with `edit-blink`).
 
 ## Verification
 
-- `gofmt -w internal/app/perf_redraw_profile_test.go`
-- `xvfb-run -a go test -v -p 1 ./internal/app -run TestPerfRedraw` (PASS, ~1.2 s)
-- `xvfb-run -a go test -run=^$ -bench=BenchmarkPerf_ -benchmem ./internal/app` (PASS, ~45 s)
+- `gofmt -w internal/app/action_table.go internal/app/split_scroll.go internal/app/retained_patch_code.go internal/app/retained_patch_code_test.go internal/app/text_edit.go internal/app/edit_ops.go internal/app/perf_redraw_profile_test.go`
+- `xvfb-run -a go test -v -p 1 ./internal/app -run "TestPerfRedraw|TestOnScrollPatch|TestRetainedPatch|TestEdit|TestWordNav|TestUndo|TestActionTable|TestKeyboardScrollPatchesInPlace"` (PASS)
+- `xvfb-run -a go test -run=^$ -bench="BenchmarkPerf_PageDown|BenchmarkPerf_Typing" -benchmem ./internal/app` (PASS)

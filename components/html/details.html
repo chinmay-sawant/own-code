@@ -35,5 +35,79 @@
   {{else}}
   <div class="det-empty">Open a file to see its language, size, and outline.</div>
   {{end}}
+
+  <section class="debug-panel" id="debug-panel" role="region" aria-label="Debugger">
+    <div class="det-sub debug-head">
+      <span>Debugger</span>
+      <span class="debug-status{{if .Debug.Paused}} paused{{else if .Debug.Running}} running{{end}}" id="debug-status">{{.Debug.Status}}</span>
+    </div>
+    <div class="debug-toolbar" id="debug-toolbar">
+      {{if .Debug.Running}}
+      <button class="debug-btn" id="debug-pause" data-action="debug-pause" type="button" title="Pause" aria-label="Pause debugger"{{if .Modal}} tabindex="-1"{{end}}>Pause</button>
+      {{else if .Debug.Paused}}
+      <button class="debug-btn primary" id="debug-continue" data-action="debug-continue" type="button" title="Continue (F5)" aria-label="Continue (F5)"{{if .Modal}} tabindex="-1"{{end}}>Continue</button>
+      {{else}}
+      <button class="debug-btn primary" id="debug-start" data-action="debug-start" type="button" title="Start debugging (F5)" aria-label="Start debugging (F5)"{{if .Modal}} tabindex="-1"{{end}}>Start</button>
+      {{end}}
+      <button class="debug-btn" id="debug-next" data-action="debug-next" type="button" title="Step Over (F10)" aria-label="Step Over (F10)"{{if not .Debug.Paused}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Over</button>
+      <button class="debug-btn" id="debug-step-in" data-action="debug-step-in" type="button" title="Step Into (F11)" aria-label="Step Into (F11)"{{if not .Debug.Paused}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>In</button>
+      <button class="debug-btn" id="debug-step-out" data-action="debug-step-out" type="button" title="Step Out (Shift+F11)" aria-label="Step Out (Shift+F11)"{{if not .Debug.Paused}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Out</button>
+      <button class="debug-btn danger" id="debug-stop" data-action="debug-stop" type="button" title="Stop debugging (Shift+F5)" aria-label="Stop debugging"{{if not .Debug.Active}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Stop</button>
+    </div>
+    {{if .Debug.StopReason}}<div class="debug-meta" id="debug-stop-reason">Stopped: {{.Debug.StopReason}}{{if .Debug.Path}} · {{.Debug.Path}}:{{.Debug.Line}}{{end}}</div>{{end}}
+    {{if .Debug.LastError}}<div class="debug-err" id="debug-last-error">{{.Debug.LastError}}</div>{{end}}
+
+    <div class="debug-sec"><span>Breakpoints</span><span class="mono dim">{{len .Debug.Breakpoints}}</span></div>
+    <div class="debug-list" id="debug-breakpoints">
+      {{range .Debug.Breakpoints}}
+      <div class="debug-row">
+        <button class="debug-bp-dot{{if .Active}} on{{end}}" id="debug-bp-toggle-{{.Index}}" data-action="{{if eq .Path $.Active}}debug-bp-toggle:{{.Line}}{{else}}debug-bp-toggle:{{.Path}}:{{.Line}}{{end}}" type="button" title="Toggle breakpoint at {{.Path}}:{{.Line}}" aria-label="Toggle breakpoint at {{.Path}} line {{.Line}}"{{if $.Modal}} tabindex="-1"{{end}}>●</button>
+        <button class="debug-row-main" id="debug-bp-jump-{{.Index}}" data-action="debug-bp-jump:{{.Path}}:{{.Line}}" type="button" title="{{.Path}}:{{.Line}}" aria-label="Go to breakpoint {{.Path}} line {{.Line}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="debug-row-name mono">{{.Name}}</span><span class="debug-row-lno mono">:{{.Line}}</span></button>
+      </div>
+      {{else}}
+      <div class="debug-empty">Press F9 on a line to toggle a breakpoint.</div>
+      {{end}}
+    </div>
+
+    {{if or .Debug.Active .Debug.Stack}}
+    <div class="debug-sec"><span>Call Stack</span><span class="mono dim">{{len .Debug.Stack}}</span></div>
+    <div class="debug-list" id="debug-stack">
+      {{range .Debug.Stack}}
+      <button class="debug-row debug-frame{{if .Selected}} active{{end}}" id="debug-frame-{{.ID}}" data-action="debug-frame:{{.ID}}" type="button" title="{{.Name}} ({{.Path}}:{{.Line}})" aria-label="Select stack frame {{.Name}} at {{.Source}} line {{.Line}}"{{if $.Modal}} tabindex="-1"{{end}}>
+        <span class="debug-row-name mono">{{.Name}}</span>
+        <span class="debug-row-lno mono">{{.Source}}:{{.Line}}</span>
+      </button>
+      {{else}}
+      <div class="debug-empty">{{if .Debug.Running}}Running…{{else}}No frames.{{end}}</div>
+      {{end}}
+    </div>
+
+    <div class="debug-sec"><span>Variables</span><span class="mono dim">{{len .Debug.Variables}}</span></div>
+    <div class="debug-list" id="debug-variables">
+      {{range .Debug.Variables}}
+      <div class="debug-var" title="{{.Name}} = {{.Value}} ({{.Type}})">
+        <span class="debug-var-name mono">{{.Name}}</span>
+        <span class="debug-var-val mono">{{.Value}}</span>
+        {{if .Type}}<span class="debug-var-type mono">{{.Type}}</span>{{end}}
+      </div>
+      {{else}}
+      <div class="debug-empty">No local variables.</div>
+      {{end}}
+    </div>
+    {{end}}
+
+    <div class="debug-sec"><span>Eval &amp; Output</span></div>
+    <div class="debug-eval-row">
+      <input class="debug-eval-input" id="debug-eval-input" data-action="debug-eval-focus" type="text" maxlength="255" placeholder="Evaluate expression…" aria-label="Evaluate debug expression" value="{{.Debug.EvalExpr}}"{{if .Modal}} tabindex="-1"{{end}}>
+      <button class="debug-btn" id="debug-eval-btn" data-action="debug-eval" type="button" title="Evaluate expression" aria-label="Evaluate expression"{{if .Modal}} tabindex="-1"{{end}}>Eval</button>
+    </div>
+    {{if .Debug.EvalError}}<div class="debug-err" id="debug-eval-error">{{.Debug.EvalError}}</div>{{end}}
+    {{if .Debug.EvalResult}}<div class="debug-eval-res mono" id="debug-eval-result">{{.Debug.EvalResult}}</div>{{end}}
+    {{if .Debug.Output}}
+    <div class="debug-output" id="debug-output">
+      {{range .Debug.Output}}<p class="debug-out-line mono">{{.}}</p>{{end}}
+    </div>
+    {{end}}
+  </section>
 </aside>
 {{end}}

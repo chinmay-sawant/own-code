@@ -1,6 +1,9 @@
 package app
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 // split_scroll.go implements independent vertical scrolling for N split editor groups.
 // Each editor group maintains its own vertical scroll offset, wheel accumulator,
@@ -331,39 +334,39 @@ func (a *App) scrollGroupTo(group, target int) {
 	a.refresh()
 }
 
-// scrollFocusedGroup moves the focused editor group by delta pixels.
-// In changes mode or single-pane explorer, it scrolls the main view.
-func (a *App) scrollFocusedGroup(delta int) {
+// scrollFocusedGroupPatched moves the focused editor group by delta pixels,
+// patching the plain file or diff view in place when eligible and falling back
+// to a full refresh and Redraw otherwise.
+func (a *App) scrollFocusedGroupPatched(ctx context.Context, delta int) error {
 	if a.mode == "changes" || !a.split {
-		a.scrollTo(a.scrollY + delta)
-
-		return
+		return a.scrollToPatched(ctx, a.scrollY+delta)
 	}
 
 	a.scrollGroupBy(a.activeGroupIndex(), delta)
+	return a.page.Redraw(ctx)
 }
 
-// scrollFocusedGroupTo sets the scroll offset of the focused editor group.
-func (a *App) scrollFocusedGroupTo(target int) {
+// scrollFocusedGroupToPatched sets the scroll offset of the focused editor
+// group, patching in place when eligible.
+func (a *App) scrollFocusedGroupToPatched(ctx context.Context, target int) error {
 	if a.mode == "changes" || !a.split {
-		a.scrollTo(target)
-
-		return
+		return a.scrollToPatched(ctx, target)
 	}
 
 	a.scrollGroupTo(a.activeGroupIndex(), target)
+	return a.page.Redraw(ctx)
 }
 
-// scrollFocusedGroupToEnd scrolls the focused editor group to the bottom.
-func (a *App) scrollFocusedGroupToEnd() {
+// scrollFocusedGroupToEndPatched scrolls the focused editor group to the
+// bottom, patching in place when eligible.
+func (a *App) scrollFocusedGroupToEndPatched(ctx context.Context) error {
 	if a.mode == "changes" || !a.split {
-		a.scrollTo(a.contentHeight())
-
-		return
+		return a.scrollToPatched(ctx, a.contentHeight())
 	}
 
 	group := a.activeGroupIndex()
 	a.scrollGroupTo(group, a.maxGroupScroll(group))
+	return a.page.Redraw(ctx)
 }
 
 // scrollEditorGroupByWheel applies a vertical mouse wheel delta to one editor

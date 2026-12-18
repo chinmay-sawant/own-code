@@ -680,7 +680,8 @@ type App struct {
 	// comparison, and cached task/stash discovery (see palette_commands.go).
 	palx paletteExtra
 
-	lspm *lspManager
+	lspm  *lspManager
+	debug *debugState
 
 	sessionPath  string
 	sessionLast  string
@@ -1679,6 +1680,7 @@ func (a *App) buildView() View {
 	v.Terminal = a.terminalView()
 	v.SpaceHeight = a.contentHeight()
 	a.fillDrawer(&v)
+	a.fillDebug(&v)
 
 	return v
 }

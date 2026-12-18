@@ -187,6 +187,7 @@ type View struct {
 	Terminal         terminalView
 	Outline          []symbolRow
 	LSP              lspView
+	Debug            debugView
 	Toast            toastView
 	Notifications    notificationCenterView
 	Confirm          confirmView
@@ -960,4 +961,48 @@ type confirmView struct {
 	Compare     bool
 	CompareRows []compareRow
 	CompareNote string
+}
+
+// debugView publishes the DAP debugger state for the Details panel.
+type debugView struct {
+	Active      bool
+	Running     bool
+	Paused      bool
+	Status      string
+	StopReason  string
+	ThreadID    int
+	Path        string
+	Line        int
+	Program     string
+	Breakpoints []debugBreakpointRow
+	Stack       []debugStackFrameRow
+	Variables   []debugVariableRow
+	Output      []string
+	EvalExpr    string
+	EvalResult  string
+	EvalError   string
+	LastError   string
+}
+
+type debugBreakpointRow struct {
+	Index  int
+	Path   string
+	Name   string
+	Line   int
+	Active bool
+}
+
+type debugStackFrameRow struct {
+	ID       int
+	Name     string
+	Path     string
+	Source   string
+	Line     int
+	Selected bool
+}
+
+type debugVariableRow struct {
+	Name  string
+	Value string
+	Type  string
 }

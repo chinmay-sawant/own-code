@@ -14,9 +14,10 @@ import (
 
 // Cmd is os/exec.Cmd that runs on the host owning its working directory.
 // The embedded *exec.Cmd carries the fields (Dir, Env, Stdin, Stdout, Stderr,
-// SysProcAttr); a Dir under \\wsl$\<distro> sends the command to that
-// distro's host instead, with Env appended to the host's environment (the
-// Windows environment means nothing in Linux). Everything else runs locally.
+// SysProcAttr); a Dir under \\wsl$\<distro> or ssh://[user@]host[:port]/...
+// sends the command to that host instead, with Env appended to the host's
+// environment (the local environment means nothing on a remote host).
+// Everything else runs locally.
 type Cmd struct {
 	*exec.Cmd
 	ctx context.Context
@@ -114,7 +115,7 @@ func (c *Cmd) Start() error {
 		return c.Cmd.Start()
 	}
 	if c.Err != nil && c.Path == c.Args[0] {
-		// A bare name that the Windows PATH lacks is fine on the host.
+		// A bare name that the local PATH lacks is fine on the host.
 		c.Err = nil
 	}
 	argv := make([]string, len(c.Args))
