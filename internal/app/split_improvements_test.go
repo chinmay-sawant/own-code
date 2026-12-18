@@ -869,3 +869,127 @@ func TestSplitDividerEndCycles(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitVerticalAxisAndDividerKeyboard(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.toggleSplitAxis()
+	if !app.split || app.SplitAxis() != splitAxisVertical {
+		t.Fatalf("toggleSplitAxis from single pane: split=%v axis=%v", app.split, app.SplitAxis())
+	}
+
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.setSplitRatio(0.5)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw: %v", err)
+	}
+
+	rects := app.computePaneRects(900, 601)
+	if len(rects) != 2 || rects[0].W != 900 || rects[1].W != 900 || rects[0].H != 300 || rects[1].H != 300 {
+		t.Fatalf("vertical pane rects = %+v", rects)
+	}
+
+	// Vertical divider keyboard resize uses arrowdown / arrowup as well as home.
+	if err := app.page.Form().Focus(ctx, "split-divider"); err != nil {
+		t.Fatalf("focus divider: %v", err)
+	}
+	if err := app.onKeyDown(ctx, "arrowdown"); err != nil {
+		t.Fatalf("divider arrowdown: %v", err)
+	}
+	if app.splitRatio != 0.5+splitRatioStep {
+		t.Fatalf("ratio after arrowdown = %v, want %v", app.splitRatio, 0.5+splitRatioStep)
+	}
+	if err := app.onKeyDown(ctx, "arrowup"); err != nil {
+		t.Fatalf("divider arrowup: %v", err)
+	}
+	if app.splitRatio != 0.5 {
+		t.Fatalf("ratio after arrowup = %v, want 0.5", app.splitRatio)
+	}
+
+	// Vertical divider drag moves ratio along dy.
+	div, ok := boxByID(app.Page().Boxes(), "split-divider")
+	if !ok {
+		t.Fatal("missing split-divider")
+	}
+	claimed, err := app.onDragStart(ctx, div)
+	if err != nil || !claimed {
+		t.Fatalf("drag start: claimed=%v err=%v", claimed, err)
+	}
+	totalH := app.splitAxisTotal()
+	if err := app.onDragMove(ctx, 0, float64(totalH)*0.1); err != nil {
+		t.Fatalf("drag move dy: %v", err)
+	}
+	if app.splitRatio <= 0.5 {
+		t.Fatalf("vertical drag did not move ratio: %v", app.splitRatio)
+	}
+	if err := app.onDragEnd(ctx); err != nil {
+		t.Fatalf("drag end: %v", err)
+	}
+
+	// Scroll routing over vertical pane 0 and pane 1 via paneRects.
+	liveRects := app.paneRects()
+	if len(liveRects) != 2 {
+		t.Fatalf("liveRects len = %d", len(liveRects))
+	}
+	if !app.isOverPane(0, float64(liveRects[0].X+10), float64(liveRects[0].Y+10)) {
+		t.Fatal("isOverPane(0) false inside top pane rect")
+	}
+	if !app.isOverPane(1, float64(liveRects[1].X+10), float64(liveRects[1].Y+10)) {
+		t.Fatal("isOverPane(1) false inside bottom pane rect")
+	}
+	if app.isOverPane(0, float64(liveRects[1].X+10), float64(liveRects[1].Y+10)) {
+		t.Fatal("isOverPane(0) true inside bottom pane rect")
+	}
+
+	app.toggleSplitAxis()
+	if app.SplitAxis() != splitAxisHorizontal {
+		t.Fatalf("toggleSplitAxis back = %v, want horizontal", app.SplitAxis())
+	}
+}
+
+func TestSplitGridMultiPaneScrollAndFocus(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.setPaneCount(4)
+	if !app.split || app.SplitAxis() != splitAxisGrid || app.groupCount() != 4 {
+		t.Fatalf("grid setup: split=%v axis=%v count=%d", app.split, app.SplitAxis(), app.groupCount())
+	}
+
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.openFileIn(2, "backend/probe.go")
+	app.openFileIn(3, "README.md")
+
+	app.setFocusGroup(2)
+	if app.activeGroupIndex() != 2 {
+		t.Fatalf("activeGroupIndex = %d, want 2", app.activeGroupIndex())
+	}
+	app.cycleFocusGroup()
+	if app.activeGroupIndex() != 3 {
+		t.Fatalf("activeGroupIndex after cycle = %d, want 3", app.activeGroupIndex())
+	}
+	app.cycleFocusGroup()
+	if app.activeGroupIndex() != 0 {
+		t.Fatalf("activeGroupIndex after wrap = %d, want 0", app.activeGroupIndex())
+	}
+
+	// Independent vertical scrolling on group 2 via wheel hit test.
+	rects := app.paneRects()
+	if len(rects) != 4 {
+		t.Fatalf("paneRects len = %d, want 4", len(rects))
+	}
+	r2 := rects[2]
+	handled, err := app.onWheel(ctx, float64(r2.X+r2.W/2), float64(r2.Y+r2.H/2), 0, -1)
+	if err != nil || !handled {
+		t.Fatalf("wheel on grid pane 2 = (%v, %v)", handled, err)
+	}
+	if app.groupScrollY(2) <= 0 {
+		t.Fatalf("group 2 did not scroll: %d", app.groupScrollY(2))
+	}
+	if app.groupScrollY(0) != 0 || app.groupScrollY(1) != 0 || app.groupScrollY(3) != 0 {
+		t.Fatalf("other grid panes moved: 0=%d 1=%d 3=%d", app.groupScrollY(0), app.groupScrollY(1), app.groupScrollY(3))
+	}
+}

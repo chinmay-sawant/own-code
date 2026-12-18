@@ -1,13 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"image/png"
 	"math"
 	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/ownframe"
 )
 
@@ -314,4 +317,144 @@ func hasEditSel(rows []codeRow) bool {
 	}
 
 	return false
+}
+
+func TestMultiCursorOccurrencesAndRender(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeFile(t, dir, "main.go", "foo + foo\nbar + foo\n")
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.openFile("main.go")
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+	app.toggleEdit()
+	app.setSingleCursor(1, 1) // inside first "foo"
+
+	// First addNextOccurrence selects word under caret; second adds same-row match;
+	// third adds next-row match.
+	if err := app.addNextOccurrence(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.addNextOccurrence(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.addNextOccurrence(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := len(app.edit.Cursors.Selections); got != 3 {
+		t.Fatalf("occurrences = %d, want 3", got)
+	}
+
+	rows := app.View().Rows
+	if len(rows) < 2 {
+		t.Fatalf("rows = %d, want >= 2", len(rows))
+	}
+	// Row 0 has two selections ("foo" at 0..3 and 6..9) and two carets (both secondary,
+	// since the 3rd match on row 1 is primary).
+	if !rows[0].Selection || len(rows[0].ExtraSelections) != 1 {
+		t.Fatalf("row 0 selections = %v extras=%+v", rows[0].Selection, rows[0].ExtraSelections)
+	}
+	if len(rows[0].ExtraCarets) != 2 {
+		t.Fatalf("row 0 extra carets = %+v, want 2", rows[0].ExtraCarets)
+	}
+	if !rows[1].Caret || !rows[1].Selection {
+		t.Fatalf("row 1 caret=%v sel=%v, want both true", rows[1].Caret, rows[1].Selection)
+	}
+
+	// Verify rendered display list and PNG include all 3 carets (2 on row 0, 1 on row 1).
+	ops := app.Page().Probe().Display().Ops
+	if len(ops) == 0 {
+		t.Fatal("expected display ops after multi-cursor redraw")
+	}
+	caretAnimBoxes := 0
+	for _, box := range app.Page().Boxes() {
+		for _, anim := range box.Animations {
+			if anim.Name == "edit-blink" {
+				caretAnimBoxes++
+			}
+		}
+	}
+	if caretAnimBoxes != 3 {
+		t.Fatalf("edit-blink caret boxes = %d, want 3", caretAnimBoxes)
+	}
+	if _, err := png.Decode(bytes.NewReader(app.Page().Probe().PNG())); err != nil {
+		t.Fatalf("decode multi-cursor PNG: %v", err)
+	}
+
+	// Copy and cut join selections with newlines; paste round-trips.
+	copied, ok, err := app.onCopy(ctx)
+	if err != nil || !ok || copied != "foo\nfoo\nfoo" {
+		t.Fatalf("multiCopy = %q ok=%v err=%v", copied, ok, err)
+	}
+
+	// Select all occurrences from collapsed caret and type replacement.
+	app.setSingleCursor(17, 17)
+	if err := app.selectAllOccurrences(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.onType(ctx, "qux"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "qux + qux\nbar + qux\n" {
+		t.Fatalf("after selectAll + type = %q", got)
+	}
+}
+
+func TestColumnSelectionBoxAndMultiEditOps(t *testing.T) {
+	ctx := context.Background()
+	app := newTestApp(t)
+	enterEditAtFirstLine(t, app)
+	app.edit.SetText("alpha\nbeta\ngamma\n")
+	app.setSingleCursor(1, 1) // line 0 col 1
+
+	app.columnSelectTo(2, 4)
+	app.refresh()
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	wantSels := []edit.TextSelection{
+		{Anchor: 1, Caret: 4},
+		{Anchor: 7, Caret: 10},
+		{Anchor: 12, Caret: 15},
+	}
+	if !slices.Equal(app.edit.Cursors.Selections, wantSels) {
+		t.Fatalf("columnSelectTo = %+v, want %+v", app.edit.Cursors.Selections, wantSels)
+	}
+
+	// Crossing back above/left keeps original box origin (0, 1).
+	app.columnSelectTo(1, 0)
+	wantRev := []edit.TextSelection{
+		{Anchor: 1, Caret: 0},
+		{Anchor: 7, Caret: 6},
+	}
+	if !slices.Equal(app.edit.Cursors.Selections, wantRev) {
+		t.Fatalf("crossed columnSelectTo = %+v, want %+v", app.edit.Cursors.Selections, wantRev)
+	}
+
+	// Backspace deletes both selected 1-char slices, then newline with indent splits both lines.
+	if err := app.onBackspace(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "lpha\neta\ngamma\n" {
+		t.Fatalf("after multi backspace = %q", got)
+	}
+
+	// Enter with multi-cursor inserts indented newline at every cursor.
+	app.edit.SetText("  one\n  two\n")
+	app.setCursorSet(edit.CursorSet{
+		Selections: []edit.TextSelection{{Anchor: 5, Caret: 5}, {Anchor: 11, Caret: 11}},
+		Primary:    1,
+	})
+	if err := app.insertNewlineWithIndent(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "  one\n  \n  two\n  \n" {
+		t.Fatalf("multi insertNewlineWithIndent = %q", got)
+	}
 }

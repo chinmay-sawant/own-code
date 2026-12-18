@@ -1,12 +1,17 @@
 package app
 
-import "context"
+import (
+	"context"
+	"strconv"
+	"strings"
+)
 
 // splitDividerDrag tracks an in-progress split-divider drag.
 type splitDividerDrag struct {
 	active bool
 	start  float64
 	dx     float64
+	dy     float64
 }
 
 // splitDividerW is the divider hit width in page pixels.
@@ -25,6 +30,139 @@ const (
 	splitCloseDrop
 )
 
+// SplitAxis returns the current split layout direction.
+func (a *App) SplitAxis() splitAxis { return a.splitAxis }
+
+// SetSplitAxis switches the split layout axis (horizontal, vertical, or grid).
+func (a *App) SetSplitAxis(axis splitAxis) { a.setSplitAxis(axis) }
+
+// setSplitAxis installs axis, adjusting paneCount for grid vs 2-pane splits
+// and reclamping all group scroll offsets.
+func (a *App) setSplitAxis(axis splitAxis) {
+	a.splitAxis = axis
+	switch axis {
+	case splitAxisGrid:
+		if a.paneCount < 3 {
+			a.paneCount = 4
+		}
+		if a.splitRowRatio <= 0 {
+			a.splitRowRatio = defaultSplitRatio
+		}
+	default:
+		if a.paneCount > 2 {
+			a.paneCount = 2
+		}
+	}
+
+	if a.split {
+		n := a.groupCount()
+		a.ensureGroupSlots(n)
+		if a.focusGroup >= n {
+			a.focusGroup = 0
+		}
+		if path := a.leftActivePath(); path != "" {
+			for g := 2; g < n; g++ {
+				if len(a.groups[g].Tabs) == 0 {
+					a.groups[g].Open(path, 0)
+					a.groups[g].Pinned[path] = true
+				}
+			}
+		}
+		for g := 0; g < n; g++ {
+			a.setGroupScrollY(g, a.clampGroupScroll(g, a.groupScrollY(g)))
+		}
+		a.refresh()
+		a.persistSession()
+	}
+}
+
+// toggleSplitAxis flips between horizontal (left/right) and vertical (top/bottom)
+// splits. If no split is open yet, it opens a vertical split.
+func (a *App) toggleSplitAxis() {
+	if a.mode != "explorer" {
+		a.showToast("info", "Split layout", "Switch to Explorer to change the split layout.")
+		a.refresh()
+
+		return
+	}
+
+	if !a.split {
+		a.splitAxis = splitAxisVertical
+		a.toggleSplit()
+		return
+	}
+
+	if a.splitAxis == splitAxisVertical {
+		a.setSplitAxis(splitAxisHorizontal)
+	} else {
+		a.setSplitAxis(splitAxisVertical)
+	}
+}
+
+// cycleSplitAxis steps through horizontal -> vertical -> grid -> horizontal.
+func (a *App) cycleSplitAxis() {
+	switch a.splitAxis {
+	case splitAxisHorizontal:
+		a.setSplitAxis(splitAxisVertical)
+	case splitAxisVertical:
+		a.setSplitAxis(splitAxisGrid)
+	default:
+		a.setSplitAxis(splitAxisHorizontal)
+	}
+}
+
+// setPaneCount configures an N-pane split layout (n >= 2 switches into split
+// mode; n > 2 selects splitAxisGrid unless already grid).
+func (a *App) setPaneCount(n int) {
+	if n <= 1 {
+		if a.split {
+			a.toggleSplit()
+		}
+		return
+	}
+	a.paneCount = n
+	if n > 2 && a.splitAxis != splitAxisGrid {
+		a.splitAxis = splitAxisGrid
+	}
+	if !a.split {
+		a.split = true
+		a.splitRatio = a.clampSplitRatio(defaultSplitRatio, a.splitAxisTotal())
+	}
+	if a.splitRowRatio <= 0 {
+		a.splitRowRatio = defaultSplitRatio
+	}
+	a.ensureGroupSlots(n)
+	if path := a.leftActivePath(); path != "" {
+		for g := 1; g < n; g++ {
+			if g == 1 {
+				if len(a.tabs2) == 0 {
+					a.tabs2 = []string{path}
+					a.active2 = 0
+					a.syncLegacyGroup(1)
+				}
+			} else if len(a.groups[g].Tabs) == 0 {
+				a.groups[g].Open(path, 0)
+				a.groups[g].Pinned[path] = true
+			}
+		}
+	}
+	a.refresh()
+	a.persistSession()
+}
+
+// cycleFocusGroup advances keyboard focus to the next active editor group.
+func (a *App) cycleFocusGroup() {
+	if !a.split {
+		return
+	}
+	n := a.groupCount()
+	if n <= 1 {
+		a.setFocusGroup(0)
+		return
+	}
+	a.setFocusGroup((a.activeGroupIndex() + 1) % n)
+}
+
 // toggleSplit opens or closes the second editor group. Opening the split
 // mirrors the focused file into the right pane so the new pane is never empty.
 func (a *App) toggleSplit() {
@@ -40,7 +178,11 @@ func (a *App) toggleSplit() {
 		closing := append([]string(nil), a.tabs2...)
 		proceed := func(_ context.Context) error {
 			a.split = false
+			a.paneCount = 0
 			a.focusGroup = 0
+			if len(a.groups) > 2 {
+				a.groups = a.groups[:2]
+			}
 			a.resetScroll()
 			a.refresh()
 
@@ -58,7 +200,10 @@ func (a *App) toggleSplit() {
 	a.focusGroup = 1
 	// Every fresh split opens even: a stale persisted ratio (e.g. the old
 	// 0.2 floor) never carries into the new second pane.
-	a.splitRatio = a.clampSplitRatio(defaultSplitRatio, a.editorWidth())
+	a.splitRatio = a.clampSplitRatio(defaultSplitRatio, a.splitAxisTotal())
+	if a.splitRowRatio <= 0 {
+		a.splitRowRatio = defaultSplitRatio
+	}
 	// The new right pane starts where the left one is: seed both groups
 	// from the shared single-pane offset.
 	a.scrollXGrp[0] = a.scrollX
@@ -71,6 +216,19 @@ func (a *App) toggleSplit() {
 
 			if _, ok := a.docs[path]; !ok {
 				a.docs[path] = a.ws.openDoc(path)
+			}
+		}
+	}
+
+	n := a.groupCount()
+	a.ensureGroupSlots(n)
+	a.syncLegacyGroup(0)
+	a.syncLegacyGroup(1)
+	if path := a.leftActivePath(); path != "" {
+		for g := 2; g < n; g++ {
+			if len(a.groups[g].Tabs) == 0 {
+				a.groups[g].Open(path, 0)
+				a.groups[g].Pinned[path] = true
 			}
 		}
 	}
@@ -143,9 +301,13 @@ func (a *App) swapSplitGroups() {
 	a.ensurePinnedMaps()
 	a.pinned[0], a.pinned[1] = a.pinned[1], a.pinned[0]
 	a.previewTab[0], a.previewTab[1] = a.previewTab[1], a.previewTab[0]
+	a.syncLegacyGroup(0)
+	a.syncLegacyGroup(1)
 
-	a.focusGroup = 1 - a.focusGroup
-	a.splitRatio = a.clampSplitRatio(1-a.splitRatio, a.editorWidth())
+	if a.focusGroup == 0 || a.focusGroup == 1 {
+		a.focusGroup = 1 - a.focusGroup
+	}
+	a.splitRatio = a.clampSplitRatio(1-a.splitRatio, a.splitAxisTotal())
 
 	// The page scroll mirrors group 0, which now holds the other content.
 	a.scrollY = a.scrollGroup[0]
@@ -168,10 +330,10 @@ func (a *App) leftActivePath() string {
 	return a.tabs[a.active]
 }
 
-// normalizeGroup coerces a group for opens when the split is closed.
+// normalizeGroup coerces a group for opens when the split is closed or out of bounds.
 func (a *App) normalizeGroup(group int) int {
-	if group == 1 && a.split {
-		return 1
+	if a.split && group >= 0 && group < a.groupCount() {
+		return group
 	}
 
 	return 0
@@ -185,7 +347,7 @@ func (a *App) setFocusGroup(group int) {
 		return
 	}
 
-	if group != 0 && group != 1 {
+	if group < 0 || group >= a.groupCount() {
 		return
 	}
 
@@ -196,14 +358,16 @@ func (a *App) setFocusGroup(group int) {
 		a.resetFind()
 	}
 
-	a.ensureTabVisible(group)
+	if group < 2 {
+		a.ensureTabVisible(group)
+	}
 	a.refresh()
 }
 
 // focusGroupForClick maps a clicked box id to the pane it belongs to.
-// Right-pane ids end in -2 or belong to the second tab strip; left-pane ids
-// are the un-suffixed editor boxes. Anything else (tree, drawers, overlays)
-// keeps the current focus: ok is false.
+// Secondary-pane ids end in -2, -3, ... or belong to secondary tab strips;
+// primary-pane ids are the un-suffixed editor boxes. Anything else (tree,
+// drawers, overlays) keeps the current focus: ok is false.
 func focusGroupForClick(id string) (int, bool) {
 	switch id {
 	case "editor-window-2", "code-body-2", "crumbs-2", "crumb-path-2",
@@ -214,12 +378,28 @@ func focusGroupForClick(id string) (int, bool) {
 		return 0, true
 	}
 
+	if idx := strings.LastIndexByte(id, '-'); idx > 0 && idx+1 < len(id) {
+		if n, err := strconv.Atoi(id[idx+1:]); err == nil && n >= 2 {
+			prefix := id[:idx]
+			if prefix == "editor-window" || prefix == "code-body" || prefix == "crumbs" ||
+				prefix == "crumb-path" || prefix == "tabstrip" || prefix == "markdown-preview" ||
+				strings.HasSuffix(prefix, "-2") || len(id) > 2 && id[len(id)-2:] == "-2" {
+				return n - 1, true
+			}
+		}
+	}
+
 	if len(id) > 2 && id[len(id)-2:] == "-2" {
 		return 1, true
 	}
 
-	if len(id) >= 5 && id[:5] == "tab2-" {
-		return 1, true
+	if strings.HasPrefix(id, "tab") {
+		rest := strings.TrimPrefix(id, "tab")
+		if dash := strings.IndexByte(rest, '-'); dash > 0 {
+			if n, err := strconv.Atoi(rest[:dash]); err == nil && n >= 2 {
+				return n - 1, true
+			}
+		}
 	}
 
 	if len(id) >= 4 && id[:4] == "tab-" {
@@ -233,10 +413,23 @@ func focusGroupForClick(id string) (int, bool) {
 	return 0, false
 }
 
+// splitAxisTotal returns the container span in page px along the active split axis.
+func (a *App) splitAxisTotal() int {
+	if a.splitAxis == splitAxisVertical {
+		return a.splitDividerHPx()
+	}
+
+	return a.editorWidth()
+}
+
 // splitDividerGeometry centers the divider hit box on the 1 px gutter
 // between the panes. The width is scaled for the layout zoom so the hit
 // target stays 6 px at every zoom, matching the drawer-resize handle.
 func (a *App) splitDividerGeometry() (int, int) {
+	if a.splitAxis == splitAxisVertical {
+		return a.windowControlLeftPx(), a.editorWidth()
+	}
+
 	left, width := a.paneGeometry()
 	mid := left + width
 
@@ -249,8 +442,16 @@ func (a *App) splitDividerGeometry() (int, int) {
 	return divLeft, w
 }
 
-// splitDividerTopPx pins the divider to the editor top, below the titlebar.
+// splitDividerTopPx pins the divider to the editor top for horizontal splits,
+// or to the vertical split boundary for top/bottom splits.
 func (a *App) splitDividerTopPx() int {
+	if a.splitAxis == splitAxisVertical {
+		_, divs := a.computePaneLayout(a.editorWidth(), a.splitDividerHPx())
+		if len(divs) > 0 {
+			return a.zx(windowControlTop) + divs[0].Y
+		}
+	}
+
 	return a.zx(windowControlTop)
 }
 
@@ -267,14 +468,17 @@ func (a *App) splitDividerHPx() int {
 }
 
 // clampSplitRatio keeps a pane fraction inside the session limits and the
-// minimum pane width on both sides.
+// minimum pane span on both sides.
 func (a *App) clampSplitRatio(ratio float64, total int) float64 {
-	minW := a.zx(paneMinWidth)
-	if total > 2*minW {
-		if min := float64(minW) / float64(total); ratio < min {
+	minSpan := a.zx(paneMinWidth)
+	if a.splitAxis == splitAxisVertical {
+		minSpan = a.zx(paneMinHeight)
+	}
+	if total > 2*minSpan {
+		if min := float64(minSpan) / float64(total); ratio < min {
 			ratio = min
 		}
-		if max := float64(total-minW) / float64(total); ratio > max {
+		if max := float64(total-minSpan) / float64(total); ratio > max {
 			ratio = max
 		}
 	}
@@ -287,7 +491,7 @@ func (a *App) clampSplitRatio(ratio float64, total int) float64 {
 // only reclamp when the narrower pane shortens the scroll range. It reports
 // whether the ratio moved, so drag ticks can skip refreshes when clamped.
 func (a *App) setSplitRatio(ratio float64) bool {
-	total := a.editorWidth()
+	total := a.splitAxisTotal()
 	ratio = a.clampSplitRatio(ratio, total)
 	if ratio == a.splitRatio {
 		return false
@@ -295,10 +499,12 @@ func (a *App) setSplitRatio(ratio float64) bool {
 
 	a.splitRatio = ratio
 
-	for group := 0; group < 2; group++ {
-		a.scrollGroup[group] = a.clampGroupScroll(group, a.scrollGroup[group])
+	n := a.groupCount()
+	for group := 0; group < n; group++ {
+		clamped := a.clampGroupScroll(group, a.groupScrollY(group))
+		a.setGroupScrollY(group, clamped)
 		if group == 0 {
-			a.scrollY = a.scrollGroup[0]
+			a.scrollY = clamped
 		}
 	}
 
@@ -360,7 +566,13 @@ func (a *App) adoptRightGroup() {
 	a.pinned[1] = map[string]bool{}
 	a.previewTab[1] = ""
 	a.split = false
+	a.paneCount = 0
 	a.focusGroup = 0
+	if len(a.groups) > 2 {
+		a.groups = a.groups[:2]
+	}
+	a.syncLegacyGroup(0)
+	a.syncLegacyGroup(1)
 }
 
 // closeSplitSide closes one split side. Merge mode folds the closing side's
@@ -445,7 +657,13 @@ func (a *App) closeSplitSide(side int, mode splitCloseMode) {
 		a.tabScroll[1] = map[string]int{}
 		a.previewTab[1] = ""
 		a.split = false
+		a.paneCount = 0
 		a.focusGroup = 0
+		if len(a.groups) > 2 {
+			a.groups = a.groups[:2]
+		}
+		a.syncLegacyGroup(0)
+		a.syncLegacyGroup(1)
 	}
 
 	if len(a.tabs) == 0 {

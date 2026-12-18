@@ -585,20 +585,22 @@ type codeRow struct {
 	// on wrapped continuation rows and while blame is off. BlameInline is
 	// the author/date/summary painted after the source line, and
 	// BlameInlineEnd is its source-column position for horizontal scrolling.
-	Blame          string
-	BlameTitle     string
-	BlameHash      string
-	BlameInline    string
-	BlameInlineEnd int
-	ChangeClass    string
-	ChangeCurrent  bool
-	ChangeLine     int
-	Caret          bool
-	CaretLeft      int
-	Selection      bool
-	SelectionLeft  int
-	SelectionWidth int
-	ScrollX        int
+	Blame           string
+	BlameTitle      string
+	BlameHash       string
+	BlameInline     string
+	BlameInlineEnd  int
+	ChangeClass     string
+	ChangeCurrent   bool
+	ChangeLine      int
+	Caret           bool
+	CaretLeft       int
+	ExtraCarets     []codeCaretSpan
+	Selection       bool
+	SelectionLeft   int
+	SelectionWidth  int
+	ExtraSelections []codeSelectionSpan
+	ScrollX         int
 	// RelNo is the gutter display number (relative or absolute). Zero
 	// blanks the number cell on wrapped continuation rows.
 	RelNo int
@@ -608,6 +610,17 @@ type codeRow struct {
 	DiagHint  string
 	// Fold is "open" or "closed" on a row that opens a foldable region.
 	Fold string
+}
+
+// codeCaretSpan positions an additional (secondary) caret on the same visual row.
+type codeCaretSpan struct {
+	Left int
+}
+
+// codeSelectionSpan positions an additional selection highlight on the same visual row.
+type codeSelectionSpan struct {
+	Left  int
+	Width int
 }
 
 type blameInlineRow struct {

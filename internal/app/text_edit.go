@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -21,11 +22,12 @@ const (
 // resolved yet, so it holds the before text until the next pushUndo (or an
 // undo) diffs it against the buffer.
 type editRecord struct {
-	Apply  edit.Edit // applied to the text current at pop time
-	Caret  int       // caret to restore
-	Anchor int
-	open   bool
-	before string // valid while open
+	Apply   edit.Edit // applied to the text current at pop time
+	Caret   int       // caret to restore
+	Anchor  int
+	Cursors edit.CursorSet // non-empty when multi-cursor was active
+	open    bool
+	before  string // valid while open
 }
 
 // resolve turns an open record into an Edit against cur, the text after the
@@ -74,6 +76,16 @@ func (a *App) onType(ctx context.Context, text string) error {
 
 	a.lspCommitBefore(text)
 
+	if a.hasMultiCursor() {
+		if err := a.insertMultiEditText(ctx, text); err != nil {
+			return err
+		}
+
+		a.lspTyped(text)
+
+		return nil
+	}
+
 	if handled, err := a.autoPairType(ctx, text); handled || err != nil {
 		if err == nil {
 			// Auto-paired brackets skip lspTyped but still trigger signature help.
@@ -112,6 +124,24 @@ func (a *App) onBackspace(ctx context.Context) error {
 		return nil
 	}
 
+	if a.hasMultiCursor() {
+		runes := []rune(a.edit.Text())
+
+		return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+			start, end := sel.Range(len(runes))
+			if start == end {
+				if from, to, ok := pairBackspaceSpan(runes, start); ok {
+					return edit.Edit{Start: from, End: to}
+				}
+				if start > 0 {
+					start--
+				}
+			}
+
+			return edit.Edit{Start: start, End: end}
+		})
+	}
+
 	text, start, end := a.editSelection()
 	if start == end {
 		if from, to, ok := pairBackspaceSpan([]rune(text), start); ok {
@@ -146,6 +176,19 @@ func (a *App) onDeleteWord(ctx context.Context) error {
 		return nil
 	}
 
+	if a.hasMultiCursor() {
+		runes := []rune(a.edit.Text())
+
+		return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+			start, end := sel.Range(len(runes))
+			if start == end {
+				start = wordLeft(runes, start)
+			}
+
+			return edit.Edit{Start: start, End: end}
+		})
+	}
+
 	text, start, end := a.editSelection()
 	if start == end {
 		start = wordLeft([]rune(text), start)
@@ -170,6 +213,10 @@ func (a *App) onCopy(context.Context) (string, bool, error) {
 		return "", false, nil
 	}
 
+	if a.hasMultiCursor() {
+		return a.multiCopyText()
+	}
+
 	text, start, end := a.editSelection()
 	if start == end {
 		return "", false, nil
@@ -190,6 +237,24 @@ func (a *App) onCut(ctx context.Context) (string, bool, error) {
 
 	if a.gotoOverlayCapturesKeys() {
 		return "", false, nil
+	}
+
+	if a.hasMultiCursor() {
+		out, ok, err := a.multiCopyText()
+		if err != nil || !ok {
+			return out, ok, err
+		}
+
+		n := utf8.RuneCountInString(a.edit.Text())
+		if err := a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+			start, end := sel.Range(n)
+
+			return edit.Edit{Start: start, End: end}
+		}); err != nil {
+			return "", false, err
+		}
+
+		return out, true, nil
 	}
 
 	text, start, end := a.editSelection()
@@ -225,6 +290,10 @@ func (a *App) onPaste(ctx context.Context, text string) error {
 	}
 
 	if a.editing && a.edit != nil {
+		if a.hasMultiCursor() {
+			return a.pasteMultiCursor(ctx, text)
+		}
+
 		return a.onType(ctx, text)
 	}
 
@@ -255,8 +324,7 @@ func (a *App) onSelectAll(ctx context.Context) error {
 		return nil
 	}
 
-	a.editAnchor = 0
-	a.editCaret = utf8.RuneCountInString(a.edit.Text())
+	a.setSingleCursor(0, utf8.RuneCountInString(a.edit.Text()))
 	a.refresh()
 
 	return a.page.Redraw(ctx)
@@ -285,7 +353,7 @@ func (a *App) onUndo(ctx context.Context) error {
 
 		last, target := a.popUndo()
 		a.pushRedo(target)
-		a.restoreEdit(target, last.Caret, last.Anchor)
+		a.restoreEdit(target, last.Caret, last.Anchor, last.Cursors)
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -326,7 +394,7 @@ func (a *App) onRedo(ctx context.Context) error {
 		a.editRedo = a.editRedo[:len(a.editRedo)-1]
 		target := next.Apply.Apply(a.edit.Text())
 		a.pushUndo()
-		a.restoreEdit(target, next.Caret, next.Anchor)
+		a.restoreEdit(target, next.Caret, next.Anchor, next.Cursors)
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -460,6 +528,14 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			// Ctrl+/ toggles line comments. Both key names arrive
 			// depending on layout and window mapping.
 			return a.toggleLineComment(ctx)
+		case "alt+arrowup":
+			return a.addCursorAbove(ctx)
+		case "alt+arrowdown":
+			return a.addCursorBelow(ctx)
+		case "alt+d":
+			return a.addNextOccurrence(ctx)
+		case "alt+l":
+			return a.selectAllOccurrences(ctx)
 		default:
 			return nil
 		}
@@ -470,32 +546,49 @@ func (a *App) editKey(ctx context.Context, key string) error {
 	caret := edit.ClampPos(a.editCaret, len(runes))
 	anchor := edit.ClampPos(a.editAnchor, len(runes))
 
+	if isEditMoveKey(key) {
+		if a.hasMultiCursor() {
+			a.edit.BoxOrigin = nil
+			nextCS := moveCursorSet(text, a.cursorSet(), key, a.ctrl, a.shift, a.editMoveVertical)
+			a.clearBracket()
+			a.setCursorSet(nextCS)
+			a.ensureEditCaretVisible()
+			a.refresh()
+
+			return a.page.Redraw(ctx)
+		}
+
+		caret = moveEditCaret(runes, caret, key, a.ctrl, a.editMoveVertical)
+		if !a.shift {
+			anchor = caret
+		}
+
+		// A caret move drops the bracket-match flash.
+		a.clearBracket()
+		a.setSingleCursor(anchor, caret)
+		a.ensureEditCaretVisible()
+		a.refresh()
+
+		return a.page.Redraw(ctx)
+	}
+
 	switch key {
-	case "arrowleft":
-		if a.ctrl {
-			caret = wordLeft(runes, caret)
-		} else {
-			caret = max(0, caret-1)
-		}
-	case "arrowright":
-		if a.ctrl {
-			caret = wordRight(runes, caret)
-		} else {
-			caret = min(len(runes), caret+1)
-		}
-	case "arrowup":
-		caret = a.editMoveVertical(runes, caret, -1)
-	case "arrowdown":
-		caret = a.editMoveVertical(runes, caret, 1)
-	case "home":
-		caret = lineStart(runes, caret)
-	case "end":
-		caret = lineEnd(runes, caret)
-	case "pageup":
-		caret = editMoveLines(runes, caret, -editPageLines)
-	case "pagedown":
-		caret = editMoveLines(runes, caret, editPageLines)
 	case "delete":
+		if a.hasMultiCursor() {
+			return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+				start, end := sel.Range(len(runes))
+				if start == end && start < len(runes) {
+					if a.ctrl {
+						return edit.Edit{Start: start, End: wordRight(runes, start)}
+					}
+
+					return edit.Edit{Start: start, End: start + 1}
+				}
+
+				return edit.Edit{Start: start, End: end}
+			})
+		}
+
 		if caret == anchor && caret < len(runes) {
 			if a.ctrl {
 				return a.replaceEditRange(ctx, text, caret, wordRight(runes, caret), "")
@@ -520,16 +613,25 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			return nil
 		}
 
-		if !a.shift && a.snippetTab() {
+		if !a.shift && !a.hasMultiCursor() && a.snippetTab() {
 			return a.page.Redraw(ctx)
 		}
 
 		return a.indentSelection(ctx, a.shift)
 	case "escape":
-		// An open goto/symbol overlay closes first; otherwise Esc leaves
-		// edit mode as before.
+		// An open goto/symbol overlay closes first; next an active multi-cursor
+		// collapses back to the primary cursor; otherwise Esc leaves edit mode.
 		if a.gotoOverlayCapturesKeys() {
 			return a.closePalette(ctx)
+		}
+
+		if a.hasMultiCursor() {
+			a.collapseToPrimary()
+			a.clearBracket()
+			a.ensureEditCaretVisible()
+			a.refresh()
+
+			return a.page.Redraw(ctx)
 		}
 
 		a.finishEdit()
@@ -539,18 +641,6 @@ func (a *App) editKey(ctx context.Context, key string) error {
 	default:
 		return nil
 	}
-
-	if !a.shift {
-		anchor = caret
-	}
-
-	// A caret move drops the bracket-match flash.
-	a.clearBracket()
-	a.editCaret, a.editAnchor = caret, anchor
-	a.ensureEditCaretVisible()
-	a.refresh()
-
-	return a.page.Redraw(ctx)
 }
 
 // insertEditText replaces the selection with text and moves the caret.
@@ -588,8 +678,8 @@ func (a *App) replaceEditRange(ctx context.Context, text string, start, end int,
 	}
 	a.edit.SetText(string(next))
 	a.setDirty(a.edit.Path, a.edit.Dirty)
-	a.editCaret = start + utf8.RuneCountInString(insert)
-	a.editAnchor = a.editCaret
+	caret := start + utf8.RuneCountInString(insert)
+	a.setSingleCursor(caret, caret)
 	a.noteEditRun(kind, insert)
 	line, _ := a.editDisplayLineCol()
 	if doc := a.docs[a.edit.Path]; doc != nil && doc.Syntax != nil {
@@ -635,7 +725,7 @@ func (a *App) pushUndo() {
 		a.editUndo[n-1].resolve(cur)
 	}
 
-	a.editUndo = append(a.editUndo, editRecord{open: true, before: cur, Caret: a.editCaret, Anchor: a.editAnchor})
+	a.editUndo = append(a.editUndo, editRecord{open: true, before: cur, Caret: a.editCaret, Anchor: a.editAnchor, Cursors: a.snapshotCursors()})
 	if len(a.editUndo) > editUndoLimit {
 		a.editUndo = a.editUndo[1:]
 	}
@@ -662,7 +752,7 @@ func (a *App) pushRedo(target string) {
 		return
 	}
 
-	rec := editRecord{Caret: a.editCaret, Anchor: a.editAnchor}
+	rec := editRecord{Caret: a.editCaret, Anchor: a.editAnchor, Cursors: a.snapshotCursors()}
 	if e, ok := edit.Diff(target, a.edit.Text()); ok {
 		rec.Apply = e
 	}
@@ -674,7 +764,7 @@ func (a *App) pushRedo(target string) {
 }
 
 // restoreEdit installs text and carets without adding a new undo point.
-func (a *App) restoreEdit(text string, caret, anchor int) {
+func (a *App) restoreEdit(text string, caret, anchor int, cursors edit.CursorSet) {
 	if a.edit == nil {
 		return
 	}
@@ -683,8 +773,11 @@ func (a *App) restoreEdit(text string, caret, anchor int) {
 
 	a.edit.SetText(text)
 	a.setDirty(a.edit.Path, a.edit.Dirty)
-	a.editCaret = caret
-	a.editAnchor = anchor
+	if cursors.IsMulti() {
+		a.setCursorSet(cursors)
+	} else {
+		a.setSingleCursor(anchor, caret)
+	}
 	a.commitEditBuffer()
 	a.scheduleAutoSave()
 }
@@ -725,8 +818,11 @@ func (a *App) editDisplayLineCol() (int, int) {
 		return 0, 0
 	}
 
-	text := a.edit.Text()
-	line, col := offsetLineCol(text, a.editCaret)
+	return displayLineColAt(a.edit.Text(), a.editCaret)
+}
+
+func displayLineColAt(text string, offset int) (int, int) {
+	line, col := offsetLineCol(text, offset)
 	raw := []rune(lineTextAt(text, line))
 	if col > len(raw) {
 		col = len(raw)
@@ -742,28 +838,40 @@ func (a *App) decorateEditRows(rows []codeRow) {
 	}
 
 	text := a.edit.Text()
-	caretLine, caretCol := a.editDisplayLineCol()
-	caretStart := 0
+	n := utf8.RuneCountInString(text)
+	cs := a.cursorSet()
+	var planRows []codeRow
 	if doc := a.groupDoc(0); doc != nil {
 		if plan := a.rowPlan(doc, 0); plan != nil {
-			rows := plan.Rows
-			if len(rows) > 0 {
-				caretStart = rows[caretVisualRow(rows, caretLine, caretCol)].Start
-			}
+			planRows = plan.Rows
 		}
 	}
-	selStart, selEnd := a.editAnchor, a.editCaret
-	if selStart > selEnd {
-		selStart, selEnd = selEnd, selStart
+
+	rowStartFor := func(line, col int) int {
+		if len(planRows) > 0 {
+			return planRows[caretVisualRow(planRows, line, col)].Start
+		}
+
+		return 0
 	}
 
-	startLine, startCol := offsetLineCol(text, selStart)
-	endLine, endCol := offsetLineCol(text, selEnd)
+	caretLine, caretCol := a.editDisplayLineCol()
+	caretStart := rowStartFor(caretLine, caretCol)
 
-	// Map the raw selection columns to display columns for the line they sit
-	// on. The prefix is expanded because the code view prints no tabs.
-	startCol = displayColumn(text, startLine, startCol)
-	endCol = displayColumn(text, endLine, endCol)
+	type extraCaret struct {
+		line, col, rowStart int
+	}
+	var extras []extraCaret
+	if cs.IsMulti() {
+		for i, sel := range cs.Selections {
+			if i == cs.Primary {
+				continue
+			}
+
+			l, c := displayLineColAt(text, sel.Caret)
+			extras = append(extras, extraCaret{line: l, col: c, rowStart: rowStartFor(l, c)})
+		}
+	}
 
 	for i := range rows {
 		row := &rows[i]
@@ -777,33 +885,62 @@ func (a *App) decorateEditRows(rows []codeRow) {
 			}
 		}
 
-		if selStart == selEnd || row.Line < startLine || row.Line > endLine {
+		for _, ex := range extras {
+			if row.Line == ex.line && row.Start == ex.rowStart && ex.col >= row.Start && ex.col <= row.Start+length {
+				left := int(float64(ex.col-row.Start) * a.zf(codeCellW))
+				if !a.wrapForGroup(0) && a.scrollX > 0 {
+					left -= a.scrollX
+				}
+				row.ExtraCarets = append(row.ExtraCarets, codeCaretSpan{Left: left})
+			}
+		}
+	}
+
+	for _, sel := range cs.Selections {
+		selStart, selEnd := sel.Range(n)
+		if selStart == selEnd {
 			continue
 		}
 
-		from, to := 0, row.Start+length
-		if row.Line == startLine {
-			from = max(from, startCol)
-		}
+		startLine, startCol := offsetLineCol(text, selStart)
+		endLine, endCol := offsetLineCol(text, selEnd)
+		startCol = displayColumn(text, startLine, startCol)
+		endCol = displayColumn(text, endLine, endCol)
 
-		if row.Line == endLine {
-			to = min(to, endCol)
-		}
+		for i := range rows {
+			row := &rows[i]
+			if row.Line < startLine || row.Line > endLine {
+				continue
+			}
 
-		from = max(from, row.Start)
-		to = min(to, row.Start+length)
-		lineLength := utf8.RuneCountInString(expandTabs(lineTextAt(text, row.Line)))
-		newline := row.Line < endLine && row.Start+length >= lineLength
-		if from >= to && !newline {
-			continue
-		}
+			length := segmentRuneLen(row.Segments)
+			from, to := 0, row.Start+length
+			if row.Line == startLine {
+				from = max(from, startCol)
+			}
+			if row.Line == endLine {
+				to = min(to, endCol)
+			}
 
-		left, width := selectionSpan(from, to, row.Start, newline, a.zf(codeCellW))
-		row.Selection = true
-		row.SelectionLeft = left
-		row.SelectionWidth = width
-		if !a.wrapForGroup(0) {
-			row.SelectionLeft -= a.scrollX
+			from = max(from, row.Start)
+			to = min(to, row.Start+length)
+			lineLength := utf8.RuneCountInString(expandTabs(lineTextAt(text, row.Line)))
+			newline := row.Line < endLine && row.Start+length >= lineLength
+			if from >= to && !newline {
+				continue
+			}
+
+			left, width := selectionSpan(from, to, row.Start, newline, a.zf(codeCellW))
+			if !a.wrapForGroup(0) {
+				left -= a.scrollX
+			}
+			if !row.Selection {
+				row.Selection = true
+				row.SelectionLeft = left
+				row.SelectionWidth = width
+			} else {
+				row.ExtraSelections = append(row.ExtraSelections, codeSelectionSpan{Left: left, Width: width})
+			}
 		}
 	}
 }
@@ -909,7 +1046,7 @@ func (a *App) editMoveVertical(runes []rune, caret, delta int) int {
 	if len(rows) == 0 {
 		return caret
 	}
-	line, col := a.editDisplayLineCol()
+	line, col := displayLineColAt(string(runes), caret)
 	current := caretVisualRow(rows, line, col)
 	next := current + delta
 	if next < 0 || next >= len(rows) {
@@ -981,4 +1118,235 @@ func signInt(n int) int {
 	}
 
 	return 1
+}
+
+func isEditMoveKey(key string) bool {
+	switch key {
+	case "arrowleft", "arrowright", "arrowup", "arrowdown", "home", "end", "pageup", "pagedown":
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *App) hasMultiCursor() bool {
+	return a.edit != nil && a.edit.Cursors.IsMulti()
+}
+
+func (a *App) cursorSet() edit.CursorSet {
+	if a.edit == nil {
+		return edit.CursorSet{}
+	}
+
+	return a.edit.CursorSetFor(a.editAnchor, a.editCaret)
+}
+
+func (a *App) setCursorSet(cs edit.CursorSet) {
+	if a.edit == nil {
+		return
+	}
+
+	a.editAnchor, a.editCaret = a.edit.SetCursorSet(cs)
+}
+
+func (a *App) setSingleCursor(anchor, caret int) {
+	if a.edit == nil {
+		a.editAnchor, a.editCaret = anchor, caret
+
+		return
+	}
+
+	a.editAnchor, a.editCaret = a.edit.SetSingleCursor(anchor, caret)
+}
+
+func (a *App) collapseToPrimary() {
+	if a.edit == nil {
+		return
+	}
+
+	p := a.cursorSet().PrimarySelection()
+	a.setSingleCursor(p.Anchor, p.Caret)
+}
+
+func (a *App) snapshotCursors() edit.CursorSet {
+	if !a.hasMultiCursor() {
+		return edit.CursorSet{}
+	}
+
+	cs := a.cursorSet()
+
+	return edit.CursorSet{
+		Selections: slices.Clone(cs.Selections),
+		Primary:    cs.Primary,
+	}
+}
+
+// addCursorAbove adds a cursor on the line above each active cursor.
+func (a *App) addCursorAbove(ctx context.Context) error {
+	return a.addCursorDirection(ctx, -1)
+}
+
+// addCursorBelow adds a cursor on the line below each active cursor.
+func (a *App) addCursorBelow(ctx context.Context) error {
+	return a.addCursorDirection(ctx, 1)
+}
+
+func (a *App) addCursorDirection(ctx context.Context, delta int) error {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+		return nil
+	}
+
+	a.edit.BoxOrigin = nil
+	a.clearBracket()
+	text := a.edit.Text()
+	cs := a.cursorSet()
+	if delta < 0 {
+		cs = edit.AddCursorAbove(text, cs)
+	} else {
+		cs = edit.AddCursorBelow(text, cs)
+	}
+
+	a.setCursorSet(cs)
+	a.ensureEditCaretVisible()
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
+// addNextOccurrence selects the word under the primary caret or adds the next
+// wrapping match of the primary selection.
+func (a *App) addNextOccurrence(ctx context.Context) error {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+		return nil
+	}
+
+	nextCS, ok := edit.AddNextOccurrence(a.edit.Text(), a.cursorSet())
+	if !ok {
+		return nil
+	}
+
+	a.edit.BoxOrigin = nil
+	a.clearBracket()
+	a.setCursorSet(nextCS)
+	a.ensureEditCaretVisible()
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
+// selectAllOccurrences selects every match of the primary selection or word
+// under the primary caret.
+func (a *App) selectAllOccurrences(ctx context.Context) error {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+		return nil
+	}
+
+	nextCS, count := edit.SelectAllOccurrences(a.edit.Text(), a.cursorSet())
+	if count == 0 {
+		return nil
+	}
+
+	a.edit.BoxOrigin = nil
+	a.clearBracket()
+	a.setCursorSet(nextCS)
+	a.ensureEditCaretVisible()
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
+func (a *App) insertMultiEditText(ctx context.Context, insert string) error {
+	if a.edit == nil {
+		return nil
+	}
+
+	n := utf8.RuneCountInString(a.edit.Text())
+
+	return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+		start, end := sel.Range(n)
+
+		return edit.Edit{Start: start, End: end, Text: insert}
+	})
+}
+
+func (a *App) applyMultiEdit(ctx context.Context, fn func(sel edit.TextSelection) edit.Edit) error {
+	if a.edit == nil {
+		return nil
+	}
+
+	text := a.edit.Text()
+	cs := a.cursorSet()
+
+	a.pushUndo()
+	a.editRedo = nil
+	a.clearBracket()
+	a.edit.BoxOrigin = nil
+
+	nextText, nextCS := edit.ApplyMultiEdit(text, cs, fn)
+	a.autoPinForEdit(a.edit.Path)
+	a.edit.SetText(nextText)
+	a.setDirty(a.edit.Path, a.edit.Dirty)
+	a.setCursorSet(nextCS)
+
+	if doc := a.docs[a.edit.Path]; doc != nil && doc.Syntax != nil && len(cs.Selections) > 0 {
+		s, _ := cs.Selections[0].Range(utf8.RuneCountInString(text))
+		line, _ := offsetLineCol(text, s)
+		doc.Syntax.markDirty(line)
+	}
+
+	a.commitEditBuffer()
+	a.ensureEditCaretVisible()
+	a.scheduleAutoSave()
+	a.refresh()
+
+	return a.page.Redraw(ctx)
+}
+
+func (a *App) multiCopyText() (string, bool, error) {
+	if a.edit == nil {
+		return "", false, nil
+	}
+
+	text := a.edit.Text()
+	runes := []rune(text)
+	cs := a.cursorSet()
+
+	hasSel := false
+	parts := make([]string, len(cs.Selections))
+	for i, sel := range cs.Selections {
+		start, end := sel.Range(len(runes))
+		if start < end {
+			hasSel = true
+			parts[i] = string(runes[start:end])
+		}
+	}
+
+	if !hasSel {
+		return "", false, nil
+	}
+
+	return strings.Join(parts, "\n"), true, nil
+}
+
+func (a *App) pasteMultiCursor(ctx context.Context, text string) error {
+	norm := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	norm = strings.ReplaceAll(norm, "\t", tabSpaces)
+	lines := strings.Split(norm, "\n")
+	cs := a.cursorSet()
+	if len(lines) != len(cs.Selections) {
+		return a.onType(ctx, text)
+	}
+
+	n := utf8.RuneCountInString(a.edit.Text())
+	idxBySel := make(map[edit.TextSelection]int, len(cs.Selections))
+	for i, sel := range cs.Selections {
+		idxBySel[sel] = i
+	}
+
+	return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+		start, end := sel.Range(n)
+		i := idxBySel[sel]
+
+		return edit.Edit{Start: start, End: end, Text: lines[i]}
+	})
 }

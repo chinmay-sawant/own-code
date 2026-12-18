@@ -116,14 +116,14 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 	a.selX, a.selY = x, y
 	text := a.edit.Text()
 	sel := edit.SelectionFromPoints(text, line, col, line, col)
-	a.editAnchor = sel.Anchor
-	a.editCaret = sel.Caret
+	a.setSingleCursor(sel.Anchor, sel.Caret)
 	a.clearBracket()
 	a.dragSelect = true
 
 	// Double-click selects the word, triple-click the line. A multi-click
 	// is a finished selection, so a following drag must not replace it.
 	if a.selectByClicks(text, sel.Caret) {
+		a.setSingleCursor(a.editAnchor, a.editCaret)
 		a.dragSelect = false
 	}
 	a.refresh()
@@ -151,8 +151,27 @@ func (a *App) extendEditSelection(x, y float64) {
 	text := a.edit.Text()
 	anchorLine, anchorCol := offsetLineCol(text, a.editAnchor)
 	sel := edit.SelectionFromPoints(text, anchorLine, anchorCol, line, col)
-	a.editAnchor = sel.Anchor
-	a.editCaret = sel.Caret
+	a.setSingleCursor(sel.Anchor, sel.Caret)
+}
+
+// columnSelectTo updates a rectangular column/box selection from the current
+// box origin (or primary anchor) to zero-based source (line, col).
+func (a *App) columnSelectTo(line, col int) {
+	if a.edit == nil {
+		return
+	}
+
+	text := a.edit.Text()
+	if a.edit.BoxOrigin == nil {
+		startLine, startCol := edit.PointForOffset(text, a.editAnchor)
+		origin := [2]int{startLine, startCol}
+		a.edit.BoxOrigin = &origin
+	}
+
+	origin := *a.edit.BoxOrigin
+	cs := edit.ColumnSelection(text, origin[0], origin[1], line, col)
+	a.clearBracket()
+	a.setCursorSet(cs)
 }
 
 // editPointAt maps a page point in the code body to a source line and raw

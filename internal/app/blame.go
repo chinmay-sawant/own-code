@@ -548,7 +548,7 @@ func (a *App) blameSkipNote(doc *fileDoc) string {
 		return "Blame is unavailable for binary files."
 	}
 
-	if doc.Truncated {
+	if doc.Truncated || doc.LargeReadOnly || len(doc.Lines) > maxFileLines {
 		return "Blame is unavailable for large files."
 	}
 

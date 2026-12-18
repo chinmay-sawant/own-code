@@ -20,8 +20,11 @@ const (
 	tabWidth            = 4
 	tabSpaces           = "    "
 	maxFileBytes        = 512 << 10
+	maxEditableBytes    = 4 << 20
+	maxLargeFileBytes   = 50 << 20
 	maxImageBytes       = 32 << 20
 	maxFileLines        = 20000
+	maxEditableLines    = 100000
 	maxLineKB           = 32
 	maxLineBytes        = maxLineKB * byteKB
 	MaxWorkspaceFiles   = 10000
@@ -29,6 +32,8 @@ const (
 	maxIgnoreCandidates = 5000
 	maxTreeDepth        = 12
 	maxFileBytesKB      = maxFileBytes >> 10
+	maxEditableBytesMB  = maxEditableBytes >> 20
+	maxLargeFileBytesMB = maxLargeFileBytes >> 20
 	byteKB              = 1 << 10
 	byteMB              = 1 << 20
 )
@@ -44,6 +49,8 @@ type fileMeta struct {
 	Size     int64
 	Lang     string
 	Big      bool
+	Large    bool
+	TooLarge bool
 	Ignored  bool
 	Lines    int
 	Encoding string
@@ -882,12 +889,14 @@ func (w *workspace) addFile(path, name string, size int64) {
 	}
 
 	meta := &fileMeta{
-		Path: path,
-		Name: name,
-		Dir:  dir,
-		Size: size,
-		Lang: languageOf(path),
-		Big:  size > maxFileBytes,
+		Path:     path,
+		Name:     name,
+		Dir:      dir,
+		Size:     size,
+		Lang:     languageOf(path),
+		Big:      size > maxFileBytes,
+		Large:    size > maxEditableBytes,
+		TooLarge: size > maxLargeFileBytes,
 	}
 
 	w.Files = append(w.Files, meta)
@@ -978,12 +987,14 @@ func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 	}
 
 	meta := &fileMeta{
-		Path: key,
-		Name: filepath.Base(path),
-		Dir:  filepath.ToSlash(filepath.Dir(path)),
-		Size: info.Size(),
-		Lang: languageOf(key),
-		Big:  info.Size() > maxFileBytes,
+		Path:     key,
+		Name:     filepath.Base(path),
+		Dir:      filepath.ToSlash(filepath.Dir(path)),
+		Size:     info.Size(),
+		Lang:     languageOf(key),
+		Big:      info.Size() > maxFileBytes,
+		Large:    info.Size() > maxEditableBytes,
+		TooLarge: info.Size() > maxLargeFileBytes,
 	}
 	w.ByPath[key] = meta
 
@@ -1301,26 +1312,31 @@ func skipExt(name string) bool {
 	return false
 }
 
-// readLines reads one file as display lines. Tabs become spaces and a trailing
-// CR is stripped.
-func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error) {
+// readDocLines reads one file as display lines up to maxLargeFileBytes (50 MB).
+// Files over maxEditableBytes (4 MB) or maxEditableLines (100,000) open in
+// read-only Large File Mode (largeReadOnly == true) without truncation.
+func (w *workspace) readDocLines(path string) ([]string, map[int][]int, bool, bool, error) {
 	meta := w.ByPath[path]
 	if meta == nil {
-		return nil, nil, false, fmt.Errorf("no file %s", path)
+		return nil, nil, false, false, fmt.Errorf("no file %s", path)
 	}
 
-	if meta.Big {
-		return nil, nil, false, fmt.Errorf("%s is larger than %d KB", path, maxFileBytesKB)
+	if meta.Size > maxLargeFileBytes {
+		return nil, nil, false, false, fmt.Errorf("%s is larger than %d MB", path, maxLargeFileBytesMB)
 	}
 
 	raw, err := w.readFile(path)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, false, false, err
+	}
+
+	if int64(len(raw)) > maxLargeFileBytes {
+		return nil, nil, false, false, fmt.Errorf("%s is larger than %d MB", path, maxLargeFileBytesMB)
 	}
 
 	text, enc, eol, ok := decodeText(raw)
 	if !ok {
-		return nil, nil, false, errBinaryFile
+		return nil, nil, false, false, errBinaryFile
 	}
 
 	text = strings.TrimSuffix(text, "\n")
@@ -1331,12 +1347,11 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 		lines = strings.Split(text, "\n")
 	}
 
-	meta.Indent = detectIndent(lines)
-	truncated := false
-
-	if len(lines) > maxFileLines {
-		lines = lines[:maxFileLines]
-		truncated = true
+	largeReadOnly := int64(len(raw)) > maxEditableBytes || meta.Size > maxEditableBytes || len(lines) > maxEditableLines
+	if largeReadOnly && len(lines) > 4096 {
+		meta.Indent = detectIndent(lines[:4096])
+	} else {
+		meta.Indent = detectIndent(lines)
 	}
 
 	tabs := tabMapOf(lines)
@@ -1344,7 +1359,7 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 	for i, line := range lines {
 		lines[i] = expandTabs(line)
 		if len(lines[i]) > maxLineBytes {
-			return nil, nil, false, fmt.Errorf(
+			return nil, nil, false, false, fmt.Errorf(
 				"line %d is %s, over the %d KB line limit",
 				i+1, humanSize(int64(len(lines[i]))), maxLineKB,
 			)
@@ -1353,7 +1368,7 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 
 	meta.Lines = len(lines)
 
-	return lines, tabs, truncated, nil
+	return lines, tabs, false, largeReadOnly, nil
 }
 
 // diskPath maps a workspace path to the filesystem path behind it. Absolute
@@ -1416,20 +1431,21 @@ func isBinary(raw []byte) bool {
 // fileDoc is one opened file: its lines, tokens, and outline. Image files
 // carry Image instead of text lines.
 type fileDoc struct {
-	Path        string
-	Lang        string
-	ByteSize    int64
-	Lines       []string
-	Tokens      [][]segment
-	Outline     []symbolRow
-	Preview     []previewRow
-	PreviewLine []int
-	Truncated   bool
-	Binary      bool
-	Err         string
-	Encoding    string
-	EOL         string
-	Indent      string
+	Path          string
+	Lang          string
+	ByteSize      int64
+	Lines         []string
+	Tokens        [][]segment
+	Outline       []symbolRow
+	Preview       []previewRow
+	PreviewLine   []int
+	Truncated     bool
+	LargeReadOnly bool
+	Binary        bool
+	Err           string
+	Encoding      string
+	EOL           string
+	Indent        string
 	// Tabs maps a source line to the display columns where its tabs began
 	// (tab_cells.go). Nil when the file has none or the lines were replaced.
 	Tabs map[int][]int
@@ -1456,6 +1472,31 @@ type fileDoc struct {
 	Image       *imageDoc
 }
 
+// CanEdit reports whether the document can enter edit mode. Large read-only
+// files (> 4 MB or > 100,000 lines) and truncated/binary/image/error docs
+// cannot be edited.
+func (d *fileDoc) CanEdit() bool {
+	return d != nil && d.Err == "" && !d.Binary && d.Image == nil && !d.LargeReadOnly && !d.Truncated
+}
+
+// docRowSegments returns syntax segments for line, falling back to plain text
+// when LargeReadOnly files skip syntax tokenization.
+func docRowSegments(doc *fileDoc, line int) []segment {
+	if doc == nil {
+		return nil
+	}
+
+	if line >= 0 && line < len(doc.Tokens) {
+		return doc.Tokens[line]
+	}
+
+	if line >= 0 && line < len(doc.Lines) {
+		return []segment{{Text: doc.Lines[line], Class: classPlain}}
+	}
+
+	return nil
+}
+
 // tokenizeLines highlights lines using the document's incremental token cache.
 func (d *fileDoc) tokenizeLines(lines []string) [][]segment {
 	if d.Syntax == nil || d.Syntax.lang != d.Lang {
@@ -1480,6 +1521,8 @@ func (w *workspace) openDoc(path string) *fileDoc {
 			if info, statErr := remote.Stat(target); statErr == nil {
 				meta.Size = info.Size()
 				meta.Big = meta.Size > maxFileBytes
+				meta.Large = meta.Size > maxEditableBytes
+				meta.TooLarge = meta.Size > maxLargeFileBytes
 			}
 		}
 	}
@@ -1492,7 +1535,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 		return w.openImageDoc(doc, path)
 	}
 
-	lines, tabs, truncated, err := w.readLines(path)
+	lines, tabs, truncated, largeReadOnly, err := w.readDocLines(path)
 	if err != nil {
 		doc.Err = err.Error()
 		if errors.Is(err, errBinaryFile) {
@@ -1505,11 +1548,14 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	doc.Lines = lines
 	doc.Tabs = tabs
 	doc.Truncated = truncated
+	doc.LargeReadOnly = largeReadOnly
 	doc.Encoding = meta.Encoding
 	doc.EOL = meta.EOL
 	doc.Indent = meta.Indent
-	doc.Tokens = doc.tokenizeLines(lines)
-	doc.Outline = outline(doc.Lang, lines)
+	if !largeReadOnly {
+		doc.Tokens = doc.tokenizeLines(lines)
+		doc.Outline = outline(doc.Lang, lines)
+	}
 
 	return doc
 }

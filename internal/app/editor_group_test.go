@@ -261,3 +261,135 @@ func TestEditorGroupEmpty(t *testing.T) {
 		t.Fatalf("paths aliased the group: %q", group.ActivePath())
 	}
 }
+
+func TestEditorGroupSplitAxisAndComputePaneRects(t *testing.T) {
+	t.Parallel()
+
+	if splitAxisHorizontal.String() != "horizontal" || splitAxisVertical.String() != "vertical" || splitAxisGrid.String() != "grid" {
+		t.Fatalf("axis strings = %q %q %q", splitAxisHorizontal.String(), splitAxisVertical.String(), splitAxisGrid.String())
+	}
+	if parseSplitAxis("vertical") != splitAxisVertical || parseSplitAxis("grid") != splitAxisGrid || parseSplitAxis("unknown") != splitAxisHorizontal {
+		t.Fatal("parseSplitAxis returned unexpected axis")
+	}
+
+	// Horizontal 2-pane layout.
+	hLayout := groupLayout{Axis: splitAxisHorizontal, Count: 2, SplitRatio: 0.5, MinPaneW: 100, MinPaneH: 100, DividerPx: 6}
+	hRects, hDivs := hLayout.computeRects(0, 0, 1001, 600)
+	if len(hRects) != 2 || len(hDivs) != 1 {
+		t.Fatalf("horizontal rects=%d divs=%d", len(hRects), len(hDivs))
+	}
+	if hRects[0] != (paneRect{Group: 0, X: 0, Y: 0, W: 500, H: 600}) ||
+		hRects[1] != (paneRect{Group: 1, X: 501, Y: 0, W: 500, H: 600}) {
+		t.Fatalf("horizontal rects = %+v", hRects)
+	}
+	if !hDivs[0].Vertical || hDivs[0].W != 6 || hDivs[0].H != 600 {
+		t.Fatalf("horizontal divider = %+v", hDivs[0])
+	}
+
+	// Vertical 2-pane layout (top/bottom).
+	vLayout := groupLayout{Axis: splitAxisVertical, Count: 2, SplitRatio: 0.5, MinPaneW: 100, MinPaneH: 100, DividerPx: 6}
+	vRects, vDivs := vLayout.computeRects(0, 0, 1000, 601)
+	if len(vRects) != 2 || len(vDivs) != 1 {
+		t.Fatalf("vertical rects=%d divs=%d", len(vRects), len(vDivs))
+	}
+	if vRects[0] != (paneRect{Group: 0, X: 0, Y: 0, W: 1000, H: 300}) ||
+		vRects[1] != (paneRect{Group: 1, X: 0, Y: 301, W: 1000, H: 300}) {
+		t.Fatalf("vertical rects = %+v", vRects)
+	}
+	if vDivs[0].Vertical || vDivs[0].W != 1000 || vDivs[0].H != 6 {
+		t.Fatalf("vertical divider = %+v", vDivs[0])
+	}
+
+	// 2x2 grid layout (4 panes).
+	gLayout := groupLayout{Axis: splitAxisGrid, Count: 4, SplitRatio: 0.5, RowRatio: 0.5, MinPaneW: 100, MinPaneH: 100, DividerPx: 6}
+	gRects, gDivs := gLayout.computeRects(0, 0, 1001, 601)
+	if len(gRects) != 4 || len(gDivs) != 3 {
+		t.Fatalf("grid rects=%d divs=%d", len(gRects), len(gDivs))
+	}
+	wantGrid := []paneRect{
+		{Group: 0, X: 0, Y: 0, W: 500, H: 300},
+		{Group: 1, X: 501, Y: 0, W: 500, H: 300},
+		{Group: 2, X: 0, Y: 301, W: 500, H: 300},
+		{Group: 3, X: 501, Y: 301, W: 500, H: 300},
+	}
+	for i := range wantGrid {
+		if gRects[i] != wantGrid[i] {
+			t.Fatalf("grid rect[%d] = %+v, want %+v", i, gRects[i], wantGrid[i])
+		}
+	}
+
+	// 3-pane grid layout and recursive paneLayoutNode tree.
+	g3Rects, g3Divs := (groupLayout{Axis: splitAxisGrid, Count: 3, SplitRatio: 0.5, RowRatio: 0.5, MinPaneW: 100, MinPaneH: 100, DividerPx: 6}).computeRects(0, 0, 1001, 601)
+	if len(g3Rects) != 3 || len(g3Divs) != 2 {
+		t.Fatalf("3-pane grid rects=%d divs=%d", len(g3Rects), len(g3Divs))
+	}
+	if g3Rects[2].W != 1001 || g3Rects[2].Y != 301 {
+		t.Fatalf("3-pane bottom rect = %+v, want full-width second row", g3Rects[2])
+	}
+
+	tree := &paneLayoutNode{
+		Axis:  splitAxisHorizontal,
+		Ratio: 0.5,
+		Children: []*paneLayoutNode{
+			{Group: 0},
+			{
+				Axis:  splitAxisVertical,
+				Ratio: 0.5,
+				Children: []*paneLayoutNode{
+					{Group: 1},
+					{Group: 2},
+				},
+			},
+		},
+	}
+	tRects, tDivs := (groupLayout{Root: tree, MinPaneW: 100, MinPaneH: 100, DividerPx: 6}).computeRects(0, 0, 1001, 601)
+	if len(tRects) != 3 || len(tDivs) != 2 {
+		t.Fatalf("tree rects=%d divs=%d", len(tRects), len(tDivs))
+	}
+	if tRects[0].H != 601 || tRects[1].H != 300 || tRects[2].H != 300 {
+		t.Fatalf("tree rects = %+v", tRects)
+	}
+}
+
+func TestEditorGroupAppSliceAccessorsAndVerticalGridSplit(t *testing.T) {
+	t.Parallel()
+
+	app := newTestApp(t)
+	if app.groupCount() != 1 || app.group(1) != nil {
+		t.Fatalf("unsplit groupCount=%d group(1)=%v", app.groupCount(), app.group(1))
+	}
+	if g0 := app.activeGroupState(); g0 == nil || g0.ActivePath() != "README.md" {
+		t.Fatalf("activeGroupState = %+v", g0)
+	}
+
+	app.toggleSplit()
+	app.SetSplitAxis(splitAxisVertical)
+	if app.groupCount() != 2 || app.SplitAxis() != splitAxisVertical {
+		t.Fatalf("vertical count=%d axis=%v", app.groupCount(), app.SplitAxis())
+	}
+
+	vRects := app.computePaneRects(1000, 601)
+	if len(vRects) != 2 || vRects[0].Y != 0 || vRects[1].Y <= vRects[0].H {
+		t.Fatalf("vertical computePaneRects = %+v", vRects)
+	}
+
+	// Switch to 2x2 grid (4 panes) and open files in pane 2 and pane 3.
+	app.SetSplitAxis(splitAxisGrid)
+	if app.groupCount() != 4 {
+		t.Fatalf("grid groupCount = %d, want 4", app.groupCount())
+	}
+	app.openFileIn(2, "backend/server.go")
+	app.openFileIn(3, "backend/store.go")
+
+	if got := app.group(2); got == nil || got.ActivePath() != "backend/server.go" {
+		t.Fatalf("group(2) = %+v, want backend/server.go", got)
+	}
+	if got := app.activeGroupState(); got == nil || got.ActivePath() != "backend/store.go" {
+		t.Fatalf("activeGroupState = %+v, want backend/store.go", got)
+	}
+
+	gRects := app.computePaneRects(1001, 601)
+	if len(gRects) != 4 {
+		t.Fatalf("grid computePaneRects len = %d, want 4", len(gRects))
+	}
+}

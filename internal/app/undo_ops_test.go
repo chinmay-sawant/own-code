@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -111,5 +112,49 @@ func TestUndoRestoresCaretAndStaysSmall(t *testing.T) {
 
 	if app.editCaret != 4 || app.editAnchor != 4 {
 		t.Fatalf("caret %d anchor %d after undo, want 4/4 (caret before the last edit)", app.editCaret, app.editAnchor)
+	}
+}
+
+func TestMultiCursorUndoRedoRestoresCursors(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+	enterEditAtFirstLine(t, app)
+
+	app.edit.SetText("foo one\nfoo two\n")
+	app.setSingleCursor(0, 3)
+	if err := app.addNextOccurrence(ctx); err != nil {
+		t.Fatal(err)
+	}
+	beforeCS := app.cursorSet()
+	if !beforeCS.IsMulti() || len(beforeCS.Selections) != 2 {
+		t.Fatalf("expected 2 cursors before edit, got %+v", beforeCS)
+	}
+
+	if err := app.onType(ctx, "bar"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "bar one\nbar two\n" {
+		t.Fatalf("after multi-cursor type = %q", got)
+	}
+	afterCS := app.cursorSet()
+
+	if err := app.onUndo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "foo one\nfoo two\n" {
+		t.Fatalf("after undo = %q", got)
+	}
+	if !slices.Equal(app.edit.Cursors.Selections, beforeCS.Selections) || app.edit.Cursors.Primary != beforeCS.Primary {
+		t.Fatalf("after undo cursors = %+v, want %+v", app.edit.Cursors, beforeCS)
+	}
+
+	if err := app.onRedo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "bar one\nbar two\n" {
+		t.Fatalf("after redo = %q", got)
+	}
+	if !slices.Equal(app.edit.Cursors.Selections, afterCS.Selections) || app.edit.Cursors.Primary != afterCS.Primary {
+		t.Fatalf("after redo cursors = %+v, want %+v", app.edit.Cursors, afterCS)
 	}
 }

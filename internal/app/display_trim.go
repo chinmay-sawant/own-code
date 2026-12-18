@@ -58,17 +58,18 @@ func applyTrimForSave(mode string, savedLines, current []string) ([]string, int)
 }
 
 // trimSkippable reports whether one document must skip trimming: binary,
-// oversized, or truncated files are never rewritten for whitespace.
+// oversized, read-only large, or truncated files are never rewritten for
+// whitespace.
 func trimSkippable(doc *fileDoc, byteLen int) bool {
 	if doc == nil {
 		return true
 	}
 
-	if doc.Binary || doc.Err != "" {
+	if doc.Binary || doc.Err != "" || doc.LargeReadOnly {
 		return true
 	}
 
-	if doc.Truncated || len(doc.Lines) > maxFileLines || byteLen > maxFileBytes {
+	if doc.Truncated || len(doc.Lines) > maxEditableLines || byteLen > maxEditableBytes {
 		return true
 	}
 

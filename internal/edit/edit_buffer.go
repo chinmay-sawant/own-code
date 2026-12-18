@@ -2,7 +2,10 @@
 // the unsaved text of one open file and the anchor/caret selection over it.
 package edit
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Buffer is the unsaved text of one open file. Lines are the editable
 // form; Text serializes them with one trailing newline so a normal save keeps
@@ -13,17 +16,24 @@ type Buffer struct {
 	Dirty bool
 	// Original is the Text value the buffer opened or last saved with.
 	Original string
+	// Cursors holds the active multi-cursor / selection set when more than one
+	// cursor is active, synced with the primary anchor/caret.
+	Cursors CursorSet
+	// BoxOrigin remembers the anchor (line, col) during column/box selection.
+	BoxOrigin *[2]int
 }
 
 // NewBuffer parses a file into lines. CRLF becomes LF, one trailing
 // newline is dropped before splitting, and an empty file has zero lines.
 func NewBuffer(path string, raw []byte) *Buffer {
 	lines := splitEditLines(string(raw))
+	text := JoinLines(lines)
 
 	return &Buffer{
 		Path:     path,
 		Lines:    lines,
-		Original: JoinLines(lines),
+		Original: text,
+		Cursors:  SingleCursor(TextSelection{}),
 	}
 }
 
@@ -37,6 +47,41 @@ func (b *Buffer) Text() string {
 func (b *Buffer) SetText(text string) {
 	b.Lines = splitEditLines(text)
 	b.Dirty = b.Text() != b.Original
+	if len(b.Cursors.Selections) > 0 {
+		b.Cursors = b.Cursors.Normalize(utf8.RuneCountInString(b.Text()))
+	}
+}
+
+// CursorSetFor returns the normalized CursorSet for the buffer. When no
+// multi-cursor state is stored (len <= 1), it falls back to the supplied
+// single anchor/caret pair so single-cursor callers stay authoritative.
+func (b *Buffer) CursorSetFor(anchor, caret int) CursorSet {
+	n := utf8.RuneCountInString(b.Text())
+	if b.Cursors.IsMulti() {
+		return b.Cursors.Normalize(n)
+	}
+
+	return SingleCursor(TextSelection{Anchor: anchor, Caret: caret}).Normalize(n)
+}
+
+// SetCursorSet stores cs normalized to the current buffer length and returns
+// the primary anchor and caret offsets.
+func (b *Buffer) SetCursorSet(cs CursorSet) (anchor, caret int) {
+	n := utf8.RuneCountInString(b.Text())
+	if len(cs.Selections) == 0 {
+		cs = SingleCursor(TextSelection{})
+	}
+	b.Cursors = cs.Normalize(n)
+	p := b.Cursors.PrimarySelection()
+
+	return p.Anchor, p.Caret
+}
+
+// SetSingleCursor resets Cursors to one selection and clears any box origin.
+func (b *Buffer) SetSingleCursor(anchor, caret int) (int, int) {
+	b.BoxOrigin = nil
+
+	return b.SetCursorSet(SingleCursor(TextSelection{Anchor: anchor, Caret: caret}))
 }
 
 // LineCount returns the number of editable lines.

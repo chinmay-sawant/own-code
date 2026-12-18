@@ -421,9 +421,16 @@ func TestLargeFileIsRefused(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	big := strings.Repeat("x", maxFileBytes+1)
-
-	if err := os.WriteFile(filepath.Join(dir, "big.txt"), []byte(big), 0o600); err != nil {
+	path := filepath.Join(dir, "huge.txt")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(maxLargeFileBytes + 1); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -432,13 +439,185 @@ func TestLargeFileIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !ws.ByPath["big.txt"].Big {
-		t.Fatal("big file not marked")
+	meta := ws.ByPath["huge.txt"]
+	if meta == nil || !meta.Big || !meta.Large || !meta.TooLarge {
+		t.Fatalf("huge file metadata = %+v", meta)
 	}
 
-	doc := ws.openDoc("big.txt")
-	if doc.Err == "" || !strings.Contains(doc.Err, "larger than") {
+	doc := ws.openDoc("huge.txt")
+	if doc.Err == "" || !strings.Contains(doc.Err, "larger than 50 MB") {
 		t.Fatalf("doc = %+v", doc)
+	}
+	if doc.CanEdit() {
+		t.Fatal("refused >50 MB doc reported CanEdit")
+	}
+}
+
+func TestOpenDocEditable1MB(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	var b strings.Builder
+	b.Grow(1 << 20)
+	b.WriteString("package bigpkg\n\nfunc EntryPoint() {}\n")
+	const lineCount = 25000 // > maxFileLines (20,000), <= maxEditableLines (100,000)
+	for i := 3; i < lineCount; i++ {
+		b.WriteString("// padding comment line for 1 MB editable buffer check 0123456789\n")
+	}
+	content := b.String()
+	if len(content) <= maxFileBytes || len(content) > maxEditableBytes {
+		t.Fatalf("unexpected fixture size %d", len(content))
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "medium.go"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ws, err := loadDiskWorkspace(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	meta := ws.ByPath["medium.go"]
+	if meta == nil || !meta.Big || meta.Large || meta.TooLarge {
+		t.Fatalf("medium.go metadata = %+v", meta)
+	}
+
+	doc := ws.openDoc("medium.go")
+	if doc.Err != "" {
+		t.Fatalf("openDoc(medium.go) err = %q", doc.Err)
+	}
+	if doc.LargeReadOnly || doc.Truncated {
+		t.Fatalf("LargeReadOnly=%v Truncated=%v, want false", doc.LargeReadOnly, doc.Truncated)
+	}
+	if !doc.CanEdit() {
+		t.Fatal("1 MB editable file should allow editing")
+	}
+	if len(doc.Lines) != lineCount {
+		t.Fatalf("Lines = %d, want %d", len(doc.Lines), lineCount)
+	}
+	if len(doc.Tokens) != len(doc.Lines) {
+		t.Fatalf("Tokens = %d, want %d", len(doc.Tokens), len(doc.Lines))
+	}
+	if len(doc.Outline) == 0 {
+		t.Fatal("expected outline for 1 MB Go file")
+	}
+	if trimSkippable(doc, len(content)) {
+		t.Fatal("1 MB editable file should not skip trim")
+	}
+}
+
+func TestOpenDocLargeReadOnly(t *testing.T) {
+	t.Parallel()
+
+	t.Run("over_4mb_under_50mb", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		line := "func generatedHandler() int { return 42 }\n"
+		var b strings.Builder
+		b.Grow(maxEditableBytes + 4096)
+		for b.Len() <= maxEditableBytes {
+			b.WriteString(line)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "generated.go"), []byte(b.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		ws, err := loadDiskWorkspace(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		meta := ws.ByPath["generated.go"]
+		if meta == nil || !meta.Big || !meta.Large || meta.TooLarge {
+			t.Fatalf("generated.go metadata = %+v", meta)
+		}
+
+		doc := ws.openDoc("generated.go")
+		if doc.Err != "" {
+			t.Fatalf("openDoc err = %q", doc.Err)
+		}
+		if !doc.LargeReadOnly {
+			t.Fatal("expected LargeReadOnly = true")
+		}
+		if doc.Truncated {
+			t.Fatal("expected Truncated = false for <= 50 MB")
+		}
+		if doc.CanEdit() {
+			t.Fatal("LargeReadOnly doc reported CanEdit")
+		}
+		if len(doc.Lines) == 0 {
+			t.Fatal("expected plain lines in LargeReadOnly mode")
+		}
+		if len(doc.Tokens) != 0 || len(doc.Outline) != 0 {
+			t.Fatalf("expected no tokens/outline, got tokens=%d outline=%d", len(doc.Tokens), len(doc.Outline))
+		}
+		if !trimSkippable(doc, b.Len()) {
+			t.Fatal("LargeReadOnly doc should skip trim")
+		}
+	})
+
+	t.Run("over_100k_lines", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		content := strings.Repeat("x\n", maxEditableLines+1)
+		if err := os.WriteFile(filepath.Join(dir, "many_lines.txt"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		ws, err := loadDiskWorkspace(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		doc := ws.openDoc("many_lines.txt")
+		if doc.Err != "" {
+			t.Fatalf("openDoc err = %q", doc.Err)
+		}
+		if !doc.LargeReadOnly || doc.Truncated || doc.CanEdit() {
+			t.Fatalf("flags LargeReadOnly=%v Truncated=%v CanEdit=%v", doc.LargeReadOnly, doc.Truncated, doc.CanEdit())
+		}
+		if len(doc.Lines) != maxEditableLines+1 {
+			t.Fatalf("Lines = %d, want %d", len(doc.Lines), maxEditableLines+1)
+		}
+		if len(doc.Tokens) != 0 || len(doc.Outline) != 0 {
+			t.Fatalf("expected no tokens/outline, got tokens=%d outline=%d", len(doc.Tokens), len(doc.Outline))
+		}
+	})
+}
+
+func TestLargeReadOnlyRendersAndRefusesEdit(t *testing.T) {
+	dir := t.TempDir()
+	content := strings.Repeat("x\n", maxEditableLines+1)
+	if err := os.WriteFile(filepath.Join(dir, "many_lines.txt"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app.openFile("many_lines.txt")
+	if app.View().CanEdit {
+		t.Fatal("LargeReadOnly file reported CanEdit=true")
+	}
+
+	app.toggleEdit()
+	if app.editing {
+		t.Fatal("toggleEdit entered edit mode on LargeReadOnly file")
+	}
+
+	ctx := context.Background()
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("Redraw wrap ON failed on LargeReadOnly: %v", err)
+	}
+
+	app.toggleWrap()
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("Redraw wrap OFF failed on LargeReadOnly: %v", err)
 	}
 }
 

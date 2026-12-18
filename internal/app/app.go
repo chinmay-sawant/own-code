@@ -176,6 +176,10 @@ type App struct {
 	minimapOn bool
 
 	split           bool
+	splitAxis       splitAxis
+	paneCount       int
+	splitRowRatio   float64
+	groups          []groupState
 	focusGroup      int
 	tabs2           []string
 	active2         int
@@ -733,6 +737,8 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		diffSource:         "working",
 		historyRatio:       historyDefaultRatio,
 		splitRatio:         defaultSplitRatio,
+		splitRowRatio:      defaultSplitRatio,
+		groups:             make([]groupState, 2),
 		tabScroll:          [2]map[string]int{{}, {}},
 		viewportH:          defaultHeight,
 		devOn:              true,
@@ -1044,6 +1050,11 @@ func (a *App) resetLayout() {
 	a.active = 0
 	a.active2 = 0
 	a.split = false
+	a.splitAxis = splitAxisHorizontal
+	a.paneCount = 0
+	a.splitRowRatio = defaultSplitRatio
+	a.groups = nil
+	a.ensureGroupSlots(2)
 	a.focusGroup = 0
 	a.tabScroll = [2]map[string]int{{}, {}}
 	a.scrollXGrp = [2]int{}
@@ -1125,6 +1136,11 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.active = 0
 	a.active2 = 0
 	a.split = false
+	a.splitAxis = splitAxisHorizontal
+	a.paneCount = 0
+	a.splitRowRatio = defaultSplitRatio
+	a.groups = nil
+	a.ensureGroupSlots(2)
 	a.focusGroup = 0
 	a.tabScroll = [2]map[string]int{{}, {}}
 	a.scrollXGrp = [2]int{}
@@ -1450,10 +1466,7 @@ func (a *App) buildView() View {
 	}
 
 	if v.Split {
-		v.FocusedPane = a.focusGroup
-		if v.FocusedPane != 1 {
-			v.FocusedPane = 0
-		}
+		v.FocusedPane = a.activeGroupIndex()
 	}
 
 	if !a.wrapForGroup(0) {
@@ -1518,7 +1531,7 @@ func (a *App) buildView() View {
 		v.Status = a.statuses[doc.Path]
 		v.StatusClass = "st-" + strings.ToLower(v.Status)
 		v.Outline = doc.Outline
-		v.CanEdit = doc.Err == "" && !doc.Binary && doc.Image == nil
+		v.CanEdit = doc.CanEdit()
 		v.Editing = a.editing && a.editPath() == doc.Path
 		v.EditDirty = a.dirty[doc.Path]
 
@@ -1720,7 +1733,7 @@ func (a *App) fillCode(v *View) {
 	v.Rows = make([]codeRow, 0, end-start)
 
 	for i := start; i < end; i++ {
-		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
+		row := codeRow{No: i + 1, Line: i, Segments: docRowSegments(doc, i)}
 		if !a.wrapForGroup(0) {
 			row.ScrollX = a.scrollXFor(0)
 		}
@@ -2691,7 +2704,9 @@ func (a *App) contentHeight() int {
 		rows = a.paneRowCount(0, a.groupDoc(0))
 
 		if a.split {
-			rows = max(rows, a.paneRowCount(1, a.groupDoc(1)))
+			for g := 1; g < a.groupCount(); g++ {
+				rows = max(rows, a.paneRowCount(g, a.groupDocAt(g)))
+			}
 		}
 	}
 
@@ -2767,6 +2782,9 @@ func (a *App) toggleWrap() {
 		if a.wrap {
 			a.scrollX = 0
 			a.scrollXGrp = [2]int{}
+			for i := range a.groups {
+				a.groups[i].ScrollX = 0
+			}
 		}
 		a.resetScroll()
 		a.refresh()
@@ -2791,7 +2809,7 @@ func (a *App) toggleWrap() {
 func (a *App) setScrollY(y int) {
 	target := a.clampScroll(y)
 	a.scrollY = target
-	a.scrollGroup[0] = target
+	a.setGroupScrollY(0, target)
 	a.scrollTarget = target
 	a.scrollPending = true
 	a.page.ScrollTo(0, target)
@@ -2826,6 +2844,12 @@ func (a *App) resetScroll() {
 		if a.tabScroll[group] == nil {
 			a.tabScroll[group] = map[string]int{}
 		}
+	}
+	for i := range a.groups {
+		a.groups[i].ScrollY = 0
+		a.groups[i].ScrollX = 0
+		a.groups[i].WheelAccum = 0
+		a.groups[i].ensureMaps()
 	}
 	if needScrollReset {
 		a.page.ScrollTo(0, 0)
@@ -3367,14 +3391,22 @@ func (a *App) openFileAt(group int, path string, record bool) {
 		a.docs[path] = a.ws.openDoc(path)
 	}
 
-	tabs := &a.tabs
-	active := &a.active
-
-	if group == 1 && a.split {
+	group = a.normalizeGroup(group)
+	var (
+		tabs   *[]string
+		active *int
+	)
+	switch {
+	case group == 1:
 		tabs = &a.tabs2
 		active = &a.active2
-	} else {
-		group = 0
+	case group >= 2:
+		gs := a.groupSlot(group)
+		tabs = &gs.Tabs
+		active = &gs.Active
+	default:
+		tabs = &a.tabs
+		active = &a.active
 	}
 
 	oldPath := ""
@@ -3401,16 +3433,31 @@ func (a *App) openFileAt(group int, path string, record bool) {
 	}
 
 	// Explicit opens pin their tab; a preview hit becomes pinned.
-	a.ensurePinnedMaps()
-	a.pinned[group][path] = true
-	if a.previewTab[group] == path {
-		a.previewTab[group] = ""
+	if group < 2 {
+		a.ensurePinnedMaps()
+		a.pinned[group][path] = true
+		if a.previewTab[group] == path {
+			a.previewTab[group] = ""
+		}
+	} else {
+		gs := a.groupSlot(group)
+		gs.ensureMaps()
+		gs.Pinned[path] = true
+		if gs.PreviewTab == path {
+			gs.PreviewTab = ""
+		}
+		gs.Path = path
 	}
 
 	*active = found
+	if group < 2 {
+		a.syncLegacyGroup(group)
+	}
 	a.focusGroup = group
 	a.mode = "explorer"
-	a.ensureTabVisible(group)
+	if group < 2 {
+		a.ensureTabVisible(group)
+	}
 	// Preview stays on across files; fillCode gates it to Markdown.
 	a.inlineCard = inlineCard{}
 	a.paletteOpen = false
@@ -3446,22 +3493,28 @@ func (a *App) selectTabIn(group, index int) { a.selectTabAt(group, index, true) 
 func (a *App) selectTabAt(group, index int, record bool) {
 	group = a.normalizeGroup(group)
 
-	tabs := a.groupTabs(group)
+	tabs := a.groupTabsSlice(group)
 	if index < 0 || index >= len(tabs) {
 		return
 	}
 
 	oldPath := ""
-	if active := a.groupActive(group); active >= 0 && active < len(tabs) {
+	if active := a.groupActiveIndex(group); active >= 0 && active < len(tabs) {
 		oldPath = tabs[active]
 	}
 
 	a.finishEdit()
 
-	if group == 1 {
+	switch {
+	case group == 1:
 		a.active2 = index
-	} else {
+		a.syncLegacyGroup(1)
+	case group >= 2:
+		gs := a.groupSlot(group)
+		gs.Select(index)
+	default:
 		a.active = index
+		a.syncLegacyGroup(0)
 	}
 
 	a.focusGroup = group
@@ -3475,7 +3528,9 @@ func (a *App) selectTabAt(group, index int, record bool) {
 	} else {
 		a.resetScroll()
 	}
-	a.ensureTabVisible(group)
+	if group < 2 {
+		a.ensureTabVisible(group)
+	}
 	a.refresh()
 }
 
@@ -3486,67 +3541,85 @@ func (a *App) closeTab(index int) { a.closeTabIn(0, index) }
 func (a *App) closeTabIn(group, index int) {
 	group = a.normalizeGroup(group)
 
-	tabs := a.groupTabs(group)
+	tabs := a.groupTabsSlice(group)
 	if index < 0 || index >= len(tabs) {
 		return
 	}
 
 	closedPath := tabs[index]
-	closedWasActive := index == a.groupActive(group)
+	closedWasActive := index == a.groupActiveIndex(group)
 
 	a.finishEdit()
 	// Push the closed stack on every close (with a dirty snapshot when
 	// needed) and drop the tab's preview/pin state.
-	a.pushClosed(group, index, closedPath)
-	a.clearTabState(group, closedPath)
-
-	next := append([]string(nil), tabs[:index]...)
-	next = append(next, tabs[index+1:]...)
-
-	if group == 1 {
-		a.tabs2 = next
-		if index < a.active2 {
-			a.active2--
-		}
-
-		if a.active2 >= len(a.tabs2) {
-			a.active2 = len(a.tabs2) - 1
-		}
-
-		if a.active2 < 0 {
-			a.active2 = 0
-		}
+	if group < 2 {
+		a.pushClosed(group, index, closedPath)
+		a.clearTabState(group, closedPath)
 	} else {
-		a.tabs = next
-
-		if index < a.active {
-			a.active--
+		gs := a.groupSlot(group)
+		gs.ensureMaps()
+		delete(gs.Pinned, closedPath)
+		if gs.PreviewTab == closedPath {
+			gs.PreviewTab = ""
 		}
+		gs.Close(index)
+	}
 
-		if a.active >= len(a.tabs) {
-			a.active = len(a.tabs) - 1
-		}
+	if group < 2 {
+		next := append([]string(nil), tabs[:index]...)
+		next = append(next, tabs[index+1:]...)
 
-		if a.active < 0 {
-			a.active = 0
+		if group == 1 {
+			a.tabs2 = next
+			if index < a.active2 {
+				a.active2--
+			}
+
+			if a.active2 >= len(a.tabs2) {
+				a.active2 = len(a.tabs2) - 1
+			}
+
+			if a.active2 < 0 {
+				a.active2 = 0
+			}
+			a.syncLegacyGroup(1)
+		} else {
+			a.tabs = next
+
+			if index < a.active {
+				a.active--
+			}
+
+			if a.active >= len(a.tabs) {
+				a.active = len(a.tabs) - 1
+			}
+
+			if a.active < 0 {
+				a.active = 0
+			}
+			a.syncLegacyGroup(0)
 		}
 	}
 
 	if a.split {
 		switch {
-		case group == 1 && len(a.tabs2) == 0:
+		case group >= 2:
+			a.restoreActiveGroupScroll(group, closedPath, closedWasActive)
+		case group == 1 && len(a.tabs2) == 0 && a.groupCount() == 2:
 			// Auto-close on an emptied right pane: the left pane keeps
 			// its tabs, focus, and offsets exactly as they are.
 			a.split = false
+			a.paneCount = 0
 			a.focusGroup = 0
 			a.resetGroupScroll(1)
-		case group == 0 && len(a.tabs) == 0:
+		case group == 0 && len(a.tabs) == 0 && a.groupCount() == 2:
 			if len(a.tabs2) > 0 {
 				// Last tab of the left while split: collapse onto the
 				// renumbered right instead of showing an empty left.
 				a.adoptRightGroup()
 			} else {
 				a.split = false
+				a.paneCount = 0
 				a.focusGroup = 0
 				a.resetScroll()
 			}

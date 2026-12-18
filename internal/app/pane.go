@@ -312,7 +312,7 @@ func (a *App) secondView() secondaryView {
 	s.Status = a.statuses[doc.Path]
 	s.StatusClass = "st-" + strings.ToLower(s.Status)
 	s.Truncated = doc.Truncated
-	s.CanEdit = doc.Err == "" && !doc.Binary && doc.Image == nil
+	s.CanEdit = doc.CanEdit()
 	s.Editing = a.editing && a.editPath() == doc.Path
 	s.EditDirty = a.isDirty(doc.Path)
 
@@ -400,7 +400,7 @@ func (a *App) secondView() secondaryView {
 	}
 
 	for i := start; i < end; i++ {
-		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
+		row := codeRow{No: i + 1, Line: i, Segments: docRowSegments(doc, i)}
 		if !a.wrapForGroup(1) {
 			row.ScrollX = a.scrollXFor(1)
 		}

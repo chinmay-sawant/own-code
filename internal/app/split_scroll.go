@@ -1,8 +1,10 @@
 package app
 
-// split_scroll.go implements independent vertical scrolling for split editor groups (Group 0 and Group 1).
-// Each editor group maintains its own vertical scroll offset (a.scrollGroup[0] and a.scrollGroup[1]),
-// wheel accumulator, and clamping bounds.
+import "fmt"
+
+// split_scroll.go implements independent vertical scrolling for N split editor groups.
+// Each editor group maintains its own vertical scroll offset, wheel accumulator,
+// per-tab scroll memory, and clamping bounds.
 
 // The file navigator is a fixed pill (bottom 34px, height 34px) over the
 // editor. The status bar already ends the body; the pill sits 10px above it.
@@ -36,6 +38,40 @@ func (a *App) editorClearHeight() int {
 	return h
 }
 
+// groupBodyHeight returns the visible code-body height for one editor group.
+// Single-pane and horizontal splits share the full editor bodyHeight; vertical
+// and grid splits size each pane from its computed paneRect.
+func (a *App) groupBodyHeight(group int) int {
+	if !a.split || a.splitAxis == splitAxisHorizontal || a.mode != "explorer" {
+		return a.bodyHeight()
+	}
+
+	for _, r := range a.paneRects() {
+		if r.Group == group {
+			h := r.H - a.zx(tabStripH) - a.zx(crumbH)
+			if a.termOpen || a.problemsOpen {
+				h -= a.termPanelHeight()
+			}
+			if h < a.zx(rowH) {
+				h = a.zx(rowH)
+			}
+			return h
+		}
+	}
+
+	return a.bodyHeight()
+}
+
+// groupClearHeight returns the unobstructed code-body height for one group.
+func (a *App) groupClearHeight(group int) int {
+	h := a.groupBodyHeight(group) - a.editorPillReserve()
+	if h < a.zx(rowH) {
+		h = a.zx(rowH)
+	}
+
+	return h
+}
+
 // editorTailRows is blank scroll space under the real rows. The page scroll
 // stops at the status bar; this pad lets the last row move into the clear area.
 func (a *App) editorTailRows() int {
@@ -49,16 +85,16 @@ func (a *App) editorTailRows() int {
 	return (gap + a.zx(rowH) - 1) / a.zx(rowH)
 }
 
-// windowSliceForGroup returns the row range the fixed body shows and the track offset for group (0 or 1).
+// windowSliceForGroup returns the row range the fixed body shows and the track offset for group.
 func (a *App) windowSliceForGroup(group, total int) (int, int, int) {
-	capacity := a.editorClearHeight() / a.zx(rowH)
+	capacity := a.groupClearHeight(group) / a.zx(rowH)
 	if capacity < 1 {
 		capacity = 1
 	}
 
 	offset := a.scrollY
-	if a.split && (group == 0 || group == 1) {
-		offset = a.scrollGroup[group]
+	if a.split && group >= 0 && group < a.groupCount() {
+		offset = a.groupScrollY(group)
 	}
 
 	if offset < 0 {
@@ -99,11 +135,11 @@ func (a *App) pageScrollLimit() int {
 	return limit
 }
 
-// maxGroupScroll returns the maximum vertical scroll offset in pixels for group (0 or 1).
+// maxGroupScroll returns the maximum vertical scroll offset in pixels for group.
 func (a *App) maxGroupScroll(group int) int {
-	doc := a.groupDoc(group)
+	doc := a.groupDocAt(group)
 	rows := a.paneRowCount(group, doc)
-	maxY := rows*a.zx(rowH) - a.bodyHeight()
+	maxY := rows*a.zx(rowH) - a.groupBodyHeight(group)
 	if maxY < 0 {
 		return 0
 	}
@@ -126,21 +162,27 @@ func (a *App) clampGroupScroll(group, y int) int {
 }
 
 // resetGroupScroll zeroes one group's vertical offset, wheel accumulator,
-// and horizontal offset without touching the other pane. Group 0 also
-// mirrors to the shared page scroll. Prefer this over resetScroll for any
-// split-path tab or file switch.
+// and horizontal offset without touching other panes. Group 0 also mirrors
+// to the shared page scroll.
 func (a *App) resetGroupScroll(group int) {
-	if group != 1 {
+	if group < 0 || group >= max(2, a.groupCount()) {
 		group = 0
 	}
 
-	if a.tabScroll[group] == nil {
-		a.tabScroll[group] = map[string]int{}
-	}
+	a.ensureGroupSlots(group + 1)
+	a.groups[group].ensureMaps()
+	a.groups[group].ScrollY = 0
+	a.groups[group].WheelAccum = 0
+	a.groups[group].ScrollX = 0
 
-	a.scrollGroup[group] = 0
-	a.splitWheelAccum[group] = 0
-	a.scrollXGrp[group] = 0
+	if group < 2 {
+		if a.tabScroll[group] == nil {
+			a.tabScroll[group] = map[string]int{}
+		}
+		a.scrollGroup[group] = 0
+		a.splitWheelAccum[group] = 0
+		a.scrollXGrp[group] = 0
+	}
 
 	if group == 0 {
 		a.scrollY = 0
@@ -157,31 +199,34 @@ func (a *App) resetGroupScroll(group int) {
 
 // saveRestoreGroupScroll saves the live offset under oldPath (the previously
 // active tab) and restores newPath's remembered offset, or 0 for a first
-// visit. The other group's offsets are untouched. Split-path opens and tab
-// switches use it instead of zeroing the group.
+// visit. Other groups' offsets are untouched.
 func (a *App) saveRestoreGroupScroll(group int, oldPath, newPath string) {
-	if group != 1 {
-		group = 0
-	}
+	group = a.normalizeGroup(group)
+	tabMap := a.groupTabScrollMap(group)
+	liveY := a.groupScrollY(group)
 
-	if a.tabScroll[group] == nil {
-		a.tabScroll[group] = map[string]int{}
-	}
-
-	if oldPath != "" {
-		a.tabScroll[group][oldPath] = a.scrollGroup[group]
+	if oldPath != "" && tabMap != nil {
+		tabMap[oldPath] = liveY
 	}
 
 	restored := 0
-	if saved, ok := a.tabScroll[group][newPath]; ok {
-		restored = saved
+	if tabMap != nil {
+		if saved, ok := tabMap[newPath]; ok {
+			restored = saved
+		}
 	}
 
-	a.scrollGroup[group] = a.clampGroupScroll(group, restored)
-	a.splitWheelAccum[group] = 0
+	clamped := a.clampGroupScroll(group, restored)
+	a.setGroupScrollY(group, clamped)
+	if group < 2 {
+		a.splitWheelAccum[group] = 0
+	}
+	if gs := a.group(group); gs != nil {
+		gs.WheelAccum = 0
+	}
 
 	if group == 0 {
-		a.scrollY = a.scrollGroup[0]
+		a.scrollY = clamped
 		a.scrollTarget = a.scrollY
 		a.scrollPending = true
 		if a.page != nil {
@@ -193,29 +238,21 @@ func (a *App) saveRestoreGroupScroll(group int, oldPath, newPath string) {
 }
 
 // restoreActiveGroupScroll restores the group's live active tab remembered
-// offset, or 0. Tab closes use it after removing the tab: the closed tab
-// keeps its last offset under its own path for a later reopen. Closing a
-// background tab leaves the live offset alone, since the remembered value
-// for the active tab is older than its live offset.
+// offset, or 0. Tab closes use it after removing the tab.
 func (a *App) restoreActiveGroupScroll(group int, closedPath string, closedWasActive bool) {
-	if group != 1 {
-		group = 0
-	}
+	group = a.normalizeGroup(group)
+	tabMap := a.groupTabScrollMap(group)
 
-	if a.tabScroll[group] == nil {
-		a.tabScroll[group] = map[string]int{}
-	}
-
-	if closedWasActive && closedPath != "" {
-		a.tabScroll[group][closedPath] = a.scrollGroup[group]
+	if closedWasActive && closedPath != "" && tabMap != nil {
+		tabMap[closedPath] = a.groupScrollY(group)
 	}
 
 	if !closedWasActive {
 		return
 	}
 
-	tabs := a.groupTabs(group)
-	active := a.groupActive(group)
+	tabs := a.groupTabsSlice(group)
+	active := a.groupActiveIndex(group)
 
 	newPath := ""
 	if active >= 0 && active < len(tabs) {
@@ -223,15 +260,23 @@ func (a *App) restoreActiveGroupScroll(group int, closedPath string, closedWasAc
 	}
 
 	restored := 0
-	if saved, ok := a.tabScroll[group][newPath]; ok && newPath != "" {
-		restored = saved
+	if tabMap != nil && newPath != "" {
+		if saved, ok := tabMap[newPath]; ok {
+			restored = saved
+		}
 	}
 
-	a.scrollGroup[group] = a.clampGroupScroll(group, restored)
-	a.splitWheelAccum[group] = 0
+	clamped := a.clampGroupScroll(group, restored)
+	a.setGroupScrollY(group, clamped)
+	if group < 2 {
+		a.splitWheelAccum[group] = 0
+	}
+	if gs := a.group(group); gs != nil {
+		gs.WheelAccum = 0
+	}
 
 	if group == 0 {
-		a.scrollY = a.scrollGroup[0]
+		a.scrollY = clamped
 		a.scrollTarget = a.scrollY
 		a.scrollPending = true
 		if a.page != nil {
@@ -244,11 +289,11 @@ func (a *App) restoreActiveGroupScroll(group int, closedPath string, closedWasAc
 
 // scrollGroupBy shifts group's vertical scroll offset by delta pixels, clamped to bounds.
 func (a *App) scrollGroupBy(group, delta int) {
-	if group != 0 && group != 1 {
+	if group < 0 || group >= a.groupCount() {
 		return
 	}
 
-	current := a.scrollGroup[group]
+	current := a.groupScrollY(group)
 	if !a.split && group == 0 {
 		current = a.scrollY
 	}
@@ -258,12 +303,12 @@ func (a *App) scrollGroupBy(group, delta int) {
 
 // scrollGroupTo sets group's vertical scroll offset to target pixels, clamped to bounds.
 func (a *App) scrollGroupTo(group, target int) {
-	if group != 0 && group != 1 {
+	if group < 0 || group >= a.groupCount() {
 		return
 	}
 
 	target = a.clampGroupScroll(group, target)
-	a.scrollGroup[group] = target
+	a.setGroupScrollY(group, target)
 
 	if !a.split && group == 0 {
 		a.scrollY = target
@@ -288,12 +333,7 @@ func (a *App) scrollFocusedGroup(delta int) {
 		return
 	}
 
-	group := a.focusGroup
-	if group != 1 {
-		group = 0
-	}
-
-	a.scrollGroupBy(group, delta)
+	a.scrollGroupBy(a.activeGroupIndex(), delta)
 }
 
 // scrollFocusedGroupTo sets the scroll offset of the focused editor group.
@@ -304,12 +344,7 @@ func (a *App) scrollFocusedGroupTo(target int) {
 		return
 	}
 
-	group := a.focusGroup
-	if group != 1 {
-		group = 0
-	}
-
-	a.scrollGroupTo(group, target)
+	a.scrollGroupTo(a.activeGroupIndex(), target)
 }
 
 // scrollFocusedGroupToEnd scrolls the focused editor group to the bottom.
@@ -320,55 +355,89 @@ func (a *App) scrollFocusedGroupToEnd() {
 		return
 	}
 
-	group := a.focusGroup
-	if group != 1 {
-		group = 0
-	}
-
+	group := a.activeGroupIndex()
 	a.scrollGroupTo(group, a.maxGroupScroll(group))
 }
 
 // scrollEditorGroupByWheel applies a vertical mouse wheel delta to one editor
 // group. dy is the wheel sign: negative moves the text downward.
 func (a *App) scrollEditorGroupByWheel(group int, dy float64) {
-	if group != 0 && group != 1 {
+	if group < 0 || group >= a.groupCount() {
 		return
 	}
 
-	a.splitWheelAccum[group] += -dy * float64(scrollStep)
-	step := int(a.splitWheelAccum[group])
-	a.splitWheelAccum[group] -= float64(step)
+	var accum float64
+	if group < 2 {
+		a.splitWheelAccum[group] += -dy * float64(scrollStep)
+		accum = a.splitWheelAccum[group]
+	} else if gs := a.group(group); gs != nil {
+		gs.WheelAccum += -dy * float64(scrollStep)
+		accum = gs.WheelAccum
+	}
+
+	step := int(accum)
+	if group < 2 {
+		a.splitWheelAccum[group] -= float64(step)
+		if gs := a.group(group); gs != nil {
+			gs.WheelAccum = a.splitWheelAccum[group]
+		}
+	} else if gs := a.group(group); gs != nil {
+		gs.WheelAccum -= float64(step)
+	}
 
 	if step != 0 {
 		a.scrollGroupBy(group, step)
 	}
 }
 
-// isOverPane reports whether (x, y) in viewport coordinates lies over editor pane (0 or 1).
+// isOverPane reports whether (x, y) in viewport coordinates lies over editor pane group.
 func (a *App) isOverPane(group int, x, y float64) bool {
-	id := "editor-window"
-	if group == 1 {
-		id = "editor-window-2"
+	if group < 0 || group >= a.groupCount() {
+		return false
 	}
 
-	if box, ok := findBoxID(a.page.Boxes(), id); ok {
-		return x >= box.X && x <= box.X+box.W && y >= box.Y && y <= box.Y+box.H
+	if !a.split || (a.splitAxis == splitAxisHorizontal && a.groupCount() == 2) {
+		id := "editor-window"
+		if group >= 1 {
+			id = fmt.Sprintf("editor-window-%d", group+1)
+		}
+
+		if a.page != nil {
+			if box, ok := findBoxID(a.page.Boxes(), id); ok {
+				return x >= box.X && x <= box.X+box.W && y >= box.Y && y <= box.Y+box.H
+			}
+		}
 	}
 
-	if group == 1 {
-		if !a.split {
+	if !a.split {
+		if group != 0 {
 			return false
 		}
-		left, width := a.secondGeometry()
+		left, width := a.paneGeometry()
 		top := float64(a.zx(windowControlTop))
 		bottom := float64(a.viewportH - a.zx(windowControlBottom))
 
 		return x >= float64(left) && x <= float64(left+width) && y >= top && y <= bottom
 	}
 
-	left, width := a.paneGeometry()
-	top := float64(a.zx(windowControlTop))
-	bottom := float64(a.viewportH - a.zx(windowControlBottom))
+	if a.splitAxis == splitAxisHorizontal && a.groupCount() == 2 {
+		var left, width int
+		if group == 1 {
+			left, width = a.secondGeometry()
+		} else {
+			left, width = a.paneGeometry()
+		}
+		top := float64(a.zx(windowControlTop))
+		bottom := float64(a.viewportH - a.zx(windowControlBottom))
 
-	return x >= float64(left) && x <= float64(left+width) && y >= top && y <= bottom
+		return x >= float64(left) && x <= float64(left+width) && y >= top && y <= bottom
+	}
+
+	for _, r := range a.paneRects() {
+		if r.Group == group {
+			return x >= float64(r.X) && x <= float64(r.X+r.W) && y >= float64(r.Y) && y <= float64(r.Y+r.H)
+		}
+	}
+
+	return false
 }

@@ -1,7 +1,7 @@
 # own-code v0.0.3 — Master Phase-Wise Checklist
 
 > **Created:** 2026-11-30, moved out of [`plans/v0.0.2/`](../v0.0.2/00-master-checklist.md) when v0.0.2 was cut.
-> **Status:** all boxes open.
+> **Status:** 1.1–1.4 partial (`[~]`) with foundational implementations landed; 1.5 open.
 > **Canonical ledger for v0.0.3:** this file only (do not fork status docs).
 > **Earlier work:** [`plans/v0.0.2/`](../v0.0.2/00-master-checklist.md), [`plans/v0.0.1/`](../v0.0.1/).
 
@@ -30,19 +30,10 @@
 
 ## Phase 1 — Architectural work (several days; each needs its own plan)
 
-- [ ] 1.1. **Vertical split and grid layouts.** The code assumes exactly two
-  groups (`tabs`/`tabs2`, the `[2]` arrays); this generalizes it. Start by
-  writing down every per-group field, as was done for swap.
-- [ ] 1.2. **Multi-cursor and column selection.** Touches the whole editing
-  model (caret, selection, undo, LSP edits, find/replace). Plan 19.
-- [ ] 1.3. **Piece-table or rope buffer** to lift the 512 KB / 20,000-line caps,
-  with a read-only large-file mode above a new documented cap (about 50 MB). Gate
-  on `perf_editor_bench_test.go`. Update `docs/limits.md` in the same change.
-- [ ] 1.4. **Split `internal/app`** (120+ files; `app.go` 4.2k lines, `actions.go`
-  3.3k) into packages (search, scm, explorer, ...), and turn the `actions.go`
-  key dispatcher into per-feature handlers registered in a table (the keymap
-  catalog already exists in `settings.go`). Do it in small, mechanical commits
-  with no behavior change.
+- [~] 1.1. **Vertical split and grid layouts.** Generalized `editorGroup` slices (`groupState`, `groupLayout`, `splitAxisHorizontal`/`splitAxisVertical`/`splitAxisGrid`, `computePaneRects`, `computeTreeRects`), `split_ops.go` (`setSplitAxis`, `toggleSplitAxis`, `cycleSplitAxis`, `setPaneCount`, `cycleFocusGroup`), and `split_scroll.go` (`N`-pane hit testing and heights) with `TestEditorGroupSplitAxisAndComputePaneRects`, `TestEditorGroupAppSliceAccessorsAndVerticalGridSplit`, `TestSplitVerticalAxisAndDividerKeyboard`, and `TestSplitGridMultiPaneScrollAndFocus`. Follow-up needed: HTML/CSS template rendering beyond the two panes (`tabs`/`Second`) and persisting multi-pane/axis state in the session file.
+- [~] 1.2. **Multi-cursor and column selection.** Implemented `CursorSet`, `AddCursorAbove`/`Below`, `ColumnSelection`, `AddNextOccurrence`, `SelectAllOccurrences`, and `ApplyMultiEdit` in `internal/edit/multicursor.go`, wired editing, movement, indent, undo/redo, `Ctrl+Alt+Up/Down`/`D`/`L` shortcuts, and same-row/cross-row `.edit-caret`/`.edit-selection` rendering in `internal/app`, verified by `internal/edit/multicursor_test.go`, `TestMultiCursorWordAndLineNav`, `TestMultiCursorOccurrencesAndRender`, `TestColumnSelectionBoxAndMultiEditOps`, and `TestMultiCursorUndoRedoRestoresCursors`. Follow-up needed: pointer `Alt+Click` and `Alt+Shift+Drag` box-selection UI triggers and multi-cursor LSP/find-in-selection integration.
+- [~] 1.3. **Piece-table or rope buffer** Implemented `PieceTable` in `internal/edit/piece_table.go` with property tests and benchmarks (`internal/edit/piece_table_test.go`), lifted `openDoc` editable limits to `4 MB` / `100,000` lines, added read-only `LargeReadOnly` mode up to `50 MB` across `workspace.go`/`dirload.go`/`display_trim.go`/`wrap.go`/`edit_ops.go`/`lsp_sync.go`/`blame.go`, and updated `docs/limits.md` (`TestPieceTable*`, `TestOpenDocEditable1MB`, `TestOpenDocLargeReadOnly`, `TestLargeReadOnlyRendersAndRefusesEdit`, `TestLargeFileIsRefused`). Follow-up needed: switching `edit.Buffer` internals for multi-megabyte editable files directly onto `PieceTable` (currently `Buffer` keeps `[]string` lines).
+- [~] 1.4. **Split `internal/app`** Replaced the monolithic switch dispatch in `actions.go` (`3682` -> `2433` lines) with table-driven `actionRegistry`, `keyStageTables`, and `exactClickActionMap`/`prefixClickActions` in `internal/app/action_table.go` (`TestActionTableCoversKeymapCatalog`, `TestActionTableExecuteCatalogParity`, `TestActionTableOverlayAndTerminalPrecedence`, `TestActionTableCustomKeymapAndClickDispatch`). Follow-up needed: splitting `internal/app` into separate feature packages (`search`, `scm`, `explorer`, ...).
 - [ ] 1.5. **Longer-term roadmap** (see `plans/v0.0.1/21-extensibility-and-later.md`
   for the decisions): debugger (DAP, reusing `internal/lsp/transport.go`), SSH
   remote (a headless own-code on the far side; `-web` is a head start), and a
@@ -60,3 +51,4 @@
 | Date | Session | Outcome |
 |------|---------|---------|
 | 2026-11-30 | Moved | Phase 3 of the v0.0.2 plan became Phase 1 here (3.1–3.5 → 1.1–1.5). |
+| 2026-12-18 | Parallel pass | Landed `PieceTable` + 50 MB `LargeReadOnly` mode (1.3), `CursorSet` multi-cursor + column selection engine & rendering (1.2), table-driven `action_table.go` dispatch (1.4), and generalized `editorGroup` / `splitAxis` layout foundation (1.1). |

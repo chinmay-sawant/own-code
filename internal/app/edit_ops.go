@@ -20,6 +20,12 @@ func (a *App) toggleEdit() {
 
 		return
 	}
+	if doc.LargeReadOnly {
+		a.showToast("info", "Read-only large file", "Files over 4 MB or 100,000 lines open read-only.")
+		a.refresh()
+
+		return
+	}
 
 	if a.editing {
 		a.finishEdit()

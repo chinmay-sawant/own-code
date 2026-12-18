@@ -578,6 +578,10 @@
   background-color: var(--accent);
   animation: edit-blink 500ms linear infinite alternate;
 }
+.edit-caret.secondary {
+  background-color: var(--accent);
+  opacity: 0.82;
+}
 .edit-selection { position: absolute; top: 0; height: 20px; display: block; background-color: var(--selection); }
 
 .ctx-back {

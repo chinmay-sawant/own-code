@@ -264,7 +264,7 @@ func (m *lspManager) eligible(path string) (lsp.ServerConfig, bool) {
 	}
 
 	doc := a.docs[path]
-	if doc == nil || doc.Err != "" || doc.Binary || doc.Image != nil || doc.Truncated {
+	if doc == nil || doc.Err != "" || doc.Binary || doc.Image != nil || doc.Truncated || doc.LargeReadOnly {
 		return lsp.ServerConfig{}, false
 	}
 
