@@ -397,14 +397,15 @@ func TestMinimapDragScrubsPrimaryAndSplitSecondPane(t *testing.T) {
 	if firstY <= 0 {
 		t.Fatalf("first minimap drag step did not scroll: scrollY=%d", firstY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+120); err != nil {
+	// Page-space points include the current scroll, as the shell sends.
+	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+120+float64(firstY)); err != nil {
 		t.Fatal(err)
 	}
 	secondY := app.scrollY
 	if secondY <= firstY {
 		t.Fatalf("second minimap drag step did not advance: %d -> %d", firstY, secondY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+40); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+40+float64(secondY)); err != nil {
 		t.Fatal(err)
 	}
 	if app.scrollY >= secondY {
@@ -434,13 +435,13 @@ func TestMinimapDragScrubsPrimaryAndSplitSecondPane(t *testing.T) {
 	if app.scrollY <= 0 {
 		t.Fatalf("strip drag did not scroll: %d", app.scrollY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY+10000); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY+10000+float64(app.scrollY)); err != nil {
 		t.Fatal(err)
 	}
 	if limit := app.pageScrollLimit(); app.scrollY != limit {
 		t.Fatalf("bottom clamp = %d, want %d", app.scrollY, limit)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY-20000); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY-20000+float64(app.scrollY)); err != nil {
 		t.Fatal(err)
 	}
 	if app.scrollY != 0 {

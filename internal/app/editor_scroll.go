@@ -1,5 +1,7 @@
 package app
 
+import "context"
+
 const editorScrollMinThumb = 24
 
 type editorScrollView struct {
@@ -11,6 +13,10 @@ type editorScrollDrag struct {
 	active                      bool
 	group, start, limit, travel int
 	delta                       float64
+	// last is the scroll offset applied by the previous move. Pointer
+	// deltas arrive in page space, which already includes the scroll
+	// change, so moveScrollDrag subtracts it back out.
+	last int
 }
 
 func (a *App) editorScroll(group int) editorScrollView {
@@ -37,16 +43,28 @@ func (a *App) scrollBounds(group int) (limit, offset int) {
 	return limit, offset
 }
 
-func (a *App) moveScrollDrag(d *editorScrollDrag, dy float64) {
-	d.delta += dy
-	target := d.start + int(d.delta*float64(d.limit)/float64(d.travel))
+func (a *App) moveScrollDrag(ctx context.Context, d *editorScrollDrag, dy float64) error {
 	if a.split && a.mode == "explorer" {
+		d.delta += dy
+		target := d.start + int(d.delta*float64(d.limit)/float64(d.travel))
 		a.scrollGroupTo(d.group, target)
 
-		return
+		return a.page.Redraw(ctx)
 	}
 
-	a.scrollTo(target)
+	// dy is measured in page space: it grows by whatever scroll the
+	// previous move applied, which would feed back and run away to the
+	// scroll limit within a few frames. Recover the physical pointer
+	// delta by removing the offset change since the last move. Split
+	// panes never move the shell page scroll, so they need no cancelling.
+	_, cur := a.scrollBounds(d.group)
+	d.delta += dy - float64(cur-d.last)
+	d.last = cur
+	target := d.start + int(d.delta*float64(d.limit)/float64(d.travel))
+
+	// Single-pane drags patch in place like the wheel path: a full rebuild
+	// per pointer move drops frames and bursts even small drags.
+	return a.scrollToPatched(ctx, target)
 }
 
 func (a *App) startEditorScrollDrag(group int) bool {
@@ -56,10 +74,10 @@ func (a *App) startEditorScrollDrag(group int) bool {
 	if !bar.Show || travel <= 0 {
 		return false
 	}
-	a.editorDrag = editorScrollDrag{active: true, group: group, start: offset, limit: limit, travel: travel}
+	a.editorDrag = editorScrollDrag{active: true, group: group, start: offset, limit: limit, travel: travel, last: offset}
 	return true
 }
 
-func (a *App) moveEditorScrollDrag(dy float64) {
-	a.moveScrollDrag(&a.editorDrag, dy)
+func (a *App) moveEditorScrollDrag(ctx context.Context, dy float64) error {
+	return a.moveScrollDrag(ctx, &a.editorDrag, dy)
 }
