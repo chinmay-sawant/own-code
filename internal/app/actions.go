@@ -1495,12 +1495,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.editorDrag.active {
-		a.moveEditorScrollDrag(dy)
-		return a.page.Redraw(ctx)
+		return a.moveEditorScrollDrag(ctx, dy)
 	}
 	if a.minimapDrag.active {
-		a.moveMinimapDrag(dy)
-		return a.page.Redraw(ctx)
+		return a.moveMinimapDrag(ctx, dy)
 	}
 	if a.searchDrag {
 		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))

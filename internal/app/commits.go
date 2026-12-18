@@ -110,18 +110,49 @@ func loadCommitLogLimit(ctx context.Context, root, ref string, limit int) (commi
 
 	log.Head = head
 
-	raw, err := gitBytes(ctx, root,
-		"log", "-n", fmt.Sprint(limit), "--topo-order",
-		"--no-color", "--no-decorate", "--no-notes", "--no-show-signature",
-		"--name-status", "--numstat",
-		"--format=%x1e%H%x00%h%x00%P%x00%an%x00%aI%x00%s%x00%b%x00",
-		revision, "--",
-	)
+	format := "--format=%x1e%H%x00%h%x00%P%x00%an%x00%aI%x00%s%x00%b%x00"
+	logArgs := []string{"log", "-n", fmt.Sprint(limit), "--topo-order",
+		"--no-color", "--no-decorate", "--no-notes", "--no-show-signature"}
+
+	raw, err := gitBytes(ctx, root, append(append([]string{}, logArgs...), "--name-status", format, revision, "--")...)
 	if err != nil {
 		return log, err
 	}
 
 	log.Commits = parseCommitLog(string(raw))
+
+	// Git prints only one diff block when --name-status and --numstat are
+	// combined, so counts come from a second --numstat pass merged by hash
+	// and path. Totals keep the numstat pass values, which are summed over
+	// all files before the display cap truncates the file list.
+	if rawNum, numErr := gitBytes(ctx, root, append(append([]string{}, logArgs...), "--numstat", format, revision, "--")...); numErr == nil {
+		numstatByHash := make(map[string]gitCommit, len(log.Commits))
+		for _, commit := range parseCommitLog(string(rawNum)) {
+			numstatByHash[commit.Hash] = commit
+		}
+
+		for i := range log.Commits {
+			numCommit, ok := numstatByHash[log.Commits[i].Hash]
+			if !ok {
+				continue
+			}
+
+			counts := make(map[string]commitFile, len(numCommit.Files))
+			for _, file := range numCommit.Files {
+				counts[file.Path] = file
+			}
+
+			log.Commits[i].Add, log.Commits[i].Del = numCommit.Add, numCommit.Del
+
+			for j := range log.Commits[i].Files {
+				if counted, ok := counts[log.Commits[i].Files[j].Path]; ok {
+					log.Commits[i].Files[j].Add = counted.Add
+					log.Commits[i].Files[j].Del = counted.Del
+					log.Commits[i].Files[j].Binary = counted.Binary
+				}
+			}
+		}
+	}
 	if len(log.Commits) == 0 {
 		log.Note = "No non-merge commits on this branch yet."
 	}

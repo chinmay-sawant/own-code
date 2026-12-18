@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-
-	"github.com/chinmay-sawant/own-code/internal/edit"
 )
 
 // tabRef names one open tab by group and path. Indices shift as tabs close,
@@ -67,7 +65,7 @@ func (a *App) savePath(path string) bool {
 		return false
 	}
 
-	data := []byte(edit.JoinLines(doc.Lines))
+	data := []byte(docRawEditText(doc))
 	if err := a.ws.writeFile(path, data); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
@@ -120,7 +118,7 @@ func (a *App) savePathSilent(path string) bool {
 		return false
 	}
 
-	data := []byte(edit.JoinLines(doc.Lines))
+	data := []byte(docRawEditText(doc))
 	if err := a.ws.writeFile(path, data); err != nil {
 		return false
 	}

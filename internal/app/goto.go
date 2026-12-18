@@ -34,7 +34,7 @@ func parseGoto(query string, maxLine, maxCol int) (line, col, req int, clamped, 
 	}
 
 	text := strings.TrimSpace(query)
-	text = strings.TrimPrefix(text, ":")
+	text = strings.TrimLeft(text, ":")
 
 	parts := strings.SplitN(text, ":", 2)
 	if !isGotoNum(strings.TrimSpace(parts[0])) {
@@ -270,7 +270,7 @@ func isGotoQuery(query string) bool {
 		return false
 	}
 
-	rest := strings.TrimSpace(strings.TrimPrefix(text, ":"))
+	rest := strings.TrimSpace(strings.TrimLeft(text, ":"))
 	if rest == "" {
 		return false
 	}

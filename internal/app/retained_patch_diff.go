@@ -467,7 +467,7 @@ func renderDiffCrumbsHTML(v View) string {
 	if !d.CanPrevChange {
 		b.WriteString(` disabled`)
 	}
-	b.WriteString(`><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button>`)
+	b.WriteString(`><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button>`)
 
 	b.WriteString(`<button class="crumb-btn`)
 	if !d.CanNextChange {
@@ -477,7 +477,7 @@ func renderDiffCrumbsHTML(v View) string {
 	if !d.CanNextChange {
 		b.WriteString(` disabled`)
 	}
-	b.WriteString(`><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>`)
+	b.WriteString(`><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>`)
 
 	b.WriteString(`<button class="crumb-btn`)
 	if v.Wrap {
@@ -496,7 +496,11 @@ func renderDiffCrumbsHTML(v View) string {
 	}
 	b.WriteString(`<button class="crumb-btn" id="crumb-refresh" data-action="diff-refresh" type="button">Refresh</button><span class="crumb-meta">`)
 	b.WriteString(strconv.Itoa(d.Hunks))
-	b.WriteString(` hunks</span>`)
+	if d.Hunks == 1 {
+		b.WriteString(` hunk</span>`)
+	} else {
+		b.WriteString(` hunks</span>`)
+	}
 	return b.String()
 }
 

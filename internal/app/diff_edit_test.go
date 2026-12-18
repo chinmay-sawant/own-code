@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chinmay-sawant/own-code/internal/merge"
+
 	"github.com/chinmay-sawant/ownframe"
 )
 
@@ -174,6 +176,78 @@ func TestCtrlSSavesDirtyWithoutEditBuffer(t *testing.T) {
 
 	if app.dirty["main.go"] {
 		t.Fatal("Ctrl+S did not save the dirty file")
+	}
+}
+
+func ctrlS(t *testing.T, app *App, ctx context.Context) {
+	t.Helper()
+
+	if err := app.onKeyDown(ctx, "control"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.onKeyDown(ctx, "s"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.onKeyUp(ctx, "control"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCtrlSSavesFromEditSaveButtonFocus(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "main.go", "package main\n\nfunc main() {}\n")
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	app.openFile("main.go")
+	app.toggleEdit()
+
+	if err := app.Page().Edit().Type(ctx, "x"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.Page().Form().Focus(ctx, "edit-save"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctrlS(t, app, ctx)
+
+	if app.dirty["main.go"] {
+		t.Fatal("Ctrl+S with edit-save button focus did not save")
+	}
+}
+
+func TestCtrlSSavesMergeResultWithButtonFocus(t *testing.T) {
+	dir := textConflictRepo(t)
+	app := newMergeTestApp(t, dir)
+	ctx := context.Background()
+
+	app.openMergeConflict(ctx, mergeTestPath)
+	app.mergeAccept(merge.Ours, 0)
+
+	if !app.mergeDirty {
+		t.Fatal("setup: merge result should be dirty after accept")
+	}
+
+	if err := app.Page().Form().Focus(ctx, "merge-save"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctrlS(t, app, ctx)
+
+	if app.mergeDirty {
+		t.Fatal("Ctrl+S with merge-save button focus did not save the merge result")
 	}
 }
 

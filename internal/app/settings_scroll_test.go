@@ -33,6 +33,13 @@ func openScrolledSettings(t *testing.T, a *App, ctx context.Context) (viewport o
 	if err := a.page.Redraw(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// The rail holds until a between-frame measure clears the stale flag
+	// (the watch tick does this live); simulate that measure here.
+	a.updateSettingsScrollMetrics()
+	a.refresh()
+	if err := a.page.Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if !a.view.SettingsScroll {
 		t.Fatal("settings rail is missing on an overflowing tab")
 	}

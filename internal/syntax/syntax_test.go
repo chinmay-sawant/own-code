@@ -346,3 +346,43 @@ func TestCache_MultilinePropagation(t *testing.T) {
 		t.Errorf("line 5 missing comment class after block comment extended")
 	}
 }
+
+func TestCache_SameCountRescansLaterChangedLines(t *testing.T) {
+	t.Parallel()
+
+	lines := []string{
+		"package main",
+		"",
+		"func alpha() int {",
+		"\tx := 1",
+		"\treturn x",
+		"}",
+		"",
+		"func beta() int {",
+		"\ty := 2",
+		"\treturn y",
+		"}",
+		"",
+	}
+
+	cache := NewCache(LangGo)
+	cache.Tokenize(lines)
+
+	// Same line count, two non-contiguous edits with no dirty marks:
+	// content comparison alone must rescan both changed lines. The old
+	// walk stopped at the first clean line after the first edit and
+	// cleared every dirty flag, leaving the later line stale.
+	lines[4] = "\treturn x + 1"
+	lines[9] = "\treturn y + 2"
+
+	updated := cache.Tokenize(lines)
+	if got := lineText(updated[4]); got != lines[4] {
+		t.Errorf("line 4 tokens = %q, want %q", got, lines[4])
+	}
+	if got := lineText(updated[9]); got != lines[9] {
+		t.Errorf("line 9 tokens = %q, want %q (later dirty line was skipped)", got, lines[9])
+	}
+	if got := lineText(updated[3]); got != lines[3] {
+		t.Errorf("unchanged line 3 tokens = %q, want %q", got, lines[3])
+	}
+}

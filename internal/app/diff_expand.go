@@ -68,9 +68,10 @@ type diffExpandRow struct {
 
 // newDiffExpandRow constructs a diffRow with Kind "expand" for the given gap.
 func newDiffExpandRow(gap diffGap) diffRow {
-	downText := fmt.Sprintf("Expand %d lines down ↓", min(expandStep, gap.Count))
-	upText := fmt.Sprintf("Expand %d lines up ↑", min(expandStep, gap.Count))
-	allText := fmt.Sprintf("Expand all lines (%d lines)", gap.Count)
+	step := min(expandStep, gap.Count)
+	downText := fmt.Sprintf("Expand %d %s down ↓", step, linesWord(step))
+	upText := fmt.Sprintf("Expand %d %s up ↑", step, linesWord(step))
+	allText := fmt.Sprintf("Expand all lines (%d %s)", gap.Count, linesWord(gap.Count))
 
 	return diffRow{
 		Kind: rowExpand,
@@ -452,4 +453,11 @@ func (a *App) diffExpandDown(idx int) {
 // diffExpandAll handles the `diff-expand-all:<idx>` action.
 func (a *App) diffExpandAll(idx int) {
 	a.expandDiffGap(idx, expandAll)
+}
+
+func linesWord(n int) string {
+	if n == 1 {
+		return "line"
+	}
+	return "lines"
 }

@@ -69,6 +69,43 @@ func TestMinimapOffByDefaultAndToggles(t *testing.T) {
 	}
 }
 
+// The preview flag persists across files by design. It must only hide the
+// minimap while a Markdown file is actually previewed, not on other files
+// opened afterwards.
+func TestMinimapShowsOnTextFileAfterMarkdownPreviewElsewhere(t *testing.T) {
+	app := minimapApp(t)
+
+	writeFile(t, app.ws.Root, "README.md", "# Title\n\nsome text\n")
+
+	app.openFile("README.md")
+	app.togglePreview()
+
+	if !app.preview {
+		t.Fatal("setup: preview flag should be on")
+	}
+
+	app.openFile("big.txt")
+	app.toggleMinimap()
+
+	if !app.View().Minimap.Show {
+		t.Fatal("minimap hidden by stale preview flag on a text file")
+	}
+
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := boxByID(app.Page().Boxes(), "minimap"); !ok {
+		t.Fatal("minimap strip missing for big.txt after preview elsewhere")
+	}
+
+	app.openFile("README.md")
+
+	if app.View().Minimap.Show {
+		t.Fatal("minimap must hide while Markdown preview is showing")
+	}
+}
+
 func TestMinimapDensityIsCachedAndBucketed(t *testing.T) {
 	app := minimapApp(t)
 	doc := app.docs["big.txt"]
@@ -360,14 +397,15 @@ func TestMinimapDragScrubsPrimaryAndSplitSecondPane(t *testing.T) {
 	if firstY <= 0 {
 		t.Fatalf("first minimap drag step did not scroll: scrollY=%d", firstY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+120); err != nil {
+	// Page-space points include the current scroll, as the shell sends.
+	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+120+float64(firstY)); err != nil {
 		t.Fatal(err)
 	}
 	secondY := app.scrollY
 	if secondY <= firstY {
 		t.Fatalf("second minimap drag step did not advance: %d -> %d", firstY, secondY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+40); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, thumb.X+thumb.W/2, thumb.Y+thumb.H/2+40+float64(secondY)); err != nil {
 		t.Fatal(err)
 	}
 	if app.scrollY >= secondY {
@@ -397,13 +435,13 @@ func TestMinimapDragScrubsPrimaryAndSplitSecondPane(t *testing.T) {
 	if app.scrollY <= 0 {
 		t.Fatalf("strip drag did not scroll: %d", app.scrollY)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY+10000); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY+10000+float64(app.scrollY)); err != nil {
 		t.Fatal(err)
 	}
 	if limit := app.pageScrollLimit(); app.scrollY != limit {
 		t.Fatalf("bottom clamp = %d, want %d", app.scrollY, limit)
 	}
-	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY-20000); err != nil {
+	if err := app.Page().Testing().MoveDrag(ctx, mm.X+mm.W/2, bandY-20000+float64(app.scrollY)); err != nil {
 		t.Fatal(err)
 	}
 	if app.scrollY != 0 {

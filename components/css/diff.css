@@ -148,8 +148,8 @@ cells, leaving the divider and number gutters available to this button. */
 /* Diff expander accordion rows */
 .drow.expand {
   background-color: var(--accent-soft);
-  border-top: 1px solid var(--accent-soft);
-  border-bottom: 1px solid var(--accent-soft);
+  border-top: 0;
+  border-bottom: 0;
   height: var(--row-h);
   line-height: var(--row-h);
   display: flex;
@@ -168,21 +168,24 @@ cells, leaving the divider and number gutters available to this button. */
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: var(--pad-sm);
-  height: var(--row-h);
+  padding-left: 8px;
+  padding-right: 8px;
   overflow: hidden;
 }
 
 .expand-btn {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-strong);
-  border-radius: var(--radius-sm);
-  color: var(--accent);
+  flex: 0 0 auto;
+  justify-content: center;
+  background-color: var(--accent-strong);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text);
   font-family: var(--mono);
   font-size: var(--fs-md);
   line-height: 14px;
   height: 16px;
-  padding: var(--pad-xs);
+  padding-left: 10px;
+  padding-right: 10px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -190,9 +193,8 @@ cells, leaving the divider and number gutters available to this button. */
 }
 
 .expand-btn:hover {
-  background: var(--accent-strong);
-  color: var(--accent);
-  border-color: var(--accent-strong);
+  background-color: var(--accent);
+  color: var(--bg);
 }
 
 .expand-btn.expand-all {
@@ -208,7 +210,7 @@ cells, leaving the divider and number gutters available to this button. */
   position: static;
   width: auto;
   height: 18px;
-  padding: var(--pad-xs);
+  padding: 0 6px;
   font-size: var(--fs-sub);
   line-height: 16px;
   white-space: nowrap;

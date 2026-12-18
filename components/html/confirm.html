@@ -33,21 +33,21 @@
       {{end}}
       <span class="confirm-actions">
         {{if or (eq .Confirm.Kind "unsaved-close-one") (eq .Confirm.Kind "unsaved-close-many")}}
-        <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
-        <button class="confirm-btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
-        <button class="confirm-btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
+        <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
+        <button class="btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
+        <button class="btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
         {{else if and (eq .Confirm.Kind "external-change") .Confirm.Compare}}
-        <button class="confirm-btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>
-        <button class="confirm-btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
-        <button class="confirm-btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
+        <button class="btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>
+        <button class="btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
+        <button class="btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
         {{else if eq .Confirm.Kind "external-change"}}
-        <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Decide Later</button>
-        <button class="confirm-btn" id="external-compare" data-action="external-compare" type="button">Compare</button>
-        <button class="confirm-btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
-        <button class="confirm-btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
+        <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Decide Later</button>
+        <button class="btn" id="external-compare" data-action="external-compare" type="button">Compare</button>
+        <button class="btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
+        <button class="btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
         {{else}}
-        <button class="confirm-btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
-        <button class="confirm-btn danger" id="confirm-ok" data-action="confirm-ok" type="button">{{if .Confirm.OkLabel}}{{.Confirm.OkLabel}}{{else}}Discard{{end}}</button>
+        <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
+        <button class="btn danger" id="confirm-ok" data-action="confirm-ok" type="button">{{if .Confirm.OkLabel}}{{.Confirm.OkLabel}}{{else}}Discard{{end}}</button>
         {{end}}
       </span>
     </div>

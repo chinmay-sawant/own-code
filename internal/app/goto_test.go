@@ -20,6 +20,8 @@ func TestGotoParse(t *testing.T) {
 		{"42:7", 170, 80, 42, 7, 42, false, true},
 		{"42", 170, 80, 42, 1, 42, false, true},
 		{":42:7", 170, 80, 42, 7, 42, false, true},
+		{"::42", 170, 80, 42, 1, 42, false, true},
+		{"::42:7", 170, 80, 42, 7, 42, false, true},
 		{":1:1", 170, 80, 1, 1, 1, false, true},
 		{":99999", 170, 80, 170, 1, 99999, true, true},
 		{":3:999", 10, 5, 3, 5, 3, true, true},
@@ -43,7 +45,7 @@ func TestGotoParse(t *testing.T) {
 
 func TestGotoQueryAlias(t *testing.T) {
 	for query, want := range map[string]bool{
-		":42": true, ":42:7": true, ": 7": true, ":": false,
+		":42": true, ":42:7": true, ": 7": true, ":": false, "::42": true,
 		"probe": false, "": false, "42": false,
 	} {
 		if got := isGotoQuery(query); got != want {
