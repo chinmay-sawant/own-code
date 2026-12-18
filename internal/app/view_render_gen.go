@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128016)
+	b.Grow(128659)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -2475,6 +2475,39 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 			}
 			b.WriteString("</button>\n          ")
+			if item40.No != 0 {
+				b.WriteString("<button class=\"bp-mark")
+				if item40.Breakpoint {
+					b.WriteString(" active")
+				}
+				if !(v.LineNumbers) {
+					b.WriteString(" slim")
+				}
+				b.WriteString("\" id=\"bp-")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item40.No), 10))
+				b.WriteString("\" data-action=\"debug-bp-toggle:")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item40.No), 10))
+				b.WriteString("\" type=\"button\" title=\"")
+				if item40.Breakpoint {
+					b.WriteString("Remove breakpoint")
+				} else {
+					b.WriteString("Toggle breakpoint")
+				}
+				b.WriteString("\" aria-label=\"")
+				if item40.Breakpoint {
+					b.WriteString("Remove")
+				} else {
+					b.WriteString("Add")
+				}
+				b.WriteString(" breakpoint at line ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(item40.No), 10))
+				b.WriteString("\" tabindex=\"-1\">")
+				if item40.Breakpoint {
+					b.WriteString("●")
+				}
+				b.WriteString("</button>")
+			}
+			b.WriteString("\n          ")
 			if item40.Fold != "" {
 				b.WriteString("<button class=\"fold-mark ")
 				b.WriteString(html.EscapeString(item40.Fold))
@@ -3103,6 +3136,41 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					}
 				}
 				b.WriteString("</span>\n          ")
+				if item66.No != 0 {
+					b.WriteString("<button class=\"bp-mark")
+					if item66.Breakpoint {
+						b.WriteString(" active")
+					}
+					if !(v.LineNumbers) {
+						b.WriteString(" slim")
+					}
+					b.WriteString("\" id=\"bp2-")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item66.No), 10))
+					b.WriteString("\" data-action=\"debug-bp-toggle:")
+					b.WriteString(html.EscapeString(v.Second.Active))
+					b.WriteString(":")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item66.No), 10))
+					b.WriteString("\" type=\"button\" title=\"")
+					if item66.Breakpoint {
+						b.WriteString("Remove breakpoint")
+					} else {
+						b.WriteString("Toggle breakpoint")
+					}
+					b.WriteString("\" aria-label=\"")
+					if item66.Breakpoint {
+						b.WriteString("Remove")
+					} else {
+						b.WriteString("Add")
+					}
+					b.WriteString(" breakpoint at line ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(item66.No), 10))
+					b.WriteString("\" tabindex=\"-1\">")
+					if item66.Breakpoint {
+						b.WriteString("●")
+					}
+					b.WriteString("</button>")
+				}
+				b.WriteString("\n          ")
 				if item66.Fold != "" {
 					b.WriteString("<button class=\"fold-mark ")
 					b.WriteString(html.EscapeString(item66.Fold))
@@ -3690,6 +3758,43 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						}
 					}
 					b.WriteString("</span>\n          ")
+					if item88.No != 0 {
+						b.WriteString("<button class=\"bp-mark")
+						if item88.Breakpoint {
+							b.WriteString(" active")
+						}
+						if !(v.LineNumbers) {
+							b.WriteString(" slim")
+						}
+						b.WriteString("\" id=\"bp-")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item78.Num), 10))
+						b.WriteString("-")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item88.No), 10))
+						b.WriteString("\" data-action=\"debug-bp-toggle:")
+						b.WriteString(html.EscapeString(item78.Active))
+						b.WriteString(":")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item88.No), 10))
+						b.WriteString("\" type=\"button\" title=\"")
+						if item88.Breakpoint {
+							b.WriteString("Remove breakpoint")
+						} else {
+							b.WriteString("Toggle breakpoint")
+						}
+						b.WriteString("\" aria-label=\"")
+						if item88.Breakpoint {
+							b.WriteString("Remove")
+						} else {
+							b.WriteString("Add")
+						}
+						b.WriteString(" breakpoint at line ")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item88.No), 10))
+						b.WriteString("\" tabindex=\"-1\">")
+						if item88.Breakpoint {
+							b.WriteString("●")
+						}
+						b.WriteString("</button>")
+					}
+					b.WriteString("\n          ")
 					if item88.Fold != "" {
 						b.WriteString("<button class=\"fold-mark ")
 						b.WriteString(html.EscapeString(item88.Fold))
@@ -7345,6 +7450,39 @@ func renderRenderAppBodySub_CodeRows(b *bytes.Buffer, v *View) {
 			}
 		}
 		b.WriteString("</button>\n          ")
+		if item190.No != 0 {
+			b.WriteString("<button class=\"bp-mark")
+			if item190.Breakpoint {
+				b.WriteString(" active")
+			}
+			if !(v.LineNumbers) {
+				b.WriteString(" slim")
+			}
+			b.WriteString("\" id=\"bp-")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item190.No), 10))
+			b.WriteString("\" data-action=\"debug-bp-toggle:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item190.No), 10))
+			b.WriteString("\" type=\"button\" title=\"")
+			if item190.Breakpoint {
+				b.WriteString("Remove breakpoint")
+			} else {
+				b.WriteString("Toggle breakpoint")
+			}
+			b.WriteString("\" aria-label=\"")
+			if item190.Breakpoint {
+				b.WriteString("Remove")
+			} else {
+				b.WriteString("Add")
+			}
+			b.WriteString(" breakpoint at line ")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(item190.No), 10))
+			b.WriteString("\" tabindex=\"-1\">")
+			if item190.Breakpoint {
+				b.WriteString("●")
+			}
+			b.WriteString("</button>")
+		}
+		b.WriteString("\n          ")
 		if item190.Fold != "" {
 			b.WriteString("<button class=\"fold-mark ")
 			b.WriteString(html.EscapeString(item190.Fold))

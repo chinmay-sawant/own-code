@@ -20,6 +20,11 @@ var (
 		_, err := remote.Connect(distro)
 		return err
 	}
+	sshHostConnect = func(target string) error { //nolint:gochecknoglobals // stubbed in tests
+		remote.RetrySSH(target)
+		_, err := remote.ConnectSSH(target)
+		return err
+	}
 )
 
 // wslHandoffTarget maps a Windows-side pick to its WSL destination. It
@@ -69,5 +74,27 @@ func (a *App) ensureWSLHost(root string) bool {
 		return true
 	}
 	a.wslNote = ""
+	return false
+}
+
+// ensureSSHHost connects the headless host over SSH for an ssh:// project
+// pick. It reports handled true when connecting failed and an alert was shown,
+// so the caller must not open the project.
+func (a *App) ensureSSHHost(root string) bool {
+	trimmed := strings.TrimSpace(root)
+	if trimmed == "" || blockedProjectRoot(trimmed) || !remote.SSHEnabled() {
+		return false
+	}
+	target, _, ok := remote.ParseSSHPath(trimmed)
+	if !ok {
+		return false
+	}
+	if err := sshHostConnect(target); err != nil {
+		a.fileAlert = "Could not connect to SSH host " + target + ": " + err.Error()
+		if a.page != nil {
+			a.refresh()
+		}
+		return true
+	}
 	return false
 }

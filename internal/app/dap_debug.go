@@ -1,11 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"os"
+	pathpkg "path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +24,7 @@ import (
 const (
 	debugMaxOutputLines = 200
 	debugCallTimeout    = 5 * time.Second
+	debugLaunchTimeout  = 30 * time.Second
 	debugStopTimeout    = 350 * time.Millisecond
 )
 
@@ -187,6 +193,31 @@ func (a *App) toggleBreakpointAt(path string, line int) {
 	a.refresh()
 }
 
+// decorateBreakpoints marks visible source rows in doc that have an active
+// debugger breakpoint. Only the first visual row of a wrapped line (No > 0) is marked.
+func (a *App) decorateBreakpoints(doc *fileDoc, rows []codeRow) {
+	if a == nil || doc == nil || len(rows) == 0 {
+		return
+	}
+	rel := a.debugWorkspacePath(doc.Path)
+	if rel == "" {
+		return
+	}
+	ds := a.ensureDebug()
+	ds.mu.Lock()
+	lines := ds.breakpoints[rel]
+	if len(lines) == 0 {
+		ds.mu.Unlock()
+		return
+	}
+	for i := range rows {
+		if rows[i].No > 0 && lines[rows[i].No] {
+			rows[i].Breakpoint = true
+		}
+	}
+	ds.mu.Unlock()
+}
+
 func (a *App) breakpointLinesForFile(relPath string) []int {
 	ds := a.ensureDebug()
 	ds.mu.Lock()
@@ -236,7 +267,7 @@ func (a *App) syncBreakpointsForFile(ctx context.Context, relPath string) error 
 		bps = append(bps, dap.SourceBreakpoint{Line: ln})
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	_, err := client.SetBreakpoints(callCtx, dap.SetBreakpointsArguments{
@@ -293,7 +324,16 @@ func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterA
 			a.setDebugError(err)
 			return err
 		}
-		client, err = dap.StartAdapter(sessionCtx, adapterCmd, adapterArgs, dir, nil, opts)
+		var env []string
+		if baseName(adapterCmd) == "dlv" && os.Getenv("GOEXPERIMENT") == "" && goMinorVersion() >= 25 {
+			// Go 1.25+ defaults to DWARF 5; older Delve builds need nodwarf5 to read locals.
+			env = []string{"GOEXPERIMENT=nodwarf5"}
+		}
+		if baseName(adapterCmd) == "dlv" {
+			client, err = startDelveDAP(sessionCtx, adapterCmd, adapterArgs, dir, env, opts)
+		} else {
+			client, err = dap.StartAdapter(sessionCtx, adapterCmd, adapterArgs, dir, env, opts)
+		}
 	}
 	if err != nil {
 		sessionCancel()
@@ -313,7 +353,7 @@ func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterA
 	ds.status = "starting"
 	ds.mu.Unlock()
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	if _, err := client.Initialize(callCtx, dap.InitializeRequestArguments{
@@ -424,15 +464,90 @@ func (a *App) abortDebugSession(seq uint64, err error) {
 	a.refresh()
 }
 
-// debugStartDefault launches Delve (`dlv dap`) for the active Go file or workspace.
+// debugStartDefault launches Delve (`dlv dap`) for the active Go package or workspace.
 func (a *App) debugStartDefault(ctx context.Context) error {
 	program := "."
 	if doc := a.activeDoc(); doc != nil && doc.Path != "" {
 		if strings.HasSuffix(doc.Path, ".go") {
-			program = doc.Path
+			if dir := pathpkg.Dir(filepath.ToSlash(doc.Path)); dir != "" {
+				program = dir
+			}
 		}
 	}
-	return a.startDebugSession(ctx, "dlv", []string{"dap"}, program)
+	return a.startDebugSession(ctx, "dlv", []string{"dap", "--check-go-version=false"}, program)
+}
+
+func startDelveDAP(sessionCtx context.Context, adapterCmd string, adapterArgs []string, dir string, env []string, opts dap.Options) (*dap.Client, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("dlv dap listen: %w", err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	args := append([]string(nil), adapterArgs...)
+	hasClientAddr := false
+	for _, a := range args {
+		if a == "--client-addr" || strings.HasPrefix(a, "--client-addr=") {
+			hasClientAddr = true
+			break
+		}
+	}
+	if !hasClientAddr {
+		args = append(args, "--client-addr="+ln.Addr().String())
+	}
+
+	cmd := remote.CommandContext(sessionCtx, adapterCmd, args...) //nolint:gosec // user-selected debug adapter
+	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", adapterCmd, err)
+	}
+
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
+
+	type acceptRes struct {
+		conn net.Conn
+		err  error
+	}
+	accCh := make(chan acceptRes, 1)
+	go func() {
+		c, aerr := ln.Accept()
+		accCh <- acceptRes{conn: c, err: aerr}
+	}()
+
+	acceptCtx, acceptCancel := context.WithTimeout(sessionCtx, debugLaunchTimeout)
+	defer acceptCancel()
+
+	select {
+	case res := <-accCh:
+		if res.err != nil {
+			return nil, fmt.Errorf("accept %s: %w (%s)", adapterCmd, res.err, strings.TrimSpace(stderr.String()))
+		}
+		return dap.NewClient(res.conn, res.conn, opts), nil
+	case werr := <-waitCh:
+		return nil, fmt.Errorf("%s exited early (%v): %s", adapterCmd, werr, strings.TrimSpace(stderr.String()))
+	case <-acceptCtx.Done():
+		return nil, fmt.Errorf("waiting for %s DAP connection: %w (%s)", adapterCmd, acceptCtx.Err(), strings.TrimSpace(stderr.String()))
+	}
+}
+
+func goMinorVersion() int {
+	v := strings.TrimPrefix(runtime.Version(), "go1.")
+	for i := 0; i < len(v); i++ {
+		if v[i] < '0' || v[i] > '9' {
+			v = v[:i]
+			break
+		}
+	}
+	n, _ := strconv.Atoi(v)
+	return n
 }
 
 func (a *App) activeDebugClient() (*dap.Client, int, error) {
@@ -471,7 +586,7 @@ func (a *App) debugContinue(ctx context.Context) error {
 		return err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	if _, err := client.Continue(callCtx, dap.ContinueArguments{ThreadID: tid}); err != nil {
@@ -517,7 +632,7 @@ func (a *App) debugStep(ctx context.Context, kind string) error {
 		return err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	switch kind {
@@ -558,7 +673,7 @@ func (a *App) debugPause(ctx context.Context) error {
 		return err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	if err := client.Pause(callCtx, dap.PauseArguments{ThreadID: tid}); err != nil {
@@ -641,7 +756,7 @@ func (a *App) debugSelectFrame(ctx context.Context, frameID int) error {
 		return fmt.Errorf("stack frame %d not found", frameID)
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	scopes, vars, fetchErr := fetchFrameVariables(callCtx, client, frameID)
@@ -711,7 +826,7 @@ func (a *App) debugEvaluate(ctx context.Context, expr string) error {
 		return err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, debugCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
 	defer cancel()
 
 	res, err := client.Evaluate(callCtx, dap.EvaluateArguments{

@@ -464,6 +464,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		s.Rows = cloneCodeRows(plan.Rows[start:end])
 		a.decoratePaneCodeRows(doc, s.Rows, group)
 		a.decorateDiagnostics(doc, s.Rows)
+		a.decorateBreakpoints(doc, s.Rows)
 		a.decorateGuides(doc, s.Rows, group)
 		a.decorateBlame(doc, s.Rows, group)
 		a.decorateFolds(doc, s.Rows)
@@ -489,6 +490,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 
 	a.decoratePaneCodeRows(doc, s.Rows, group)
 	a.decorateDiagnostics(doc, s.Rows)
+	a.decorateBreakpoints(doc, s.Rows)
 	a.decorateGuides(doc, s.Rows, group)
 	a.decorateBlame(doc, s.Rows, group)
 	a.decorateFolds(doc, s.Rows)

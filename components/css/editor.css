@@ -701,6 +701,30 @@ button.ln:focus { outline: 0; }
 
 .ln.cont { color: var(--dim); font-size: 9px; }
 
+/* Inline breakpoint dot: sits at the left edge of the line-number column so
+   gutter-mark (git changes) and ln width (editTextLeftPx) stay intact. */
+.bp-mark {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  width: 12px;
+  height: var(--row-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--red);
+  font-size: 9px;
+  line-height: var(--row-h);
+  cursor: pointer;
+}
+.bp-mark.slim { left: 2px; }
+.bp-mark:hover { background-color: var(--accent-soft); border-radius: var(--radius-sm); }
+.bp-mark.active { color: var(--red); }
+.bp-mark:focus, .bp-mark:focus-visible { outline: 0; background-color: transparent; }
+
 /* Fold chevron: sits in the number cell's right padding, so the code text
    offset (editTextLeft) never moves. A folded row keeps it highlighted. */
 .fold-mark {

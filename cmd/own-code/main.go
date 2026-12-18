@@ -29,14 +29,15 @@ func main() {
 	windowControl := flag.Bool("window-control", true, "draw custom minimize, maximize, and close controls in the titlebar")
 	fps := flag.Int("fps", 0, "desktop present cap: 60/120/144/240, -1/0 uncapped (default); Updates run at cap+20, idle still parks")
 	wslHost := flag.Bool("wsl-host", false, "run as a headless workspace host on stdio; started by the Windows UI through wsl.exe")
+	remoteServer := flag.Bool("remote-server", false, "run as a headless workspace host on stdio; started over SSH")
 	wsl.AddWSLFlags(flag.CommandLine)
 	flag.Parse()
-	if *wslHost {
+	if *wslHost || *remoteServer {
 		// Stdout carries the binary protocol; anything else printed there
 		// would corrupt it, so logs go to stderr.
 		log.SetOutput(os.Stderr)
 		if err := remote.Serve(os.Stdin, os.Stdout); err != nil {
-			log.Fatalf("own-code: wsl host: %v", err)
+			log.Fatalf("own-code: remote host: %v", err)
 		}
 		return
 	}

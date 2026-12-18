@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -524,5 +525,172 @@ func TestDAPDebugDetailsBoxLayout(t *testing.T) {
 			t.Errorf("%s box (%.1f,%.1f %.1fx%.1f) escapes details-panel (%.1f,%.1f %.1fx%.1f)",
 				id, b.X, b.Y, b.W, b.H, panel.X, panel.Y, panel.W, panel.H)
 		}
+	}
+}
+
+func TestDAPDebugInlineBreakpointGutter(t *testing.T) {
+	app, _ := newDAPTestApp(t)
+
+	if _, ok := boxByID(app.Page().Boxes(), "bp-5"); !ok {
+		t.Fatal("missing inline gutter breakpoint button bp-5")
+	}
+
+	// Click #bp-5 in read-only mode to toggle breakpoint on line 5.
+	clickID(t, app, "bp-5")
+	if bps := app.View().Debug.Breakpoints; len(bps) != 1 || bps[0].Line != 5 {
+		t.Fatalf("breakpoints after bp-5 click = %+v, want line 5", bps)
+	}
+	foundRow := false
+	for _, r := range app.View().Rows {
+		if r.No == 5 {
+			foundRow = true
+			if !r.Breakpoint {
+				t.Fatal("codeRow.Breakpoint = false on line 5 after click")
+			}
+		} else if r.Breakpoint {
+			t.Fatalf("unexpected Breakpoint=true on line %d", r.No)
+		}
+	}
+	if !foundRow {
+		t.Fatal("line 5 not present in View().Rows")
+	}
+
+	// Ensure editTextLeftPx alignment on #ln-0-0 is preserved.
+	ln, ok := boxByID(app.Page().Boxes(), "ln-0-0")
+	body, bok := boxByID(app.Page().Boxes(), "code-body")
+	if !ok || !bok {
+		t.Fatal("missing ln-0-0 or code-body")
+	}
+	if got, want := ln.X+ln.W, body.X+float64(app.editTextLeftPx()); got != want {
+		t.Fatalf("ln right edge = %v, want %v (editTextLeftPx)", got, want)
+	}
+
+	// Click again removes breakpoint.
+	clickID(t, app, "bp-5")
+	if len(app.View().Debug.Breakpoints) != 0 {
+		t.Fatalf("expected breakpoint cleared on second click, got %+v", app.View().Debug.Breakpoints)
+	}
+}
+
+func TestDAPDebugLiveDelveUI(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("dlv not installed")
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/liveui\n\ngo 1.21\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mainSrc := strings.Join([]string{
+		"package main",
+		"",
+		`import "fmt"`,
+		"",
+		"func add(a, b int) int {",
+		"\treturn a + b",
+		"}",
+		"",
+		"func main() {",
+		"\tx := add(20, 22)",
+		"\ty := x + 1",
+		"\tfmt.Println(y)",
+		"}",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(mainSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = app.debugStop(context.Background())
+		app.Close()
+	})
+
+	ctx := context.Background()
+	app.openFile("main.go")
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw: %v", err)
+	}
+	clickID(t, app, "act-details")
+
+	// Toggle breakpoint at line 11 (`y := x + 1`) via inline gutter button #bp-11.
+	clickID(t, app, "bp-11")
+	var bpSet bool
+	for _, r := range app.View().Rows {
+		if r.No == 11 && r.Breakpoint {
+			bpSet = true
+		}
+	}
+	if !bpSet {
+		t.Fatal("expected codeRow.Breakpoint=true on line 11 after clicking #bp-11")
+	}
+
+	// Launch real `dlv dap` via F5.
+	if err := app.onKeyDown(ctx, "f5"); err != nil {
+		t.Fatalf("f5: %v", err)
+	}
+
+	waitLive := func(cond func(debugView) bool) debugView {
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			app.pollDebugEvents()
+			dv := app.View().Debug
+			if dv.LastError != "" && !dv.Active {
+				t.Fatalf("debug session failed: %s", dv.LastError)
+			}
+			if cond(dv) {
+				return dv
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for live dlv debug state; got %+v", app.View().Debug)
+		return debugView{}
+	}
+
+	dv := waitLive(func(d debugView) bool { return d.Paused })
+	if dv.Path != "main.go" || dv.Line != 11 {
+		t.Fatalf("stopped at %s:%d, want main.go:11 (reason=%q)", dv.Path, dv.Line, dv.StopReason)
+	}
+	if len(dv.Stack) == 0 || dv.Stack[0].Name != "main.main" {
+		t.Fatalf("stack = %+v, want main.main top frame", dv.Stack)
+	}
+	hasX := false
+	for _, vr := range dv.Variables {
+		if vr.Name == "x" && vr.Value == "42" {
+			hasX = true
+			break
+		}
+	}
+	if !hasX {
+		t.Fatalf("variables = %+v, want x=42", dv.Variables)
+	}
+
+	// Step over via F10 -> advances to line 12 (`fmt.Println(y)`).
+	if err := app.onKeyDown(ctx, "f10"); err != nil {
+		t.Fatalf("f10: %v", err)
+	}
+	dv = waitLive(func(d debugView) bool { return d.Paused && d.Line == 12 })
+
+	// Evaluate `y` in the stopped frame -> 43.
+	if err := app.debugEvaluate(ctx, "y"); err != nil {
+		t.Fatalf("debugEvaluate(y): %v", err)
+	}
+	if got := app.View().Debug.EvalResult; got != "43" {
+		t.Fatalf("eval y = %q, want 43", got)
+	}
+
+	// Stop cleanly via Shift+F5.
+	app.shift = true
+	err = app.onKeyDown(ctx, "f5")
+	app.shift = false
+	if err != nil {
+		t.Fatalf("shift+f5: %v", err)
+	}
+	dv = app.View().Debug
+	if dv.Active || dv.Paused || dv.Running || dv.Status != "idle" || len(dv.Stack) != 0 {
+		t.Fatalf("debug view after Shift+F5 = %+v", dv)
 	}
 }

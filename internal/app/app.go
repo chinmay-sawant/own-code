@@ -1094,6 +1094,9 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 
 		return nil
 	}
+	if a.ensureSSHHost(root) {
+		return nil
+	}
 
 	var (
 		ws  *workspace
@@ -1781,6 +1784,7 @@ func (a *App) fillCode(v *View) {
 		v.Rows = a.markBracketRows(v.Rows)
 		a.decorateCodeRows(doc, v.Rows, 0)
 		a.decorateDiagnostics(doc, v.Rows)
+		a.decorateBreakpoints(doc, v.Rows)
 		a.decorateEditRows(v.Rows)
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
@@ -1806,6 +1810,7 @@ func (a *App) fillCode(v *View) {
 	v.Rows = a.markBracketRows(v.Rows)
 	a.decorateCodeRows(doc, v.Rows, 0)
 	a.decorateDiagnostics(doc, v.Rows)
+	a.decorateBreakpoints(doc, v.Rows)
 	a.decorateEditRows(v.Rows)
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -176,8 +177,104 @@ func loadDiskWorkspaceLazy(root string) (*workspace, error) {
 	return loadDiskWorkspaceLazyInner(root, nil)
 }
 
+func resolveWorkspaceRoot(root string) (string, error) {
+	trimmed := strings.TrimSpace(root)
+	if target, sub, ok := remote.ParseSSHPath(trimmed); ok {
+		if sub == "/" {
+			return "", fmt.Errorf("workspace %s: pick a folder inside the SSH host", root)
+		}
+		if !remote.SSHEnabled() {
+			return "", fmt.Errorf("workspace %s: ssh remote routing is disabled", root)
+		}
+		if _, err := remote.ConnectSSH(target); err != nil {
+			return "", fmt.Errorf("workspace %s: %w", root, err)
+		}
+		return "ssh://" + target + sub, nil
+	}
+	if hasSSHScheme(trimmed) {
+		return "", fmt.Errorf("invalid ssh workspace path %q", root)
+	}
+	return filepath.Abs(root)
+}
+
+func joinWorkspacePath(root, rel string) string {
+	if target, sub, ok := remote.ParseSSHPath(root); ok {
+		slashRel := strings.TrimLeft(filepath.ToSlash(rel), "/")
+		if slashRel == "" || slashRel == "." {
+			return "ssh://" + target + sub
+		}
+		if sub == "/" {
+			return "ssh://" + target + "/" + pathpkg.Clean(slashRel)
+		}
+		return "ssh://" + target + pathpkg.Clean(sub+"/"+slashRel)
+	}
+	return filepath.Join(root, filepath.FromSlash(rel))
+}
+
+func relWorkspacePath(root, full string) (string, error) {
+	if target, sub, ok := remote.ParseSSHPath(root); ok {
+		ft, fsub, fok := remote.ParseSSHPath(full)
+		if !fok || ft != target {
+			return "", fmt.Errorf("path %q outside workspace %q", full, root)
+		}
+		if fsub == sub {
+			return ".", nil
+		}
+		prefix := strings.TrimRight(sub, "/") + "/"
+		if !strings.HasPrefix(fsub, prefix) {
+			return "", fmt.Errorf("path %q outside workspace %q", full, root)
+		}
+		return strings.TrimPrefix(fsub, prefix), nil
+	}
+	return filepath.Rel(root, full)
+}
+
+func walkWorkspaceDir(root string, fn fs.WalkDirFunc) error {
+	if !remote.IsSSHPath(root) {
+		return remote.WalkDir(root, fn)
+	}
+	info, err := remote.Lstat(root)
+	if err != nil {
+		err = fn(root, nil, err)
+	} else {
+		err = walkSSHTree(root, fs.FileInfoToDirEntry(info), fn)
+	}
+	if errors.Is(err, fs.SkipDir) || errors.Is(err, fs.SkipAll) {
+		return nil
+	}
+	return err
+}
+
+func walkSSHTree(cur string, d fs.DirEntry, fn fs.WalkDirFunc) error {
+	if err := fn(cur, d, nil); err != nil || !d.IsDir() {
+		if errors.Is(err, fs.SkipDir) && d.IsDir() {
+			err = nil
+		}
+		return err
+	}
+	ents, err := remote.ReadDir(cur)
+	if err != nil {
+		err = fn(cur, d, err)
+		if err != nil {
+			if errors.Is(err, fs.SkipDir) {
+				err = nil
+			}
+			return err
+		}
+	}
+	for _, e := range ents {
+		if err := walkSSHTree(joinWorkspacePath(cur, e.Name()), e, fn); err != nil {
+			if errors.Is(err, fs.SkipDir) {
+				break
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, error) {
-	abs, err := filepath.Abs(root)
+	abs, err := resolveWorkspaceRoot(root)
 	if err != nil {
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
@@ -289,7 +386,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 		limit = MaxWorkspaceFiles
 	}
 
-	abs, err := filepath.Abs(root)
+	abs, err := resolveWorkspaceRoot(root)
 	if err != nil {
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
@@ -307,7 +404,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 	dirs := make([]string, 0, maxIgnoreCandidates)
 	started := time.Now()
 
-	err = remote.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
+	err = walkWorkspaceDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
 		if ctx.Err() != nil {
 			return fs.SkipAll
 		}
@@ -323,7 +420,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 			return nil
 		}
 
-		rel, err := filepath.Rel(abs, path)
+		rel, err := relWorkspacePath(abs, path)
 		if err != nil {
 			return nil //nolint:nilerr // a path outside the root is not listed
 		}
@@ -487,7 +584,7 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 			continue
 		}
 
-		info, err := remote.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		info, err := remote.Stat(joinWorkspacePath(root, path))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -511,9 +608,9 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 // whole subtree is git ignored, so every subdirectory is descended into; only
 // version-control metadata and the depth cap stop the descent.
 func (w *workspace) walkIgnoredDir(root, dir string) {
-	base := filepath.Join(root, filepath.FromSlash(dir))
+	base := joinWorkspacePath(root, dir)
 
-	_ = remote.WalkDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
+	_ = walkWorkspaceDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -526,7 +623,7 @@ func (w *workspace) walkIgnoredDir(root, dir string) {
 			return nil
 		}
 
-		rel, err := filepath.Rel(root, path)
+		rel, err := relWorkspacePath(root, path)
 		if err != nil {
 			return nil //nolint:nilerr // a path outside the root is not listed
 		}
@@ -759,7 +856,7 @@ func (w *workspace) addIgnoredDirs(ignored map[string]bool) {
 			continue
 		}
 
-		info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(path)))
+		info, err := remote.Stat(joinWorkspacePath(w.Root, path))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -918,6 +1015,10 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 		return meta, nil
 	}
 
+	if remote.IsSSHPath(path) {
+		return w.ensureExternalFile(path)
+	}
+
 	clean := filepath.Clean(filepath.FromSlash(path))
 	if filepath.IsAbs(clean) {
 		return w.ensureExternalFile(clean)
@@ -943,7 +1044,7 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 		}
 		size = info.Size()
 	} else {
-		abs := filepath.Join(w.Root, clean)
+		abs := joinWorkspacePath(w.Root, clean)
 		info, err := remote.Stat(abs)
 		if err != nil {
 			return nil, err
@@ -971,6 +1072,13 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 // workspace Files list or tree.
 func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 	key := filepath.ToSlash(filepath.Clean(path))
+	name := filepath.Base(path)
+	dir := filepath.ToSlash(filepath.Dir(path))
+	if target, sub, ok := remote.ParseSSHPath(path); ok {
+		key = "ssh://" + target + sub
+		name = pathpkg.Base(sub)
+		dir = "ssh://" + target + pathpkg.Dir(sub)
+	}
 	if w.ByPath == nil {
 		w.ByPath = map[string]*fileMeta{}
 	}
@@ -988,8 +1096,8 @@ func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 
 	meta := &fileMeta{
 		Path:     key,
-		Name:     filepath.Base(path),
-		Dir:      filepath.ToSlash(filepath.Dir(path)),
+		Name:     name,
+		Dir:      dir,
 		Size:     info.Size(),
 		Lang:     languageOf(key),
 		Big:      info.Size() > maxFileBytes,
@@ -1040,7 +1148,7 @@ func (n *fileNode) loadChildren(root string) error {
 		return nil
 	}
 
-	dir := filepath.Join(root, filepath.FromSlash(n.Path))
+	dir := joinWorkspacePath(root, n.Path)
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		n.Loaded = true
@@ -1166,7 +1274,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 	}
 
 	node.Loaded = true
-	dir := filepath.Join(w.Root, filepath.FromSlash(node.Path))
+	dir := joinWorkspacePath(w.Root, node.Path)
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return err
@@ -1250,7 +1358,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 //
 // Off-render-path: by-path opens only. Never call from walkTree/onToggleDir.
 func (w *workspace) ensureFileLoaded(path string) {
-	if w.Sample || w.Root == "" || filepath.IsAbs(filepath.FromSlash(path)) {
+	if w.Sample || w.Root == "" || remote.IsSSHPath(path) || filepath.IsAbs(filepath.FromSlash(path)) {
 		return
 	}
 	dir := dirName(path)
@@ -1375,6 +1483,9 @@ func (w *workspace) readDocLines(path string) ([]string, map[int][]int, bool, bo
 // paths are external files and name themselves; relative paths stay under the
 // scanned root.
 func (w *workspace) diskPath(path string) (string, error) {
+	if remote.IsSSHPath(path) {
+		return path, nil
+	}
 	clean := filepath.Clean(filepath.FromSlash(path))
 	if filepath.IsAbs(clean) {
 		return clean, nil
@@ -1383,11 +1494,14 @@ func (w *workspace) diskPath(path string) (string, error) {
 		return "", fmt.Errorf("path escapes workspace: %s", path)
 	}
 
-	return filepath.Join(w.Root, clean), nil
+	return joinWorkspacePath(w.Root, clean), nil
 }
 
 // readFile returns the bytes of one scanned file.
 func (w *workspace) readFile(path string) ([]byte, error) {
+	if remote.IsSSHPath(path) {
+		return remote.ReadFile(path)
+	}
 	clean := filepath.Clean(filepath.FromSlash(path))
 	if w.Sample && !filepath.IsAbs(clean) {
 		sub, err := fs.Sub(owncode.SampleFiles, "testdata/sample")

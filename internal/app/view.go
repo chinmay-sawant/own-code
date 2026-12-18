@@ -638,6 +638,8 @@ type codeRow struct {
 	DiagHint  string
 	// Fold is "open" or "closed" on a row that opens a foldable region.
 	Fold string
+	// Breakpoint marks a source row with an active debugger breakpoint.
+	Breakpoint bool
 }
 
 // codeCaretSpan positions an additional (secondary) caret on the same visual row.
