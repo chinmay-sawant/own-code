@@ -50,7 +50,9 @@ func TestPasteFileListCreatesCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ownframe.Write("file://" + src + "\nfile:///does/not/exist.txt")
+	if err := ownframe.Write("file://" + src + "\nfile:///does/not/exist.txt"); err != nil {
+		t.Fatal(err)
+	}
 	pressCtrlV(t, app)
 
 	raw, err := os.ReadFile(filepath.Join(dir, "note.txt")) //nolint:gosec // path is a t.TempDir fixture
@@ -89,7 +91,9 @@ func TestPasteStagedCopyCreatesFile(t *testing.T) {
 	app.stageExplorerCopy("hello.txt", false)
 
 	// Unrelated clipboard text must not win over the staged copy.
-	ownframe.Write("unrelated text")
+	if err := ownframe.Write("unrelated text"); err != nil {
+		t.Fatal(err)
+	}
 	pressCtrlV(t, app)
 
 	raw, err := os.ReadFile(filepath.Join(dir, "hello (copy).txt")) //nolint:gosec // path is a t.TempDir fixture
@@ -121,7 +125,9 @@ func TestPastePlainTextCreatesFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ownframe.Write("just some words")
+	if err := ownframe.Write("just some words"); err != nil {
+		t.Fatal(err)
+	}
 	pressCtrlV(t, app)
 
 	raw, err := os.ReadFile(filepath.Join(dir, "paste.txt")) //nolint:gosec // path is a t.TempDir fixture
@@ -189,7 +195,9 @@ func TestPasteSampleWorkspaceGuard(t *testing.T) {
 	app := newTestApp(t)
 	before := len(app.ws.Files)
 
-	ownframe.Write("some text")
+	if err := ownframe.Write("some text"); err != nil {
+		t.Fatal(err)
+	}
 	pressCtrlV(t, app)
 
 	if len(app.ws.Files) != before {
@@ -287,7 +295,9 @@ func TestPasteIntoChatComposerDoesNotCreateFile(t *testing.T) {
 	}
 
 	// A real Ctrl+V reaches the app as a paste event; the key chord is the other route.
-	ownframe.Write("a long pasted message")
+	if err := ownframe.Write("a long pasted message"); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := app.onPaste(context.Background(), "a long pasted message"); err != nil {
 		t.Fatal(err)

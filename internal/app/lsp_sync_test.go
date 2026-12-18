@@ -11,16 +11,20 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf16"
 
+	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/lsp"
 )
 
 // fakeLSP is an in-process language server over io.Pipe.
 type fakeLSP struct {
-	mu      sync.Mutex
-	calls   []string     // method names in order
-	changes []string     // texts from didChange
-	ranges  []*lsp.Range // range of the first content change (nil = full)
+	mu       sync.Mutex
+	calls    []string          // method names in order
+	changes  []string          // texts from didChange
+	ranges   []*lsp.Range      // range of the first content change (nil = full)
+	versions []int             // version of each didChange
+	docs     map[string]string // reconstructed document text per URI
 	// syncKind is the advertised textDocumentSync (0 means 1, full).
 	syncKind int
 	opens    []lsp.TextDocumentItem
@@ -136,7 +140,11 @@ func (f *fakeLSP) connect(_ lsp.ServerConfig, _ string, opt lsp.Options) (*lsp.C
 				_ = json.Unmarshal(m.Params, &p)
 
 				f.mu.Lock()
+				if f.docs == nil {
+					f.docs = map[string]string{}
+				}
 				f.opens = append(f.opens, p.TextDocument)
+				f.docs[p.TextDocument.URI] = p.TextDocument.Text
 				f.mu.Unlock()
 				f.publish(conn, p.TextDocument.URI, p.TextDocument.Version, p.TextDocument.Text)
 			case "textDocument/didChange":
@@ -146,10 +154,16 @@ func (f *fakeLSP) connect(_ lsp.ServerConfig, _ string, opt lsp.Options) (*lsp.C
 				text := p.ContentChanges[0].Text
 
 				f.mu.Lock()
+				if f.docs == nil {
+					f.docs = map[string]string{}
+				}
+				updated := applyFakeLSPChanges(f.docs[p.TextDocument.URI], p.ContentChanges)
+				f.docs[p.TextDocument.URI] = updated
 				f.changes = append(f.changes, text)
 				f.ranges = append(f.ranges, p.ContentChanges[0].Range)
+				f.versions = append(f.versions, p.TextDocument.Version)
 				f.mu.Unlock()
-				f.publish(conn, p.TextDocument.URI, p.TextDocument.Version, text)
+				f.publish(conn, p.TextDocument.URI, p.TextDocument.Version, updated)
 			}
 		}
 	}()
@@ -591,5 +605,157 @@ func TestLSPIncrementalDidChange(t *testing.T) {
 
 	if got := fake.ranges[1].Start; got.Line != 0 || got.Character != 1 {
 		t.Fatalf("range start %+v, want 0:1 (typed after Q)", got)
+	}
+}
+
+func applyFakeLSPChanges(text string, changes []lsp.ContentChange) string {
+	for _, ch := range changes {
+		if ch.Range == nil {
+			text = ch.Text
+			continue
+		}
+		start := lspPositionRuneOffset(text, ch.Range.Start)
+		end := lspPositionRuneOffset(text, ch.Range.End)
+		rs := []rune(text)
+		text = string(rs[:start]) + ch.Text + string(rs[end:])
+	}
+
+	return text
+}
+
+func lspPositionRuneOffset(text string, pos lsp.Position) int {
+	rs := []rune(text)
+	line, utf16Col, i := 0, 0, 0
+
+	for i < len(rs) {
+		if line > pos.Line || (line == pos.Line && utf16Col >= pos.Character) {
+			return i
+		}
+		r := rs[i]
+		if r == '\n' {
+			if line == pos.Line {
+				return i
+			}
+			line++
+			utf16Col = 0
+			i++
+			continue
+		}
+		if r == '\r' {
+			if line == pos.Line {
+				return i
+			}
+			if i+1 < len(rs) && rs[i+1] == '\n' {
+				i++
+			}
+			line++
+			utf16Col = 0
+			i++
+			continue
+		}
+		utf16Col += len(utf16.Encode([]rune{r}))
+		i++
+	}
+
+	return len(rs)
+}
+
+// TestLSPMultiCursorDidChange verifies that multi-cursor edits across
+// non-contiguous lines (plus undo) send version-consistent full and incremental
+// didChange events that reconstruct the exact live buffer on the server.
+func TestLSPMultiCursorDidChange(t *testing.T) {
+	const initial = "var a = \"😀 foo\"\nvar b = \"mid\"\nvar c = \"foo 😀\"\n"
+
+	for _, syncKind := range []int{lsp.SyncFull, lsp.SyncIncremental} {
+		name := "full"
+		if syncKind == lsp.SyncIncremental {
+			name = "incremental"
+		}
+
+		t.Run(name, func(t *testing.T) {
+			app, fake, _ := lspTestApp(t, map[string]string{"multi.go": initial})
+			fake.syncKind = syncKind
+			ctx := context.Background()
+
+			app.openFile("multi.go")
+			pump(t, app, "didOpen", func() bool { return fake.count("textDocument/didOpen") == 1 })
+
+			uri := app.lspm.docs["multi.go"].uri
+
+			app.toggleEdit()
+			// Select all occurrences of "foo" across lines 0 and 2.
+			app.setSingleCursor(11, 14) // "foo" on line 0 (after emoji)
+			if err := app.selectAllOccurrences(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := len(app.edit.Cursors.Selections); got != 2 {
+				t.Fatalf("selectAllOccurrences cursors = %d, want 2", got)
+			}
+
+			if err := app.onType(ctx, "quux"); err != nil {
+				t.Fatal(err)
+			}
+			pump(t, app, "didChange 1", func() bool { return fake.count("textDocument/didChange") >= 1 })
+
+			want1 := "var a = \"😀 quux\"\nvar b = \"mid\"\nvar c = \"quux 😀\"\n"
+			if got := app.edit.Text(); got != want1 {
+				t.Fatalf("buffer after multi type = %q, want %q", got, want1)
+			}
+
+			fake.mu.Lock()
+			serverText1 := fake.docs[uri]
+			fake.mu.Unlock()
+			if serverText1 != want1 {
+				t.Fatalf("server text after multi type = %q, want %q", serverText1, want1)
+			}
+
+			// Second multi-cursor edit: column-select and append across lines 0..2.
+			app.setCursorSet(edit.CursorSet{
+				Selections: []edit.TextSelection{
+					{Anchor: 5, Caret: 5},
+					{Anchor: 22, Caret: 22},
+					{Anchor: 36, Caret: 36},
+				},
+				Primary: 2,
+			})
+			if err := app.onType(ctx, "_2"); err != nil {
+				t.Fatal(err)
+			}
+			pump(t, app, "didChange 2", func() bool { return fake.count("textDocument/didChange") >= 2 })
+
+			want2 := "var a_2 = \"😀 quux\"\nvar b_2 = \"mid\"\nvar c_2 = \"quux 😀\"\n"
+			if got := app.edit.Text(); got != want2 {
+				t.Fatalf("buffer after 3-cursor type = %q, want %q", got, want2)
+			}
+
+			fake.mu.Lock()
+			serverText2 := fake.docs[uri]
+			range2 := fake.ranges[1]
+			fake.mu.Unlock()
+			if serverText2 != want2 {
+				t.Fatalf("server text after 3-cursor type = %q, want %q", serverText2, want2)
+			}
+			if syncKind == lsp.SyncIncremental && range2 == nil {
+				t.Fatal("expected incremental range for second multi-cursor didChange")
+			}
+
+			// Undo restores multi-cursor edit atomically and syncs to the server.
+			if err := app.onUndo(ctx); err != nil {
+				t.Fatal(err)
+			}
+			pump(t, app, "didChange 3 (undo)", func() bool { return fake.count("textDocument/didChange") >= 3 })
+
+			fake.mu.Lock()
+			serverText3 := fake.docs[uri]
+			versions := append([]int(nil), fake.versions...)
+			fake.mu.Unlock()
+
+			if app.edit.Text() != want1 || serverText3 != want1 {
+				t.Fatalf("after undo: app=%q server=%q, want=%q", app.edit.Text(), serverText3, want1)
+			}
+			if len(versions) != 3 || versions[0] != 2 || versions[1] != 3 || versions[2] != 4 {
+				t.Fatalf("didChange versions = %v, want [2 3 4]", versions)
+			}
+		})
 	}
 }

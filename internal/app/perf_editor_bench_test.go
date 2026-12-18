@@ -2,7 +2,12 @@ package app
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/chinmay-sawant/own-code/internal/edit"
 )
 
 // generateGoLines creates synthetic but realistic Go code for benchmark testing.
@@ -336,5 +341,73 @@ func BenchmarkEditor_RowWindowing_FillCode_NoWrap(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		app.scrollY = ((i % 200) + 1) * rowH
 		app.fillCode(&v)
+	}
+}
+
+// ----------------------------------------------------------------------------
+// 4. Large File Opening Benchmarks (1 MB Editable vs 5 MB LargeReadOnly)
+// ----------------------------------------------------------------------------
+
+func BenchmarkEditor_OpenDoc_1MB_Editable(b *testing.B) {
+	dir := b.TempDir()
+	lines := generateGoLines(25000)
+	content := strings.Join(lines, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "large_editable.go"), []byte(content), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	ws, err := loadDiskWorkspace(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(content)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		doc := ws.openDoc("large_editable.go")
+		if doc.Err != "" || doc.LargeReadOnly {
+			b.Fatalf("unexpected doc state: err=%q largeReadOnly=%v", doc.Err, doc.LargeReadOnly)
+		}
+	}
+}
+
+func BenchmarkEditor_OpenDoc_5MB_LargeReadOnly(b *testing.B) {
+	dir := b.TempDir()
+	lines := generateGoLines(130000)
+	content := strings.Join(lines, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "large_readonly.go"), []byte(content), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	ws, err := loadDiskWorkspace(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(content)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		doc := ws.openDoc("large_readonly.go")
+		if doc.Err != "" || !doc.LargeReadOnly {
+			b.Fatalf("unexpected doc state: err=%q largeReadOnly=%v", doc.Err, doc.LargeReadOnly)
+		}
+	}
+}
+
+func BenchmarkEditor_BufferEdit_2MB(b *testing.B) {
+	lines := generateGoLines(55000)
+	content := strings.Join(lines, "\n") + "\n"
+	buf := edit.NewBuffer("large_editable.go", []byte(content))
+	mid := buf.RuneLen() / 2
+	midLine := buf.LineCount() / 2
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(content)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		buf.Apply(edit.Edit{Start: mid, End: mid, Text: "x"})
+		_ = buf.LineCount()
+		_ = buf.Line(midLine)
+		buf.Apply(edit.Edit{Start: mid, End: mid + 1, Text: ""})
 	}
 }

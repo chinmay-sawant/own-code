@@ -20,6 +20,7 @@ const (
 	sessionSplitMin   = 0.2
 	sessionSplitMax   = 0.8
 	sessionGroupCount = 2
+	sessionMaxPanes   = 16
 	sessionHistoryMin = historyMinRatio
 	sessionHistoryMax = historyMaxRatio
 )
@@ -31,29 +32,40 @@ const sessionVersion = 1
 // errSessionCorrupt marks a session file that exists but cannot be decoded.
 var errSessionCorrupt = errors.New("session file is damaged")
 
+// sessionGroupState persists open tabs and active tab index for one extra
+// editor group (pane 3+) in multi-pane/grid layouts.
+type sessionGroupState struct {
+	Tabs   []string `json:"tabs,omitempty"`
+	Active int      `json:"active,omitempty"`
+}
+
 // sessionState is the layout and open-document state one workspace restores
 // after a restart. Paths are workspace-relative, the two tab lists belong to
 // the two editor groups, and the ratios are fractions of the editor body.
 type sessionState struct {
 	// Version is the session schema the file was written with. Zero means a
 	// file from before versioning, which loads like version 1.
-	Version    int      `json:"version,omitempty"`
-	Root       string   `json:"root"`
-	Mode       string   `json:"mode"`
-	Theme      string   `json:"theme,omitempty"`
-	Recents    []string `json:"recents"`
-	Tabs       []string `json:"tabs"`
-	Active     int      `json:"active"`
-	Tabs2      []string `json:"tabs2"`
-	Active2    int      `json:"active2"`
-	FocusGroup int      `json:"focusGroup"`
-	Split      bool     `json:"split"`
-	SplitRatio float64  `json:"splitRatio"`
-	Details    bool     `json:"details"`
-	DevTools   bool     `json:"devTools"`
-	Wrap       bool     `json:"wrap"`
-	Preview    bool     `json:"preview"`
-	DiffSplit  bool     `json:"diffSplit"`
+	Version       int                 `json:"version,omitempty"`
+	Root          string              `json:"root"`
+	Mode          string              `json:"mode"`
+	Theme         string              `json:"theme,omitempty"`
+	Recents       []string            `json:"recents"`
+	Tabs          []string            `json:"tabs"`
+	Active        int                 `json:"active"`
+	Tabs2         []string            `json:"tabs2"`
+	Active2       int                 `json:"active2"`
+	FocusGroup    int                 `json:"focusGroup"`
+	Split         bool                `json:"split"`
+	SplitRatio    float64             `json:"splitRatio"`
+	SplitAxis     string              `json:"splitAxis,omitempty"`
+	PaneCount     int                 `json:"paneCount,omitempty"`
+	SplitRowRatio float64             `json:"splitRowRatio,omitempty"`
+	ExtraGroups   []sessionGroupState `json:"extraGroups,omitempty"`
+	Details       bool                `json:"details"`
+	DevTools      bool                `json:"devTools"`
+	Wrap          bool                `json:"wrap"`
+	Preview       bool                `json:"preview"`
+	DiffSplit     bool                `json:"diffSplit"`
 	// NoSticky persists the sticky-scroll toggle. Missing (old sessions)
 	// means enabled, matching the fresh-app default.
 	NoSticky      bool `json:"noSticky,omitempty"`
@@ -224,9 +236,47 @@ func (s sessionState) sanitize(root string) sessionState {
 	s.PreviewTab = keepSessionSlot(s.PreviewTab, s.Tabs, s.Pinned)
 	s.PreviewTab2 = keepSessionSlot(s.PreviewTab2, s.Tabs2, s.Pinned2)
 
+	if strings.TrimSpace(s.SplitAxis) != "" {
+		s.SplitAxis = parseSplitAxis(s.SplitAxis).String()
+	}
+	if s.PaneCount < 2 {
+		s.PaneCount = 0
+	} else if s.PaneCount > sessionMaxPanes {
+		s.PaneCount = sessionMaxPanes
+	}
+	if s.SplitRowRatio != 0 {
+		s.SplitRowRatio = clampSessionRatio(s.SplitRowRatio, sessionSplitMin, sessionSplitMax)
+	}
+	if len(s.ExtraGroups) > 0 {
+		maxExtra := sessionMaxPanes - sessionGroupCount
+		if len(s.ExtraGroups) > maxExtra {
+			s.ExtraGroups = s.ExtraGroups[:maxExtra]
+		}
+		cleaned := make([]sessionGroupState, len(s.ExtraGroups))
+		for i, g := range s.ExtraGroups {
+			tabs := cleanTabPaths(g.Tabs)
+			cleaned[i] = sessionGroupState{
+				Tabs:   tabs,
+				Active: clampSessionIndex(g.Active, len(tabs)),
+			}
+		}
+		s.ExtraGroups = cleaned
+	}
+
+	groupLimit := sessionGroupCount
+	if s.PaneCount > groupLimit {
+		groupLimit = s.PaneCount
+	}
+	if n := sessionGroupCount + len(s.ExtraGroups); n > groupLimit {
+		groupLimit = n
+	}
+	if s.SplitAxis == "grid" && groupLimit < 4 {
+		groupLimit = 4
+	}
+
 	s.Active = clampSessionIndex(s.Active, len(s.Tabs))
 	s.Active2 = clampSessionIndex(s.Active2, len(s.Tabs2))
-	s.FocusGroup = clampSessionIndex(s.FocusGroup, sessionGroupCount)
+	s.FocusGroup = clampSessionIndex(s.FocusGroup, groupLimit)
 	// A missing ratio is the zero value: fresh sessions open even at the
 	// app default instead of clamping 0 into the minimum rail.
 	if s.SplitRatio == 0 {

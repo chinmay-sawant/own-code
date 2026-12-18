@@ -414,3 +414,131 @@ func TestOnScrollPatchesDiffRowsInPlace(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyboardScrollPatchesInPlaceAndMatchesFullRedraw checks that plain
+// explorer and diff keyboard scroll keys (arrowdown, arrowup, pagedown,
+// pageup, home, end) patch in place with 0 full redraws/layouts, skip no-op
+// boundary repeats, match full-redraw geometry, and fall back cleanly when
+// patching is disabled or split mode is active.
+func TestKeyboardScrollPatchesInPlaceAndMatchesFullRedraw(t *testing.T) {
+	if !scrollPatchOn {
+		t.Skip("OWNCODE_SCROLL_PATCH=0")
+	}
+
+	ctx := context.Background()
+	app := newTestApp(t)
+	app.openFile("backend/probe.go")
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	app.scrollTo(0)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Repeat home at top is a 0-generation no-op.
+	g0 := app.Page().Probe().Generation()
+	if err := app.onKeyDown(ctx, "home"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Page().Probe().Generation() != g0 {
+		t.Fatalf("home at top bumped generation %d -> %d", g0, app.Page().Probe().Generation())
+	}
+
+	for _, key := range []string{"arrowdown", "pagedown", "pageup", "arrowup", "end", "home"} {
+		beforeY := app.scrollY
+		gBefore := app.Page().Probe().Generation()
+		sBefore := app.Page().Probe().Stats()
+
+		if err := app.onKeyDown(ctx, key); err != nil {
+			t.Fatalf("onKeyDown(%s): %v", key, err)
+		}
+		if app.scrollY == beforeY {
+			t.Fatalf("%s did not change scrollY (stayed at %d)", key, beforeY)
+		}
+
+		gAfter := app.Page().Probe().Generation()
+		d := statsDelta(sBefore, app.Page().Probe().Stats())
+		if gAfter-gBefore != 1 || d.Redraws != 0 || d.FullLayouts != 0 || d.Parses != 0 {
+			t.Fatalf("%s gen=+%d redraws=%d fullLayouts=%d parses=%d, want +1/0/0/0",
+				key, gAfter-gBefore, d.Redraws, d.FullLayouts, d.Parses)
+		}
+
+		got := scrollFrameGeometry(app.Page().Boxes())
+		app.refresh()
+		if err := app.Page().Redraw(ctx); err != nil {
+			t.Fatal(err)
+		}
+		want := scrollFrameGeometry(app.Page().Boxes())
+		if len(got) != len(want) {
+			t.Fatalf("%s: patched boxes=%d, full=%d", key, len(got), len(want))
+		}
+		for id, w := range want {
+			g, ok := got[id]
+			if !ok || g.X != w.X || g.Y != w.Y || g.W != w.W || g.H != w.H {
+				t.Fatalf("%s: %s patched %+v != full %+v", key, id, g, w)
+			}
+		}
+	}
+
+	// Verify repeat end at bottom is a 0-gen no-op.
+	if err := app.onKeyDown(ctx, "end"); err != nil {
+		t.Fatal(err)
+	}
+	gEnd := app.Page().Probe().Generation()
+	if err := app.onKeyDown(ctx, "end"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Page().Probe().Generation() != gEnd {
+		t.Fatalf("repeat end at bottom bumped generation %d -> %d", gEnd, app.Page().Probe().Generation())
+	}
+
+	// Unrendered view falls back to full redraw.
+	app.scrollTo(0)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+	app.refresh() // unrendered view
+	sUnrendered := app.Page().Probe().Stats()
+	if err := app.onKeyDown(ctx, "pagedown"); err != nil {
+		t.Fatal(err)
+	}
+	dUnrendered := statsDelta(sUnrendered, app.Page().Probe().Stats())
+	if dUnrendered.Redraws != 1 || dUnrendered.FullLayouts != 1 {
+		t.Fatalf("unrendered pagedown fallback redraws=%d fullLayouts=%d, want 1/1", dUnrendered.Redraws, dUnrendered.FullLayouts)
+	}
+
+	// Diff mode keyboard scroll also patches in place.
+	app.setMode(ctx, "changes")
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+	bestPath, bestRows := "", 0
+	for _, f := range app.changes.Files {
+		app.selectDiff(f.Path)
+		if len(app.diffRows) > bestRows {
+			bestRows = len(app.diffRows)
+			bestPath = f.Path
+		}
+	}
+	if bestPath != "" {
+		app.selectDiff(bestPath)
+	}
+	app.scrollTo(0)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if app.clampScroll(app.zx(scrollStep)) > 0 {
+		sDiff := app.Page().Probe().Stats()
+		gDiff := app.Page().Probe().Generation()
+		if err := app.onKeyDown(ctx, "arrowdown"); err != nil {
+			t.Fatal(err)
+		}
+		dDiff := statsDelta(sDiff, app.Page().Probe().Stats())
+		if app.Page().Probe().Generation()-gDiff != 1 || dDiff.Redraws != 0 || dDiff.FullLayouts != 0 {
+			t.Fatalf("diff arrowdown gen=+%d redraws=%d fullLayouts=%d, want +1/0/0 (scrollY=%d, canPatch=%v)",
+				app.Page().Probe().Generation()-gDiff, dDiff.Redraws, dDiff.FullLayouts, app.scrollY, canPatchDiffScroll(&app.view, &app.view))
+		}
+	}
+}

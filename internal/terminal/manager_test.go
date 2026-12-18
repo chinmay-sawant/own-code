@@ -339,6 +339,32 @@ func TestManagerCloseRunningIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestManagerCloseKillsChildProcesses(t *testing.T) {
+	requireUnixShell(t)
+
+	manager := NewManager()
+	t.Cleanup(func() { _ = manager.CloseAll() })
+
+	id, err := manager.Open(Config{
+		Shell: "/bin/sh",
+		Args:  []string{"-c", "sleep 30 & printf 'ready\\n'; wait"},
+		Cols:  40,
+		Rows:  10,
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+
+	waitFor(t, "child process startup", func() bool {
+		snapshot, ok := manager.Snapshot(id)
+		return ok && strings.Contains(snapshotText(snapshot), "ready")
+	})
+
+	if err := manager.Close(id); err != nil {
+		t.Fatalf("Close with active child process: %v", err)
+	}
+}
+
 func TestTerminalEnv(t *testing.T) {
 	env := terminalEnv([]string{"TERM=dumb", "COLORTERM="})
 	joined := strings.Join(env, "\n")

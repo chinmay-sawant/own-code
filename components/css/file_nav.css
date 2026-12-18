@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  padding: 0 6px;
+  padding: var(--pad-xs);
   border: 1px solid var(--accent-strong);
   border-radius: 10px;
   background-color: var(--panel);
@@ -43,16 +43,16 @@
 
 .file-nav-arrow:hover { background-color: var(--panel-3); color: var(--text); }
 
-.file-nav-change { width: 20px; flex-basis: 20px; font-size: 14px; }
+.file-nav-change { width: 20px; flex-basis: 20px; font-size: var(--fs-2xl); }
 
 .file-nav-arrow.off { color: var(--dim); }
 .file-nav-arrow.off:hover { background-color: transparent; color: var(--dim); }
 
 .file-nav-pos {
   flex: 0 0 auto;
-  padding: 0 4px;
+  padding: var(--pad-2xs);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
 }
 
 /* The label is a fixed-width button, so a long name ends in an ellipsis
@@ -66,10 +66,10 @@
   width: 150px;
   flex: 0 0 150px;
   height: 18px;
-  padding: 0 4px;
+  padding: var(--pad-2xs);
   border-radius: var(--radius-md);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   line-height: 18px;
   text-align: left;
@@ -85,10 +85,10 @@
   width: 60px;
   flex: 0 0 60px;
   height: 18px;
-  padding: 0 4px;
+  padding: var(--pad-2xs);
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   line-height: 18px;
   text-align: left;
   white-space: nowrap;
@@ -107,7 +107,7 @@
   gap: 5px;
   padding: 0 5px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
 }
 
 /* The position and the counts are labels, not targets, so they never swallow

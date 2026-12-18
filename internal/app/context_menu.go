@@ -154,61 +154,66 @@ func (a *App) runMenuItem(ctx context.Context, id string) error {
 		shell := a.termProfiles[idx].Path
 		a.termProfiles = nil
 		a.startTerminalShell(ctx, shell)
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	}
 
 	switch id {
 	case "cut":
 		text, ok, err := a.onCut(ctx)
-		if err != nil || !ok {
+		if err != nil {
 			return err
 		}
+		if ok {
+			if err := ownframe.Write(text); err != nil {
+				return err
+			}
+		}
 
-		ownframe.Write(text)
-		a.refresh()
-
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	case "copy":
 		text, ok, err := a.onCopy(ctx)
-		if err != nil || !ok {
+		if err != nil {
 			return err
 		}
-
-		ownframe.Write(text)
+		if ok {
+			if err := ownframe.Write(text); err != nil {
+				return err
+			}
+		}
 		a.refresh()
 
-		return a.page.Redraw(ctx)
+		return a.redrawMenuAction(ctx)
 	case "paste":
 		text, err := ownframe.Read()
 		if err != nil {
 			a.refresh()
 
-			return a.page.Redraw(ctx)
+			return a.redrawMenuAction(ctx)
 		}
 
 		if err := a.onPaste(ctx, text); err != nil {
 			return err
 		}
 
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	case "select-all":
 		if err := a.onSelectAll(ctx); err != nil {
 			return err
 		}
 
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	case "undo":
 		if err := a.onUndo(ctx); err != nil {
 			return err
 		}
 
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	case "redo":
 		if err := a.onRedo(ctx); err != nil {
 			return err
 		}
 
-		return a.page.Redraw(ctx)
+		return a.finishMenuAction(ctx)
 	default:
 		return a.MenuAction(ctx, id)
 	}
@@ -860,9 +865,27 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 	return nil
 }
 
+// finishMenuAction refreshes the closed menu state if the action did not
+// already do so, and repaints only when the retained tree has not caught up.
+func (a *App) finishMenuAction(ctx context.Context) error {
+	if a.view.MenuOpen {
+		a.refresh()
+	}
+
+	if a.page == nil || a.treeShowsView() {
+		return nil
+	}
+
+	return a.page.Redraw(ctx)
+}
+
 // redrawMenuAction repaints after a menu row that already refreshed the view.
 func (a *App) redrawMenuAction(ctx context.Context) error {
-	if a.page == nil {
+	if a.view.MenuOpen {
+		a.refresh()
+	}
+
+	if a.page == nil || a.treeShowsView() {
 		return nil
 	}
 

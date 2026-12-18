@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -119,9 +120,10 @@ const (
 // App owns the workspace, the open documents, and the page. Every handler
 // ends in one refresh; no timer and no background goroutine is involved.
 type App struct {
-	page       *ownframe.Page
-	ws         *workspace
-	editorDrag editorScrollDrag
+	page        *ownframe.Page
+	ws          *workspace
+	editorDrag  editorScrollDrag
+	minimapDrag editorScrollDrag
 
 	changes            changeSet
 	branchChanges      changeSet
@@ -175,6 +177,10 @@ type App struct {
 	minimapOn bool
 
 	split           bool
+	splitAxis       splitAxis
+	paneCount       int
+	splitRowRatio   float64
+	groups          []groupState
 	focusGroup      int
 	tabs2           []string
 	active2         int
@@ -591,6 +597,7 @@ type App struct {
 	navAt      int
 	ctrl       bool
 	shift      bool
+	alt        bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine
 	// reports press-down and click-up with no press count, so two clicks on
 	// the same file or tab inside doubleClickWindow pin instead of
@@ -673,7 +680,8 @@ type App struct {
 	// comparison, and cached task/stash discovery (see palette_commands.go).
 	palx paletteExtra
 
-	lspm *lspManager
+	lspm  *lspManager
+	debug *debugState
 
 	sessionPath  string
 	sessionLast  string
@@ -732,6 +740,8 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		diffSource:         "working",
 		historyRatio:       historyDefaultRatio,
 		splitRatio:         defaultSplitRatio,
+		splitRowRatio:      defaultSplitRatio,
+		groups:             make([]groupState, 2),
 		tabScroll:          [2]map[string]int{{}, {}},
 		viewportH:          defaultHeight,
 		devOn:              true,
@@ -1043,6 +1053,11 @@ func (a *App) resetLayout() {
 	a.active = 0
 	a.active2 = 0
 	a.split = false
+	a.splitAxis = splitAxisHorizontal
+	a.paneCount = 0
+	a.splitRowRatio = defaultSplitRatio
+	a.groups = nil
+	a.ensureGroupSlots(2)
 	a.focusGroup = 0
 	a.tabScroll = [2]map[string]int{{}, {}}
 	a.scrollXGrp = [2]int{}
@@ -1077,6 +1092,9 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 		a.fileAlert = "Drive roots can't be opened as projects. Pick a folder inside it."
 		a.refresh()
 
+		return nil
+	}
+	if a.ensureSSHHost(root) {
 		return nil
 	}
 
@@ -1124,6 +1142,11 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.active = 0
 	a.active2 = 0
 	a.split = false
+	a.splitAxis = splitAxisHorizontal
+	a.paneCount = 0
+	a.splitRowRatio = defaultSplitRatio
+	a.groups = nil
+	a.ensureGroupSlots(2)
 	a.focusGroup = 0
 	a.tabScroll = [2]map[string]int{{}, {}}
 	a.scrollXGrp = [2]int{}
@@ -1449,10 +1472,10 @@ func (a *App) buildView() View {
 	}
 
 	if v.Split {
-		v.FocusedPane = a.focusGroup
-		if v.FocusedPane != 1 {
-			v.FocusedPane = 0
-		}
+		v.FocusedPane = a.activeGroupIndex()
+		v.SplitAxis = a.splitAxis.String()
+		v.SplitVertical = a.splitAxis == splitAxisVertical && a.groupCount() == 2
+		v.SplitGrid = a.splitAxis == splitAxisGrid || a.groupCount() > 2
 	}
 
 	if !a.wrapForGroup(0) {
@@ -1495,10 +1518,46 @@ func (a *App) buildView() View {
 	v.CommitDialog = a.commitDialogViewState()
 
 	v.PaneLeft, v.PaneWidth = a.paneGeometry()
+	var splitRects []paneRect
+	var splitOriginX, splitOriginY int
 	if v.Split {
-		v.SplitDivLeft, v.SplitDivW = a.splitDividerGeometry()
-		v.SplitDivTop = a.splitDividerTopPx()
-		v.SplitDivH = a.splitDividerHPx()
+		if a.splitAxis == splitAxisHorizontal && a.groupCount() == 2 {
+			v.SplitDivLeft, v.SplitDivW = a.splitDividerGeometry()
+			v.SplitDivTop = a.splitDividerTopPx()
+			v.SplitDivH = a.splitDividerHPx()
+		} else {
+			splitOriginX = a.windowControlLeftPx()
+			splitOriginY = a.zx(windowControlTop)
+			var divs []paneDivider
+			splitRects, divs = a.computePaneLayout(a.editorWidth(), a.splitDividerHPx())
+			if len(splitRects) > 0 {
+				v.PaneLeft = splitOriginX + splitRects[0].X
+				v.PaneTop = splitOriginY + splitRects[0].Y
+				v.PaneWidth = splitRects[0].W
+				v.PaneHeight = splitRects[0].H
+			}
+			if len(divs) > 0 {
+				d0 := divs[0]
+				v.SplitDivLeft = splitOriginX + d0.X
+				v.SplitDivTop = splitOriginY + d0.Y
+				v.SplitDivW = d0.W
+				v.SplitDivH = d0.H
+				v.SplitDivVertical = d0.Axis == splitAxisVertical
+			}
+			for i := 1; i < len(divs); i++ {
+				d := divs[i]
+				id := "split-divider-" + strconv.Itoa(i+1)
+				v.ExtraDividers = append(v.ExtraDividers, splitDividerView{
+					ID:       id,
+					Left:     splitOriginX + d.X,
+					Top:      splitOriginY + d.Y,
+					Width:    d.W,
+					Height:   d.H,
+					Vertical: d.Axis == splitAxisVertical,
+					Action:   id,
+				})
+			}
+		}
 	}
 
 	if doc := a.groupDoc(0); doc != nil {
@@ -1517,7 +1576,7 @@ func (a *App) buildView() View {
 		v.Status = a.statuses[doc.Path]
 		v.StatusClass = "st-" + strings.ToLower(v.Status)
 		v.Outline = doc.Outline
-		v.CanEdit = doc.Err == "" && !doc.Binary && doc.Image == nil
+		v.CanEdit = doc.CanEdit()
 		v.Editing = a.editing && a.editPath() == doc.Path
 		v.EditDirty = a.dirty[doc.Path]
 
@@ -1550,7 +1609,14 @@ func (a *App) buildView() View {
 	}
 
 	if v.Split {
-		v.Second = a.secondView()
+		if len(splitRects) > 1 {
+			v.Second = a.buildGroupView(1, splitRects[1], true, splitOriginX, splitOriginY)
+			for _, r := range splitRects[2:] {
+				v.ExtraPanes = append(v.ExtraPanes, a.buildGroupView(r.Group, r, true, splitOriginX, splitOriginY))
+			}
+		} else {
+			v.Second = a.secondView()
+		}
 	}
 
 	v.TitleBar = a.windowControl
@@ -1600,11 +1666,16 @@ func (a *App) buildView() View {
 	v.NavBackTitle = a.navBackTitle()
 	v.NavForwardTitle = a.navForwardTitle()
 
-	v.EditorScroll = a.editorScroll(0)
-	v.Minimap = a.minimapFor(0)
+	v.EditorScroll = a.editorScrollForGroup(0)
+	v.Minimap = a.minimapForGroup(0)
 	if a.split && a.mode == "explorer" {
-		v.Second.EditorScroll = a.editorScroll(1)
-		v.Second.Minimap = a.minimapFor(1)
+		v.Second.EditorScroll = a.editorScrollForGroup(1)
+		v.Second.Minimap = a.minimapForGroup(1)
+		for i := range v.ExtraPanes {
+			g := v.ExtraPanes[i].Group
+			v.ExtraPanes[i].EditorScroll = a.editorScrollForGroup(g)
+			v.ExtraPanes[i].Minimap = a.minimapForGroup(g)
+		}
 	}
 	v.CommitTip = a.commitTip
 	v.InlineCard = a.inlineCard
@@ -1612,6 +1683,7 @@ func (a *App) buildView() View {
 	v.Terminal = a.terminalView()
 	v.SpaceHeight = a.contentHeight()
 	a.fillDrawer(&v)
+	a.fillDebug(&v)
 
 	return v
 }
@@ -1658,6 +1730,13 @@ func (a *App) fillCode(v *View) {
 	v.Preview = a.preview && v.Previewable && a.activeGroup() == 0
 	cols := a.codeColsForGroup(0)
 
+	slicePane0 := func(total, reserve int) (int, int, int) {
+		if a.split && a.splitAxis != splitAxisHorizontal {
+			return a.windowSliceForGroupReserve(0, total, reserve)
+		}
+		return a.windowSliceReserve(0, total, reserve)
+	}
+
 	if v.Preview {
 		// The blame column paints code rows only; the rendered preview
 		// keeps its own gutter.
@@ -1666,7 +1745,7 @@ func (a *App) fillCode(v *View) {
 		// Pinned headings take headroom above the rows, as in the source view.
 		sticky := a.stickyForGroup(0)
 		v.Sticky = sticky
-		start, end, _ := a.windowSliceReserve(0, len(doc.Preview), len(sticky))
+		start, end, _ := slicePane0(len(doc.Preview), len(sticky))
 		v.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
@@ -1684,9 +1763,9 @@ func (a *App) fillCode(v *View) {
 	reserve := len(sticky)
 	v.TrackTop = reserve * a.zx(rowH)
 
-	start, end, _ := a.windowSliceReserve(0, len(doc.Lines), reserve)
+	start, end, _ := slicePane0(len(doc.Lines), reserve)
 	if plan := a.rowPlan(doc, 0); plan != nil {
-		start, end, _ = a.windowSliceReserve(0, len(plan.Rows), reserve)
+		start, end, _ = slicePane0(len(plan.Rows), reserve)
 		// Never start mid-line: a scroll offset landing inside a wrapped
 		// source line would fill the viewport with No==0 continuations and
 		// blank the gutter. Snap back to the line start and keep the same
@@ -1705,6 +1784,7 @@ func (a *App) fillCode(v *View) {
 		v.Rows = a.markBracketRows(v.Rows)
 		a.decorateCodeRows(doc, v.Rows, 0)
 		a.decorateDiagnostics(doc, v.Rows)
+		a.decorateBreakpoints(doc, v.Rows)
 		a.decorateEditRows(v.Rows)
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
@@ -1719,7 +1799,7 @@ func (a *App) fillCode(v *View) {
 	v.Rows = make([]codeRow, 0, end-start)
 
 	for i := start; i < end; i++ {
-		row := codeRow{No: i + 1, Line: i, Segments: doc.Tokens[i]}
+		row := codeRow{No: i + 1, Line: i, Segments: docRowSegments(doc, i)}
 		if !a.wrapForGroup(0) {
 			row.ScrollX = a.scrollXFor(0)
 		}
@@ -1730,6 +1810,7 @@ func (a *App) fillCode(v *View) {
 	v.Rows = a.markBracketRows(v.Rows)
 	a.decorateCodeRows(doc, v.Rows, 0)
 	a.decorateDiagnostics(doc, v.Rows)
+	a.decorateBreakpoints(doc, v.Rows)
 	a.decorateEditRows(v.Rows)
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)
@@ -2690,7 +2771,9 @@ func (a *App) contentHeight() int {
 		rows = a.paneRowCount(0, a.groupDoc(0))
 
 		if a.split {
-			rows = max(rows, a.paneRowCount(1, a.groupDoc(1)))
+			for g := 1; g < a.groupCount(); g++ {
+				rows = max(rows, a.paneRowCount(g, a.groupDocAt(g)))
+			}
 		}
 	}
 
@@ -2766,6 +2849,9 @@ func (a *App) toggleWrap() {
 		if a.wrap {
 			a.scrollX = 0
 			a.scrollXGrp = [2]int{}
+			for i := range a.groups {
+				a.groups[i].ScrollX = 0
+			}
 		}
 		a.resetScroll()
 		a.refresh()
@@ -2790,7 +2876,7 @@ func (a *App) toggleWrap() {
 func (a *App) setScrollY(y int) {
 	target := a.clampScroll(y)
 	a.scrollY = target
-	a.scrollGroup[0] = target
+	a.setGroupScrollY(0, target)
 	a.scrollTarget = target
 	a.scrollPending = true
 	a.page.ScrollTo(0, target)
@@ -2825,6 +2911,12 @@ func (a *App) resetScroll() {
 		if a.tabScroll[group] == nil {
 			a.tabScroll[group] = map[string]int{}
 		}
+	}
+	for i := range a.groups {
+		a.groups[i].ScrollY = 0
+		a.groups[i].ScrollX = 0
+		a.groups[i].WheelAccum = 0
+		a.groups[i].ensureMaps()
 	}
 	if needScrollReset {
 		a.page.ScrollTo(0, 0)
@@ -3366,14 +3458,22 @@ func (a *App) openFileAt(group int, path string, record bool) {
 		a.docs[path] = a.ws.openDoc(path)
 	}
 
-	tabs := &a.tabs
-	active := &a.active
-
-	if group == 1 && a.split {
+	group = a.normalizeGroup(group)
+	var (
+		tabs   *[]string
+		active *int
+	)
+	switch {
+	case group == 1:
 		tabs = &a.tabs2
 		active = &a.active2
-	} else {
-		group = 0
+	case group >= 2:
+		gs := a.groupSlot(group)
+		tabs = &gs.Tabs
+		active = &gs.Active
+	default:
+		tabs = &a.tabs
+		active = &a.active
 	}
 
 	oldPath := ""
@@ -3400,16 +3500,31 @@ func (a *App) openFileAt(group int, path string, record bool) {
 	}
 
 	// Explicit opens pin their tab; a preview hit becomes pinned.
-	a.ensurePinnedMaps()
-	a.pinned[group][path] = true
-	if a.previewTab[group] == path {
-		a.previewTab[group] = ""
+	if group < 2 {
+		a.ensurePinnedMaps()
+		a.pinned[group][path] = true
+		if a.previewTab[group] == path {
+			a.previewTab[group] = ""
+		}
+	} else {
+		gs := a.groupSlot(group)
+		gs.ensureMaps()
+		gs.Pinned[path] = true
+		if gs.PreviewTab == path {
+			gs.PreviewTab = ""
+		}
+		gs.Path = path
 	}
 
 	*active = found
+	if group < 2 {
+		a.syncLegacyGroup(group)
+	}
 	a.focusGroup = group
 	a.mode = "explorer"
-	a.ensureTabVisible(group)
+	if group < 2 {
+		a.ensureTabVisible(group)
+	}
 	// Preview stays on across files; fillCode gates it to Markdown.
 	a.inlineCard = inlineCard{}
 	a.paletteOpen = false
@@ -3445,22 +3560,28 @@ func (a *App) selectTabIn(group, index int) { a.selectTabAt(group, index, true) 
 func (a *App) selectTabAt(group, index int, record bool) {
 	group = a.normalizeGroup(group)
 
-	tabs := a.groupTabs(group)
+	tabs := a.groupTabsSlice(group)
 	if index < 0 || index >= len(tabs) {
 		return
 	}
 
 	oldPath := ""
-	if active := a.groupActive(group); active >= 0 && active < len(tabs) {
+	if active := a.groupActiveIndex(group); active >= 0 && active < len(tabs) {
 		oldPath = tabs[active]
 	}
 
 	a.finishEdit()
 
-	if group == 1 {
+	switch {
+	case group == 1:
 		a.active2 = index
-	} else {
+		a.syncLegacyGroup(1)
+	case group >= 2:
+		gs := a.groupSlot(group)
+		gs.Select(index)
+	default:
 		a.active = index
+		a.syncLegacyGroup(0)
 	}
 
 	a.focusGroup = group
@@ -3474,7 +3595,9 @@ func (a *App) selectTabAt(group, index int, record bool) {
 	} else {
 		a.resetScroll()
 	}
-	a.ensureTabVisible(group)
+	if group < 2 {
+		a.ensureTabVisible(group)
+	}
 	a.refresh()
 }
 
@@ -3485,67 +3608,85 @@ func (a *App) closeTab(index int) { a.closeTabIn(0, index) }
 func (a *App) closeTabIn(group, index int) {
 	group = a.normalizeGroup(group)
 
-	tabs := a.groupTabs(group)
+	tabs := a.groupTabsSlice(group)
 	if index < 0 || index >= len(tabs) {
 		return
 	}
 
 	closedPath := tabs[index]
-	closedWasActive := index == a.groupActive(group)
+	closedWasActive := index == a.groupActiveIndex(group)
 
 	a.finishEdit()
 	// Push the closed stack on every close (with a dirty snapshot when
 	// needed) and drop the tab's preview/pin state.
-	a.pushClosed(group, index, closedPath)
-	a.clearTabState(group, closedPath)
-
-	next := append([]string(nil), tabs[:index]...)
-	next = append(next, tabs[index+1:]...)
-
-	if group == 1 {
-		a.tabs2 = next
-		if index < a.active2 {
-			a.active2--
-		}
-
-		if a.active2 >= len(a.tabs2) {
-			a.active2 = len(a.tabs2) - 1
-		}
-
-		if a.active2 < 0 {
-			a.active2 = 0
-		}
+	if group < 2 {
+		a.pushClosed(group, index, closedPath)
+		a.clearTabState(group, closedPath)
 	} else {
-		a.tabs = next
-
-		if index < a.active {
-			a.active--
+		gs := a.groupSlot(group)
+		gs.ensureMaps()
+		delete(gs.Pinned, closedPath)
+		if gs.PreviewTab == closedPath {
+			gs.PreviewTab = ""
 		}
+		gs.Close(index)
+	}
 
-		if a.active >= len(a.tabs) {
-			a.active = len(a.tabs) - 1
-		}
+	if group < 2 {
+		next := append([]string(nil), tabs[:index]...)
+		next = append(next, tabs[index+1:]...)
 
-		if a.active < 0 {
-			a.active = 0
+		if group == 1 {
+			a.tabs2 = next
+			if index < a.active2 {
+				a.active2--
+			}
+
+			if a.active2 >= len(a.tabs2) {
+				a.active2 = len(a.tabs2) - 1
+			}
+
+			if a.active2 < 0 {
+				a.active2 = 0
+			}
+			a.syncLegacyGroup(1)
+		} else {
+			a.tabs = next
+
+			if index < a.active {
+				a.active--
+			}
+
+			if a.active >= len(a.tabs) {
+				a.active = len(a.tabs) - 1
+			}
+
+			if a.active < 0 {
+				a.active = 0
+			}
+			a.syncLegacyGroup(0)
 		}
 	}
 
 	if a.split {
 		switch {
-		case group == 1 && len(a.tabs2) == 0:
+		case group >= 2:
+			a.restoreActiveGroupScroll(group, closedPath, closedWasActive)
+		case group == 1 && len(a.tabs2) == 0 && a.groupCount() == 2:
 			// Auto-close on an emptied right pane: the left pane keeps
 			// its tabs, focus, and offsets exactly as they are.
 			a.split = false
+			a.paneCount = 0
 			a.focusGroup = 0
 			a.resetGroupScroll(1)
-		case group == 0 && len(a.tabs) == 0:
+		case group == 0 && len(a.tabs) == 0 && a.groupCount() == 2:
 			if len(a.tabs2) > 0 {
 				// Last tab of the left while split: collapse onto the
 				// renumbered right instead of showing an empty left.
 				a.adoptRightGroup()
 			} else {
 				a.split = false
+				a.paneCount = 0
 				a.focusGroup = 0
 				a.resetScroll()
 			}

@@ -18,9 +18,20 @@ var scrollPatchOn = os.Getenv("OWNCODE_SCROLL_PATCH") != "0"
 // next Redraw, so until its render generation moves the retained tree still
 // shows an older view and a patch built against a.view would land on stale
 // markup (and a callback that answered "no change" would stop the redraw).
+// viewRenderStamp combines Generation and Redraws so treeShowsView detects
+// both full layouts (which bump Generation and Redraws) and Redraw calls that
+// ownframe skipped as unchanged (which bump Redraws without bumping Generation).
+func viewRenderStamp(p *ownframe.Page) uint64 {
+	if p == nil {
+		return 0
+	}
+	probe := p.Probe()
+	return probe.Generation() ^ (probe.Stats().Redraws << 32)
+}
+
 func (a *App) publishView() {
 	a.page.SetData(&a.view)
-	a.viewGen = a.page.Probe().Generation()
+	a.viewGen = viewRenderStamp(a.page)
 	a.viewUnrendered = true
 }
 
@@ -31,7 +42,7 @@ func (a *App) treeShowsView() bool {
 		return true
 	}
 
-	if a.page.Probe().Generation() == a.viewGen {
+	if viewRenderStamp(a.page) == a.viewGen {
 		return false
 	}
 
@@ -284,4 +295,47 @@ func (a *App) patchDiffScroll(prev, next *View) bool {
 	}
 
 	return a.page.PatchElements(context.Background(), patches) == nil
+}
+
+// scrollToPatched moves the single-pane scroll offset to y and patches the
+// visible rows, sticky headers, crumbs, inlays, minimap thumb, and scrollbar
+// thumb in place when eligible, falling back to a full refresh and Redraw
+// otherwise.
+func (a *App) scrollToPatched(ctx context.Context, y int) error {
+	target := a.clampScroll(y)
+	if !a.treeShowsView() {
+		a.scrollTo(target)
+		return a.page.Redraw(ctx)
+	}
+	if target == a.scrollY {
+		return nil
+	}
+
+	cols := 0
+	if a.wrapNow() {
+		cols = a.codeCols()
+	}
+
+	if a.sameRowScroll(target, a.viewportH, cols) {
+		a.setScrollY(target)
+		a.persistSession()
+		return nil
+	}
+
+	prev := a.view
+	a.setScrollY(target)
+	a.viewportCols = cols
+	next := a.buildView()
+
+	if a.patchCodeScroll(&prev, &next) || a.patchDiffScroll(&prev, &next) {
+		a.view = next
+		a.persistSession()
+		return nil
+	}
+
+	a.view = next
+	a.publishPreviewImages()
+	a.publishView()
+	a.persistSession()
+	return a.page.Redraw(ctx)
 }

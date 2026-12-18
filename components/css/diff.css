@@ -7,7 +7,7 @@
   align-items: stretch;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-base);
   line-height: var(--row-h);
   color: var(--text);
 }
@@ -18,7 +18,7 @@
   padding-right: 9px;
   text-align: right;
   color: var(--dim);
-  font-size: 9.5px;
+  font-size: var(--fs-caption);
   line-height: var(--row-h);
 }
 
@@ -59,7 +59,7 @@
 
 .drow.hunk { background-color: var(--accent-soft); }
 .drow.current .dnum:first-child { border-left: 2px solid var(--accent); }
-.dhunk { padding-left: 12px; color: var(--accent); font-size: 9.5px; overflow: hidden; }
+.dhunk { padding-left: var(--sp-5); color: var(--accent); font-size: var(--fs-caption); overflow: hidden; }
 
 /* Per-line discard arrow, VS Code-style. It overlays the left edge of the
 gutter on changed rows so every add/del block offers a revert without
@@ -76,7 +76,7 @@ keeps the 20px row grid intact. */
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-lg);
   line-height: 14px;
   cursor: pointer;
   /* No z-index: blinkless flattens an explicit z-index into a global band
@@ -114,11 +114,11 @@ cells, leaving the divider and number gutters available to this button. */
 .drow.split .line-revert.divider { left: -4px; }
 
 .drow.meta { background-color: var(--tint-amber-06); }
-.dmeta { padding-left: 12px; color: var(--amber); font-size: 9.5px; }
+.dmeta { padding-left: var(--sp-5); color: var(--amber); font-size: var(--fs-caption); }
 
 .drow.split { display: flex; }
 .drow.split .dnum { width: 44px; flex: 0 0 44px; }
-.drow.split .dcell { flex: 1 1 0; padding-right: 12px; position: relative; }
+.drow.split .dcell { flex: 1 1 0; padding-right: var(--sp-5); position: relative; }
 .drow.split .dcell + .dnum { border-left: 1px solid var(--line-soft); }
 .drow.split .dcell.ctx { background-color: transparent; }
 .drow.split .dcell.add { background-color: var(--green-bg); }
@@ -159,7 +159,7 @@ cells, leaving the divider and number gutters available to this button. */
 
 .drow.expand .dnum-expand {
   color: var(--dim);
-  font-size: 11px;
+  font-size: var(--fs-lg);
   letter-spacing: 1px;
 }
 
@@ -168,7 +168,7 @@ cells, leaving the divider and number gutters available to this button. */
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: 0 8px;
+  padding: var(--pad-sm);
   height: var(--row-h);
   overflow: hidden;
 }
@@ -179,10 +179,10 @@ cells, leaving the divider and number gutters available to this button. */
   border-radius: var(--radius-sm);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-md);
   line-height: 14px;
   height: 16px;
-  padding: 0 6px;
+  padding: var(--pad-xs);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -208,12 +208,12 @@ cells, leaving the divider and number gutters available to this button. */
   position: static;
   width: auto;
   height: 18px;
-  padding: 0 6px;
-  font-size: 10.5px;
+  padding: var(--pad-xs);
+  font-size: var(--fs-sub);
   line-height: 16px;
   white-space: nowrap;
   opacity: 1;
 }
 .agent-hunk-ctl.state-accepted .agent-hunk-btn,
 .agent-hunk-ctl.state-rejected .agent-hunk-btn { opacity: .7; }
-.agent-hunk-note { color: var(--red); font-size: 11px; }
+.agent-hunk-note { color: var(--red); font-size: var(--fs-lg); }

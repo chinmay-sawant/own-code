@@ -596,7 +596,7 @@ func (p cmdProc) Kill() error {
 	if p.cmd.Process == nil {
 		return nil
 	}
-	return p.cmd.Process.Kill()
+	return killProcessGroup(p.cmd.Process)
 }
 
 // startRemote opens a shell on the WSL host owning cfg.Dir. Only a Linux

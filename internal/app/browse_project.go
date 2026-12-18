@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -10,6 +11,10 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
+
+func hasSSHScheme(s string) bool {
+	return len(s) >= len("ssh://") && strings.EqualFold(s[:len("ssh://")], "ssh://")
+}
 
 // blockedProjectRoot reports whether root is a drive or filesystem root that
 // must not open as a project. Drive roots scan too much and hide the real
@@ -21,6 +26,15 @@ func blockedProjectRoot(root string) bool {
 	}
 
 	if trimmed == "/" {
+		return true
+	}
+
+	// Bare ssh://host (resolving to /) or malformed ssh:// URIs must not open as
+	// a project root; pick a folder inside the remote host instead.
+	if target, sub, ok := remote.ParseSSHPath(trimmed); ok {
+		return target == "" || sub == "/"
+	}
+	if hasSSHScheme(trimmed) {
 		return true
 	}
 
@@ -132,6 +146,23 @@ func (a *App) browseAllEntries() []recentRootRow {
 	// Windows hands out; filepath.Join would keep forward slashes on the
 	// Linux test host and break the round trip.
 	if wsl.IsWSLPath(a.browseRoot) {
+		if remote.IsSSHPath(a.browseRoot) {
+			ents, err := remote.ReadDir(a.browseRoot)
+			if err != nil {
+				return nil
+			}
+			rows := make([]recentRootRow, 0, len(ents))
+			for _, ent := range ents {
+				full := joinSSHChild(a.browseRoot, ent.Name())
+				if !isDir(full) {
+					continue
+				}
+				rows = append(rows, recentRootRow{Path: full, Name: ent.Name()})
+			}
+			sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+			return rows
+		}
+
 		ents, err := remote.ReadDir(a.browseRoot)
 		if err != nil {
 			return nil
@@ -139,6 +170,23 @@ func (a *App) browseAllEntries() []recentRootRow {
 		rows := make([]recentRootRow, 0, len(ents))
 		for _, ent := range ents {
 			full := joinWSLChild(a.browseRoot, ent.Name())
+			if !isDir(full) {
+				continue
+			}
+			rows = append(rows, recentRootRow{Path: full, Name: ent.Name()})
+		}
+		sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+		return rows
+	}
+
+	if remote.IsSSHPath(a.browseRoot) {
+		ents, err := remote.ReadDir(a.browseRoot)
+		if err != nil {
+			return nil
+		}
+		rows := make([]recentRootRow, 0, len(ents))
+		for _, ent := range ents {
+			full := joinSSHChild(a.browseRoot, ent.Name())
 			if !isDir(full) {
 				continue
 			}
@@ -204,6 +252,13 @@ func (a *App) browseDisplayName() string {
 		return "WSL"
 	}
 
+	if target, sub, ok := remote.ParseSSHPath(a.browseRoot); ok {
+		if sub == "/" {
+			return "ssh://" + target
+		}
+		return pathpkg.Base(sub)
+	}
+
 	if wsl.IsWSLPath(a.browseRoot) || isWindowsDrivePath(a.browseRoot) {
 		if name := browseBaseName(a.browseRoot); name != "" {
 			return name
@@ -232,6 +287,23 @@ func browseWSLDistroRows() []recentRootRow {
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	return rows
+}
+
+// joinSSHChild appends a child name to an ssh:// root with a forward slash,
+// preserving the ssh://[user@]host[:port]/... scheme.
+func joinSSHChild(root, name string) string {
+	target, sub, ok := remote.ParseSSHPath(root)
+	if !ok {
+		return root
+	}
+	cleanName := strings.Trim(strings.ReplaceAll(name, `\`, "/"), "/")
+	if cleanName == "" {
+		return "ssh://" + target + sub
+	}
+	if sub == "/" {
+		return "ssh://" + target + "/" + cleanName
+	}
+	return "ssh://" + target + sub + "/" + cleanName
 }
 
 // joinWSLChild appends a child name to a WSL UNC root with a backslash,
@@ -311,6 +383,16 @@ const driveSepIndex = 2
 // separators so Up behaves the same on every OS; Windows drive paths compare
 // both separators explicitly; anything else follows the host filepath rules.
 func browseParentDir(root string) string {
+	if target, sub, ok := remote.ParseSSHPath(root); ok {
+		if sub == "/" {
+			return "ssh://" + target + "/"
+		}
+		parent := pathpkg.Dir(sub)
+		if parent == "." || parent == "" {
+			parent = "/"
+		}
+		return "ssh://" + target + parent
+	}
 	if wsl.IsWSLPath(root) {
 		if wsl.IsWSLDistroRoot(root) {
 			return wsl.WSLDistrosRoot
@@ -356,6 +438,17 @@ func browseUpTarget(root string) (next string, ok bool) {
 
 	if wsl.IsWSLDistrosRoot(root) {
 		return "", true
+	}
+
+	if target, sub, isSSH := remote.ParseSSHPath(root); isSSH {
+		if sub == "/" {
+			return "ssh://" + target + "/", false
+		}
+		parent := browseParentDir(root)
+		if parent == "" || parent == root {
+			return root, false
+		}
+		return parent, true
 	}
 
 	if _, sub, isWSL := wsl.ParseWSLRoot(root); isWSL {

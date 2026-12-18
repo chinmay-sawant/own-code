@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,8 +21,11 @@ const (
 	tabWidth            = 4
 	tabSpaces           = "    "
 	maxFileBytes        = 512 << 10
+	maxEditableBytes    = 4 << 20
+	maxLargeFileBytes   = 50 << 20
 	maxImageBytes       = 32 << 20
 	maxFileLines        = 20000
+	maxEditableLines    = 100000
 	maxLineKB           = 32
 	maxLineBytes        = maxLineKB * byteKB
 	MaxWorkspaceFiles   = 10000
@@ -29,6 +33,8 @@ const (
 	maxIgnoreCandidates = 5000
 	maxTreeDepth        = 12
 	maxFileBytesKB      = maxFileBytes >> 10
+	maxEditableBytesMB  = maxEditableBytes >> 20
+	maxLargeFileBytesMB = maxLargeFileBytes >> 20
 	byteKB              = 1 << 10
 	byteMB              = 1 << 20
 )
@@ -44,6 +50,8 @@ type fileMeta struct {
 	Size     int64
 	Lang     string
 	Big      bool
+	Large    bool
+	TooLarge bool
 	Ignored  bool
 	Lines    int
 	Encoding string
@@ -169,8 +177,104 @@ func loadDiskWorkspaceLazy(root string) (*workspace, error) {
 	return loadDiskWorkspaceLazyInner(root, nil)
 }
 
+func resolveWorkspaceRoot(root string) (string, error) {
+	trimmed := strings.TrimSpace(root)
+	if target, sub, ok := remote.ParseSSHPath(trimmed); ok {
+		if sub == "/" {
+			return "", fmt.Errorf("workspace %s: pick a folder inside the SSH host", root)
+		}
+		if !remote.SSHEnabled() {
+			return "", fmt.Errorf("workspace %s: ssh remote routing is disabled", root)
+		}
+		if _, err := remote.ConnectSSH(target); err != nil {
+			return "", fmt.Errorf("workspace %s: %w", root, err)
+		}
+		return "ssh://" + target + sub, nil
+	}
+	if hasSSHScheme(trimmed) {
+		return "", fmt.Errorf("invalid ssh workspace path %q", root)
+	}
+	return filepath.Abs(root)
+}
+
+func joinWorkspacePath(root, rel string) string {
+	if target, sub, ok := remote.ParseSSHPath(root); ok {
+		slashRel := strings.TrimLeft(filepath.ToSlash(rel), "/")
+		if slashRel == "" || slashRel == "." {
+			return "ssh://" + target + sub
+		}
+		if sub == "/" {
+			return "ssh://" + target + "/" + pathpkg.Clean(slashRel)
+		}
+		return "ssh://" + target + pathpkg.Clean(sub+"/"+slashRel)
+	}
+	return filepath.Join(root, filepath.FromSlash(rel))
+}
+
+func relWorkspacePath(root, full string) (string, error) {
+	if target, sub, ok := remote.ParseSSHPath(root); ok {
+		ft, fsub, fok := remote.ParseSSHPath(full)
+		if !fok || ft != target {
+			return "", fmt.Errorf("path %q outside workspace %q", full, root)
+		}
+		if fsub == sub {
+			return ".", nil
+		}
+		prefix := strings.TrimRight(sub, "/") + "/"
+		if !strings.HasPrefix(fsub, prefix) {
+			return "", fmt.Errorf("path %q outside workspace %q", full, root)
+		}
+		return strings.TrimPrefix(fsub, prefix), nil
+	}
+	return filepath.Rel(root, full)
+}
+
+func walkWorkspaceDir(root string, fn fs.WalkDirFunc) error {
+	if !remote.IsSSHPath(root) {
+		return remote.WalkDir(root, fn)
+	}
+	info, err := remote.Lstat(root)
+	if err != nil {
+		err = fn(root, nil, err)
+	} else {
+		err = walkSSHTree(root, fs.FileInfoToDirEntry(info), fn)
+	}
+	if errors.Is(err, fs.SkipDir) || errors.Is(err, fs.SkipAll) {
+		return nil
+	}
+	return err
+}
+
+func walkSSHTree(cur string, d fs.DirEntry, fn fs.WalkDirFunc) error {
+	if err := fn(cur, d, nil); err != nil || !d.IsDir() {
+		if errors.Is(err, fs.SkipDir) && d.IsDir() {
+			err = nil
+		}
+		return err
+	}
+	ents, err := remote.ReadDir(cur)
+	if err != nil {
+		err = fn(cur, d, err)
+		if err != nil {
+			if errors.Is(err, fs.SkipDir) {
+				err = nil
+			}
+			return err
+		}
+	}
+	for _, e := range ents {
+		if err := walkSSHTree(joinWorkspacePath(cur, e.Name()), e, fn); err != nil {
+			if errors.Is(err, fs.SkipDir) {
+				break
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, error) {
-	abs, err := filepath.Abs(root)
+	abs, err := resolveWorkspaceRoot(root)
 	if err != nil {
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
@@ -282,7 +386,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 		limit = MaxWorkspaceFiles
 	}
 
-	abs, err := filepath.Abs(root)
+	abs, err := resolveWorkspaceRoot(root)
 	if err != nil {
 		return nil, fmt.Errorf("workspace path: %w", err)
 	}
@@ -300,7 +404,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 	dirs := make([]string, 0, maxIgnoreCandidates)
 	started := time.Now()
 
-	err = remote.WalkDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
+	err = walkWorkspaceDir(abs, func(path string, entry fs.DirEntry, walkErr error) error {
 		if ctx.Err() != nil {
 			return fs.SkipAll
 		}
@@ -316,7 +420,7 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 			return nil
 		}
 
-		rel, err := filepath.Rel(abs, path)
+		rel, err := relWorkspacePath(abs, path)
 		if err != nil {
 			return nil //nolint:nilerr // a path outside the root is not listed
 		}
@@ -480,7 +584,7 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 			continue
 		}
 
-		info, err := remote.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		info, err := remote.Stat(joinWorkspacePath(root, path))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -504,9 +608,9 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 // whole subtree is git ignored, so every subdirectory is descended into; only
 // version-control metadata and the depth cap stop the descent.
 func (w *workspace) walkIgnoredDir(root, dir string) {
-	base := filepath.Join(root, filepath.FromSlash(dir))
+	base := joinWorkspacePath(root, dir)
 
-	_ = remote.WalkDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
+	_ = walkWorkspaceDir(base, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if entry != nil && entry.IsDir() {
 				return fs.SkipDir
@@ -519,7 +623,7 @@ func (w *workspace) walkIgnoredDir(root, dir string) {
 			return nil
 		}
 
-		rel, err := filepath.Rel(root, path)
+		rel, err := relWorkspacePath(root, path)
 		if err != nil {
 			return nil //nolint:nilerr // a path outside the root is not listed
 		}
@@ -752,7 +856,7 @@ func (w *workspace) addIgnoredDirs(ignored map[string]bool) {
 			continue
 		}
 
-		info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(path)))
+		info, err := remote.Stat(joinWorkspacePath(w.Root, path))
 		if err != nil || !info.IsDir() {
 			continue
 		}
@@ -882,12 +986,14 @@ func (w *workspace) addFile(path, name string, size int64) {
 	}
 
 	meta := &fileMeta{
-		Path: path,
-		Name: name,
-		Dir:  dir,
-		Size: size,
-		Lang: languageOf(path),
-		Big:  size > maxFileBytes,
+		Path:     path,
+		Name:     name,
+		Dir:      dir,
+		Size:     size,
+		Lang:     languageOf(path),
+		Big:      size > maxFileBytes,
+		Large:    size > maxEditableBytes,
+		TooLarge: size > maxLargeFileBytes,
 	}
 
 	w.Files = append(w.Files, meta)
@@ -907,6 +1013,10 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 	}
 	if meta := w.ByPath[path]; meta != nil {
 		return meta, nil
+	}
+
+	if remote.IsSSHPath(path) {
+		return w.ensureExternalFile(path)
 	}
 
 	clean := filepath.Clean(filepath.FromSlash(path))
@@ -934,7 +1044,7 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 		}
 		size = info.Size()
 	} else {
-		abs := filepath.Join(w.Root, clean)
+		abs := joinWorkspacePath(w.Root, clean)
 		info, err := remote.Stat(abs)
 		if err != nil {
 			return nil, err
@@ -962,6 +1072,13 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 // workspace Files list or tree.
 func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 	key := filepath.ToSlash(filepath.Clean(path))
+	name := filepath.Base(path)
+	dir := filepath.ToSlash(filepath.Dir(path))
+	if target, sub, ok := remote.ParseSSHPath(path); ok {
+		key = "ssh://" + target + sub
+		name = pathpkg.Base(sub)
+		dir = "ssh://" + target + pathpkg.Dir(sub)
+	}
 	if w.ByPath == nil {
 		w.ByPath = map[string]*fileMeta{}
 	}
@@ -978,12 +1095,14 @@ func (w *workspace) ensureExternalFile(path string) (*fileMeta, error) {
 	}
 
 	meta := &fileMeta{
-		Path: key,
-		Name: filepath.Base(path),
-		Dir:  filepath.ToSlash(filepath.Dir(path)),
-		Size: info.Size(),
-		Lang: languageOf(key),
-		Big:  info.Size() > maxFileBytes,
+		Path:     key,
+		Name:     name,
+		Dir:      dir,
+		Size:     info.Size(),
+		Lang:     languageOf(key),
+		Big:      info.Size() > maxFileBytes,
+		Large:    info.Size() > maxEditableBytes,
+		TooLarge: info.Size() > maxLargeFileBytes,
 	}
 	w.ByPath[key] = meta
 
@@ -1029,7 +1148,7 @@ func (n *fileNode) loadChildren(root string) error {
 		return nil
 	}
 
-	dir := filepath.Join(root, filepath.FromSlash(n.Path))
+	dir := joinWorkspacePath(root, n.Path)
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		n.Loaded = true
@@ -1155,7 +1274,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 	}
 
 	node.Loaded = true
-	dir := filepath.Join(w.Root, filepath.FromSlash(node.Path))
+	dir := joinWorkspacePath(w.Root, node.Path)
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return err
@@ -1239,7 +1358,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 //
 // Off-render-path: by-path opens only. Never call from walkTree/onToggleDir.
 func (w *workspace) ensureFileLoaded(path string) {
-	if w.Sample || w.Root == "" || filepath.IsAbs(filepath.FromSlash(path)) {
+	if w.Sample || w.Root == "" || remote.IsSSHPath(path) || filepath.IsAbs(filepath.FromSlash(path)) {
 		return
 	}
 	dir := dirName(path)
@@ -1301,26 +1420,31 @@ func skipExt(name string) bool {
 	return false
 }
 
-// readLines reads one file as display lines. Tabs become spaces and a trailing
-// CR is stripped.
-func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error) {
+// readDocLines reads one file as display lines up to maxLargeFileBytes (50 MB).
+// Files over maxEditableBytes (4 MB) or maxEditableLines (100,000) open in
+// read-only Large File Mode (largeReadOnly == true) without truncation.
+func (w *workspace) readDocLines(path string) ([]string, map[int][]int, bool, bool, error) {
 	meta := w.ByPath[path]
 	if meta == nil {
-		return nil, nil, false, fmt.Errorf("no file %s", path)
+		return nil, nil, false, false, fmt.Errorf("no file %s", path)
 	}
 
-	if meta.Big {
-		return nil, nil, false, fmt.Errorf("%s is larger than %d KB", path, maxFileBytesKB)
+	if meta.Size > maxLargeFileBytes {
+		return nil, nil, false, false, fmt.Errorf("%s is larger than %d MB", path, maxLargeFileBytesMB)
 	}
 
 	raw, err := w.readFile(path)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, false, false, err
+	}
+
+	if int64(len(raw)) > maxLargeFileBytes {
+		return nil, nil, false, false, fmt.Errorf("%s is larger than %d MB", path, maxLargeFileBytesMB)
 	}
 
 	text, enc, eol, ok := decodeText(raw)
 	if !ok {
-		return nil, nil, false, errBinaryFile
+		return nil, nil, false, false, errBinaryFile
 	}
 
 	text = strings.TrimSuffix(text, "\n")
@@ -1331,12 +1455,11 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 		lines = strings.Split(text, "\n")
 	}
 
-	meta.Indent = detectIndent(lines)
-	truncated := false
-
-	if len(lines) > maxFileLines {
-		lines = lines[:maxFileLines]
-		truncated = true
+	largeReadOnly := int64(len(raw)) > maxEditableBytes || meta.Size > maxEditableBytes || len(lines) > maxEditableLines
+	if largeReadOnly && len(lines) > 4096 {
+		meta.Indent = detectIndent(lines[:4096])
+	} else {
+		meta.Indent = detectIndent(lines)
 	}
 
 	tabs := tabMapOf(lines)
@@ -1344,7 +1467,7 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 	for i, line := range lines {
 		lines[i] = expandTabs(line)
 		if len(lines[i]) > maxLineBytes {
-			return nil, nil, false, fmt.Errorf(
+			return nil, nil, false, false, fmt.Errorf(
 				"line %d is %s, over the %d KB line limit",
 				i+1, humanSize(int64(len(lines[i]))), maxLineKB,
 			)
@@ -1353,13 +1476,16 @@ func (w *workspace) readLines(path string) ([]string, map[int][]int, bool, error
 
 	meta.Lines = len(lines)
 
-	return lines, tabs, truncated, nil
+	return lines, tabs, false, largeReadOnly, nil
 }
 
 // diskPath maps a workspace path to the filesystem path behind it. Absolute
 // paths are external files and name themselves; relative paths stay under the
 // scanned root.
 func (w *workspace) diskPath(path string) (string, error) {
+	if remote.IsSSHPath(path) {
+		return path, nil
+	}
 	clean := filepath.Clean(filepath.FromSlash(path))
 	if filepath.IsAbs(clean) {
 		return clean, nil
@@ -1368,11 +1494,14 @@ func (w *workspace) diskPath(path string) (string, error) {
 		return "", fmt.Errorf("path escapes workspace: %s", path)
 	}
 
-	return filepath.Join(w.Root, clean), nil
+	return joinWorkspacePath(w.Root, clean), nil
 }
 
 // readFile returns the bytes of one scanned file.
 func (w *workspace) readFile(path string) ([]byte, error) {
+	if remote.IsSSHPath(path) {
+		return remote.ReadFile(path)
+	}
 	clean := filepath.Clean(filepath.FromSlash(path))
 	if w.Sample && !filepath.IsAbs(clean) {
 		sub, err := fs.Sub(owncode.SampleFiles, "testdata/sample")
@@ -1416,20 +1545,21 @@ func isBinary(raw []byte) bool {
 // fileDoc is one opened file: its lines, tokens, and outline. Image files
 // carry Image instead of text lines.
 type fileDoc struct {
-	Path        string
-	Lang        string
-	ByteSize    int64
-	Lines       []string
-	Tokens      [][]segment
-	Outline     []symbolRow
-	Preview     []previewRow
-	PreviewLine []int
-	Truncated   bool
-	Binary      bool
-	Err         string
-	Encoding    string
-	EOL         string
-	Indent      string
+	Path          string
+	Lang          string
+	ByteSize      int64
+	Lines         []string
+	Tokens        [][]segment
+	Outline       []symbolRow
+	Preview       []previewRow
+	PreviewLine   []int
+	Truncated     bool
+	LargeReadOnly bool
+	Binary        bool
+	Err           string
+	Encoding      string
+	EOL           string
+	Indent        string
 	// Tabs maps a source line to the display columns where its tabs began
 	// (tab_cells.go). Nil when the file has none or the lines were replaced.
 	Tabs map[int][]int
@@ -1456,6 +1586,31 @@ type fileDoc struct {
 	Image       *imageDoc
 }
 
+// CanEdit reports whether the document can enter edit mode. Large read-only
+// files (> 4 MB or > 100,000 lines) and truncated/binary/image/error docs
+// cannot be edited.
+func (d *fileDoc) CanEdit() bool {
+	return d != nil && d.Err == "" && !d.Binary && d.Image == nil && !d.LargeReadOnly && !d.Truncated
+}
+
+// docRowSegments returns syntax segments for line, falling back to plain text
+// when LargeReadOnly files skip syntax tokenization.
+func docRowSegments(doc *fileDoc, line int) []segment {
+	if doc == nil {
+		return nil
+	}
+
+	if line >= 0 && line < len(doc.Tokens) {
+		return doc.Tokens[line]
+	}
+
+	if line >= 0 && line < len(doc.Lines) {
+		return []segment{{Text: doc.Lines[line], Class: classPlain}}
+	}
+
+	return nil
+}
+
 // tokenizeLines highlights lines using the document's incremental token cache.
 func (d *fileDoc) tokenizeLines(lines []string) [][]segment {
 	if d.Syntax == nil || d.Syntax.lang != d.Lang {
@@ -1480,6 +1635,8 @@ func (w *workspace) openDoc(path string) *fileDoc {
 			if info, statErr := remote.Stat(target); statErr == nil {
 				meta.Size = info.Size()
 				meta.Big = meta.Size > maxFileBytes
+				meta.Large = meta.Size > maxEditableBytes
+				meta.TooLarge = meta.Size > maxLargeFileBytes
 			}
 		}
 	}
@@ -1492,7 +1649,7 @@ func (w *workspace) openDoc(path string) *fileDoc {
 		return w.openImageDoc(doc, path)
 	}
 
-	lines, tabs, truncated, err := w.readLines(path)
+	lines, tabs, truncated, largeReadOnly, err := w.readDocLines(path)
 	if err != nil {
 		doc.Err = err.Error()
 		if errors.Is(err, errBinaryFile) {
@@ -1505,11 +1662,14 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	doc.Lines = lines
 	doc.Tabs = tabs
 	doc.Truncated = truncated
+	doc.LargeReadOnly = largeReadOnly
 	doc.Encoding = meta.Encoding
 	doc.EOL = meta.EOL
 	doc.Indent = meta.Indent
-	doc.Tokens = doc.tokenizeLines(lines)
-	doc.Outline = outline(doc.Lang, lines)
+	if !largeReadOnly {
+		doc.Tokens = doc.tokenizeLines(lines)
+		doc.Outline = outline(doc.Lang, lines)
+	}
 
 	return doc
 }

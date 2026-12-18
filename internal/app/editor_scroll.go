@@ -28,12 +28,30 @@ func (a *App) editorScroll(group int) editorScrollView {
 	return editorScrollView{Show: true, Top: top, Height: height}
 }
 
-func (a *App) startEditorScrollDrag(group int) bool {
-	bar := a.editorScroll(group)
-	limit, offset := a.pageScrollLimit(), a.scrollY
+func (a *App) scrollBounds(group int) (limit, offset int) {
+	limit, offset = a.pageScrollLimit(), a.scrollY
 	if a.split && a.mode == "explorer" {
 		limit, offset = a.maxGroupScroll(group), a.scrollGroup[group]
 	}
+
+	return limit, offset
+}
+
+func (a *App) moveScrollDrag(d *editorScrollDrag, dy float64) {
+	d.delta += dy
+	target := d.start + int(d.delta*float64(d.limit)/float64(d.travel))
+	if a.split && a.mode == "explorer" {
+		a.scrollGroupTo(d.group, target)
+
+		return
+	}
+
+	a.scrollTo(target)
+}
+
+func (a *App) startEditorScrollDrag(group int) bool {
+	bar := a.editorScroll(group)
+	limit, offset := a.scrollBounds(group)
 	travel := a.bodyHeight() - bar.Height
 	if !bar.Show || travel <= 0 {
 		return false
@@ -43,12 +61,5 @@ func (a *App) startEditorScrollDrag(group int) bool {
 }
 
 func (a *App) moveEditorScrollDrag(dy float64) {
-	a.editorDrag.delta += dy
-	d := a.editorDrag
-	target := d.start + int(d.delta*float64(d.limit)/float64(d.travel))
-	if a.split && a.mode == "explorer" {
-		a.scrollGroupTo(d.group, target)
-		return
-	}
-	a.scrollTo(target)
+	a.moveScrollDrag(&a.editorDrag, dy)
 }

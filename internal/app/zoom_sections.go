@@ -156,6 +156,7 @@ func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 		{".expand-btn", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{16, 14, 6, 3}},
 		// Editor scroll rail and context menu.
 		{".editor-scroll-thumb", []string{" right:", " !important; width:", " !important; border-radius:", " !important;"}, []int{8, 8, 4}},
+		{".code-body.minimap-on .track, .code-body.minimap-on .code-sticky, .code-body.minimap-on .preview, .code-body.minimap-on .edit-surface, .code-body.minimap-on .edit-line-hit", []string{" right:", " !important;"}, []int{minimapW + minimapRight}},
 		{".ctx-menu", []string{" min-width:", " !important; padding:", " !important; border-radius:", " !important;"}, []int{188, 4, 8}},
 		{".ctx-item", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{26, 10, 5}},
 		{".keys em", []string{" min-width:", " !important; height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{24, 22, 4, 3}},

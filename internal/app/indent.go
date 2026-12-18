@@ -63,6 +63,10 @@ func (a *App) indentSelection(ctx context.Context, outdent bool) error {
 		return nil
 	}
 
+	if a.hasMultiCursor() {
+		return a.indentMultiCursor(ctx, outdent)
+	}
+
 	text, start, end := a.editSelection()
 
 	if start == end {
@@ -210,6 +214,24 @@ func (a *App) insertNewlineWithIndent(ctx context.Context) error {
 		return nil
 	}
 
+	if a.hasMultiCursor() {
+		text := a.edit.Text()
+		runes := []rune(text)
+		lines := edit.SelectionLines(text)
+		lang := a.editLang()
+
+		return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+			start, end := sel.Range(len(runes))
+			line, _ := offsetLineCol(text, start)
+			curLine := ""
+			if line < len(lines) {
+				curLine = lines[line].Text
+			}
+
+			return edit.Edit{Start: start, End: end, Text: "\n" + indentForNewline(lang, curLine)}
+		})
+	}
+
 	text, start, end := a.editSelection()
 	lines := edit.SelectionLines(text)
 	line, _ := offsetLineCol(text, start)
@@ -220,4 +242,136 @@ func (a *App) insertNewlineWithIndent(ctx context.Context) error {
 	}
 
 	return a.replaceEditRange(ctx, text, start, end, "\n"+indentForNewline(a.editLang(), curLine))
+}
+
+func (a *App) indentMultiCursor(ctx context.Context, outdent bool) error {
+	text := a.edit.Text()
+	n := utf8.RuneCountInString(text)
+	cs := a.cursorSet()
+
+	allCollapsed := true
+	for _, sel := range cs.Selections {
+		s, e := sel.Range(n)
+		if s != e {
+			allCollapsed = false
+
+			break
+		}
+	}
+
+	if !outdent && allCollapsed {
+		return a.applyMultiEdit(ctx, func(sel edit.TextSelection) edit.Edit {
+			s, _ := sel.Range(n)
+
+			return edit.Edit{Start: s, End: s, Text: tabSpaces}
+		})
+	}
+
+	lines := edit.SelectionLines(text)
+	touched := make([]bool, len(lines))
+	for _, sel := range cs.Selections {
+		start, end := sel.Range(n)
+		sLine, _ := offsetLineCol(text, start)
+		eLine, eCol := offsetLineCol(text, end)
+		if eLine > sLine && eCol == 0 {
+			eLine--
+		}
+		for l := sLine; l <= eLine && l < len(lines); l++ {
+			touched[l] = true
+		}
+	}
+
+	type lineEdit struct {
+		start int
+		end   int
+		delta int
+		next  string
+	}
+	var edits []lineEdit
+	minLine := -1
+	for l, ok := range touched {
+		if !ok {
+			continue
+		}
+
+		orig := lines[l].Text
+		next := orig
+		if outdent {
+			next = stripOneIndent(orig)
+		} else if orig != "" {
+			next = tabSpaces + orig
+		}
+		if next == orig {
+			continue
+		}
+
+		if minLine < 0 {
+			minLine = l
+		}
+		origLen := utf8.RuneCountInString(orig)
+		nextLen := utf8.RuneCountInString(next)
+		edits = append(edits, lineEdit{
+			start: lines[l].Start,
+			end:   lines[l].Start + origLen,
+			delta: nextLen - origLen,
+			next:  next,
+		})
+	}
+
+	if len(edits) == 0 {
+		return nil
+	}
+
+	a.pushUndo()
+	a.editRedo = nil
+	a.clearBracket()
+	a.edit.BoxOrigin = nil
+
+	buf := []rune(text)
+	for i := len(edits) - 1; i >= 0; i-- {
+		le := edits[i]
+		ins := []rune(le.next)
+		next := make([]rune, 0, len(buf)-(le.end-le.start)+len(ins))
+		next = append(next, buf[:le.start]...)
+		next = append(next, ins...)
+		next = append(next, buf[le.end:]...)
+		buf = next
+	}
+
+	mapPos := func(pos int) int {
+		shift := 0
+		for _, le := range edits {
+			if pos < le.start {
+				break
+			}
+			if pos <= le.end {
+				return max(le.start+shift, pos+shift+le.delta)
+			}
+			shift += le.delta
+		}
+
+		return pos + shift
+	}
+
+	nextSels := make([]edit.TextSelection, len(cs.Selections))
+	for i, sel := range cs.Selections {
+		nextSels[i] = edit.TextSelection{
+			Anchor: mapPos(sel.Anchor),
+			Caret:  mapPos(sel.Caret),
+		}
+	}
+
+	a.autoPinForEdit(a.edit.Path)
+	a.edit.SetText(string(buf))
+	a.setDirty(a.edit.Path, a.edit.Dirty)
+	a.setCursorSet(edit.CursorSet{Selections: nextSels, Primary: cs.Primary})
+	if doc := a.docs[a.edit.Path]; doc != nil && doc.Syntax != nil && minLine >= 0 {
+		doc.Syntax.markDirty(minLine)
+	}
+	a.commitEditBuffer()
+	a.ensureEditCaretVisible()
+	a.scheduleAutoSave()
+	a.refresh()
+
+	return a.page.Redraw(ctx)
 }

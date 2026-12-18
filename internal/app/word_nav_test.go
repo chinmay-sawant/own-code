@@ -249,3 +249,61 @@ func TestEditCtrlWordKeys(t *testing.T) {
 		}
 	})
 }
+
+func TestMultiCursorWordAndLineNav(t *testing.T) {
+	ctx := context.Background()
+
+	app := newTestApp(t)
+	enterEditAtFirstLine(t, app)
+	app.edit.SetText("alpha beta\ngamma delta\n")
+	app.setSingleCursor(0, 0)
+
+	if err := app.addCursorBelow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !app.hasMultiCursor() || len(app.edit.Cursors.Selections) != 2 {
+		t.Fatalf("expected 2 cursors, got %+v", app.edit.Cursors)
+	}
+
+	press := func(key string, ctrl, shift bool) {
+		app.ctrl, app.shift = ctrl, shift
+		defer func() { app.ctrl, app.shift = false, false }()
+		if err := app.onKeyDown(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Ctrl+Right moves both cursors past first word on each line.
+	press("arrowright", true, false)
+	sels := app.edit.Cursors.Selections
+	if sels[0].Caret != 5 || sels[1].Caret != 16 {
+		t.Fatalf("after Ctrl+Right: %+v, want carets 5 and 16", sels)
+	}
+
+	// Shift+End selects to end of each line.
+	press("end", false, true)
+	sels = app.edit.Cursors.Selections
+	if sels[0].Anchor != 5 || sels[0].Caret != 10 || sels[1].Anchor != 16 || sels[1].Caret != 22 {
+		t.Fatalf("after Shift+End: %+v", sels)
+	}
+
+	// Typing replaces both selections in one edit.
+	if err := app.onType(ctx, "!"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "alpha!\ngamma!\n" {
+		t.Fatalf("after multi-cursor type: %q", got)
+	}
+
+	// Escape collapses back to primary cursor while remaining in edit mode.
+	press("escape", false, false)
+	if !app.editing {
+		t.Fatal("first Escape should stay in edit mode after collapsing multi-cursor")
+	}
+	if app.hasMultiCursor() {
+		t.Fatalf("multi-cursor still active after Escape: %+v", app.edit.Cursors)
+	}
+	if app.editCaret != 13 {
+		t.Fatalf("primary caret = %d, want 13", app.editCaret)
+	}
+}

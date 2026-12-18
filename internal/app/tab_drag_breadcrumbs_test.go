@@ -274,3 +274,202 @@ func menuBoxForAction(t *testing.T, boxes []ownframe.Box, action string) ownfram
 	t.Fatalf("no menu box for %q", action)
 	return ownframe.Box{}
 }
+
+func TestSymbolChainAtEnclosingAndMaxDepth(t *testing.T) {
+	if got := symbolChainAt(nil, 10); len(got) != 0 {
+		t.Fatalf("empty outline returned %+v", got)
+	}
+
+	outline := []symbolRow{
+		{Name: "Pkg", Kind: "ns", Line: 2, Depth: 0},
+		{Name: "Server", Kind: "type", Line: 4, Depth: 1},
+		{Name: "Start", Kind: "fn", Line: 7, Depth: 2},
+		{Name: "Loop", Kind: "fn", Line: 10, Depth: 3},
+		{Name: "Stop", Kind: "fn", Line: 15, Depth: 2},
+	}
+
+	join := func(rows []symbolRow) string {
+		names := make([]string, len(rows))
+		for i, r := range rows {
+			names[i] = r.Name
+		}
+		return strings.Join(names, ">")
+	}
+
+	cases := []struct {
+		line int
+		want string
+	}{
+		{0, ""},
+		{2, "Pkg"},
+		{4, "Pkg>Server"},
+		{8, "Pkg>Server>Start"},
+		// Four levels deep caps at maxSymbolCrumbs (3), keeping the innermost 3.
+		{11, "Server>Start>Loop"},
+		{15, "Pkg>Server>Stop"},
+	}
+	for _, tc := range cases {
+		if got := join(symbolChainAt(outline, tc.line)); got != tc.want {
+			t.Errorf("symbolChainAt(line=%d) = %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestSymbolCrumbsFollowScrollAndEditCaret(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("package demo\n\ntype Server struct{}\n\nfunc (s *Server) Start() {\n")
+	for range 12 {
+		b.WriteString("    println(\"start\")\n")
+	}
+	b.WriteString("}\n\nfunc (s *Server) Stop() {\n")
+	for range 45 {
+		b.WriteString("    println(\"stop\")\n")
+	}
+	b.WriteString("}\n")
+	writeFile(t, dir, "internal/pkg/service.go", b.String())
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.openFile("internal/pkg/service.go")
+	doc := app.docs["internal/pkg/service.go"]
+	doc.Outline = []symbolRow{
+		{Name: "Server", Kind: "type", Line: 2, Depth: 0},
+		{Name: "Start", Kind: "fn", Line: 4, Depth: 1},
+		{Name: "Stop", Kind: "fn", Line: 19, Depth: 1},
+	}
+
+	// At top of file, no symbol crumbs append and filename stays Last.
+	top := app.crumbsWithSymbols(doc, 0)
+	if len(top) != 3 || top[len(top)-1].Symbol || !top[len(top)-1].Last {
+		t.Fatalf("top crumbs = %+v", top)
+	}
+
+	// Scrolling into Stop appends Server > Stop and clears Last on filename.
+	app.scrollTo(app.zx(rowH) * 21)
+	scrolled := app.crumbsWithSymbols(doc, 0)
+	if len(scrolled) != 5 {
+		t.Fatalf("scrolled crumbs count = %d, want 5 (%+v)", len(scrolled), scrolled)
+	}
+	if scrolled[2].Last || !scrolled[3].Symbol || scrolled[3].Name != "Server" || scrolled[3].Last {
+		t.Fatalf("scrolled outer symbol crumb = %+v", scrolled[2:4])
+	}
+	if !scrolled[4].Symbol || scrolled[4].Name != "Stop" || scrolled[4].Line != 19 || !scrolled[4].Last {
+		t.Fatalf("scrolled inner symbol crumb = %+v", scrolled[4])
+	}
+
+	// In editing mode, crumbsWithSymbols tracks the caret line rather than scroll.
+	app.toggleEdit()
+	startPos := strings.Index(app.edit.Text(), `println("start")`)
+	if startPos < 0 {
+		t.Fatal("missing start body in edit buffer")
+	}
+	app.editCaret, app.editAnchor = startPos, startPos
+	edited := app.crumbsWithSymbols(doc, 0)
+	if got := edited[len(edited)-1]; !got.Symbol || got.Name != "Start" {
+		t.Fatalf("edit caret symbol crumb = %+v, want Start", got)
+	}
+	app.toggleEdit()
+
+	// Split group 1 computes symbol crumbs from group 1's own scroll offset.
+	app.toggleSplit()
+	app.openFileIn(1, "internal/pkg/service.go")
+	app.scrollGroupTo(1, app.zx(rowH)*6)
+	splitCrumbs := app.crumbsWithSymbols(doc, 1)
+	if got := splitCrumbs[len(splitCrumbs)-1]; !got.Symbol || got.Name != "Start" {
+		t.Fatalf("split group 1 symbol crumb = %+v, want Start", got)
+	}
+}
+
+func TestSymbolBreadcrumbClickJumpsToLine(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("package demo\n\ntype Server struct{}\n\nfunc (s *Server) Start() {\n")
+	for range 20 {
+		b.WriteString("    println(\"start\")\n")
+	}
+	b.WriteString("}\n\nfunc (s *Server) Stop() {\n")
+	for range 40 {
+		b.WriteString("    println(\"stop\")\n")
+	}
+	b.WriteString("}\n")
+	writeFile(t, dir, "internal/pkg/service.go", b.String())
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	app.openFile("internal/pkg/service.go")
+	doc := app.docs["internal/pkg/service.go"]
+	doc.Outline = []symbolRow{
+		{Name: "Server", Kind: "type", Line: 2, Depth: 0},
+		{Name: "Start", Kind: "fn", Line: 4, Depth: 1},
+		{Name: "Stop", Kind: "fn", Line: 27, Depth: 1},
+	}
+
+	app.scrollTo(app.zx(rowH) * 30)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var serverCrumb ownframe.Box
+	found := false
+	for _, box := range app.Page().Boxes() {
+		if strings.HasPrefix(box.ID, "crumb-symbol-") && box.Action == "outline:2" {
+			serverCrumb = box
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("missing Server symbol breadcrumb box")
+	}
+
+	if err := app.Page().Click(ctx, serverCrumb.X+serverCrumb.W/2, serverCrumb.Y+serverCrumb.H/2); err != nil {
+		t.Fatal(err)
+	}
+
+	wantY := app.rowOfLine(doc, 0, 2) * app.zx(rowH)
+	if app.scrollY != wantY {
+		t.Fatalf("after clicking Server symbol crumb scrollY = %d, want %d", app.scrollY, wantY)
+	}
+}
+
+func TestSymbolFitCrumbNamesPreservesSymbolAndFilename(t *testing.T) {
+	crumbs := []breadcrumbSegment{
+		{Index: 0, Name: "very-long-directory-one"},
+		{Index: 1, Name: "another-long-directory-two"},
+		{Index: 2, Name: "service_handler.go", Active: true},
+		{Index: 3, Name: "Server", Symbol: true, Line: 2},
+		{Index: 4, Name: "HandleRequest", Symbol: true, Line: 10, Last: true},
+	}
+
+	if got, want := symbolCrumbRunes(crumbs), (6+3)+(13+3); got != want {
+		t.Fatalf("symbolCrumbRunes = %d, want %d", got, want)
+	}
+
+	fitCrumbNames(crumbs, 52, "service_handler.go")
+
+	if !strings.HasSuffix(crumbs[0].Name, "…") {
+		t.Fatalf("expected first directory to shorten, got %q", crumbs[0].Name)
+	}
+	if crumbs[2].Name != "service_handler.go" {
+		t.Fatalf("filename altered: got %q, want service_handler.go", crumbs[2].Name)
+	}
+	if crumbs[3].Name != "Server" || crumbs[4].Name != "HandleRequest" {
+		t.Fatalf("symbol crumbs altered: %+v", crumbs[3:])
+	}
+
+	// Only when nameShort itself ends with ellipsis should the filename take nameShort,
+	// and symbol segments must still remain intact.
+	fitCrumbNames(crumbs, 40, "service_ha…")
+	if crumbs[2].Name != "service_ha…" {
+		t.Fatalf("clipped filename = %q, want service_ha…", crumbs[2].Name)
+	}
+	if crumbs[3].Name != "Server" || crumbs[4].Name != "HandleRequest" {
+		t.Fatalf("symbol crumbs altered after filename clip: %+v", crumbs[3:])
+	}
+}

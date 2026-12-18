@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -89,13 +90,14 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 		}
 	}
 
+	wasEditing := a.editing
 	if !a.editing && (box.ID == "edit-surface" || strings.HasPrefix(box.ID, "edit-line-")) {
 		oldScroll := a.scrollY
 		a.toggleEdit()
 		if a.editing {
 			a.scrollTo(oldScroll)
 		}
-	} else if box.ID != "code-body" && (!a.editing || !strings.HasPrefix(box.ID, "ln-")) {
+	} else if box.ID != "code-body" && (!a.editing || (box.ID != "edit-surface" && !strings.HasPrefix(box.ID, "ln-"))) {
 		return false, nil
 	}
 	if !a.editing || a.edit == nil {
@@ -116,19 +118,66 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 	a.selX, a.selY = x, y
 	text := a.edit.Text()
 	sel := edit.SelectionFromPoints(text, line, col, line, col)
-	a.editAnchor = sel.Anchor
-	a.editCaret = sel.Caret
+	off := sel.Caret
+
+	if wasEditing && a.alt && !a.shift {
+		a.toggleCaretAt(off)
+		a.clearBracket()
+		a.dragSelect = false
+		a.refresh()
+
+		return true, a.page.Redraw(ctx)
+	}
+
+	a.setSingleCursor(sel.Anchor, sel.Caret)
+	if a.alt && a.shift {
+		origin := [2]int{line, col}
+		a.edit.BoxOrigin = &origin
+	}
 	a.clearBracket()
 	a.dragSelect = true
 
 	// Double-click selects the word, triple-click the line. A multi-click
 	// is a finished selection, so a following drag must not replace it.
-	if a.selectByClicks(text, sel.Caret) {
+	if (!a.alt || !a.shift) && a.selectByClicks(text, sel.Caret) {
+		a.setSingleCursor(a.editAnchor, a.editCaret)
 		a.dragSelect = false
 	}
 	a.refresh()
 
 	return true, a.page.Redraw(ctx)
+}
+
+// toggleCaretAt adds a collapsed caret at off (making it primary) or removes
+// an existing collapsed caret at off when more than one cursor is active.
+func (a *App) toggleCaretAt(off int) {
+	if a.edit == nil {
+		return
+	}
+
+	a.edit.BoxOrigin = nil
+	cs := a.cursorSet()
+	if len(cs.Selections) > 1 {
+		for i, cur := range cs.Selections {
+			if cur.Anchor == off && cur.Caret == off {
+				next := make([]edit.TextSelection, 0, len(cs.Selections)-1)
+				next = append(next, cs.Selections[:i]...)
+				next = append(next, cs.Selections[i+1:]...)
+				primary := cs.Primary
+				if primary == i {
+					primary = min(i, len(next)-1)
+				} else if primary > i {
+					primary--
+				}
+				a.setCursorSet(edit.CursorSet{Selections: next, Primary: primary})
+
+				return
+			}
+		}
+	}
+
+	sels := append(slices.Clone(cs.Selections), edit.TextSelection{Anchor: off, Caret: off})
+	a.setCursorSet(edit.CursorSet{Selections: sels, Primary: len(sels) - 1})
 }
 
 // onDragStart claims a drag in the edit body. A drag that starts on a line
@@ -137,7 +186,7 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 // the press at the text start would otherwise hit the number instead of the
 // code body.
 func (a *App) onDragClaim(box ownframe.Box) bool {
-	return a.editing && (box.ID == "code-body" || strings.HasPrefix(box.ID, "ln-")) ||
+	return a.editing && (box.ID == "code-body" || box.ID == "edit-surface" || strings.HasPrefix(box.ID, "ln-")) ||
 		!a.editing && a.view.CanEdit && (box.ID == "edit-surface" || strings.HasPrefix(box.ID, "edit-line-"))
 }
 
@@ -151,8 +200,27 @@ func (a *App) extendEditSelection(x, y float64) {
 	text := a.edit.Text()
 	anchorLine, anchorCol := offsetLineCol(text, a.editAnchor)
 	sel := edit.SelectionFromPoints(text, anchorLine, anchorCol, line, col)
-	a.editAnchor = sel.Anchor
-	a.editCaret = sel.Caret
+	a.setSingleCursor(sel.Anchor, sel.Caret)
+}
+
+// columnSelectTo updates a rectangular column/box selection from the current
+// box origin (or primary anchor) to zero-based source (line, col).
+func (a *App) columnSelectTo(line, col int) {
+	if a.edit == nil {
+		return
+	}
+
+	text := a.edit.Text()
+	if a.edit.BoxOrigin == nil {
+		startLine, startCol := edit.PointForOffset(text, a.editAnchor)
+		origin := [2]int{startLine, startCol}
+		a.edit.BoxOrigin = &origin
+	}
+
+	origin := *a.edit.BoxOrigin
+	cs := edit.ColumnSelection(text, origin[0], origin[1], line, col)
+	a.clearBracket()
+	a.setCursorSet(cs)
 }
 
 // editPointAt maps a page point in the code body to a source line and raw

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/ownframe"
 )
 
@@ -333,5 +334,179 @@ func TestReplaceAltToggles(t *testing.T) {
 
 	if app.replaceRegex {
 		t.Fatal("alt+r did not flip back")
+	}
+}
+
+func TestFindInSelectionAndReplace(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeFile(t, dir, "sample.txt", "alpha foo\nbeta foo\ngamma foo\ndelta foo\n")
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.openFile("sample.txt")
+	app.toggleEdit()
+
+	// Select lines 1..2 ("beta foo\ngamma foo").
+	app.setSingleCursor(10, 28)
+	openReplaceBar(t, ctx, app, "sample.txt", "foo", "bar")
+
+	// Without Find in Selection, all 4 hits match.
+	if got := len(app.findHits); got != 4 {
+		t.Fatalf("unscoped hits = %d, want 4", got)
+	}
+
+	// Toggle Find in Selection: only lines 1 and 2 match.
+	app.toggleFindInSelection()
+	if !app.findInSelection() {
+		t.Fatal("findInSelection not enabled")
+	}
+	if got := len(app.findHits); got != 2 || app.findHits[0].Line != 1 || app.findHits[1].Line != 2 {
+		t.Fatalf("scoped hits = %+v, want lines 1 and 2", app.findHits)
+	}
+
+	// Replace one stays inside selection; replace all replaces remaining hit in selection.
+	if err := app.replaceOne(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(app.findHits); got != 1 || app.findHits[0].Line != 2 {
+		t.Fatalf("after replaceOne scoped hits = %+v, want line 2", app.findHits)
+	}
+	if err := app.replaceAllInFile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "alpha foo\nbeta bar\ngamma bar\ndelta foo\n" {
+		t.Fatalf("after replaceAll in selection = %q", got)
+	}
+
+	// Empty selection falls back cleanly to searching the entire file.
+	app.setSingleCursor(0, 0)
+	app.reindexFind()
+	if got := len(app.findHits); got != 2 {
+		t.Fatalf("empty selection fallback hits = %d, want 2", got)
+	}
+
+	if err := app.closeFind(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if app.findInSelection() {
+		t.Fatal("closeFind did not clear findInSelection")
+	}
+}
+
+func TestFindInSelectionMultiCursorAndSeed(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeFile(t, dir, "box.txt", "01 foo xx foo\n02 foo yy foo\n03 foo zz foo\n")
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.openFile("box.txt")
+	app.toggleEdit()
+
+	// Column box selection covering cols 3..6 on lines 0 and 1 (first "foo" on lines 0..1).
+	app.columnSelectTo(0, 3)
+	app.edit.BoxOrigin = &[2]int{0, 3}
+	app.columnSelectTo(1, 6)
+	app.edit.BoxOrigin = nil
+
+	// openFind/openReplace must not clobber multi-cursor selection.
+	if err := app.openFind(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(app.edit.Cursors.Selections) != 2 {
+		t.Fatalf("openFind clobbered multi-cursor: %+v", app.edit.Cursors)
+	}
+
+	// Varying box slices must not seed a misleading single query; identical ones do.
+	app.edit.SetText("aa foo\nbb bar\n")
+	app.setCursorSet(edit.CursorSet{
+		Selections: []edit.TextSelection{{Anchor: 3, Caret: 6}, {Anchor: 10, Caret: 13}},
+		Primary:    0,
+	})
+	if seed, ok := app.replaceSeedQuery(); ok {
+		t.Fatalf("varying multi-cursor selections seeded %q, want false", seed)
+	}
+
+	app.edit.SetText("01 foo xx foo\n02 foo yy foo\n03 foo zz foo\n")
+	app.setCursorSet(edit.CursorSet{
+		Selections: []edit.TextSelection{{Anchor: 3, Caret: 6}, {Anchor: 17, Caret: 20}},
+		Primary:    0,
+	})
+	if seed, ok := app.replaceSeedQuery(); !ok || seed != "foo" {
+		t.Fatalf("identical multi-cursor selections seed = (%q, %v), want (\"foo\", true)", seed, ok)
+	}
+
+	if err := app.openReplace(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if app.findQuery != "foo" {
+		t.Fatalf("openReplace findQuery = %q, want foo", app.findQuery)
+	}
+	if len(app.edit.Cursors.Selections) != 2 {
+		t.Fatalf("openReplace clobbered multi-cursor: %+v", app.edit.Cursors)
+	}
+
+	// Alt+L toggles Find in Selection when find bar is open.
+	if err := app.toggleMatchKeys(ctx, "alt+l"); err != nil {
+		t.Fatal(err)
+	}
+	if !app.findInSelection() {
+		t.Fatal("alt+l did not enable findInSelection")
+	}
+	if got := len(app.findHits); got != 2 {
+		t.Fatalf("multi-cursor scoped hits = %d, want 2", got)
+	}
+
+	app.view.ReplaceQuery = "BAR"
+	if err := app.onChange(ctx, ownframe.Box{ID: "find-replace"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.replaceAllInFile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.edit.Text(); got != "01 BAR xx foo\n02 BAR yy foo\n03 foo zz foo\n" {
+		t.Fatalf("multi-cursor replaceAll in selection = %q", got)
+	}
+}
+
+func TestFindInSelectionCapturedAcrossFinishEdit(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeFile(t, dir, "main.txt", "one hit\ntwo hit\nthree hit\n")
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.openFile("main.txt")
+	app.toggleEdit()
+	app.setSingleCursor(8, 15) // "two hit" on line 1
+
+	// Simulate Ctrl+F from editKey (captures selection before finishEdit).
+	app.ctrl = true
+	if err := app.editKey(ctx, "f"); err != nil {
+		t.Fatal(err)
+	}
+	app.ctrl = false
+
+	if app.editing {
+		t.Fatal("Ctrl+F expected to fold edit mode")
+	}
+
+	app.view.FindQuery = "hit"
+	if err := app.onChange(ctx, ownframe.Box{ID: "find"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(app.findHits); got != 3 {
+		t.Fatalf("unscoped hits = %d, want 3", got)
+	}
+
+	if err := app.onClick(ctx, ownframe.Box{Action: "find-selection"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(app.findHits); got != 1 || app.findHits[0].Line != 1 {
+		t.Fatalf("captured selection scoped hits = %+v, want line 1 only", app.findHits)
 	}
 }

@@ -22,6 +22,8 @@ type Client struct {
 	Hello  HelloReply
 	// Distro is the WSL distro this host serves.
 	Distro string
+	// SSHTarget is the [user@]host[:port] target when connected over SSH.
+	SSHTarget string
 
 	uiMu   sync.Mutex
 	uiHost string

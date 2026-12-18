@@ -26,6 +26,9 @@ func TestSplitHScrollIndependent(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
 
 	// Direct per-group scroll.
 	app.scrollHorizontalFor(1, 50)
@@ -225,6 +228,9 @@ func TestSplitActiveHighlight(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
 
 	rendered := renderAppHTML(t, app)
 	if !strings.Contains(rendered, `class="editor editor-second focus"`) {
@@ -237,6 +243,9 @@ func TestSplitActiveHighlight(t *testing.T) {
 	app.setFocusGroup(0)
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
+	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
 	}
 
 	rendered = renderAppHTML(t, app)
@@ -527,6 +536,9 @@ func TestSplitDividerDrag(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
 
 	div, ok := boxByID(app.Page().Boxes(), "split-divider")
 	if !ok {
@@ -576,6 +588,9 @@ func TestSplitDividerKeyboard(t *testing.T) {
 
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
+	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
 	}
 	if err := app.page.Form().Focus(ctx, "split-divider"); err != nil {
 		t.Fatalf("focus divider: %v", err)
@@ -807,6 +822,9 @@ func TestSplitDividerDoubleClickCycles(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
 
 	click := func() {
 		t.Helper()
@@ -856,6 +874,9 @@ func TestSplitDividerEndCycles(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
 	if err := app.page.Form().Focus(ctx, "split-divider"); err != nil {
 		t.Fatalf("focus divider: %v", err)
 	}
@@ -867,5 +888,287 @@ func TestSplitDividerEndCycles(t *testing.T) {
 		if app.splitRatio != want {
 			t.Fatalf("end cycle = %v, want %v", app.splitRatio, want)
 		}
+	}
+}
+
+func TestSplitVerticalAxisAndDividerKeyboard(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.toggleSplitAxis()
+	if !app.split || app.SplitAxis() != splitAxisVertical {
+		t.Fatalf("toggleSplitAxis from single pane: split=%v axis=%v", app.split, app.SplitAxis())
+	}
+
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.setSplitRatio(0.5)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw: %v", err)
+	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
+
+	rects := app.computePaneRects(900, 601)
+	if len(rects) != 2 || rects[0].W != 900 || rects[1].W != 900 || rects[0].H != 300 || rects[1].H != 300 {
+		t.Fatalf("vertical pane rects = %+v", rects)
+	}
+
+	// Vertical divider keyboard resize uses arrowdown / arrowup as well as home.
+	if err := app.page.Form().Focus(ctx, "split-divider"); err != nil {
+		t.Fatalf("focus divider: %v", err)
+	}
+	if err := app.onKeyDown(ctx, "arrowdown"); err != nil {
+		t.Fatalf("divider arrowdown: %v", err)
+	}
+	if app.splitRatio != 0.5+splitRatioStep {
+		t.Fatalf("ratio after arrowdown = %v, want %v", app.splitRatio, 0.5+splitRatioStep)
+	}
+	if err := app.onKeyDown(ctx, "arrowup"); err != nil {
+		t.Fatalf("divider arrowup: %v", err)
+	}
+	if app.splitRatio != 0.5 {
+		t.Fatalf("ratio after arrowup = %v, want 0.5", app.splitRatio)
+	}
+
+	// Vertical divider drag moves ratio along dy.
+	div, ok := boxByID(app.Page().Boxes(), "split-divider")
+	if !ok {
+		t.Fatal("missing split-divider")
+	}
+	claimed, err := app.onDragStart(ctx, div)
+	if err != nil || !claimed {
+		t.Fatalf("drag start: claimed=%v err=%v", claimed, err)
+	}
+	totalH := app.splitAxisTotal()
+	if err := app.onDragMove(ctx, 0, float64(totalH)*0.1); err != nil {
+		t.Fatalf("drag move dy: %v", err)
+	}
+	if app.splitRatio <= 0.5 {
+		t.Fatalf("vertical drag did not move ratio: %v", app.splitRatio)
+	}
+	if err := app.onDragEnd(ctx); err != nil {
+		t.Fatalf("drag end: %v", err)
+	}
+
+	// Scroll routing over vertical pane 0 and pane 1 via paneRects.
+	liveRects := app.paneRects()
+	if len(liveRects) != 2 {
+		t.Fatalf("liveRects len = %d", len(liveRects))
+	}
+	if !app.isOverPane(0, float64(liveRects[0].X+10), float64(liveRects[0].Y+10)) {
+		t.Fatal("isOverPane(0) false inside top pane rect")
+	}
+	if !app.isOverPane(1, float64(liveRects[1].X+10), float64(liveRects[1].Y+10)) {
+		t.Fatal("isOverPane(1) false inside bottom pane rect")
+	}
+	if app.isOverPane(0, float64(liveRects[1].X+10), float64(liveRects[1].Y+10)) {
+		t.Fatal("isOverPane(0) true inside bottom pane rect")
+	}
+
+	app.toggleSplitAxis()
+	if app.SplitAxis() != splitAxisHorizontal {
+		t.Fatalf("toggleSplitAxis back = %v, want horizontal", app.SplitAxis())
+	}
+}
+
+func TestSplitGridMultiPaneScrollAndFocus(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.setPaneCount(4)
+	if !app.split || app.SplitAxis() != splitAxisGrid || app.groupCount() != 4 {
+		t.Fatalf("grid setup: split=%v axis=%v count=%d", app.split, app.SplitAxis(), app.groupCount())
+	}
+
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.openFileIn(2, "backend/probe.go")
+	app.openFileIn(3, "README.md")
+
+	app.setFocusGroup(2)
+	if app.activeGroupIndex() != 2 {
+		t.Fatalf("activeGroupIndex = %d, want 2", app.activeGroupIndex())
+	}
+	app.cycleFocusGroup()
+	if app.activeGroupIndex() != 3 {
+		t.Fatalf("activeGroupIndex after cycle = %d, want 3", app.activeGroupIndex())
+	}
+	app.cycleFocusGroup()
+	if app.activeGroupIndex() != 0 {
+		t.Fatalf("activeGroupIndex after wrap = %d, want 0", app.activeGroupIndex())
+	}
+
+	// Independent vertical scrolling on group 2 via wheel hit test.
+	rects := app.paneRects()
+	if len(rects) != 4 {
+		t.Fatalf("paneRects len = %d, want 4", len(rects))
+	}
+	r2 := rects[2]
+	handled, err := app.onWheel(ctx, float64(r2.X+r2.W/2), float64(r2.Y+r2.H/2), 0, -1)
+	if err != nil || !handled {
+		t.Fatalf("wheel on grid pane 2 = (%v, %v)", handled, err)
+	}
+	if app.groupScrollY(2) <= 0 {
+		t.Fatalf("group 2 did not scroll: %d", app.groupScrollY(2))
+	}
+	if app.groupScrollY(0) != 0 || app.groupScrollY(1) != 0 || app.groupScrollY(3) != 0 {
+		t.Fatalf("other grid panes moved: 0=%d 1=%d 3=%d", app.groupScrollY(0), app.groupScrollY(1), app.groupScrollY(3))
+	}
+}
+
+func TestSplitVerticalRenderedBoxGeometry(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.toggleSplit()
+	app.SetSplitAxis(splitAxisVertical)
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.setSplitRatio(0.5)
+
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw: %v", err)
+	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("vertical split produced empty PNG")
+	}
+
+	view := app.View()
+	if !view.Split || !view.SplitVertical || view.SplitAxis != "vertical" || !view.SplitDivVertical {
+		t.Fatalf("vertical view flags: split=%v vertical=%v axis=%q divVertical=%v",
+			view.Split, view.SplitVertical, view.SplitAxis, view.SplitDivVertical)
+	}
+
+	rendered := renderAppHTML(t, app)
+	for _, want := range []string{
+		`class="editor split vertical`,
+		`class="split-divider vertical"`,
+		`class="editor editor-second vertical`,
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered HTML missing %q", want)
+		}
+	}
+
+	boxes := app.Page().Boxes()
+	box1, ok1 := boxByID(boxes, "editor-window")
+	box2, ok2 := boxByID(boxes, "editor-window-2")
+	div, okDiv := boxByID(boxes, "split-divider")
+	if !ok1 || !ok2 || !okDiv {
+		t.Fatalf("missing boxes: w1=%v w2=%v div=%v", ok1, ok2, okDiv)
+	}
+
+	rects := app.paneRects()
+	if len(rects) != 2 {
+		t.Fatalf("paneRects len = %d, want 2", len(rects))
+	}
+
+	if int(box1.X) != rects[0].X || int(box1.Y) != rects[0].Y || int(box1.W) != rects[0].W || int(box1.H) != rects[0].H {
+		t.Fatalf("editor-window box = (%.0f,%.0f,%.0f,%.0f), want %+v", box1.X, box1.Y, box1.W, box1.H, rects[0])
+	}
+	if int(box2.X) != rects[1].X || int(box2.Y) != rects[1].Y || int(box2.W) != rects[1].W || int(box2.H) != rects[1].H {
+		t.Fatalf("editor-window-2 box = (%.0f,%.0f,%.0f,%.0f), want %+v", box2.X, box2.Y, box2.W, box2.H, rects[1])
+	}
+	if box2.Y <= box1.Y+box1.H {
+		t.Fatalf("pane 2 not stacked below pane 1: box1=%+v box2=%+v", box1, box2)
+	}
+	if int(div.W) != app.editorWidth() || div.H < 5 || div.H > 7 {
+		t.Fatalf("vertical divider box = (%.0f,%.0f,%.0f,%.0f), want width=%d height~6", div.X, div.Y, div.W, div.H, app.editorWidth())
+	}
+	if div.Y < box1.Y+box1.H-float64(app.zx(splitDividerW)) || div.Y > box2.Y {
+		t.Fatalf("vertical divider Y = %.1f outside boundary between %.1f and %.1f", div.Y, box1.Y+box1.H, box2.Y)
+	}
+	t.Logf("vertical boxes: pane1=(%.0f,%.0f,%.0f,%.0f) div=(%.0f,%.0f,%.0f,%.0f) pane2=(%.0f,%.0f,%.0f,%.0f)",
+		box1.X, box1.Y, box1.W, box1.H, div.X, div.Y, div.W, div.H, box2.X, box2.Y, box2.W, box2.H)
+}
+
+func TestSplitGridRenderedBoxGeometry(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	app.setPaneCount(4)
+	app.openFileIn(0, "backend/server.go")
+	app.openFileIn(1, "backend/store.go")
+	app.openFileIn(2, "backend/probe.go")
+	app.openFileIn(3, "README.md")
+	app.scrollGroupBy(2, 80)
+	app.setFocusGroup(2)
+
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw 4-pane grid: %v", err)
+	}
+	if pngBytes := app.Page().Probe().PNG(); len(pngBytes) == 0 {
+		t.Fatal("4-pane grid produced empty PNG")
+	}
+
+	view := app.View()
+	if !view.Split || !view.SplitGrid || view.SplitAxis != "grid" {
+		t.Fatalf("grid view flags: split=%v grid=%v axis=%q", view.Split, view.SplitGrid, view.SplitAxis)
+	}
+	if len(view.ExtraPanes) != 2 || len(view.ExtraDividers) != 2 {
+		t.Fatalf("extra panes=%d dividers=%d, want 2/2", len(view.ExtraPanes), len(view.ExtraDividers))
+	}
+	if view.FocusedPane != 2 || !view.ExtraPanes[0].Focused || view.ExtraPanes[1].Focused {
+		t.Fatalf("grid focus mismatch: focused=%d p3=%v p4=%v", view.FocusedPane, view.ExtraPanes[0].Focused, view.ExtraPanes[1].Focused)
+	}
+
+	rendered := renderAppHTML(t, app)
+	for _, want := range []string{
+		`id="editor-window-3"`,
+		`id="editor-window-4"`,
+		`data-action="tab-3:0"`,
+		`data-action="close-tab-3:0"`,
+		`data-action="tab-4:0"`,
+		`data-action="close-tab-4:0"`,
+		`id="crumbs-3"`,
+		`id="code-body-3"`,
+		`id="editor-scroll-thumb-3"`,
+		`id="split-divider-2"`,
+		`id="split-divider-3"`,
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("grid HTML missing %q", want)
+		}
+	}
+
+	boxes := app.Page().Boxes()
+	rects := app.paneRects()
+	if len(rects) != 4 {
+		t.Fatalf("paneRects len = %d, want 4", len(rects))
+	}
+	for i, id := range []string{"editor-window", "editor-window-2", "editor-window-3", "editor-window-4"} {
+		b, ok := boxByID(boxes, id)
+		if !ok {
+			t.Fatalf("missing grid box %s", id)
+		}
+		r := rects[i]
+		if int(b.X) != r.X || int(b.Y) != r.Y || int(b.W) != r.W || int(b.H) != r.H {
+			t.Fatalf("%s box = (%.0f,%.0f,%.0f,%.0f), want %+v", id, b.X, b.Y, b.W, b.H, r)
+		}
+		t.Logf("4-pane grid %s=(%.0f,%.0f,%.0f,%.0f)", id, b.X, b.Y, b.W, b.H)
+	}
+	for _, id := range []string{"split-divider", "split-divider-2", "split-divider-3", "tabstrip-3", "crumbs-3", "code-body-3", "tabstrip-4", "crumbs-4", "code-body-4"} {
+		if _, ok := boxByID(boxes, id); !ok {
+			t.Fatalf("missing grid child box %s", id)
+		}
+	}
+
+	// 3-pane grid renders panes 0, 1, and 2 (full-width bottom row) without pane 4.
+	app.setPaneCount(3)
+	if err := app.Page().Redraw(ctx); err != nil {
+		t.Fatalf("redraw 3-pane grid: %v", err)
+	}
+	boxes3 := app.Page().Boxes()
+	b3, ok3 := boxByID(boxes3, "editor-window-3")
+	if !ok3 {
+		t.Fatal("missing editor-window-3 in 3-pane grid")
+	}
+	if _, ok4 := boxByID(boxes3, "editor-window-4"); ok4 {
+		t.Fatal("unexpected editor-window-4 in 3-pane grid")
+	}
+	if int(b3.W) != app.editorWidth() {
+		t.Fatalf("3-pane bottom box width = %.0f, want full editor width %d", b3.W, app.editorWidth())
 	}
 }

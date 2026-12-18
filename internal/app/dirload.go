@@ -108,12 +108,14 @@ func scanDirEntriesContext(ctx context.Context, root, rel string, ignored map[st
 			continue
 		}
 		meta := &fileMeta{
-			Path: childRel,
-			Name: name,
-			Dir:  rel,
-			Size: info.Size(),
-			Lang: languageOf(childRel),
-			Big:  info.Size() > maxFileBytes,
+			Path:     childRel,
+			Name:     name,
+			Dir:      rel,
+			Size:     info.Size(),
+			Lang:     languageOf(childRel),
+			Big:      info.Size() > maxFileBytes,
+			Large:    info.Size() > maxEditableBytes,
+			TooLarge: info.Size() > maxLargeFileBytes,
 		}
 		if parentIgnored || pathIgnored(ignored, childRel) {
 			meta.Ignored = true
@@ -481,6 +483,8 @@ func (a *App) insertNodeChildren(reply dirLoadReply) {
 				existing.Ignored = m.Ignored
 				existing.Size = m.Size
 				existing.Big = m.Big
+				existing.Large = m.Large
+				existing.TooLarge = m.TooLarge
 				// Re-link child metas to the canonical entry.
 				for _, c := range node.Children {
 					if !c.Dir && c.Path == m.Path {

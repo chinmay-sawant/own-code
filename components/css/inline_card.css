@@ -34,7 +34,7 @@
   min-width: 4px;
 }
 
-.inline-card-head b { color: var(--text); font-size: 10.5px; font-weight: 700; }
+.inline-card-head b { color: var(--text); font-size: var(--fs-sub); font-weight: 700; }
 .inline-card-kind {
   height: 15px;
   display: inline-flex;
@@ -42,7 +42,7 @@
   padding: 0 5px;
   border-radius: var(--radius-md);
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: var(--fs-3xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -56,7 +56,7 @@
   overflow: hidden;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -69,7 +69,7 @@
   justify-content: center;
   border-radius: var(--radius-md);
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 .inline-card-step {
@@ -83,7 +83,7 @@
   border-radius: var(--radius-md);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-md);
   line-height: 1;
 }
 .inline-card-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
@@ -98,7 +98,7 @@
   padding: 3px 5px;
   border-radius: var(--radius-md);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 .inline-card-line span {
@@ -106,7 +106,7 @@
   flex: 0 0 22px;
   padding-top: 1px;
   font-family: var(--sans);
-  font-size: 7.5px;
+  font-size: var(--fs-3xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -128,11 +128,11 @@
   margin-top: 4px;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: var(--fs-xs);
 }
 
 .inline-card-foot {
   margin-top: 5px;
   color: var(--dim);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
 }

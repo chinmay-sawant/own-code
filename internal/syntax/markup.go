@@ -1,4 +1,4 @@
-package app
+package syntax
 
 import (
 	"strings"
@@ -30,8 +30,8 @@ func cssIsRuleAtRule(word string) bool {
 	return false
 }
 
-// scanLineCSS highlights one line of CSS given the current scanner mode and comment state.
-func scanLineCSS(state lineState, line string) ([]segment, lineState) {
+// ScanLineCSS highlights one line of CSS given the current scanner mode and comment state.
+func ScanLineCSS(state LineState, line string) ([]Segment, LineState) {
 	inComment := state.inComment
 	mode := state.mode
 	if mode == "" {
@@ -40,20 +40,20 @@ func scanLineCSS(state lineState, line string) ([]segment, lineState) {
 	container := state.container
 
 	r := []rune(line)
-	var segs []segment
+	var segs []Segment
 
 	i := 0
 lineLoop:
 	for i < len(r) {
 		if inComment {
-			end := indexRunes(r, i, "*/", false)
+			end := IndexRunes(r, i, "*/", false)
 			if end < 0 {
-				segs = addSeg(segs, string(r[i:]), classCom)
+				segs = AddSeg(segs, string(r[i:]), ClassCom)
 
 				break lineLoop
 			}
 
-			segs = addSeg(segs, string(r[i:end+len("*/")]), classCom)
+			segs = AddSeg(segs, string(r[i:end+len("*/")]), ClassCom)
 			i = end + len("*/")
 			inComment = false
 
@@ -69,37 +69,37 @@ lineLoop:
 				j++
 			}
 
-			segs = addSeg(segs, string(r[i:j]), classPlain)
+			segs = AddSeg(segs, string(r[i:j]), ClassPlain)
 			i = j
-		case hasRunes(r, i, "/*"):
-			end := indexRunes(r, i+len("/*"), "*/", false)
+		case HasRunes(r, i, "/*"):
+			end := IndexRunes(r, i+len("/*"), "*/", false)
 			if end < 0 {
-				segs = addSeg(segs, string(r[i:]), classCom)
+				segs = AddSeg(segs, string(r[i:]), ClassCom)
 				inComment = true
 
 				break lineLoop
 			}
 
-			segs = addSeg(segs, string(r[i:end+len("*/")]), classCom)
+			segs = AddSeg(segs, string(r[i:end+len("*/")]), ClassCom)
 			i = end + len("*/")
 		case c == '"' || c == '\'':
-			end := indexRunes(r, i+1, string(c), true)
+			end := IndexRunes(r, i+1, string(c), true)
 			if end < 0 {
-				segs = addSeg(segs, string(r[i:]), classStr)
+				segs = AddSeg(segs, string(r[i:]), ClassStr)
 
 				break lineLoop
 			}
 
-			segs = addSeg(segs, string(r[i:end+1]), classStr)
+			segs = AddSeg(segs, string(r[i:end+1]), ClassStr)
 			i = end + 1
 		case mode == "value":
 			switch {
 			case c == ';':
-				segs = addSeg(segs, ";", classPunc)
+				segs = AddSeg(segs, ";", ClassPunc)
 				mode = "prop"
 				i++
 			case c == '}':
-				segs = addSeg(segs, "}", classPunc)
+				segs = AddSeg(segs, "}", ClassPunc)
 				mode = "selector"
 				i++
 			case c == '#':
@@ -108,88 +108,88 @@ lineLoop:
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classNum)
+				segs = AddSeg(segs, string(r[i:j]), ClassNum)
 				i = j
-			case c == '!' && hasRunes(r, i, "!important"):
-				segs = addSeg(segs, "!important", classKw)
+			case c == '!' && HasRunes(r, i, "!important"):
+				segs = AddSeg(segs, "!important", ClassKw)
 				i += len("!important")
 			case c == '-' && i+1 < len(r) && r[i+1] == '-':
 				j := scanCSSVar(r, i)
-				segs = addSeg(segs, string(r[i:j]), classVar)
+				segs = AddSeg(segs, string(r[i:j]), ClassVar)
 				i = j
 			case unicode.IsDigit(c) || (c == '.' && i+1 < len(r) && unicode.IsDigit(r[i+1])):
 				j := scanCSSNumber(r, i)
-				segs = addSeg(segs, string(r[i:j]), classNum)
+				segs = AddSeg(segs, string(r[i:j]), ClassNum)
 				i = j
-			case isIdentStart(c):
+			case IsIdentStart(c):
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 					j++
 				}
 
 				word := string(r[i:j])
-				class := classPlain
+				class := ClassPlain
 
 				if j < len(r) && r[j] == '(' {
-					class = classFn
+					class = ClassFn
 				} else if cssIsValueWord(word) {
-					class = classKw
+					class = ClassKw
 				}
 
-				segs = addSeg(segs, word, class)
+				segs = AddSeg(segs, word, class)
 				i = j
 			case strings.ContainsRune("(),/+*", c):
-				segs = addSeg(segs, string(c), classPunc)
+				segs = AddSeg(segs, string(c), ClassPunc)
 				i++
 			default:
-				segs = addSeg(segs, string(c), classPlain)
+				segs = AddSeg(segs, string(c), ClassPlain)
 				i++
 			}
 		case mode == "prop":
 			switch {
 			case c == ':':
-				segs = addSeg(segs, ":", classPunc)
+				segs = AddSeg(segs, ":", ClassPunc)
 				mode = "value"
 				i++
 			case c == ';':
-				segs = addSeg(segs, ";", classPunc)
+				segs = AddSeg(segs, ";", ClassPunc)
 				i++
 			case c == '}':
-				segs = addSeg(segs, "}", classPunc)
+				segs = AddSeg(segs, "}", ClassPunc)
 				mode = "selector"
 				i++
 			case c == '{':
-				segs = addSeg(segs, "{", classPunc)
+				segs = AddSeg(segs, "{", ClassPunc)
 				i++
-			case isIdentStart(c) || (c == '-' && i+1 < len(r) && r[i+1] == '-') || c == '-':
+			case IsIdentStart(c) || (c == '-' && i+1 < len(r) && r[i+1] == '-') || c == '-':
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classAttr)
+				segs = AddSeg(segs, string(r[i:j]), ClassAttr)
 				i = j
 			case unicode.IsSpace(c):
-				segs = addSeg(segs, string(c), classPlain)
+				segs = AddSeg(segs, string(c), ClassPlain)
 				i++
 			default:
-				segs = addSeg(segs, string(c), classPunc)
+				segs = AddSeg(segs, string(c), ClassPunc)
 				i++
 			}
 		default: // selector
 			switch {
 			case c == '@':
 				j := i + 1
-				for j < len(r) && isIdentRune(r[j]) {
+				for j < len(r) && IsIdentRune(r[j]) {
 					j++
 				}
 
 				word := string(r[i:j])
-				segs = addSeg(segs, word, classKw)
+				segs = AddSeg(segs, word, ClassKw)
 				container = cssIsRuleAtRule(word)
 				i = j
 			case c == '{':
-				segs = addSeg(segs, "{", classPunc)
+				segs = AddSeg(segs, "{", ClassPunc)
 				if container {
 					mode = "selector"
 				} else {
@@ -199,49 +199,49 @@ lineLoop:
 				container = false
 				i++
 			case c == '}':
-				segs = addSeg(segs, "}", classPunc)
+				segs = AddSeg(segs, "}", ClassPunc)
 				mode = "selector"
 				i++
 			case c == ';':
-				segs = addSeg(segs, ";", classPunc)
+				segs = AddSeg(segs, ";", ClassPunc)
 				i++
 			case c == '.' || c == '#' || c == ':' || c == '[':
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-' || r[j] == ']' || r[j] == '"' || r[j] == '\'') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-' || r[j] == ']' || r[j] == '"' || r[j] == '\'') {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classTag)
+				segs = AddSeg(segs, string(r[i:j]), ClassTag)
 				i = j
 			case c == '>' || c == '+' || c == '~' || c == '*':
-				segs = addSeg(segs, string(c), classOp)
+				segs = AddSeg(segs, string(c), ClassOp)
 				i++
 			case c == ',' || c == '(' || c == ')':
-				segs = addSeg(segs, string(c), classPunc)
+				segs = AddSeg(segs, string(c), ClassPunc)
 				i++
-			case isIdentStart(c):
+			case IsIdentStart(c):
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classTag)
+				segs = AddSeg(segs, string(r[i:j]), ClassTag)
 				i = j
 			default:
-				segs = addSeg(segs, string(c), classPlain)
+				segs = AddSeg(segs, string(c), ClassPlain)
 				i++
 			}
 		}
 	}
 
-	return finishLine(segs), lineState{inComment: inComment, mode: mode, container: container}
+	return FinishLine(segs), LineState{inComment: inComment, mode: mode, container: container}
 }
 
 // scanCSSVar returns the end of one custom property name.
 func scanCSSVar(r []rune, i int) int {
 	j := i + cssVarPrefix
 
-	for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+	for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 		j++
 	}
 
@@ -268,13 +268,13 @@ func isHexRune(r rune) bool {
 	return unicode.IsDigit(r) || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
 }
 
-// tokenizeJSON highlights keys, strings, numbers, and literals.
-func tokenizeJSON(lines []string) [][]segment {
-	out := make([][]segment, len(lines))
+// TokenizeJSON highlights keys, strings, numbers, and literals.
+func TokenizeJSON(lines []string) [][]Segment {
+	out := make([][]Segment, len(lines))
 
 	for li, line := range lines {
 		r := []rune(line)
-		var segs []segment
+		var segs []Segment
 
 		i := 0
 		for i < len(r) {
@@ -287,10 +287,10 @@ func tokenizeJSON(lines []string) [][]segment {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classPlain)
+				segs = AddSeg(segs, string(r[i:j]), ClassPlain)
 				i = j
 			case c == '"':
-				end := indexRunes(r, i+1, "\"", true)
+				end := IndexRunes(r, i+1, "\"", true)
 				if end < 0 {
 					end = len(r) - 1
 				}
@@ -301,56 +301,56 @@ func tokenizeJSON(lines []string) [][]segment {
 					k++
 				}
 
-				class := classStr
+				class := ClassStr
 				if k < len(r) && r[k] == ':' {
-					class = classAttr
+					class = ClassAttr
 				}
 
-				segs = addSeg(segs, text, class)
+				segs = AddSeg(segs, text, class)
 				i = end + 1
 			case c == '-':
-				segs = addSeg(segs, "-", classOp)
+				segs = AddSeg(segs, "-", ClassOp)
 				i++
 			case unicode.IsDigit(c):
-				j := scanNumber(r, i)
-				segs = addSeg(segs, string(r[i:j]), classNum)
+				j := ScanNumber(r, i)
+				segs = AddSeg(segs, string(r[i:j]), ClassNum)
 				i = j
-			case isIdentStart(c):
+			case IsIdentStart(c):
 				j := i + 1
-				for j < len(r) && isIdentRune(r[j]) {
+				for j < len(r) && IsIdentRune(r[j]) {
 					j++
 				}
 
 				word := string(r[i:j])
-				class := classPlain
+				class := ClassPlain
 				if word == "true" || word == "false" || word == "null" {
-					class = classLit
+					class = ClassLit
 				}
 
-				segs = addSeg(segs, word, class)
+				segs = AddSeg(segs, word, class)
 				i = j
 			case strings.ContainsRune("{}[],:", c):
-				segs = addSeg(segs, string(c), classPunc)
+				segs = AddSeg(segs, string(c), ClassPunc)
 				i++
 			default:
-				segs = addSeg(segs, string(c), classPlain)
+				segs = AddSeg(segs, string(c), ClassPlain)
 				i++
 			}
 		}
 
-		out[li] = finishLine(segs)
+		out[li] = FinishLine(segs)
 	}
 
 	return out
 }
 
-// scanLineHTML colours one line of HTML given the active tag and comment continuation state.
-func scanLineHTML(state lineState, line string) ([]segment, lineState) {
+// ScanLineHTML colours one line of HTML given the active tag and comment continuation state.
+func ScanLineHTML(state LineState, line string) ([]Segment, LineState) {
 	inComment := state.inComment && state.htmlRawTag == ""
 	inTag := state.inTag
 
 	r := []rune(line)
-	var segs []segment
+	var segs []Segment
 
 	i := 0
 htmlLoop:
@@ -358,12 +358,12 @@ htmlLoop:
 		if state.htmlRawTag != "" && !inTag {
 			end := htmlRawEnd(r, i, state.htmlRawTag)
 			if end > i {
-				var embedded []segment
+				var embedded []Segment
 				tag := state.htmlRawTag
 				if tag == "style" {
-					embedded, state = scanLineCSS(state, string(r[i:end]))
+					embedded, state = ScanLineCSS(state, string(r[i:end]))
 				} else {
-					embedded, state = scanLineC(cSpecFor(langJS), state, string(r[i:end]))
+					embedded, state = ScanLineC(CSpecFor(LangJS), state, string(r[i:end]))
 				}
 				state.htmlRawTag = tag
 				segs = append(segs, embedded...)
@@ -372,18 +372,18 @@ htmlLoop:
 			if i == len(r) {
 				break
 			}
-			state = lineState{}
+			state = LineState{}
 		}
 
 		if inComment {
-			end := indexRunes(r, i, "-->", false)
+			end := IndexRunes(r, i, "-->", false)
 			if end < 0 {
-				segs = addSeg(segs, string(r[i:]), classCom)
+				segs = AddSeg(segs, string(r[i:]), ClassCom)
 
 				break htmlLoop
 			}
 
-			segs = addSeg(segs, string(r[i:end+len("-->")]), classCom)
+			segs = AddSeg(segs, string(r[i:end+len("-->")]), ClassCom)
 			i = end + len("-->")
 			inComment = false
 
@@ -393,25 +393,25 @@ htmlLoop:
 		c := r[i]
 
 		switch {
-		case hasRunes(r, i, "<!--") && !inTag:
-			end := indexRunes(r, i+len("<!--"), "-->", false)
+		case HasRunes(r, i, "<!--") && !inTag:
+			end := IndexRunes(r, i+len("<!--"), "-->", false)
 			if end < 0 {
-				segs = addSeg(segs, string(r[i:]), classCom)
+				segs = AddSeg(segs, string(r[i:]), ClassCom)
 				inComment = true
 
 				break htmlLoop
 			}
 
-			segs = addSeg(segs, string(r[i:end+len("-->")]), classCom)
+			segs = AddSeg(segs, string(r[i:end+len("-->")]), ClassCom)
 			i = end + len("-->")
-		case !inTag && (c == '<' && i+1 < len(r) && (isIdentStart(r[i+1]) || r[i+1] == '/' || r[i+1] == '!')):
+		case !inTag && (c == '<' && i+1 < len(r) && (IsIdentStart(r[i+1]) || r[i+1] == '/' || r[i+1] == '!')):
 			inTag = true
 			j := i + 1
 			if j < len(r) && r[j] == '/' {
 				j++
 			}
 
-			segs = addSeg(segs, string(r[i:j]), classPunc)
+			segs = AddSeg(segs, string(r[i:j]), ClassPunc)
 			i = j
 
 			if i < len(r) && r[i] == '!' {
@@ -420,20 +420,20 @@ htmlLoop:
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classMeta)
+				segs = AddSeg(segs, string(r[i:j]), ClassMeta)
 				i = j
-			} else if i < len(r) && isIdentStart(r[i]) {
+			} else if i < len(r) && IsIdentStart(r[i]) {
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 					j++
 				}
 
 				name := string(r[i:j])
-				segs = addSeg(segs, name, classTag)
+				segs = AddSeg(segs, name, ClassTag)
 				if r[i-1] == '<' {
 					switch tag := strings.ToLower(name); tag {
 					case "script", "style":
-						state = lineState{htmlRawTag: tag}
+						state = LineState{htmlRawTag: tag}
 					}
 				}
 				i = j
@@ -441,26 +441,26 @@ htmlLoop:
 		case inTag:
 			switch {
 			case c == '>':
-				segs = addSeg(segs, ">", classPunc)
+				segs = AddSeg(segs, ">", ClassPunc)
 				inTag = false
 				i++
 			case c == '/' && i+1 < len(r) && r[i+1] == '>':
-				segs = addSeg(segs, "/>", classPunc)
-				state = lineState{}
+				segs = AddSeg(segs, "/>", ClassPunc)
+				state = LineState{}
 				inTag = false
 				i += 2
 			case c == '=':
-				segs = addSeg(segs, "=", classOp)
+				segs = AddSeg(segs, "=", ClassOp)
 				i++
 			case c == '"' || c == '\'':
-				end := indexRunes(r, i+1, string(c), false)
+				end := IndexRunes(r, i+1, string(c), false)
 				if end < 0 {
-					segs = addSeg(segs, string(r[i:]), classStr)
+					segs = AddSeg(segs, string(r[i:]), ClassStr)
 
 					break htmlLoop
 				}
 
-				segs = addSeg(segs, string(r[i:end+1]), classStr)
+				segs = AddSeg(segs, string(r[i:end+1]), ClassStr)
 				i = end + 1
 			case unicode.IsSpace(c):
 				j := i + 1
@@ -468,18 +468,18 @@ htmlLoop:
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classPlain)
+				segs = AddSeg(segs, string(r[i:j]), ClassPlain)
 				i = j
-			case isIdentStart(c):
+			case IsIdentStart(c):
 				j := i + 1
-				for j < len(r) && (isIdentRune(r[j]) || r[j] == '-' || r[j] == ':') {
+				for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-' || r[j] == ':') {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classAttr)
+				segs = AddSeg(segs, string(r[i:j]), ClassAttr)
 				i = j
 			default:
-				segs = addSeg(segs, string(c), classVal)
+				segs = AddSeg(segs, string(c), ClassVal)
 				i++
 			}
 		default:
@@ -488,7 +488,7 @@ htmlLoop:
 				j++
 			}
 
-			segs = addSeg(segs, string(r[i:j]), classPlain)
+			segs = AddSeg(segs, string(r[i:j]), ClassPlain)
 			i = j
 		}
 	}
@@ -498,7 +498,7 @@ htmlLoop:
 	}
 	state.inTag = inTag
 
-	return finishLine(segs), state
+	return FinishLine(segs), state
 }
 
 // htmlRawEnd finds a closing script or style tag, or the end of this line.
@@ -522,55 +522,55 @@ func htmlRawEnd(line []rune, start int, tag string) int {
 	return len(line)
 }
 
-// tokenizeYAML colours mapping keys, comments, anchors, and scalars.
-func tokenizeYAML(lines []string) [][]segment {
-	out := make([][]segment, len(lines))
+// TokenizeYAML colours mapping keys, comments, anchors, and scalars.
+func TokenizeYAML(lines []string) [][]Segment {
+	out := make([][]Segment, len(lines))
 
 	for li, line := range lines {
 		r := []rune(line)
-		var segs []segment
+		var segs []Segment
 
 		i := 0
 		for i < len(r) && r[i] == ' ' {
 			i++
 		}
-		segs = addSeg(segs, string(r[:i]), classPlain)
+		segs = AddSeg(segs, string(r[:i]), ClassPlain)
 
 		if i >= len(r) {
-			out[li] = finishLine(segs)
+			out[li] = FinishLine(segs)
 
 			continue
 		}
 
 		switch {
 		case r[i] == '#':
-			segs = addSeg(segs, string(r[i:]), classCom)
-		case hasRunes(r, i, "---") || hasRunes(r, i, "..."):
-			segs = addSeg(segs, string(r[i:]), classMeta)
+			segs = AddSeg(segs, string(r[i:]), ClassCom)
+		case HasRunes(r, i, "---") || HasRunes(r, i, "..."):
+			segs = AddSeg(segs, string(r[i:]), ClassMeta)
 		case r[i] == '-':
-			segs = addSeg(segs, "-", classPunc)
+			segs = AddSeg(segs, "-", ClassPunc)
 			i++
 			segs = append(segs, tokenizeYAMLValue(r, i, true)...)
 		case r[i] == '&' || r[i] == '*':
 			j := i + 1
-			for j < len(r) && (isIdentRune(r[j]) || r[j] == '-') {
+			for j < len(r) && (IsIdentRune(r[j]) || r[j] == '-') {
 				j++
 			}
 
-			segs = addSeg(segs, string(r[i:j]), classVar)
+			segs = AddSeg(segs, string(r[i:j]), ClassVar)
 			segs = append(segs, tokenizeYAMLValue(r, j, false)...)
 		default:
 			key := scanYAMLKey(r, i)
 			if key > i && key < len(r) && r[key] == ':' {
-				segs = addSeg(segs, string(r[i:key]), classAttr)
-				segs = addSeg(segs, ":", classPunc)
+				segs = AddSeg(segs, string(r[i:key]), ClassAttr)
+				segs = AddSeg(segs, ":", ClassPunc)
 				segs = append(segs, tokenizeYAMLValue(r, key+1, false)...)
 			} else {
 				segs = append(segs, tokenizeYAMLValue(r, i, true)...)
 			}
 		}
 
-		out[li] = finishLine(segs)
+		out[li] = FinishLine(segs)
 	}
 
 	return out
@@ -592,12 +592,12 @@ func scanYAMLKey(r []rune, i int) int {
 }
 
 // tokenizeYAMLValue colours a scalar, a quoted string, or an inline comment.
-func tokenizeYAMLValue(r []rune, i int, trim bool) []segment {
-	var segs []segment
+func tokenizeYAMLValue(r []rune, i int, trim bool) []Segment {
+	var segs []Segment
 
 	if trim {
 		if i < len(r) && r[i] == '#' {
-			return addSeg(segs, string(r[i:]), classCom)
+			return AddSeg(segs, string(r[i:]), ClassCom)
 		}
 	}
 
@@ -611,19 +611,19 @@ func tokenizeYAMLValue(r []rune, i int, trim bool) []segment {
 		return segs
 	}
 
-	segs = addSeg(segs, string(value), classVal)
+	segs = AddSeg(segs, string(value), ClassVal)
 
 	if j < len(r) && r[j] == '#' {
-		segs = addSeg(segs, string(r[j:]), classCom)
+		segs = AddSeg(segs, string(r[j:]), ClassCom)
 	}
 
 	return segs
 }
 
-// tokenizeShell colours keywords, variables, strings, and comments.
-func tokenizeShell(lines []string) [][]segment {
-	out := make([][]segment, len(lines))
-	keywords := keywordSet(
+// TokenizeShell colours keywords, variables, strings, and comments.
+func TokenizeShell(lines []string) [][]Segment {
+	out := make([][]Segment, len(lines))
+	keywords := KeywordSet(
 		"case", "do", "done", "elif", "else", "esac", "fi", "for", "function",
 		"if", "in", "local", "return", "select", "then", "until", "while",
 		"export", "readonly", "shift", "source", "set", "unset",
@@ -631,7 +631,7 @@ func tokenizeShell(lines []string) [][]segment {
 
 	for li, line := range lines {
 		r := []rune(line)
-		var segs []segment
+		var segs []Segment
 
 		i := 0
 	shellLoop:
@@ -645,19 +645,19 @@ func tokenizeShell(lines []string) [][]segment {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classPlain)
+				segs = AddSeg(segs, string(r[i:j]), ClassPlain)
 				i = j
 			case c == '#' && (i == 0 || unicode.IsSpace(r[i-1])):
-				segs = addSeg(segs, string(r[i:]), classCom)
+				segs = AddSeg(segs, string(r[i:]), ClassCom)
 
 				break shellLoop
 			case c == '"' || c == '\'':
-				end := indexRunes(r, i+1, string(c), c == '"')
+				end := IndexRunes(r, i+1, string(c), c == '"')
 				if end < 0 {
 					end = len(r) - 1
 				}
 
-				segs = addSeg(segs, string(r[i:end+1]), classStr)
+				segs = AddSeg(segs, string(r[i:end+1]), ClassStr)
 				i = end + 1
 			case c == '$':
 				j := i + 1
@@ -670,12 +670,12 @@ func tokenizeShell(lines []string) [][]segment {
 						j++
 					}
 				} else {
-					for j < len(r) && (isIdentRune(r[j]) || r[j] == '?' || r[j] == '#' || unicode.IsDigit(r[j])) {
+					for j < len(r) && (IsIdentRune(r[j]) || r[j] == '?' || r[j] == '#' || unicode.IsDigit(r[j])) {
 						j++
 					}
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classVar)
+				segs = AddSeg(segs, string(r[i:j]), ClassVar)
 				i = j
 			case unicode.IsDigit(c):
 				j := i + 1
@@ -683,60 +683,60 @@ func tokenizeShell(lines []string) [][]segment {
 					j++
 				}
 
-				segs = addSeg(segs, string(r[i:j]), classNum)
+				segs = AddSeg(segs, string(r[i:j]), ClassNum)
 				i = j
-			case isIdentStart(c):
+			case IsIdentStart(c):
 				j := i + 1
-				for j < len(r) && isIdentRune(r[j]) {
+				for j < len(r) && IsIdentRune(r[j]) {
 					j++
 				}
 
 				word := string(r[i:j])
-				class := classPlain
+				class := ClassPlain
 				if keywords[word] {
-					class = classKw
+					class = ClassKw
 				}
 
-				segs = addSeg(segs, word, class)
+				segs = AddSeg(segs, word, class)
 				i = j
 			case strings.ContainsRune("|&;><="+`+*[](){}!`, c):
-				segs = addSeg(segs, string(c), classOp)
+				segs = AddSeg(segs, string(c), ClassOp)
 				i++
 			default:
-				segs = addSeg(segs, string(c), classPlain)
+				segs = AddSeg(segs, string(c), ClassPlain)
 				i++
 			}
 		}
 
-		out[li] = finishLine(segs)
+		out[li] = FinishLine(segs)
 	}
 
 	return out
 }
 
-// scanLineJSON highlights one line of JSON.
-func scanLineJSON(line string) []segment {
-	out := tokenizeJSON([]string{line})
+// ScanLineJSON highlights one line of JSON.
+func ScanLineJSON(line string) []Segment {
+	out := TokenizeJSON([]string{line})
 	if len(out) > 0 {
 		return out[0]
 	}
-	return finishLine([]segment{{Text: line, Class: classPlain}})
+	return FinishLine([]Segment{{Text: line, Class: ClassPlain}})
 }
 
-// scanLineYAML highlights one line of YAML.
-func scanLineYAML(line string) []segment {
-	out := tokenizeYAML([]string{line})
+// ScanLineYAML highlights one line of YAML.
+func ScanLineYAML(line string) []Segment {
+	out := TokenizeYAML([]string{line})
 	if len(out) > 0 {
 		return out[0]
 	}
-	return finishLine([]segment{{Text: line, Class: classPlain}})
+	return FinishLine([]Segment{{Text: line, Class: ClassPlain}})
 }
 
-// scanLineShell highlights one line of shell.
-func scanLineShell(line string) []segment {
-	out := tokenizeShell([]string{line})
+// ScanLineShell highlights one line of shell.
+func ScanLineShell(line string) []Segment {
+	out := TokenizeShell([]string{line})
 	if len(out) > 0 {
 		return out[0]
 	}
-	return finishLine([]segment{{Text: line, Class: classPlain}})
+	return FinishLine([]Segment{{Text: line, Class: ClassPlain}})
 }

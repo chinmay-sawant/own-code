@@ -1,12 +1,38 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
+
+func pipeAppSSHHost(t *testing.T) {
+	t.Helper()
+	wasEnabled := remote.SSHEnabled()
+	oldDial := remote.DialSSH
+	remote.EnableSSH(true)
+	remote.DialSSH = func(string) (*remote.Client, error) {
+		cr, sw := io.Pipe()
+		sr, cw := io.Pipe()
+		go func() { _ = remote.Serve(sr, sw); _ = sw.Close() }()
+		return remote.NewClient(cr, cw, func() error {
+			_ = cw.Close()
+			_ = cr.Close()
+			return nil
+		})
+	}
+	t.Cleanup(func() {
+		remote.CloseAll()
+		remote.DialSSH = oldDial
+		remote.EnableSSH(wasEnabled)
+	})
+}
 
 func stubWSLHandoff(goos string, avail, enabled bool, spawnErr error) func() {
 	oldGOOS, oldAvail, oldEnabled, oldSpawn := wslHandoffGOOS, wslHandoffAvailable, wslHandoffEnabled, wslHostConnect
@@ -159,5 +185,102 @@ func TestEnsureWSLHost(t *testing.T) {
 	a = &App{}
 	if a.ensureWSLHost(`C:\Users\name`) {
 		t.Fatal("native path should not start a host")
+	}
+}
+
+func TestBlockedSSHRoots(t *testing.T) {
+	for _, p := range []string{"ssh://host", "ssh://host/", "ssh://user@host:2222", "ssh://"} {
+		if !blockedProjectRoot(p) {
+			t.Errorf("blockedProjectRoot(%q) = false, want true", p)
+		}
+	}
+	if blockedProjectRoot("ssh://user@host/workspace") {
+		t.Error("blockedProjectRoot(ssh://user@host/workspace) = true, want false")
+	}
+}
+
+func TestBrowseParentAndUpSSH(t *testing.T) {
+	if got := browseParentDir("ssh://user@host/workspace/sub"); got != "ssh://user@host/workspace" {
+		t.Fatalf("browseParentDir nested = %q", got)
+	}
+	if got := browseParentDir("ssh://user@host/workspace"); got != "ssh://user@host/" {
+		t.Fatalf("browseParentDir top folder = %q", got)
+	}
+	if got := browseParentDir("ssh://user@host/"); got != "ssh://user@host/" {
+		t.Fatalf("browseParentDir host root = %q", got)
+	}
+
+	next, ok := browseUpTarget("ssh://user@host/workspace/sub")
+	if !ok || next != "ssh://user@host/workspace" {
+		t.Fatalf("browseUpTarget nested = %q,%v", next, ok)
+	}
+	next, ok = browseUpTarget("ssh://user@host/workspace")
+	if !ok || next != "ssh://user@host/" {
+		t.Fatalf("browseUpTarget top folder = %q,%v", next, ok)
+	}
+	next, ok = browseUpTarget("ssh://user@host/")
+	if ok || next != "ssh://user@host/" {
+		t.Fatalf("browseUpTarget host root = %q,%v", next, ok)
+	}
+}
+
+func TestEnsureSSHHostAndSwitchProject(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	pipeAppSSHHost(t)
+
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Failure path sets fileAlert and reports handled=true.
+	oldConnect := sshHostConnect
+	sshHostConnect = func(string) error { return errors.New("ssh unreachable") }
+	a := &App{}
+	if !a.ensureSSHHost("ssh://user@host-fail/workspace") {
+		sshHostConnect = oldConnect
+		t.Fatal("failed SSH connect should report handled=true")
+	}
+	if a.fileAlert == "" {
+		sshHostConnect = oldConnect
+		t.Fatal("failed SSH connect should set fileAlert")
+	}
+	sshHostConnect = oldConnect
+
+	// Success path through switchProject over in-process pipe SSH host.
+	app, err := New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+
+	ctx := context.Background()
+	sshRoot := "ssh://user@host-switch" + filepath.ToSlash(dir)
+	remote.RetrySSH("user@host-switch")
+
+	if err := app.switchProject(ctx, "ssh://user@host-switch"); err != nil {
+		t.Fatal(err)
+	}
+	if app.fileAlert == "" || app.ws.Root != "sample" {
+		t.Fatalf("bare ssh://host should be blocked; alert=%q root=%q", app.fileAlert, app.ws.Root)
+	}
+
+	if err := app.switchProject(ctx, sshRoot); err != nil {
+		t.Fatal(err)
+	}
+	if app.ws.Sample || app.ws.Root != sshRoot {
+		t.Fatalf("ws = (Sample=%v, Root=%q), want (false, %q)", app.ws.Sample, app.ws.Root, sshRoot)
+	}
+	if app.ws.ByPath["main.go"] == nil {
+		t.Fatalf("expected main.go in remote SSH workspace, got %+v", app.ws.ByPath)
+	}
+
+	app.browseRoot = sshRoot
+	rows := app.browseAllEntries()
+	if len(rows) != 1 || rows[0].Name != "sub" || rows[0].Path != sshRoot+"/sub" {
+		t.Fatalf("browseAllEntries on SSH root = %+v", rows)
 	}
 }

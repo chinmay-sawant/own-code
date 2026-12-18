@@ -173,7 +173,6 @@ func (a *App) startTerminalSession(ctx context.Context) {
 
 func (a *App) startTerminalShell(ctx context.Context, shell string) {
 	a.termOpen, a.problemsOpen = true, false
-	_ = a.page.Form().Focus(ctx, "")
 
 	if a.term == nil {
 		a.term = a.newTerminalManager()
@@ -191,6 +190,9 @@ func (a *App) startTerminalShell(ctx context.Context, shell string) {
 		a.termNote = fmt.Sprintf("Cannot start %s: %v", shell, err)
 		a.showToast("error", "Terminal unavailable", a.termNote)
 		a.refresh()
+		if a.page != nil {
+			_ = a.page.Form().Focus(ctx, "")
+		}
 
 		return
 	}
@@ -207,6 +209,9 @@ func (a *App) startTerminalShell(ctx context.Context, shell string) {
 	a.termRows = 0
 	a.syncTerminalSize(ctx)
 	a.refresh()
+	if a.page != nil {
+		_ = a.page.Form().Focus(ctx, "")
+	}
 }
 
 const terminalProfileMenuPrefix = "terminal-profile:"
@@ -257,18 +262,30 @@ func (a *App) toggleTerminal(ctx context.Context) {
 	a.termFocus = true
 	a.termCols = 0
 	a.termRows = 0
-	_ = a.page.Form().Focus(ctx, "")
 	a.syncTerminalSize(ctx)
 	a.refresh()
+	if a.page != nil {
+		_ = a.page.Form().Focus(ctx, "")
+	}
 }
 
 // focusTerminal gives the keyboard back to the active shell.
 func (a *App) focusTerminal(ctx context.Context) {
+	if a.termOpen && !a.problemsOpen && a.termFocus && !a.viewUnrendered {
+		if a.page != nil && a.page.Form().FocusID() != "" {
+			_ = a.page.Form().Focus(ctx, "")
+		}
+
+		return
+	}
+
 	a.termOpen, a.problemsOpen = true, false
 	a.termFocus = true
 	a.refresh()
 
-	_ = a.page.Form().Focus(ctx, "")
+	if a.page != nil {
+		_ = a.page.Form().Focus(ctx, "")
+	}
 }
 
 // pickTerminal switches the active session tab and resets scrollback to the
@@ -279,7 +296,6 @@ func (a *App) pickTerminal(ctx context.Context, id int) {
 	}
 
 	a.term.SetActive(id)
-	_ = a.page.Form().Focus(ctx, "")
 	a.termFocus = true
 	a.termScroll = 0
 	a.termVersion = 0
@@ -290,6 +306,9 @@ func (a *App) pickTerminal(ctx context.Context, id int) {
 	a.termRows = 0
 	a.syncTerminalSize(ctx)
 	a.refresh()
+	if a.page != nil {
+		_ = a.page.Form().Focus(ctx, "")
+	}
 }
 
 // closeTerminal stops one session. The manager picks the next active id; the
@@ -318,8 +337,11 @@ func (a *App) copyTerminal(ctx context.Context) error {
 		return nil
 	}
 
-	ownframe.Write(text)
-	a.showToast("success", "Terminal output copied", "The visible terminal text is on the clipboard.")
+	if err := ownframe.Write(text); err != nil {
+		a.showToast("error", "Cannot copy terminal output", err.Error())
+	} else {
+		a.showToast("success", "Terminal output copied", "The visible terminal text is on the clipboard.")
+	}
 	a.refresh()
 
 	return a.page.Redraw(ctx)
@@ -343,7 +365,12 @@ func (a *App) clearTerminal(ctx context.Context) {
 
 // scrollTerminal moves the output viewport and repaints.
 func (a *App) scrollTerminal(ctx context.Context, delta int) error {
-	a.termScroll = terminalScrollBy(a.termScroll, a.terminalMaxScroll(), delta)
+	next := terminalScrollBy(a.termScroll, a.terminalMaxScroll(), delta)
+	if next == a.termScroll {
+		return nil
+	}
+
+	a.termScroll = next
 	a.refresh()
 
 	return a.page.Redraw(ctx)
@@ -414,6 +441,9 @@ func (a *App) handleTerminalKey(ctx context.Context, key string) (bool, error) {
 
 	if a.ctrl && !a.shift && (key == "backquote" || key == "grave" || key == "`") {
 		a.toggleTerminal(ctx)
+		if a.page == nil || a.treeShowsView() {
+			return true, nil
+		}
 
 		return true, a.page.Redraw(ctx)
 	}
@@ -424,7 +454,7 @@ func (a *App) handleTerminalKey(ctx context.Context, key string) (bool, error) {
 			delta = -delta
 		}
 
-		return true, a.scrollTerminal(ctx, delta)
+		return true, a.scrollTerminalPatched(ctx, delta)
 	}
 
 	if seq, ok := termui.KeyBytesFor(key, a.ctrl, a.shift, false, a.termAppCursor); ok {

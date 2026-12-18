@@ -136,14 +136,22 @@ func (a *App) restoreState(state sessionState) {
 	a.active = 0
 	a.tabs2 = nil
 	a.active2 = 0
+	a.groups = nil
 	a.previewTab = [2]string{}
 	a.ensurePinnedMaps()
 	a.pinned[0] = map[string]bool{}
 	a.pinned[1] = map[string]bool{}
 	a.closedTabs = nil
 
+	a.splitAxis = parseSplitAxis(state.SplitAxis)
+	a.paneCount = state.PaneCount
 	if state.SplitRatio > 0 {
 		a.splitRatio = clampSessionRatio(state.SplitRatio, sessionSplitMin, sessionSplitMax)
+	}
+	if state.SplitRowRatio > 0 {
+		a.splitRowRatio = clampSessionRatio(state.SplitRowRatio, sessionSplitMin, sessionSplitMax)
+	} else {
+		a.splitRowRatio = defaultSplitRatio
 	}
 
 	if len(state.BranchLogs) > 0 {
@@ -212,10 +220,50 @@ func (a *App) restoreState(state sessionState) {
 		a.previewTab[1] = keepSessionSlot(state.PreviewTab2, a.tabs2, state.Pinned2)
 	}
 
-	a.split = state.Split && len(a.tabs2) > 0
+	hasExtraTabs := false
+	for i, eg := range state.ExtraGroups {
+		g := i + 2
+		a.ensureGroupSlots(g + 1)
+		var restoredTabs []string
+		for _, path := range cleanTabPaths(eg.Tabs) {
+			if a.ws.ByPath[path] == nil {
+				a.ws.ensureFileLoaded(path)
+			}
+			if a.ws.ByPath[path] == nil {
+				continue
+			}
+			if _, ok := a.docs[path]; !ok {
+				a.docs[path] = a.ws.openDoc(path)
+			}
+			restoredTabs = append(restoredTabs, path)
+		}
+		a.groups[g].Reset(restoredTabs, eg.Active)
+		for _, path := range restoredTabs {
+			a.groups[g].Pinned[path] = true
+		}
+		if len(restoredTabs) > 0 {
+			hasExtraTabs = true
+		}
+	}
+
+	a.split = state.Split && (len(a.tabs2) > 0 || hasExtraTabs)
+	if !a.split {
+		a.paneCount = 0
+	} else {
+		if a.splitAxis == splitAxisGrid && a.paneCount < 3 {
+			if n := len(a.groups); n > 2 {
+				a.paneCount = n
+			} else {
+				a.paneCount = 4
+			}
+		}
+		a.ensureGroupSlots(a.groupCount())
+	}
+	a.syncLegacyGroup(0)
+	a.syncLegacyGroup(1)
 	a.focusGroup = 0
-	if a.split && state.FocusGroup == 1 {
-		a.focusGroup = 1
+	if a.split && state.FocusGroup >= 0 && state.FocusGroup < a.groupCount() {
+		a.focusGroup = state.FocusGroup
 	}
 
 	a.details = state.Details
@@ -270,6 +318,8 @@ func (a *App) restoreState(state sessionState) {
 		a.addRecent(path)
 	}
 
+	a.syncLegacyGroup(0)
+	a.syncLegacyGroup(1)
 	a.ensureTabVisible(0)
 	a.ensureTabVisible(1)
 	a.resetScroll()
@@ -346,6 +396,9 @@ func (a *App) sessionState() sessionState {
 		FocusGroup:      a.focusGroup,
 		Split:           a.split,
 		SplitRatio:      a.splitRatio,
+		SplitAxis:       a.splitAxis.String(),
+		PaneCount:       a.paneCount,
+		SplitRowRatio:   a.splitRowRatio,
 		Details:         a.details,
 		DevTools:        a.devOn,
 		Wrap:            a.wrap,
@@ -375,6 +428,23 @@ func (a *App) sessionState() sessionState {
 		Pinned2:         pinnedSessionList(a.pinned[1], a.tabs2),
 		PreviewTab:      a.previewTab[0],
 		PreviewTab2:     a.previewTab[1],
+	}
+
+	if a.split && a.groupCount() > 2 {
+		n := a.groupCount()
+		extra := make([]sessionGroupState, 0, n-2)
+		for g := 2; g < n; g++ {
+			gs := a.group(g)
+			if gs == nil {
+				extra = append(extra, sessionGroupState{})
+				continue
+			}
+			extra = append(extra, sessionGroupState{
+				Tabs:   append([]string(nil), gs.Tabs...),
+				Active: gs.Active,
+			})
+		}
+		state.ExtraGroups = extra
 	}
 
 	branches := a.branchLogs.Snapshot()

@@ -105,50 +105,17 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 	}
 
+	if handled, keepFocus, err := a.dispatchClickTable(ctx, box); handled {
+		if err != nil {
+			return err
+		}
+		if keepFocus {
+			return nil
+		}
+		return a.page.Form().Focus(ctx, "")
+	}
+
 	switch {
-	case action == "terminal-toggle":
-		a.toggleTerminal(ctx)
-	case action == "terminal-show":
-		if !a.termOpen {
-			a.toggleTerminal(ctx)
-		}
-	case action == "term-scroll-end":
-		a.termScroll = 0
-		a.refresh()
-	case action == "term-focus":
-		a.focusTerminal(ctx)
-	case action == "term-new":
-		a.startTerminalSession(ctx)
-	case action == "term-profiles":
-		a.openTerminalProfiles(box)
-	case strings.HasPrefix(action, "term-pick:"):
-		if id, ok := actionIndex(action, "term-pick:"); ok {
-			a.pickTerminal(ctx, id)
-		}
-	case strings.HasPrefix(action, "term-close:"):
-		if id, ok := actionIndex(action, "term-close:"); ok {
-			a.closeTerminal(ctx, id)
-		}
-	case action == "term-copy":
-		if err := a.copyTerminal(ctx); err != nil {
-			return err
-		}
-	case action == "term-clear":
-		a.clearTerminal(ctx)
-	case action == "term-scroll-up":
-		if err := a.scrollTerminal(ctx, 3); err != nil {
-			return err
-		}
-	case action == "term-scroll-down":
-		if err := a.scrollTerminal(ctx, -3); err != nil {
-			return err
-		}
-	case strings.HasPrefix(action, "term-link:"):
-		if r, s, ok := parseTermLinkAction(action); ok {
-			if err := a.openTerminalLink(ctx, r, s); err != nil {
-				return err
-			}
-		}
 	case action == "":
 		if box.ID == "filter" || box.ID == "palette" || box.ID == "find" || box.ID == "find-replace" || box.ID == "branch-filter" ||
 			box.ID == "workspace-search" || box.ID == "workspace-replace" || box.ID == "editor" || box.ID == "edit-surface" || box.ID == "project-path" ||
@@ -192,56 +159,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 
 		return a.page.Form().Focus(ctx, "")
-	case action == "inline-card-close":
-		a.closeInlineCard()
-	case action == "inline-card-prev":
-		a.inlineCardStep(-1)
-	case action == "inline-card-next":
-		a.inlineCardStep(1)
-	case strings.HasPrefix(action, "inline-card:"):
-		if line, ok := actionIndex(action, "inline-card:"); ok {
-			a.showInlineCard(line)
-		}
-	case strings.HasPrefix(action, "inline-card-line:"):
-		if line, ok := actionIndex(action, "inline-card-line:"); ok {
-			a.showInlineCard(line + 1)
-		}
-	case strings.HasPrefix(action, "fold-toggle2:"):
-		if line, ok := actionIndex(action, "fold-toggle2:"); ok {
-			a.toggleFoldLine(1, line)
-		}
-	case strings.HasPrefix(action, "fold-toggle:"):
-		if line, ok := actionIndex(action, "fold-toggle:"); ok {
-			a.toggleFoldLine(0, line)
-		}
-	case strings.HasPrefix(action, "blame-commit:"):
-		a.openBlameCommit(ctx, strings.TrimPrefix(action, "blame-commit:"))
-	case action == "toast-close":
-		a.clearToast()
-	case action == "notifications-toggle":
-		a.toggleNotificationCenter()
-	case action == "notifications-close":
-		a.closeNotificationCenter()
-	case action == "notifications-clear":
-		a.clearNotificationHistory()
-	case action == "search-cancel":
-		if a.searchTaskID != 0 {
-			a.cancelActivityTask(a.searchTaskID)
-		} else {
-			a.cancelSearch()
-		}
-	case action == "replace-cancel":
-		if a.replaceTaskID != 0 {
-			a.cancelActivityTask(a.replaceTaskID)
-		} else {
-			a.retireReplaceScan()
-		}
-	case strings.HasPrefix(action, "task-cancel:"):
-		if id, ok := actionIndex(action, "task-cancel:"); ok {
-			a.cancelActivityTask(id)
-		}
-	case action == "split-toggle":
-		a.toggleSplit()
 	case action == "split-divider":
 		// Single click just focuses the divider for keyboard resizing;
 		// double-click cycles the presets (even, narrow left, narrow
@@ -255,17 +172,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 				return a.page.Form().Focus(ctx, "split-divider")
 			}
 		}
-	case strings.HasPrefix(action, "focus-group:"):
-		if index, ok := actionIndex(action, "focus-group:"); ok {
-			a.setFocusGroup(index)
-		}
-	case action == "edit-begin":
-		a.inlineCard = inlineCard{}
-		if !a.editing {
-			a.toggleEdit()
-		}
-
-		return a.page.Redraw(ctx)
 	case strings.HasPrefix(action, "edit-begin-line:"):
 		if line, ok := actionIndex(action, "edit-begin-line:"); ok {
 			// Ctrl+Click jumps to the definition under the caret. Press
@@ -288,14 +194,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 
 		return a.page.Redraw(ctx)
-	case action == "edit-toggle":
-		a.toggleEdit()
-	case action == "edit-save":
-		a.saveEdit()
-	case action == "diff-edit":
-		a.editDiffFile(-1)
-
-		return a.page.Redraw(ctx)
 	case strings.HasPrefix(action, "diff-edit-line:"):
 		if line, ok := actionIndex(action, "diff-edit-line:"); ok && line > 0 {
 			// Press already opened the file with its column; a Click that
@@ -309,60 +207,12 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 
 		return a.page.Redraw(ctx)
-	case action == "search-open":
-		return a.openWorkspaceSearch(ctx)
-	case action == "file-nav-prev":
-		a.fileNavStep(-1)
-	case action == "file-nav-next":
-		a.fileNavStep(1)
-	case action == "file-nav-change-prev":
-		a.fileNavChangeStep(-1)
-	case action == "file-nav-change-next":
-		a.fileNavChangeStep(1)
-	case action == "file-nav-open":
-		a.fileNavOpen()
-	case action == "nav-back":
-		a.goNavBack()
-	case action == "nav-forward":
-		a.goNavForward()
-	case action == "search-close":
-		return a.closeWorkspaceSearch(ctx)
-	case action == "search-case":
-		a.toggleSearchCase(ctx)
-
-		return a.page.Form().Focus(ctx, "workspace-search")
-	case action == "search-regex":
-		a.toggleSearchRegex(ctx)
-
-		return a.page.Form().Focus(ctx, "workspace-search")
-	case action == "search-word":
-		a.toggleSearchWholeWord(ctx)
-
-		return a.page.Form().Focus(ctx, "workspace-search")
-	case action == "search-replace-all":
-		return a.openReplaceConfirm(ctx)
-	case action == "replace-undo":
-		return a.undoWorkspaceReplace(ctx)
-	case action == "search-prev":
-		a.searchStep(-1)
-	case action == "search-next":
-		a.searchStep(1)
-	case strings.HasPrefix(action, "search-hit:"):
-		if index, ok := actionIndex(action, "search-hit:"); ok {
-			a.openSearchHit(index)
-		}
 	case strings.HasPrefix(action, "search-toggle-file:"):
 		if index, ok := actionIndex(action, "search-toggle-file:"); ok {
 			a.toggleReplaceFile(index)
 
 			return a.page.Redraw(ctx)
 		}
-	case action == "mode-explorer":
-		a.setMode(ctx, "explorer")
-	case action == "mode-changes":
-		a.setMode(ctx, "changes")
-	case action == "tab-close-working":
-		a.closeWorkingTree(ctx)
 	case action == "settings-open":
 		a.settingsOpen = true
 		a.paletteOpen = false
@@ -500,9 +350,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 		return nil
 	case action == "browse-wsl":
-		// Inside the guest the choice jumps between the Linux home and the
-		// Windows drives under /mnt. On a Windows host with WSL installed
-		// it jumps into the virtual distro list instead.
 		if !isWSL() && runtime.GOOS == "windows" && wsl.Available() {
 			a.setBrowseRoot(wsl.WSLDistrosRoot)
 			a.refresh()
@@ -516,9 +363,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 		return nil
 	case action == "browse-windows":
-		// Inside the guest this jumps to the first Windows drive under
-		// /mnt. On a Windows host it jumps back to the This PC drives
-		// level, the counterpart of the WSL distro list.
 		if isWSL() {
 			for c := 'c'; c <= 'z'; c++ {
 				candidate := "/mnt/" + string(c)
@@ -545,9 +389,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if path == "" {
 			return nil
 		}
-		// The virtual levels need no directory probe: the distro list is
-		// virtual and a listed distro exists even when its UNC is not yet
-		// awake (entering it starts the guest on first ReadDir).
 		if wsl.IsWSLDistrosRoot(path) || wsl.IsWSLDistroRoot(path) {
 			a.setBrowseRoot(path)
 			a.refresh()
@@ -579,32 +420,9 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.fileAlert = ""
 		a.refresh()
 		return nil
-	case strings.HasPrefix(action, "theme:"):
-		if err := a.chooseTheme(strings.TrimPrefix(action, "theme:")); err != nil {
-			return err
-		}
-	case action == "theme-mode:os" || action == "theme-mode:fixed":
-		a.setThemeMode(strings.TrimPrefix(action, "theme-mode:"))
-		return a.redrawSettings(ctx)
 	case action == "lsp-master-toggle" || strings.HasPrefix(action, "lsp-server-toggle:"):
 		_, err := a.lspSettingsAction(ctx, action)
 		return err
-	case action == "settings-toggle-linenumbers":
-		a.toggleLineNumbers()
-		return a.redrawSettings(ctx)
-	case action == "settings-toggle-whitespace":
-		a.toggleWhitespace()
-		return a.redrawSettings(ctx)
-	case action == "settings-toggle-wrapfile":
-		a.toggleWrapThisFile()
-		return a.redrawSettings(ctx)
-	case action == "settings-toggle-lspformat":
-		a.toggleLSPFormatOnSave()
-		return a.redrawSettings(ctx)
-	case strings.HasPrefix(action, "settings-tab:"):
-		a.settingsTab = strings.TrimPrefix(action, "settings-tab:")
-		a.resetSettingsScroll()
-		return a.redrawSettings(ctx)
 	case strings.HasPrefix(action, "opencode-panel-") ||
 		strings.HasPrefix(action, "opencode-session-") ||
 		strings.HasPrefix(action, "opencode-switch-") ||
@@ -612,49 +430,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		return a.opencodePanelAction(ctx, action)
 	case strings.HasPrefix(action, "opencode-"):
 		return a.opencodeAction(ctx, action)
-	case action == "font-inc":
-		return a.setFontSize(ctx, a.baseFontSize()+1)
-	case action == "font-dec":
-		return a.setFontSize(ctx, a.baseFontSize()-1)
-	case action == "font-reset":
-		return a.resetFontSize(ctx)
-	case action == "zoom-inc":
-		return a.zoomIn(ctx)
-	case action == "zoom-dec":
-		return a.zoomOut(ctx)
-	case action == "editor-zoom-inc":
-		return a.setZoomPerView(ctx, "editor", a.effectiveZoom("editor")*zoomStep)
-	case action == "editor-zoom-dec":
-		return a.setZoomPerView(ctx, "editor", a.effectiveZoom("editor")/zoomStep)
-	case action == "editor-zoom-clear":
-		return a.setZoomPerView(ctx, "editor", 1)
-	case action == "terminal-zoom-inc":
-		return a.setZoomPerView(ctx, "terminal", a.effectiveZoom("terminal")*zoomStep)
-	case action == "terminal-zoom-dec":
-		return a.setZoomPerView(ctx, "terminal", a.effectiveZoom("terminal")/zoomStep)
-	case action == "terminal-zoom-clear":
-		return a.setZoomPerView(ctx, "terminal", 1)
-	case strings.HasPrefix(action, "keymap-rebind:"):
-		a.keymapCapture = strings.TrimPrefix(action, "keymap-rebind:")
-		a.keymapPendingAction, a.keymapPendingChord, a.keymapPendingOthers = "", "", nil
-		a.settingsNote = "Press the new shortcut, or Esc to cancel."
-		return a.redrawSettings(ctx)
-	case action == "keymap-cancel":
-		a.cancelKeymapPending()
-		return a.redrawSettings(ctx)
-	case action == "keymap-swap":
-		a.swapKeymapPending()
-		return a.redrawSettings(ctx)
-	case action == "keymap-replace":
-		a.replaceKeymapPending()
-		return a.redrawSettings(ctx)
-	case strings.HasPrefix(action, "keymap-reset:"):
-		a.resetKeymapAction(strings.TrimPrefix(action, "keymap-reset:"))
-		return a.redrawSettings(ctx)
-	case action == "keymap-reset-all":
-		a.resetKeymapAll()
-		a.showToast("success", "Shortcuts reset", "All shortcuts are back to their defaults.")
-		return a.redrawSettings(ctx)
+	case strings.HasPrefix(action, "debug-"):
+		return a.handleDebugAction(ctx, action)
 	case action == "settings-rescan":
 		if err := a.applyExcludesRescan(ctx); err != nil {
 			return err
@@ -673,9 +450,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		e.SearchIgnored = !e.SearchIgnored
 		a.setScanExcludes(e)
 		a.settingsNote = ""
-		return a.redrawSettings(ctx)
-	case strings.HasPrefix(action, "autosave:"):
-		a.setAutoSave(strings.TrimPrefix(action, "autosave:"))
 		return a.redrawSettings(ctx)
 	case action == "autosave-delay-dec":
 		a.setAutoSaveDelay(a.autoSaveDelayMs - 250)
@@ -699,290 +473,18 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 		a.SetMaxFPS(v)
 		return a.redrawSettings(ctx)
-	case action == "palette-open":
-		return a.openPalette(ctx)
-	case action == "goto-definition":
-		return a.gotoDefinitionAtCaret(ctx)
-	case action == "win-min":
-		a.page.Window().Minimize()
-
-		return nil
-	case action == "win-max":
-		a.page.Window().ToggleMaximize()
-		a.refresh()
-
-		return nil
-	case action == "zoom-reset":
-		return a.resetZoom(ctx)
-	case action == "win-close":
-		a.page.Window().Close()
-
-		return nil
-	case action == "palette-close":
-		return a.closePalette(ctx)
-	case action == "diff-refresh":
-		a.requestAsyncReloadChanges(ctx, true)
-	case strings.HasPrefix(action, "merge-open:"):
-		a.openMergeConflict(ctx, strings.TrimPrefix(action, "merge-open:"))
-	case action == "merge-close":
-		a.requestCloseMergeEditor()
-	case action == "merge-prev":
-		a.mergeStep(-1)
-	case action == "merge-next":
-		a.mergeStep(1)
-	case action == "merge-compare":
-		a.toggleMergeCompare()
-	case action == "merge-save":
-		a.saveMergeEditor(ctx)
-	case action == "merge-stage":
-		a.stageMergeConflict(ctx)
-	case action == "merge-edit":
-		a.editMergeResult()
-	case strings.HasPrefix(action, "merge-stage-file:"):
-		a.stageConflictPath(ctx, strings.TrimPrefix(action, "merge-stage-file:"))
-	case strings.HasPrefix(action, "merge-accept:"):
-		rest := strings.TrimPrefix(action, "merge-accept:")
-		name, indexText, ok := strings.Cut(rest, ":")
-		if !ok {
-			break
-		}
-
-		index, indexOK := actionIndex(indexText, "")
-		choice, choiceOK := parseMergeChoice(name)
-		if indexOK && choiceOK {
-			a.mergeAccept(choice, index)
-		}
-	case action == "stage-all":
-		if err := a.stageAll(ctx); err != nil {
-			return err
-		}
-	case action == "unstage-all":
-		if err := a.unstageAll(ctx); err != nil {
-			return err
-		}
-	case action == "discard-all":
-		a.openDiscardConfirm("discard-all", a.workingAllPaths())
-	case action == "commit-dialog":
-		return a.openCommitDialog(ctx)
-	case action == "commit-cancel":
-		a.closeCommitDialog()
-	case action == "commit-confirm":
-		return a.submitCommitDialog(ctx)
-	case action == "stage-selected":
-		if err := a.stageSelected(ctx); err != nil {
-			return err
-		}
-	case action == "unstage-selected":
-		if err := a.unstageSelected(ctx); err != nil {
-			return err
-		}
-	case action == "discard-selected":
-		a.openDiscardConfirm("discard-selected", a.selectedList())
-	case action == "select-all-files":
-		a.selectAllFiles()
-		a.refresh()
-	case action == "select-clear":
-		if a.diffPath != "" {
-			a.setSingleSelect(a.diffPath)
-		} else {
-			a.ensureSelected()
-			for key := range a.selected {
-				delete(a.selected, key)
-			}
-		}
-		a.refresh()
-	case action == "confirm-ok":
-		if a.confirmKind == confirmKindReplaceAll {
-			a.closeConfirm()
-
-			return a.startReplaceApply(ctx)
-		}
-		if unsavedKind(a.confirmKind) {
-			if err := a.confirmUnsavedSave(ctx); err != nil {
-				return err
-			}
-		} else if err := a.confirmDiscard(ctx); err != nil {
-			return err
-		}
-	case action == "confirm-save":
-		if err := a.confirmUnsavedSave(ctx); err != nil {
-			return err
-		}
-	case action == "confirm-dont-save":
-		if err := a.confirmUnsavedDontSave(ctx); err != nil {
-			return err
-		}
-	case action == "external-keep":
-		if err := a.externalKeep(ctx); err != nil {
-			return err
-		}
-	case action == "external-reload":
-		if err := a.externalReload(ctx); err != nil {
-			return err
-		}
-	case action == "external-compare":
-		a.openExternalCompare()
-	case action == "external-compare-back":
-		a.closeExternalCompare()
-	case action == "confirm-cancel":
-		a.closeConfirm()
-	case strings.HasPrefix(action, "stage-file:"):
-		if err := a.stageFile(ctx, strings.TrimPrefix(action, "stage-file:")); err != nil {
-			return err
-		}
-	case strings.HasPrefix(action, "unstage-file:"):
-		if err := a.unstageFile(ctx, strings.TrimPrefix(action, "unstage-file:")); err != nil {
-			return err
-		}
-	case strings.HasPrefix(action, "discard-file:"):
-		a.openDiscardConfirm("discard-file", []string{strings.TrimPrefix(action, "discard-file:")})
-	case strings.HasPrefix(action, "agent-hunk:"):
-		if err := a.agentHunkAction(strings.TrimPrefix(action, "agent-hunk:")); err != nil {
-			return err
-		}
-	case strings.HasPrefix(action, "revert-hunk:"):
-		if idx, ok := actionIndex(action, "revert-hunk:"); ok {
-			if err := a.revertClickedBlock(ctx, idx, box.ID); err != nil {
-				return err
-			}
-		}
-	case strings.HasPrefix(action, "copy-commit-message:"):
-		a.copyCommitMessage(strings.TrimPrefix(action, "copy-commit-message:"))
-	case strings.HasPrefix(action, "copy-commit-id:"):
-		a.copyCommitID(strings.TrimPrefix(action, "copy-commit-id:"))
-	case action == "diff-note":
-		a.showToast("info", "Sample changes", a.changes.Note)
-		a.refresh()
-	case action == "diff-page-prev":
-		a.scrollChanges(-1)
-	case action == "diff-page-next":
-		a.scrollChanges(1)
-	case action == "diff-split":
-		a.setSplit(true)
-	case action == "diff-unified":
-		a.setSplit(false)
-	case action == "hunk-prev":
-		a.jumpHunk(-1)
-	case action == "hunk-next":
-		a.jumpHunk(1)
-	case action == "details-toggle":
-		a.toggleDetails()
-	case action == "scroll-left":
-		a.scrollHorizontal(-a.zx(hscrollStep))
-	case action == "scroll-right":
-		a.scrollHorizontal(a.zx(hscrollStep))
-	case action == "tabs-prev":
-		a.scrollTabs(0, -1)
-	case action == "tabs-next":
-		a.scrollTabs(0, 1)
-	case action == "tabs2-prev":
-		a.scrollTabs(1, -1)
-	case action == "tabs2-next":
-		a.scrollTabs(1, 1)
-	case action == "preview-toggle":
-		a.togglePreview()
-	case action == "wrap-toggle":
-		a.toggleWrap()
-	case action == "blame-toggle":
-		a.toggleBlame()
-	case action == "find-close":
-		return a.closeFind(ctx)
-	case action == "find-prev":
-		a.findStep(-1)
-
-		return a.page.Form().Focus(ctx, "find")
-	case action == "find-next":
-		a.findStep(1)
-
-		return a.page.Form().Focus(ctx, "find")
-	case action == "find-case":
-		a.toggleFindCase()
-
-		return a.page.Form().Focus(ctx, "find")
-	case action == "find-regex":
-		a.toggleFindRegex()
-
-		return a.page.Form().Focus(ctx, "find")
-	case action == "find-word":
-		a.toggleFindWholeWord()
-
-		return a.page.Form().Focus(ctx, "find")
-	case action == "replace-one":
-		return a.replaceOne(ctx)
-	case action == "replace-all":
-		return a.replaceAllInFile(ctx)
-	case action == "details-close":
-		a.details = false
-		a.refresh()
-	case action == "collapse-all":
-		a.collapseAll()
-	case action == "filter-clear":
-		a.filter = ""
-		a.treeOffset = 0
-		a.page.Form().SetFormValue("filter", "")
-		a.refresh()
-	case action == "focus-filter":
-		return a.focusFilter(ctx)
-	case strings.HasPrefix(action, "crumb-open:"):
-		return a.openBreadcrumbMenu(ctx, action, box)
-	case action == "copy-path":
-		a.copyActive(false)
-	case action == "copy-file":
-		a.copyActive(true)
-	case strings.HasPrefix(action, "menu-item:"):
-		return a.runMenuItem(ctx, strings.TrimPrefix(action, "menu-item:"))
-	case action == "devtools":
-		a.showToast("info", "Developer tools", devMessage(!a.devOn))
-		a.SetDevTools(!a.devOn)
 	case action == "branch-picker":
 		a.branchOpen = !a.branchOpen
 		a.branchQuery = ""
-
 		if !a.branchOpen {
 			a.refresh()
-
 			break
 		}
-
 		a.refresh()
 		if err := a.page.Redraw(ctx); err != nil {
 			return err
 		}
-
 		return a.focusAfterLayout(ctx, "branch-filter")
-	case action == "branch-close":
-		a.branchOpen = false
-		a.branchQuery = ""
-		a.refresh()
-	case action == "branch-head":
-		a.pickBranch(ctx, "")
-	case strings.HasPrefix(action, "branch-pick:"):
-		if index, ok := actionIndex(action, "branch-pick:"); ok && index < len(a.view.History.Branches) {
-			a.pickBranch(ctx, a.view.History.Branches[index].Ref)
-		}
-	case action == "tree-up":
-		a.scrollTree(-(a.treeVisibleRows() - 1))
-	case action == "tree-down":
-		a.scrollTree(a.treeVisibleRows() - 1)
-	case action == "history-working":
-		a.showWorkingDiff()
-	case action == "history-branch-changes":
-		a.showBranchChanges(ctx)
-	case action == "history-prev":
-		a.scrollHistory(ctx, -1)
-	case action == "history-next":
-		a.scrollHistory(ctx, 1)
-	case strings.HasPrefix(action, "commit-file:"):
-		rest := strings.TrimPrefix(action, "commit-file:")
-		if parts := strings.SplitN(rest, ":", actionPair); len(parts) == actionPair {
-			a.selectCommitFile(ctx, parts[0], parts[1])
-		}
-	case strings.HasPrefix(action, "commit-open:"):
-		a.openCommitDiff(ctx, strings.TrimPrefix(action, "commit-open:"))
-	case strings.HasPrefix(action, "commit:"):
-		a.toggleCommit(ctx, strings.TrimPrefix(action, "commit:"))
-	case strings.HasPrefix(action, "recent-open:"):
-		return a.openRecentFile(ctx, strings.TrimPrefix(action, "recent-open:"))
 	case strings.HasPrefix(action, "open:"):
 		path := strings.TrimPrefix(action, "open:")
 		if (a.ctrl || a.shift) && !a.editing {
@@ -991,14 +493,10 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 		a.clearExplorerSel()
 		if a.clickIsDouble(action) {
-			// Double-click pins: open-then-pin when not open yet.
 			a.pinPath(a.activeGroup(), path)
 		} else {
-			// Single-click previews: reuses the group preview slot.
 			a.openFilePreview(path)
 		}
-	case strings.HasPrefix(action, "palette-cmd:"):
-		return a.runPaletteCommand(ctx, strings.TrimPrefix(action, "palette-cmd:"))
 	case strings.HasPrefix(action, "dir:"):
 		path := strings.TrimPrefix(action, "dir:")
 		if (a.ctrl || a.shift) && !a.editing {
@@ -1006,19 +504,10 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		}
 		a.clearExplorerSel()
 		a.onToggleDir(path)
-	case strings.HasPrefix(action, "tab-close:"):
-		if index, ok := actionIndex(action, "tab-close:"); ok {
-			a.requestCloseTabIn(0, index)
-		}
-	case strings.HasPrefix(action, "tab2-close:"):
-		if index, ok := actionIndex(action, "tab2-close:"); ok {
-			a.requestCloseTabIn(1, index)
-		}
 	case strings.HasPrefix(action, "tab2:"):
 		if index, ok := actionIndex(action, "tab2:"); ok {
 			a.selectTabIn(1, index)
 			if a.clickIsDouble(action) {
-				// Double-click on an open tab pins it in place.
 				a.pinTabByIndex(1, index)
 			}
 		}
@@ -1026,70 +515,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if index, ok := actionIndex(action, "tab:"); ok {
 			a.selectTab(index)
 			if a.clickIsDouble(action) {
-				// Double-click on an open tab pins it in place.
 				a.pinTabByIndex(0, index)
 			}
-		}
-	case strings.HasPrefix(action, "diff-file:"):
-		path := strings.TrimPrefix(action, "diff-file:")
-		switch a.diffSource {
-		case "commit":
-			a.selectCommitFile(ctx, a.commitOpen, path)
-		case "branch":
-			a.selectBranchFile(path)
-		default:
-			if a.ctrl {
-				a.toggleDiff(path)
-			} else {
-				a.selectDiff(path)
-			}
-		}
-	case strings.HasPrefix(action, "diff-expand-up:"):
-		if idx, ok := actionIndex(action, "diff-expand-up:"); ok {
-			a.diffExpandUp(idx)
-		}
-	case strings.HasPrefix(action, "diff-expand-down:"):
-		if idx, ok := actionIndex(action, "diff-expand-down:"); ok {
-			a.diffExpandDown(idx)
-		}
-	case strings.HasPrefix(action, "diff-expand-all:"):
-		if idx, ok := actionIndex(action, "diff-expand-all:"); ok {
-			a.diffExpandAll(idx)
-		}
-	case action == "problems-open":
-		a.showProblems()
-	case action == "problems-toggle":
-		if a.problemsOpen {
-			a.problemsOpen = false
-			a.refresh()
-		} else {
-			a.showProblems()
-		}
-	case action == "problems-prev":
-		a.scrollProblems(-a.problemPageSize())
-	case action == "problems-next":
-		a.scrollProblems(a.problemPageSize())
-	case strings.HasPrefix(action, "problem:"):
-		if idx, ok := actionIndex(action, "problem:"); ok {
-			a.openProblem(idx)
-		}
-	case strings.HasPrefix(action, "minimap:"):
-		a.minimapJump(action)
-	case strings.HasPrefix(action, "side-section:"):
-		a.toggleSideSection(strings.TrimPrefix(action, "side-section:"))
-	case strings.HasPrefix(action, "timeline:"):
-		a.openTimelineCommit(ctx, strings.TrimPrefix(action, "timeline:"))
-	case strings.HasPrefix(action, "outline:"):
-		if line, ok := actionIndex(action, "outline:"); ok {
-			a.outlineLine(line)
-		}
-	case strings.HasPrefix(action, "sticky2:"):
-		if line, ok := actionIndex(action, "sticky2:"); ok {
-			a.scrollToSticky(1, line)
-		}
-	case strings.HasPrefix(action, "sticky:"):
-		if line, ok := actionIndex(action, "sticky:"); ok {
-			a.scrollToSticky(0, line)
 		}
 	}
 
@@ -1117,9 +544,7 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 			return nil
 		}
 
-		a.findQuery = next
-		a.reindexFind()
-		a.refresh()
+		a.patchFindQuery(ctx, next)
 	case "find-replace":
 		next := clampFieldLen(a.view.ReplaceQuery)
 		if next == a.replaceQuery {
@@ -1364,13 +789,12 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		// is tested first so the shared gutter never steals it.
 		group := 0
 		if a.split && a.mode == "explorer" {
-			switch {
-			case a.isOverPane(1, x, y):
-				group = 1
-			case a.isOverPane(0, x, y):
-				group = 0
-			default:
-				group = a.focusedScrollGroup()
+			group = a.focusedScrollGroup()
+			for g := a.groupCount() - 1; g >= 0; g-- {
+				if a.isOverPane(g, x, y) {
+					group = g
+					break
+				}
 			}
 		}
 
@@ -1409,16 +833,12 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 
 	if a.mode == "explorer" {
 		if a.split {
-			if a.isOverPane(1, x, y) {
-				a.scrollEditorGroupByWheel(1, dy)
+			for g := a.groupCount() - 1; g >= 0; g-- {
+				if a.isOverPane(g, x, y) {
+					a.scrollEditorGroupByWheel(g, dy)
 
-				return true, a.page.Redraw(ctx)
-			}
-
-			if a.isOverPane(0, x, y) {
-				a.scrollEditorGroupByWheel(0, dy)
-
-				return true, a.page.Redraw(ctx)
+					return true, a.page.Redraw(ctx)
+				}
 			}
 		}
 
@@ -1820,6 +1240,17 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		}
 		return a.startEditorScrollDrag(group), nil
 	}
+	if box.ID == "minimap" || box.ID == "minimap-view" || box.ID == "minimap-2" || box.ID == "minimap-view-2" || strings.HasPrefix(box.Action, "minimap:") {
+		group := 0
+		if box.ID == "minimap-2" || box.ID == "minimap-view-2" {
+			group = 1
+		} else if a.split && box.ID == "" {
+			if mm2, ok := a.page.BoxByID("minimap-2"); ok && box.X >= mm2.X {
+				group = 1
+			}
+		}
+		return a.startMinimapDrag(group), nil
+	}
 	if box.ID == "split-divider" && a.split && a.mode == "explorer" {
 		a.splitDrag = splitDividerDrag{active: true, start: a.splitRatio}
 		if err := a.page.Form().Focus(ctx, "split-divider"); err != nil {
@@ -1995,15 +1426,20 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 	if a.splitDrag.active {
 		a.splitDrag.dx += dx
+		a.splitDrag.dy += dy
 
-		total := a.editorWidth()
+		total := a.splitAxisTotal()
 		ratio := a.splitDrag.start
 
 		if total > 0 {
+			delta := a.splitDrag.dx
+			if a.splitAxis == splitAxisVertical {
+				delta = a.splitDrag.dy
+			}
 			// The pointer delta arrives in screen px; the editor geometry
 			// is in page px, so it scales down by the layout zoom first
 			// (the same conversion the terminal drag uses).
-			ratio += (a.splitDrag.dx / a.uiZoom()) / float64(total)
+			ratio += (delta / a.uiZoom()) / float64(total)
 		}
 
 		// A clamped tick moves nothing: skip the refresh so a drag pinned
@@ -2062,6 +1498,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		a.moveEditorScrollDrag(dy)
 		return a.page.Redraw(ctx)
 	}
+	if a.minimapDrag.active {
+		a.moveMinimapDrag(dy)
+		return a.page.Redraw(ctx)
+	}
 	if a.searchDrag {
 		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))
 		return a.page.Redraw(ctx)
@@ -2069,7 +1509,13 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	if a.dragSelect {
 		a.selX += dx
 		a.selY += dy
-		a.extendEditSelection(a.selX, a.selY)
+		if a.edit != nil && (a.edit.BoxOrigin != nil || (a.alt && a.shift)) {
+			if line, col, ok := a.editPointAt(a.selX, a.selY); ok {
+				a.columnSelectTo(line, col)
+			}
+		} else {
+			a.extendEditSelection(a.selX, a.selY)
+		}
 		a.refreshInlineCardSelection()
 		a.refresh()
 
@@ -2254,10 +1700,14 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	}
 
 	a.editorDrag.active = false
+	a.minimapDrag.active = false
 	wasSelect := a.dragSelect
 	wasSearch := a.searchDrag
 	wasBrowse := a.browseDrag
 	a.dragSelect = false
+	if wasSelect && a.edit != nil {
+		a.edit.BoxOrigin = nil
+	}
 	a.searchDrag = false
 	a.searchDragScale = 0
 	a.historyDrag = false
@@ -2308,6 +1758,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		a.shift = true
 
 		return nil
+	case "alt", "altleft", "altright":
+		a.alt = true
+
+		return nil
 	}
 	if a.notificationOpen && key == "escape" {
 		a.closeNotificationCenter()
@@ -2322,53 +1776,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
-	// Layout zoom owns Ctrl+=, Ctrl+-, and Ctrl+0 everywhere, including
-	// while editing: the window leaves these chords to the page because
-	// key zoom is off. The allows gate kills the old chord when the action
-	// is rebound; the dispatcher below fires the new chord. Uncustomized
-	// behavior (including shift-insensitive Ctrl+Shift+=) is unchanged.
-	if a.ctrl {
-		switch key {
-		case "equal", "kpadd":
-			if !a.keymapAllows("zoom-in", key) {
-				return nil
-			}
-			return a.zoomIn(ctx)
-		case "minus", "kpsubtract":
-			if !a.keymapAllows("zoom-out", key) {
-				return nil
-			}
-			return a.zoomOut(ctx)
-		case "0", "kp0":
-			if !a.keymapAllows("zoom-reset", key) {
-				return nil
-			}
-			return a.resetZoom(ctx)
-		}
-	}
-
-	// Ctrl+` toggles the terminal from anywhere, including while the shell
-	// has focus.
-	if a.ctrl && !a.shift && (key == "backquote" || key == "grave" || key == "`") && a.keymapAllows("toggle-terminal", key) {
-		a.toggleTerminal(ctx)
-
-		return a.page.Redraw(ctx)
-	}
-
-	// Ctrl+1 / Ctrl+2 focus the left / right editor from anywhere, including
-	// while the shell has focus (like Ctrl+`). Plain 1/2 keep switching
-	// modes. In web mode the browser may capture these chords; F6 and the
-	// pane menu cover the same switch there.
-	if a.ctrl && !a.shift && (key == "1" || key == "kp1") && a.keymapAllows("focus-left", key) {
-		a.setFocusGroup(0)
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && !a.shift && (key == "2" || key == "kp2") && a.keymapAllows("focus-right", key) {
-		a.setFocusGroup(1)
-
-		return a.page.Redraw(ctx)
+	if handled, err := a.dispatchKeyStage(ctx, keyStagePreTerminal, key); handled || err != nil {
+		return err
 	}
 
 	// The shell owns the keyboard while the terminal is focused. This sits
@@ -2380,31 +1789,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		}
 	}
 
-	// VS Code-style history: Alt+Left goes back, Alt+Right goes forward. The
-	// window sends these as single names, so they work while editing and win
-	// over the horizontal scroll below. Rebinding kills the old chord.
-	if key == "alt+arrowleft" && a.keymapAllows("history-back", key) {
-		a.goNavBack()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if key == "alt+arrowright" && a.keymapAllows("history-forward", key) {
-		a.goNavForward()
-
-		return a.page.Redraw(ctx)
-	}
-
-	// F6 cycles the focused editor pane while a split is open. It sits after
-	// the terminal branch so a focused shell keeps the key.
-	if key == "f6" && a.split && a.mode == "explorer" && a.keymapAllows("cycle-pane", key) {
-		if a.focusGroup == 1 {
-			a.setFocusGroup(0)
-		} else {
-			a.setFocusGroup(1)
-		}
-
-		return a.page.Redraw(ctx)
+	if handled, err := a.dispatchKeyStage(ctx, keyStagePostTerminal, key); handled || err != nil {
+		return err
 	}
 
 	if handled, err := a.externalCompareKey(ctx, key); handled || err != nil {
@@ -2471,9 +1857,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return nil
 	}
 
-	// The inline explorer prompt owns Enter/Escape while open. Enter
-	// commits (invalid names stay inline), Escape cancels. Other keys
-	// belong to the input field, so return early and let the binder type.
+	// The inline explorer prompt owns Enter/Escape while open.
 	if a.explorerInput.Open {
 		if key == "escape" {
 			return a.cancelExplorerInput(ctx)
@@ -2489,9 +1873,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	}
 
 	// A Rebind capture eats the next key: Esc cancels, anything else becomes
-	// the candidate chord. It sits before the settings escape so cancelling
-	// a capture never closes the panel. The capture banner changes the tab
-	// height, so remeasure the rail with a second pass while open.
+	// the candidate chord.
 	if a.keymapCapture != "" && key == "escape" {
 		a.cancelKeymapPending()
 		if a.settingsOpen {
@@ -2573,17 +1955,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
-	// Alt+C/R/W flip the match toggles for the bar that owns the keyboard:
-	// the in-file find/replace bar or the workspace search/replace panel.
-	// The window sends Alt chords as "alt+<key>".
 	switch key {
 	case "alt+c", "alt+r", "alt+w":
 		return a.toggleMatchKeys(ctx, key)
+	case "alt+l":
+		if !a.ctrl && a.findOpen && !a.searchOpen {
+			return a.toggleMatchKeys(ctx, key)
+		}
 	}
 
-	// Space toggles the current result's file checkbox while the search
-	// panel owns the keyboard but no text field or button has focus. Enter
-	// still opens the hit; focused checkboxes toggle through activation.
 	if a.searchOpen && !a.paletteOpen && key == "space" && (a.page.Form().FocusID() == "" ||
 		strings.HasPrefix(a.page.Form().FocusID(), "search-hit-")) {
 		a.toggleReplaceFile(a.searchIndex)
@@ -2594,10 +1974,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	if !a.paletteOpen && (key == "enter" || key == "space") && a.page.Edit().FocusedField() == "" {
 		if id := a.page.Form().FocusID(); id != "" {
 			if key == "space" && isTreeRowID(id) {
-				// Space on explorer rows belongs to treeKeyDown so a folder
-				// toggles with its lazy load and a file opens with focus
-				// kept on the same row. The filter input still types because
-				// its focus is "filter", not a tree row.
+				// Space on explorer rows belongs to treeKeyDown.
 			} else if box, ok := findBoxID(a.page.Boxes(), id); ok {
 				if err := a.onClick(ctx, box); err != nil {
 					return err
@@ -2616,57 +1993,14 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return nil
 	}
 
-	// Ctrl+I opens the line card at the current source line, whether the
-	// editor is in token view or mid-edit. It stays before the editing branch
-	// so the caret line names the card while typing.
-	if a.ctrl && !a.shift && key == "i" && a.keymapAllows("line-card", key) {
-		a.showInlineCardAtCurrent()
-
-		return a.page.Redraw(ctx)
+	if handled, err := a.dispatchKeyStage(ctx, keyStagePreEdit, key); handled || err != nil {
+		return err
 	}
 
-	// Ctrl+Tab opens the MRU list; while it is open, repeated chords cycle the
-	// selection and releasing Ctrl activates the selected file.
-	if a.ctrl && key == "tab" && a.keymapAllows("previous-file", key) {
-		if a.paletteOpen && a.paletteMode == paletteModeRecent {
-			delta := 1
-			if a.shift {
-				delta = -1
-			}
-			a.cycleRecentPalette(delta)
-
-			return a.page.Redraw(ctx)
-		}
-
-		return a.openRecentPalette(ctx)
+	if handled, err := a.handleDebugKey(ctx, key); handled || err != nil {
+		return err
 	}
 
-	// Ctrl+Shift+L opens or closes the agent chat. It sits after the terminal
-	// branch (a focused shell swallows every key first) and before editing,
-	// so it works from the editor. Rebinding kills the old chord.
-	if a.ctrl && a.shift && key == "l" && a.keymapAllows(actionAgentChat, key) {
-		return a.toggleAgentChat(ctx)
-	}
-
-	// Swap Editors and the two display toggles. Same place as the agent chat
-	// chord: after the terminal branch, before editing, so they work from the
-	// editor, and never inside the OpenCode composer. Ctrl+Shift+\ is matched
-	// before Ctrl+\ (split), which ignores Shift.
-	if a.ctrl && a.shift && !isOpenCodeTextFocus(a.page.Form().FocusID()) {
-		for _, c := range []struct{ key, action string }{
-			{"backslash", actionSwapEditors},
-			{"n", actionToggleLineNumbers},
-			{"b", actionToggleWhitespace},
-		} {
-			if key == c.key && a.keymapAllows(c.action, key) {
-				return a.runKeymapAction(ctx, c.action)
-			}
-		}
-	}
-
-	// OpenCode text inputs own all normal typing (including bare letters like
-	// f, w, r, 1-3) so typing in "Ask the agent" never triggers the Explorer
-	// filter, closes tabs, or leaks into the code editor.
 	if isOpenCodeTextFocus(a.page.Form().FocusID()) {
 		if key == "escape" && (a.openCode.modelMenuOpen || a.openCode.historyOpen) {
 			a.openCode.modelMenuOpen, a.openCode.historyOpen = false, false
@@ -2676,12 +2010,6 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return nil
 	}
 
-	// The goto and symbol overlays open while editing, so their navigation
-	// keys route before the editing branch: arrows move the overlay
-	// selection and Esc closes it instead of leaving edit mode. Editor
-	// chords (Ctrl+S and friends) keep working mid-edit; every other key
-	// belongs to the overlay input. Files-mode palettes never reach here
-	// while editing (Ctrl+P is unreachable mid-edit).
 	if a.paletteOpen && (a.paletteMode == paletteModeGoto || a.paletteMode == paletteModeSymbols || a.paletteMode == paletteModeRecent) {
 		switch key {
 		case "arrowdown":
@@ -2710,8 +2038,6 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 				return a.page.Redraw(ctx)
 			}
 		default:
-			// Editor chords (Ctrl+S and friends) keep working mid-edit;
-			// every other key belongs to the overlay input.
 			if !a.editing || !a.ctrl {
 				return nil
 			}
@@ -2722,10 +2048,6 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.editKey(ctx, key)
 	}
 
-	// Merge mode owns Ctrl+S and n/p while the result is not in the text
-	// editor. The editing branch above already returned, so keys typed into
-	// the result buffer are never stolen. Text fields and overlays keep
-	// their own keys.
 	if a.mode == "merge" && !mergeTextFocus(a.page.Form().FocusID()) {
 		switch {
 		case a.ctrl && key == "s":
@@ -2743,35 +2065,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		}
 	}
 
-	if a.ctrl && key == "a" && !a.shift && a.keymapAllows("select-all-files", key) {
-		if a.mode == "changes" && !a.confirmOpen {
-			switch a.page.Form().FocusID() {
-			case "filter", "palette", "find", "find-replace", "branch-filter", "workspace-search", "workspace-replace", "project-path", "drawer-path", "browse-filter", "editor", "edit-surface":
-			default:
-				a.selectAllFiles()
-				a.refresh()
-
-				return a.page.Redraw(ctx)
-			}
-		}
-
-		return nil
-	}
-
-	if a.ctrl && key == "p" && a.keymapAllows("quick-open", key) {
-		return a.openPalette(ctx)
-	}
-
-	// Ctrl+G opens the go-to-line overlay, in or out of edit mode.
-	if a.ctrl && !a.shift && key == "g" {
-		return a.openGotoPalette(ctx)
-	}
-
-	// Ctrl+Shift+O opens the file-scoped symbol overlay. Key recon: the
-	// window sends "o" with both ctrl and shift tracked from their key
-	// events, mirroring the Ctrl+Shift+F/V chords below.
-	if a.ctrl && a.shift && key == "o" {
-		return a.openSymbolPalette(ctx)
+	if handled, err := a.dispatchKeyStage(ctx, keyStageNormalPreLSP, key); handled || err != nil {
+		return err
 	}
 
 	// LSP chords: Ctrl+Space completion, F2 rename, Shift+F12 references,
@@ -2780,107 +2075,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return err
 	}
 
-	// Ctrl+D jumps to the definition of the symbol under the caret. F12
-	// stays with the dev dock, so Ctrl+D is the definition chord; it was
-	// verified free (no other branch or catalog default consumes it).
-	if a.ctrl && !a.shift && key == "d" && a.keymapAllows("goto-definition", key) {
-		return a.gotoDefinitionAtCaret(ctx)
-	}
-
-	// Ctrl+M jumps to the matching bracket (Ctrl+Shift+M selects to it).
-	// Both need a live edit buffer; preview and token views no-op with a
-	// toast instead of mutating anything.
-	if a.ctrl && key == "m" {
-		if !a.editing || a.edit == nil {
-			a.showToast("info", "Bracket match", "Press Ctrl+E to edit, then Ctrl+M jumps to the matching bracket.")
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		}
-
-		return a.jumpToBracket(ctx, a.shift)
-	}
-
-	// Ctrl+/ toggles line comments. The edit path toasts JSON and plain
-	// text (no style); outside edit mode it asks for Ctrl+E first.
-	// Key recon: "slash" on most layouts, "/" on others.
-	if a.ctrl && !a.shift && (key == "slash" || key == "/") {
-		return a.toggleLineComment(ctx)
-	}
-
-	// Ctrl+K pins/unpins the focused tab; Ctrl+Shift+T reopens the last
-	// closed tab. Both were verified free (no prior branch) and share the
-	// terminal/form focus guards in pinKeyReady; the terminal branch above
-	// already swallowed shell-focused keys.
-	if a.ctrl && a.shift && key == "t" {
-		if !a.pinKeyReady() {
-			return nil
-		}
-
-		a.reopenClosedTab()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && !a.shift && key == "k" {
-		if !a.pinKeyReady() {
-			return nil
-		}
-
-		a.togglePinFocused()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && a.shift && key == "f" && a.keymapAllows("workspace-search", key) {
-		return a.openWorkspaceSearch(ctx)
-	}
-
-	if a.ctrl && a.shift && key == "h" && a.keymapAllows("workspace-replace", key) {
-		return a.openWorkspaceReplace(ctx)
-	}
-
-	if a.ctrl && key == "f" && a.keymapAllows("find-in-file", key) {
-		return a.openFind(ctx)
-	}
-
-	if a.ctrl && key == "h" && a.keymapAllows("replace-in-file", key) {
-		return a.openReplace(ctx)
-	}
-
-	if a.ctrl && key == "s" && a.keymapAllows("save-file", key) {
-		a.saveDirtyActive()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && key == "e" && a.keymapAllows("toggle-edit", key) {
-		a.toggleEdit()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && key == "backslash" && a.keymapAllows("toggle-split", key) {
-		a.toggleSplit()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.ctrl && a.shift && key == "v" && a.keymapAllows("toggle-preview", key) {
-		a.togglePreview()
-
-		return a.page.Redraw(ctx)
-	}
-
-	// Plain Ctrl+V pastes into the explorer folder while the editor is
-	// closed. The editing branch above already returned, Ctrl+Shift+V
-	// preview keeps its own branch, and overlays and text fields keep the
-	// chord through pasteTargetReady. This sits before treeKeyDown so the
-	// chord pastes instead of moving focus. The allows gates kill the old
-	// chords when paste/copy/cut are rebound; uncustomized behavior is
-	// unchanged.
-	if a.ctrl && !a.shift && key == "v" && a.pasteTargetReady() && a.keymapAllows("paste-explorer", key) {
-		return a.pasteFromClipboard(ctx)
+	if handled, err := a.dispatchKeyStage(ctx, keyStageNormalCtrl, key); handled || err != nil {
+		return err
 	}
 
 	if a.ctrl && !a.shift && !a.editing && a.explorerCopyReady() && (a.keymapMatches("cut-path", key) || a.keymapMatches("copy-path", key)) {
@@ -2889,279 +2085,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		}
 	}
 
-	if a.searchOpen && key == "escape" {
-		return a.closeWorkspaceSearch(ctx)
-	}
-
-	if a.page.Form().FocusID() == "workspace-search" {
-		switch key {
-		case "arrowdown":
-			a.searchStep(1)
-
-			return a.page.Redraw(ctx)
-		case "arrowup":
-			a.searchStep(-1)
-
-			return a.page.Redraw(ctx)
-		case "enter":
-			if a.ctrl {
-				return a.openReplaceConfirm(ctx)
-			}
-			a.openSearchHit(a.searchIndex)
-
-			return a.page.Redraw(ctx)
-		case "escape":
-			return a.closeWorkspaceSearch(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if a.branchOpen && key == "escape" {
-		a.branchOpen = false
-		a.branchQuery = ""
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	if a.paletteOpen {
-		switch key {
-		case "arrowdown":
-			if a.movePalettePatched(ctx, 1) {
-				return nil
-			}
-
-			return a.page.Redraw(ctx)
-		case "arrowup":
-			if a.movePalettePatched(ctx, -1) {
-				return nil
-			}
-
-			return a.page.Redraw(ctx)
-		case "escape":
-			return a.closePalette(ctx)
-		case "tab":
-			if a.paletteMode == paletteModeRecent && a.ctrl {
-				delta := 1
-				if a.shift {
-					delta = -1
-				}
-				a.cycleRecentPalette(delta)
-
-				return a.page.Redraw(ctx)
-			}
-		case "enter":
-			return a.onSubmit(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "find" {
-		switch key {
-		case "escape":
-			return a.closeFind(ctx)
-		case "enter":
-			a.findStep(1)
-
-			return a.page.Redraw(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "find-replace" {
-		switch key {
-		case "escape":
-			return a.closeFind(ctx)
-		case "enter":
-			if a.ctrl {
-				return a.replaceAllInFile(ctx)
-			}
-
-			return a.replaceOne(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if handled, err := a.treeKeyDown(ctx, key); handled || err != nil {
+	if handled, err := a.dispatchOverlayAndFocusKeys(ctx, key); handled || err != nil {
 		return err
-	}
-
-	if a.page.Form().FocusID() == "workspace-replace" {
-		switch key {
-		case "arrowdown":
-			a.searchStep(1)
-
-			return a.page.Redraw(ctx)
-		case "arrowup":
-			a.searchStep(-1)
-
-			return a.page.Redraw(ctx)
-		case "enter":
-			if a.ctrl {
-				return a.openReplaceConfirm(ctx)
-			}
-			a.openSearchHit(a.searchIndex)
-
-			return a.page.Redraw(ctx)
-		case "escape":
-			return a.closeWorkspaceSearch(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "branch-filter" {
-		switch key {
-		case "escape":
-			a.branchOpen = false
-			a.branchQuery = ""
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "enter":
-			if len(a.view.History.Branches) > 0 {
-				a.pickBranch(ctx, a.view.History.Branches[0].Ref)
-			}
-
-			return a.page.Redraw(ctx)
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "browse-filter" {
-		switch key {
-		case "arrowdown":
-			a.browseList.scrollBy(1, len(a.browseFilteredEntries()))
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "arrowup":
-			a.browseList.scrollBy(-1, len(a.browseFilteredEntries()))
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "pagedown":
-			a.browseList.scrollBy(browseListVisible-1, len(a.browseFilteredEntries()))
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "pageup":
-			a.browseList.scrollBy(-(browseListVisible - 1), len(a.browseFilteredEntries()))
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "home":
-			a.browseList.Offset = 0
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "end":
-			total := len(a.browseFilteredEntries())
-			a.browseList.Offset = browseClampOffset(total, total)
-			a.refresh()
-
-			return a.page.Redraw(ctx)
-		case "enter":
-			rows := a.browseFilteredEntries()
-			if len(rows) > 0 {
-				idx := a.browseList.Offset
-				if idx < 0 || idx >= len(rows) {
-					idx = 0
-				}
-				path := rows[idx].Path
-				if wsl.IsWSLDistrosRoot(path) || wsl.IsWSLDistroRoot(path) || isDir(path) {
-					a.setBrowseRoot(path)
-					a.refresh()
-
-					return a.page.Redraw(ctx)
-				}
-			}
-
-			return a.page.Redraw(ctx)
-		case "escape":
-			if a.browseFilter != "" {
-				a.browseFilter = ""
-				a.page.Form().SetFormValue("browse-filter", "")
-				a.browseList.reset()
-				a.refresh()
-
-				return a.page.Redraw(ctx)
-			}
-			// Empty filter falls through to the browseOpen escape above
-			// on the next pass; keep focus here for now.
-			return nil
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "filter" {
-		switch key {
-		case "arrowup", "arrowdown", "pageup", "pagedown":
-		default:
-			return nil
-		}
-	}
-
-	if a.page.Form().FocusID() == "history-divider" && a.historyVisible() {
-		if !a.historyManual {
-			a.historyRatio = float64(a.historyHeight()) / float64(a.drawerStackHeight())
-		}
-
-		ratio := a.historyRatio
-
-		switch key {
-		case "arrowup":
-			ratio += historyStep
-		case "arrowdown":
-			ratio -= historyStep
-		case "home":
-			ratio = historyDefaultRatio
-		default:
-			return nil
-		}
-
-		if ratio < historyMinRatio {
-			ratio = historyMinRatio
-		}
-
-		if ratio > historyMaxRatio {
-			ratio = historyMaxRatio
-		}
-
-		a.historyRatio = ratio
-		a.historyManual = true
-		a.refresh()
-
-		return a.page.Redraw(ctx)
-	}
-
-	// A focused split divider resizes the panes from the keyboard: arrows
-	// nudge, Home restores the default, End cycles the presets like a
-	// double-click. Other keys fall through so the divider never traps
-	// navigation.
-	if a.page.Form().FocusID() == "split-divider" && a.split && a.mode == "explorer" {
-		switch key {
-		case "arrowleft":
-			a.setSplitRatio(a.splitRatio - splitRatioStep)
-		case "arrowright":
-			a.setSplitRatio(a.splitRatio + splitRatioStep)
-		case "home":
-			a.setSplitRatio(defaultSplitRatio)
-		case "end":
-			a.cycleSplitRatio()
-		default:
-			return nil
-		}
-
-		a.refresh()
-
-		return a.page.Redraw(ctx)
 	}
 
 	// Ctrl+Z / Ctrl+Y belong to the Undo/Redo chord (desktop) and must not
@@ -3171,153 +2096,16 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	}
 
 	// Rebound chords no home branch names fire here, after every overlay and
-	// editing guard, so precedence for defaults is unchanged. A rebound old
-	// chord is dead by the allows gates in the switch below.
+	// editing guard, so precedence for defaults is unchanged.
 	if handled, err := a.dispatchCustomKeymap(ctx, key); handled || err != nil {
 		return err
 	}
 
-	switch key {
-	case "1":
-		if !a.keymapAllows("mode-explorer", key) || a.mode == "explorer" {
-			return nil
-		}
-		a.setMode(ctx, "explorer")
-	case "2":
-		if !a.keymapAllows("mode-changes", key) || a.mode == "changes" {
-			return nil
-		}
-		a.setMode(ctx, "changes")
-	case "3":
-		if !a.keymapAllows("toggle-details", key) {
-			return nil
-		}
-		a.toggleDetails()
-	case "arrowdown":
-		a.scrollFocusedGroup(a.zx(scrollStep))
-	case "arrowup":
-		a.scrollFocusedGroup(-a.zx(scrollStep))
-	case "arrowleft":
-		if !a.wrapNow() {
-			a.scrollHorizontal(-a.zx(hscrollStep))
-
-			return a.page.Redraw(ctx)
-		}
-	case "arrowright":
-		if !a.wrapNow() {
-			a.scrollHorizontal(a.zx(hscrollStep))
-
-			return a.page.Redraw(ctx)
-		}
-	case "pagedown":
-		a.scrollFocusedGroup(a.zx(pageScroll))
-	case "pageup":
-		a.scrollFocusedGroup(-a.zx(pageScroll))
-	case "home":
-		a.scrollFocusedGroupTo(0)
-	case "end":
-		a.scrollFocusedGroupToEnd()
-	case "f":
-		if !a.keymapAllows("focus-filter", key) {
-			return nil
-		}
-		return a.focusFilter(ctx)
-	case "w":
-		if !a.keymapAllows("close-tab", key) {
-			return nil
-		}
-		switch a.mode {
-		case "changes":
-			a.closeWorkingTree(ctx)
-		case "merge":
-			a.requestCloseMergeEditor()
-		default:
-			group := a.activeGroup()
-			a.requestCloseTabIn(group, a.groupActive(group))
-		}
-	case "z":
-		if !a.keymapAllows("toggle-wrap", key) {
-			return nil
-		}
-		a.toggleWrap()
-	case "b":
-		// Blame owns the bare B chord: no home branch names it (verified
-		// against the mode/filter/tab keys above), so it fires only when
-		// uncustomized or rebound to B, like the Z wrap toggle beside it.
-		if !a.keymapAllows("toggle-blame", key) {
-			return nil
-		}
-		a.toggleBlame()
-	case "t":
-		if !a.keymapAllows("toggle-sticky", key) {
-			return nil
-		}
-		a.toggleStickyScroll()
-	case "m":
-		if !a.keymapAllows("toggle-preview-key", key) {
-			return nil
-		}
-		a.togglePreview()
-
-		return a.page.Redraw(ctx)
-	case "r":
-		if !a.keymapAllows("reload-file", key) {
-			return nil
-		}
-		if a.mode == "changes" {
-			a.requestAsyncReloadChanges(ctx, true)
-		} else {
-			a.reloadActive(ctx)
-		}
-	case "s":
-		if a.shift && !a.ctrl && a.keymapAllows("stage-hunk", key) {
-			if a.mode == "changes" {
-				if err := a.stageHunkAtCursor(ctx); err != nil {
-					return err
-				}
-			}
-
-			return a.page.Redraw(ctx)
-		}
-		if a.mode == "changes" {
-			a.setSplit(true)
-		}
-	case "u":
-		if a.mode == "changes" {
-			a.setSplit(false)
-		}
-	case "n":
-		if !a.keymapAllows("hunk-next", key) {
-			return nil
-		}
-		if a.mode == "changes" {
-			a.jumpHunk(1)
-		}
-	case "p":
-		if !a.keymapAllows("hunk-prev", key) {
-			return nil
-		}
-		if a.mode == "changes" {
-			a.jumpHunk(-1)
-		}
-	case "escape":
-		switch {
-		case a.inlineCard.Show:
-			a.closeInlineCard()
-		case a.problemsOpen:
-			a.problemsOpen = false
-			a.refresh()
-		case a.details:
-			a.details = false
-			a.refresh()
-		case a.toast.Show:
-			a.clearToast()
-		}
-	default:
-		return nil
+	if handled, err := a.dispatchKeyStage(ctx, keyStagePlain, key); handled || err != nil {
+		return err
 	}
 
-	return a.page.Redraw(ctx)
+	return nil
 }
 
 // onKeyUp clears modifiers and commits a recent-file selection when Ctrl is
@@ -3331,6 +2119,8 @@ func (a *App) onKeyUp(ctx context.Context, key string) error {
 		}
 	case "shift", "shiftleft", "shiftright":
 		a.shift = false
+	case "alt", "altleft", "altright":
+		a.alt = false
 	case "escape":
 		if a.paletteOpen {
 			return a.closePalette(ctx)
@@ -3522,8 +2312,11 @@ func (a *App) copyActive(wholeFile bool) {
 	}
 
 	if !wholeFile {
-		ownframe.Write(path)
-		a.showToast("success", "Path copied", path)
+		if err := ownframe.Write(path); err != nil {
+			a.showToast("error", "Cannot copy", err.Error())
+		} else {
+			a.showToast("success", "Path copied", path)
+		}
 		a.refresh()
 
 		return
@@ -3537,8 +2330,11 @@ func (a *App) copyActive(wholeFile bool) {
 		return
 	}
 
-	ownframe.Write(string(raw))
-	a.showToast("success", "File copied", path)
+	if err := ownframe.Write(string(raw)); err != nil {
+		a.showToast("error", "Cannot copy", err.Error())
+	} else {
+		a.showToast("success", "File copied", path)
+	}
 	a.refresh()
 }
 

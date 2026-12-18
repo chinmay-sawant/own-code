@@ -15,10 +15,16 @@
 
 .editor.focus { box-shadow: inset 0 2px 0 var(--accent-strong); }
 .editor-second { border-left: 1px solid var(--line); }
+.editor-second.vertical { border-left: 0; border-top: 1px solid var(--line); }
+.editor-second.no-border-left { border-left: 0; }
+.editor-pane { border-left: 0; }
+.editor.pane-border-left { border-left: 1px solid var(--line); }
+.editor.pane-border-top { border-top: 1px solid var(--line); }
 
 /* Split focus: the idle pane dims its tab strip so the focused side reads
    at a glance. The accent underline on .focus stays the active marker. */
-.editor.split:not(.focus) .tabstrip { opacity: 0.72; }
+.editor.split:not(.focus) .tabstrip,
+.editor-second:not(.focus) .tabstrip { opacity: 0.72; }
 
 /* Split divider: a 6 px col-resize hit strip centered on the gutter between
    the panes. It paints one quiet line and lights the accent on hover or
@@ -57,6 +63,27 @@
    wash via .editor.focus. */
 .split-divider:focus .split-grip { width: 1px; background-color: var(--line); }
 .split-divider:focus-visible .split-grip { width: 1px; background-color: var(--line); }
+
+.split-divider.vertical {
+  bottom: auto;
+  flex-direction: column;
+  cursor: row-resize;
+}
+.split-divider.vertical .split-grip {
+  width: 100%;
+  height: 1px;
+}
+.split-divider.vertical:hover .split-grip {
+  width: 100%;
+  height: 2px;
+  background-color: var(--accent);
+}
+.split-divider.vertical:focus .split-grip,
+.split-divider.vertical:focus-visible .split-grip {
+  width: 100%;
+  height: 1px;
+  background-color: var(--line);
+}
 
 .tabstrip {
   height: var(--tab-h);
@@ -366,6 +393,11 @@
 .mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--muted); }
 .mm-band { position: absolute; left: 0; right: 0; width: 100%; cursor: pointer; }
 .editor-scroll-thumb { position: absolute; right: 8px; width: 8px; z-index: 40; background-color: var(--thumb); cursor: ns-resize; }
+.code-body.minimap-on .track,
+.code-body.minimap-on .code-sticky,
+.code-body.minimap-on .preview,
+.code-body.minimap-on .edit-surface,
+.code-body.minimap-on .edit-line-hit { right: 82px; }
 
 /* Code body ---------------------------------------------------------------- */
 
@@ -573,6 +605,10 @@
   background-color: var(--accent);
   animation: edit-blink 500ms linear infinite alternate;
 }
+.edit-caret.secondary {
+  background-color: var(--accent);
+  opacity: 0.82;
+}
 .edit-selection { position: absolute; top: 0; height: 20px; display: block; background-color: var(--selection); }
 
 .ctx-back {
@@ -664,6 +700,30 @@ button.ln:hover { color: var(--text); }
 button.ln:focus { outline: 0; }
 
 .ln.cont { color: var(--dim); font-size: 9px; }
+
+/* Inline breakpoint dot: sits at the left edge of the line-number column so
+   gutter-mark (git changes) and ln width (editTextLeftPx) stay intact. */
+.bp-mark {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  width: 12px;
+  height: var(--row-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--red);
+  font-size: 9px;
+  line-height: var(--row-h);
+  cursor: pointer;
+}
+.bp-mark.slim { left: 2px; }
+.bp-mark:hover { background-color: var(--accent-soft); border-radius: var(--radius-sm); }
+.bp-mark.active { color: var(--red); }
+.bp-mark:focus, .bp-mark:focus-visible { outline: 0; background-color: transparent; }
 
 /* Fold chevron: sits in the number cell's right padding, so the code text
    offset (editTextLeft) never moves. A folded row keeps it highlighted. */

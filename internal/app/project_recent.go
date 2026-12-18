@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 const recentProjectsMax = 10
@@ -46,7 +48,7 @@ func loadRecentProjects() []string {
 	cleaned := cleanRecentProjects(roots)
 	out := cleaned[:0]
 	for _, root := range cleaned {
-		if root == "sample" || isDir(root) {
+		if root == "sample" || (!blockedProjectRoot(root) && isDir(root)) {
 			out = append(out, root)
 		}
 	}
@@ -54,44 +56,47 @@ func loadRecentProjects() []string {
 	return out
 }
 
+func normalizeRecentRoot(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+
+	if trimmed == "sample" {
+		return "sample", true
+	}
+
+	if target, sub, ok := remote.ParseSSHPath(trimmed); ok {
+		return "ssh://" + target + sub, true
+	}
+	if hasSSHScheme(trimmed) {
+		return "", false
+	}
+
+	abs, err := filepath.Abs(trimmed)
+	if err != nil {
+		return "", false
+	}
+
+	return filepath.Clean(abs), true
+}
+
 func cleanRecentProjects(roots []string) []string {
 	out := make([]string, 0, len(roots))
 	seen := map[string]struct{}{}
 
 	for _, raw := range roots {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" {
+		norm, ok := normalizeRecentRoot(raw)
+		if !ok {
 			continue
 		}
 
-		if trimmed == "sample" {
-			if _, dup := seen["sample"]; dup {
-				continue
-			}
-
-			seen["sample"] = struct{}{}
-			out = append(out, "sample")
-
-			if len(out) >= recentProjectsMax {
-				break
-			}
-
+		if _, dup := seen[norm]; dup {
 			continue
 		}
 
-		abs, err := filepath.Abs(trimmed)
-		if err != nil {
-			continue
-		}
-
-		abs = filepath.Clean(abs)
-
-		if _, dup := seen[abs]; dup {
-			continue
-		}
-
-		seen[abs] = struct{}{}
-		out = append(out, abs)
+		seen[norm] = struct{}{}
+		out = append(out, norm)
 
 		if len(out) >= recentProjectsMax {
 			break
@@ -102,35 +107,16 @@ func cleanRecentProjects(roots []string) []string {
 }
 
 func rememberRecentProject(roots []string, root string) []string {
-	trimmed := strings.TrimSpace(root)
-	if trimmed == "sample" {
-		out := []string{"sample"}
-
-		for _, raw := range roots {
-			if strings.TrimSpace(raw) == "sample" {
-				continue
-			}
-
-			out = append(out, raw)
-
-			if len(out) >= recentProjectsMax {
-				break
-			}
-		}
-
-		return out
-	}
-
-	abs, err := filepath.Abs(trimmed)
-	if err != nil {
+	norm, ok := normalizeRecentRoot(root)
+	if !ok {
 		return roots
 	}
 
-	abs = filepath.Clean(abs)
-	out := []string{abs}
+	out := []string{norm}
 
 	for _, raw := range roots {
-		if filepath.Clean(raw) == abs {
+		existing, ok := normalizeRecentRoot(raw)
+		if ok && existing == norm {
 			continue
 		}
 
@@ -159,7 +145,7 @@ func ResolveStartupRoot(explicit bool, root string) string {
 			return ""
 		}
 
-		if isDir(recent) {
+		if !blockedProjectRoot(recent) && isDir(recent) {
 			return recent
 		}
 	}

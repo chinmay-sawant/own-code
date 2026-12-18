@@ -5,6 +5,35 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Pure-Go `PieceTable` buffer (`internal/edit/piece_table.go`) backing `edit.Buffer` for multi-megabyte files with lazy line slices, incremental `Apply(Edit)`, property tests, and benchmarks, lifting editable file limits to 4 MB / 100,000 lines and adding read-only Large File Mode up to 50 MB.
+- Debug Adapter Protocol (DAP) client and framing foundation (`internal/dap`) plus UI session controller and `#debug-panel` inside Details (`F5`/`Shift+F5`/`F9`/`F10`/`F11`/`Shift+F11`, breakpoints, call stack, variables, eval).
+- SSH remote host transport in `internal/remote` (`ssh://[user@]host[:port]/abs/path` VFS, command execution, and PTY sessions over `own-code -remote-server`), `-remote-server` CLI flag in `cmd/own-code`, and direct `ssh://` project-picker / workspace open flows.
+- Inline clickable `.bp-mark` editor gutter breakpoint indicators (`decorateBreakpoints`) and live `dlv` DAP end-to-end UI test (`TestDAPDebugLiveDelveUI`).
+- Pure feature packages `internal/syntax`, `internal/scm`, and `internal/search` extracted from `internal/app` (`-2,956` net lines in `internal/app` with thin aliases and forwarders).
+- Redraw profiling suite (`internal/app/perf_redraw_profile_test.go`) and updated measurements in `plans/v0.0.3/perf-redraw-cost.md`.
+- Multi-cursor and column/box selection (`internal/edit/multicursor.go`, `Ctrl+Alt+Up/Down`, `Ctrl+Alt+D`, `Ctrl+Alt+L`, pointer `Alt+Click` and `Alt+Shift+Drag`, Find-in-Selection `Alt+L`, multi-caret rendering, movement, indent, and per-cursor undo/redo).
+- Table-driven action/key/click dispatcher (`internal/app/action_table.go`), vertical and 3–4 pane grid HTML/CSS rendering (`splitAxisVertical`, `splitAxisGrid`), and multi-pane session persistence.
+- Lazy `completionItem/resolve` support on completion selection and navigation when advertised by the language server.
+- Minimap drag scrubbing on the strip and thumb for both primary and split editor panes, plus dedicated symbol breadcrumb unit tests.
+- Font-size (`--fs-*`) and padding (`--pad-*`) CSS tokens across component stylesheets and light-theme file-icon contrast tests.
+
+### Changed
+- Route keyboard scrolling (`ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`/`Home`/`End`) through `patchCodeScroll` (`0` full redraws when eligible) and eliminate multi-megabyte buffer copies/scans in `onType` / `applyEditRange` / `commitEditLine` (~5x faster typing latency and ~17x fewer allocs on 2 MiB files).
+- Patch file rows, scrollbar thumb, changed-files navigator, sticky headers, breadcrumbs, minimap, diff scroll, and command palette updates in place instead of triggering full-page redraws on eligible scroll and palette moves (PR #20).
+- *(Local sibling `ownframe` checkout, pre-bump)* Automatic ID-subtree HTML reuse inside `ownframe` `Page.Redraw` (`internal/page/patch_redraw_reuse.go`) and viewport warmup `w.scratch` / `v.spare` retention (`internal/window/replay_viewport.go`).
+- Patch open find-bar updates and terminal scrollback in place and cut duplicate redraws across find/replace, context-menu actions, and terminal toggle.
+- Narrow the editor text and sticky-header area when the minimap is enabled so wrapped and unwrapped lines stop before the minimap strip.
+- Split documentation out of `README.md` into focused guides under `docs/` (PR #19), and audited `docs/keys.md` and `docs/limits.md` against the codebase.
+- Pin `ownframe` (`v0.0.17-0.20261217095610-69199b9e99e8`), `blinkless` (`v0.2.1-0.20261217070910-efcbd426a788`), and `skialess` (`v0.1.0`) locally for Go `1.26.12`.
+
+### Fixed
+- Restore status-bar button clicks by giving each status-bar button a transparent paint operation so OwnFrame resolves clicks on icons and labels to the button (PR #20).
+- Map LSP semantic token UTF-16 columns across tab-expanded lines instead of skipping lines containing tabs.
+- Preserve raw `\t` indentation, EOL style, and per-file undo/redo history when switching tabs while dirty.
+- Kill the PTY session process group on Unix (`internal/terminal/pty_unix.go`) so child processes holding the slave PTY open do not cause `Manager.CloseAll` timeouts.
+- Convert `TestThemeRowHoverKeepsLabel` into a deterministic regression test asserting `Midnight` row label visibility on hover/leave in the Glass theme without writing scratch screenshots.
+
 ## [0.0.2] - 2026-11-30
 
 ### Added

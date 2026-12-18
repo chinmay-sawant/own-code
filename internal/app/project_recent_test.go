@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
 func writeRecentFile(t *testing.T, roots []string) {
@@ -68,6 +70,34 @@ func TestResolveStartupRoot(t *testing.T) {
 	writeRecentFile(t, []string{missing})
 	if got := ResolveStartupRoot(false, live); got != live {
 		t.Fatalf("fallback startup root = %q, want %q", got, live)
+	}
+}
+
+func TestResolveStartupRootSSH(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	pipeAppSSHHost(t)
+
+	dir := t.TempDir()
+	sshRoot := "ssh://alice@host-recent" + filepath.ToSlash(dir)
+	remote.RetrySSH("alice@host-recent")
+
+	if got := ResolveStartupRoot(true, sshRoot); got != sshRoot {
+		t.Fatalf("explicit ssh root = %q, want %q", got, sshRoot)
+	}
+
+	writeRecentFile(t, []string{"ssh://alice@host-recent", "ssh://", sshRoot + "/"})
+	roots := loadRecentProjects()
+	if len(roots) != 1 || roots[0] != sshRoot {
+		t.Fatalf("loadRecentProjects = %+v, want [%q]", roots, sshRoot)
+	}
+
+	if got := ResolveStartupRoot(false, "sample"); got != sshRoot {
+		t.Fatalf("restored ssh startup root = %q, want %q", got, sshRoot)
+	}
+
+	rem := rememberRecentProject([]string{sshRoot}, sshRoot+"/")
+	if len(rem) != 1 || rem[0] != sshRoot {
+		t.Fatalf("rememberRecentProject dedup = %+v, want [%q]", rem, sshRoot)
 	}
 }
 

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"sort"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/lsp"
@@ -21,12 +22,22 @@ const (
 )
 
 type completionState struct {
-	nextID  int
-	pending int
-	path    string
-	line    int // 0-based caret line at request time
-	start   int // rune column where the filter prefix starts
-	shown   bool
+	nextID    int
+	pending   int
+	path      string
+	line      int // 0-based caret line at request time
+	start     int // rune column where the filter prefix starts
+	shown     bool
+	gen       int
+	resolving map[int]bool
+	resolved  map[int]bool
+}
+
+func (c *completionState) resetPopup() {
+	c.shown = false
+	c.gen++
+	c.resolving = nil
+	c.resolved = nil
 }
 
 // completionAtCaret is Ctrl+Space / the palette command.
@@ -215,9 +226,10 @@ func (m *lspManager) applyCompletion(id int, items []lsp.CompletionItem, err err
 			filter = it.Label
 		}
 
-		rows = append(rows, popupItem{Label: it.Label, Detail: it.Detail, Kind: completionKind(it.Kind), Filter: filter, Data: it})
+		rows = append(rows, popupItem{Label: it.Label, Detail: completionDetail(it), Kind: completionKind(it.Kind), Filter: filter, Data: it})
 	}
 
+	c.resetPopup()
 	x, top, bottom := a.editCaretAnchor()
 
 	a.showPopup(popupSpec{
@@ -228,7 +240,7 @@ func (m *lspManager) applyCompletion(id int, items []lsp.CompletionItem, err err
 		Items:     rows,
 		Filter:    prefix,
 		OnSelect:  func(item popupItem, _ int) { a.acceptCompletion(item) },
-		OnDismiss: func(popupDismiss) { c.shown = false },
+		OnDismiss: func(popupDismiss) { c.resetPopup() },
 	})
 
 	if len(a.popup.matches) == 0 {
@@ -238,6 +250,7 @@ func (m *lspManager) applyCompletion(id int, items []lsp.CompletionItem, err err
 	}
 
 	c.shown = true
+	m.resolveSelectedCompletion()
 
 	return true
 }
@@ -250,6 +263,22 @@ func sortKey(it lsp.CompletionItem) string {
 	return it.Label
 }
 
+// completionDetail picks the inline detail string for a popup row: Detail when
+// present, else the first non-empty line of Documentation.
+func completionDetail(it lsp.CompletionItem) string {
+	if it.Detail != "" {
+		return it.Detail
+	}
+
+	for _, line := range strings.Split(it.Documentation, "\n") {
+		if s := strings.TrimSpace(line); s != "" {
+			return s
+		}
+	}
+
+	return ""
+}
+
 // completionHide closes the completion list when it is the open popup.
 func (m *lspManager) completionHide() {
 	a, c := m.app, &m.ext.cmp
@@ -257,7 +286,7 @@ func (m *lspManager) completionHide() {
 		a.hidePopup(popupDismissCode)
 	}
 
-	c.shown = false
+	c.resetPopup()
 	c.pending = 0
 }
 
@@ -287,8 +316,8 @@ func (a *App) completionPrefix() (string, bool) {
 	return string(prefix), true
 }
 
-// completionPoll keeps the open list in step with typing. It reports whether
-// the view changed.
+// completionPoll keeps the open list in step with typing and lazily resolves
+// newly selected items. It reports whether the view changed.
 func (m *lspManager) completionPoll() bool {
 	a, c := m.app, &m.ext.cmp
 	if !c.shown {
@@ -296,7 +325,7 @@ func (m *lspManager) completionPoll() bool {
 	}
 
 	if !a.popup.open || a.popup.spec.Caret != cmpCaretTag {
-		c.shown = false
+		c.resetPopup()
 
 		return false
 	}
@@ -309,6 +338,8 @@ func (m *lspManager) completionPoll() bool {
 	}
 
 	if prefix == a.popup.spec.Filter {
+		m.resolveSelectedCompletion()
+
 		return false
 	}
 
@@ -316,9 +347,133 @@ func (m *lspManager) completionPoll() bool {
 
 	if len(a.popup.matches) == 0 {
 		m.completionHide()
+	} else {
+		m.resolveSelectedCompletion()
 	}
 
 	return true
+}
+
+// resolveSelectedCompletion sends completionItem/resolve for the currently
+// highlighted popup item when the server supports it and it has not yet been
+// requested in this popup generation.
+func (m *lspManager) resolveSelectedCompletion() {
+	a, c := m.app, &m.ext.cmp
+	if !c.shown || !a.popup.open || a.popup.spec.Caret != cmpCaretTag || a.edit == nil || a.edit.Path != c.path {
+		return
+	}
+
+	if a.popup.index < 0 || a.popup.index >= len(a.popup.matches) {
+		return
+	}
+
+	ld := m.docs[c.path]
+	if ld == nil || ld.server == nil || !ld.pendingAt.IsZero() {
+		return
+	}
+
+	ld.server.smu.Lock()
+	cl := ld.server.client
+	ld.server.smu.Unlock()
+
+	if cl == nil || !cl.SupportsCompletionResolve() {
+		return
+	}
+
+	itemIdx := a.popup.matches[a.popup.index]
+	if itemIdx < 0 || itemIdx >= len(a.popup.spec.Items) {
+		return
+	}
+
+	if c.resolved[itemIdx] || c.resolving[itemIdx] {
+		return
+	}
+
+	it, ok := a.popup.spec.Items[itemIdx].Data.(lsp.CompletionItem)
+	if !ok {
+		return
+	}
+
+	if c.resolving == nil {
+		c.resolving = map[int]bool{}
+	}
+
+	c.resolving[itemIdx] = true
+	gen, srv, version := c.gen, ld.server, ld.version
+
+	m.callServer(srv, ld.uri, func(ctx context.Context, client *lsp.Client, sent *lspSent) (any, error) {
+		if sent == nil || sent.version != version {
+			return nil, errLSPNotSynced
+		}
+
+		return client.ResolveCompletion(ctx, it)
+	}, func(_ context.Context, res any, err error) bool {
+		if gen != c.gen {
+			return false
+		}
+
+		delete(c.resolving, itemIdx)
+
+		if !c.shown || !a.popup.open || a.popup.spec.Caret != cmpCaretTag || !a.editing || a.edit == nil || a.edit.Path != c.path {
+			return false
+		}
+
+		cur := m.docs[c.path]
+		if cur == nil || cur.server != srv || cur.version != version || !cur.pendingAt.IsZero() {
+			return false
+		}
+
+		if c.resolved == nil {
+			c.resolved = map[int]bool{}
+		}
+
+		c.resolved[itemIdx] = true
+
+		if err != nil || itemIdx < 0 || itemIdx >= len(a.popup.spec.Items) {
+			return false
+		}
+
+		resolved, ok := res.(lsp.CompletionItem)
+		if !ok {
+			return false
+		}
+
+		return applyResolvedCompletion(&a.popup.spec.Items[itemIdx], it, resolved)
+	})
+}
+
+func applyResolvedCompletion(row *popupItem, orig, resolved lsp.CompletionItem) bool {
+	merged := orig
+	if resolved.Detail != "" {
+		merged.Detail = resolved.Detail
+	}
+
+	if resolved.Documentation != "" {
+		merged.Documentation = resolved.Documentation
+	}
+
+	if len(resolved.AdditionalTextEdits) > 0 {
+		merged.AdditionalTextEdits = resolved.AdditionalTextEdits
+	}
+
+	if resolved.TextEdit != nil {
+		merged.TextEdit = resolved.TextEdit
+	}
+
+	if resolved.InsertText != "" {
+		merged.InsertText = resolved.InsertText
+	}
+
+	if resolved.InsertTextFormat != 0 {
+		merged.InsertTextFormat = resolved.InsertTextFormat
+	}
+
+	row.Data = merged
+	nextDetail := completionDetail(merged)
+	changed := nextDetail != row.Detail
+	row.Detail = nextDetail
+
+	return changed
 }
 
 // acceptCompletion applies the chosen item at the caret.
@@ -329,6 +484,7 @@ func (a *App) acceptCompletion(item popupItem) {
 	}
 
 	c := &a.lspm.ext.cmp
+	c.resetPopup()
 	text := a.edit.Text()
 	runes := []rune(text)
 	caret := min(a.editCaret, len(runes))

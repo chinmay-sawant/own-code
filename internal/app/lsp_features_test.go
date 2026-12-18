@@ -22,6 +22,7 @@ type featLSP struct {
 	results map[string]string // method -> raw JSON result
 	errs    map[string]string // method -> error message
 	hang    map[string]bool   // method -> never answered
+	onCall  func(m *lsp.Message) (string, bool)
 	reqs    map[string][]json.RawMessage
 	conn    *lsp.Conn
 	opens   int
@@ -91,10 +92,19 @@ func (f *featLSP) connect(_ lsp.ServerConfig, _ string, opt lsp.Options) (*lsp.C
 			res, errMsg := f.results[m.Method], f.errs[m.Method]
 			caps := f.caps
 			hang := f.hang[m.Method]
+			onCall := f.onCall
 			f.mu.Unlock()
 
 			if hang && m.Method != "initialize" {
 				continue
+			}
+
+			if onCall != nil && m.Method != "initialize" {
+				if custom, ok := onCall(m); ok {
+					_ = conn.Write(&lsp.Message{ID: m.ID, Result: json.RawMessage(custom)})
+
+					continue
+				}
 			}
 
 			switch {
@@ -227,6 +237,186 @@ func TestLSPCompletionFilterAndAccept(t *testing.T) {
 
 	if app.popup.open {
 		t.Fatal("popup stays open after accept")
+	}
+}
+
+func TestLSPCompletionResolveLazyOnSelectAndNavigate(t *testing.T) {
+	app, fake, _ := featRig(t, map[string]string{"main.go": "package a\n\nfunc run() { Print }\n"}, func(f *featLSP) {
+		f.caps = `{"textDocumentSync":1,"completionProvider":{"triggerCharacters":["."],"resolveProvider":true}}`
+		f.results["textDocument/completion"] = `[
+			{"label":"Print","kind":3,"sortText":"1","data":{"id":"print"}},
+			{"label":"Println","kind":3,"sortText":"2","data":{"id":"println"}}
+		]`
+		f.onCall = func(m *lsp.Message) (string, bool) {
+			if m.Method != "completionItem/resolve" {
+				return "", false
+			}
+
+			var req struct {
+				Label string `json:"label"`
+			}
+			_ = json.Unmarshal(m.Params, &req)
+
+			switch req.Label {
+			case "Print":
+				return `{"label":"Print","detail":"func(a ...any) (int, error)","documentation":"Print formats with default formats."}`, true
+			case "Println":
+				return `{"label":"Println","detail":"func(a ...any) (int, error)","documentation":{"kind":"markdown","value":"Println appends a newline."},"additionalTextEdits":[{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":0}},"newText":"import \"fmt\"\n"}]}`, true
+			}
+
+			return "", false
+		}
+	})
+
+	caretAfter(t, app, "Print")
+
+	if err := app.lspKeyDownCtrlSpace(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Opening resolves ONLY the initially selected item (Print).
+	pump(t, app, "resolve Print", func() bool {
+		return app.popup.open && len(app.View().Popup.Rows) == 2 && app.View().Popup.Rows[0].Detail == "func(a ...any) (int, error)"
+	})
+
+	if reqs := fake.requests("completionItem/resolve"); len(reqs) != 1 || !strings.Contains(string(reqs[0]), `"id":"print"`) {
+		t.Fatalf("expected only Print resolved initially, got %s", reqs)
+	}
+
+	it0, _ := app.popup.spec.Items[0].Data.(lsp.CompletionItem)
+	if it0.Documentation != "Print formats with default formats." {
+		t.Fatalf("item 0 doc = %q", it0.Documentation)
+	}
+
+	// Navigating down lazily resolves Println (with additionalTextEdits + MarkupContent doc).
+	if !app.popupKeyDown("arrowdown") {
+		t.Fatal("arrowdown not consumed")
+	}
+
+	pump(t, app, "resolve Println", func() bool {
+		it1, _ := app.popup.spec.Items[1].Data.(lsp.CompletionItem)
+
+		return len(it1.AdditionalTextEdits) == 1 && it1.Documentation == "Println appends a newline."
+	})
+
+	if reqs := fake.requests("completionItem/resolve"); len(reqs) != 2 {
+		t.Fatalf("expected 2 resolve requests, got %d", len(reqs))
+	}
+
+	// Navigating back up to Print must NOT re-request completionItem/resolve.
+	if !app.popupKeyDown("arrowup") {
+		t.Fatal("arrowup not consumed")
+	}
+
+	pump(t, app, "settle arrowup", func() bool { return app.popup.index == 0 })
+
+	if reqs := fake.requests("completionItem/resolve"); len(reqs) != 2 {
+		t.Fatalf("re-selecting Print must not re-resolve: got %d requests", len(reqs))
+	}
+
+	// Move back down to Println and accept: additionalTextEdits auto-import is applied.
+	if !app.popupKeyDown("arrowdown") || !app.popupKeyDown("enter") {
+		t.Fatal("accepting Println failed")
+	}
+
+	got := app.edit.Text()
+	if !strings.Contains(got, "import \"fmt\"\n") || !strings.Contains(got, "func run() { Println }") {
+		t.Fatalf("buffer after accept with additionalTextEdits = %q", got)
+	}
+}
+
+func TestLSPCompletionResolveSkippedWithoutCapability(t *testing.T) {
+	app, fake, _ := featRig(t, map[string]string{"main.go": "package a\nfunc run() { foo }\n"})
+	fake.results["textDocument/completion"] = `[{"label":"fooBar","kind":3}]`
+
+	caretAfter(t, app, "foo")
+
+	if err := app.lspKeyDownCtrlSpace(); err != nil {
+		t.Fatal(err)
+	}
+
+	pump(t, app, "popup open", func() bool { return app.popup.open })
+
+	if reqs := fake.requests("completionItem/resolve"); len(reqs) != 0 {
+		t.Fatalf("must not resolve without resolveProvider capability: %d", len(reqs))
+	}
+}
+
+func TestLSPCompletionResolveDropsStaleGenerationAndVersion(t *testing.T) {
+	release := make(chan struct{})
+
+	app, fake, _ := featRig(t, map[string]string{"main.go": "package a\nfunc run() { foo }\n"}, func(f *featLSP) {
+		f.caps = `{"textDocumentSync":1,"completionProvider":{"triggerCharacters":["."],"resolveProvider":true}}`
+		f.results["textDocument/completion"] = `[{"label":"fooBar","kind":3}]`
+		f.onCall = func(m *lsp.Message) (string, bool) {
+			if m.Method != "completionItem/resolve" {
+				return "", false
+			}
+
+			<-release
+
+			return `{"label":"fooBar","detail":"stale detail","documentation":"stale doc"}`, true
+		}
+	})
+
+	caretAfter(t, app, "foo")
+
+	if err := app.lspKeyDownCtrlSpace(); err != nil {
+		t.Fatal(err)
+	}
+
+	pump(t, app, "resolve in flight", func() bool {
+		return app.popup.open && len(fake.requests("completionItem/resolve")) == 1
+	})
+
+	// Dismiss the popup (increments generation), then release the delayed reply.
+	app.hidePopup(popupDismissEscape)
+	close(release)
+
+	pump(t, app, "drain stale gen", func() bool { return true })
+
+	if app.popup.open {
+		t.Fatal("stale resolve must not reopen popup")
+	}
+
+	// Now test stale document version: open completion again, edit doc before resolve replies.
+	release2 := make(chan struct{})
+	fake.mu.Lock()
+	fake.onCall = func(m *lsp.Message) (string, bool) {
+		if m.Method != "completionItem/resolve" {
+			return "", false
+		}
+
+		<-release2
+
+		return `{"label":"fooBar","detail":"stale version detail"}`, true
+	}
+	fake.mu.Unlock()
+
+	if err := app.lspKeyDownCtrlSpace(); err != nil {
+		t.Fatal(err)
+	}
+
+	pump(t, app, "second resolve in flight", func() bool {
+		return app.popup.open && len(fake.requests("completionItem/resolve")) == 2
+	})
+
+	// Edit buffer so doc version advances / pendingAt becomes non-zero.
+	if err := app.onType(context.Background(), "B"); err != nil {
+		t.Fatal(err)
+	}
+
+	close(release2)
+	pump(t, app, "drain stale version", func() bool {
+		return app.lspm.docs["main.go"].version > 1
+	})
+
+	if app.popup.open {
+		for _, it := range app.popup.spec.Items {
+			if it.Detail == "stale version detail" {
+				t.Fatal("stale version resolve mutated popup item")
+			}
+		}
 	}
 }
 

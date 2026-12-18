@@ -61,22 +61,36 @@ func (d *fileDoc) wrapped(cols int) *wrapPlan {
 	plan.arena.offsets = plan.arena.offsets[:0]
 	plan.arena.lengths = plan.arena.lengths[:0]
 
-	if cap(plan.First) < len(d.Tokens)+1 {
-		plan.First = make([]int, len(d.Tokens)+1)
-	} else {
-		plan.First = plan.First[:len(d.Tokens)+1]
+	lineCount := len(d.Tokens)
+	plainOnly := lineCount == 0 && len(d.Lines) > 0
+	if plainOnly {
+		lineCount = len(d.Lines)
 	}
 
-	for line, tokens := range d.Tokens {
+	if cap(plan.First) < lineCount+1 {
+		plan.First = make([]int, lineCount+1)
+	} else {
+		plan.First = plan.First[:lineCount+1]
+	}
+
+	var plainSeg [1]segment
+	plainSeg[0].Class = classPlain
+
+	for line := 0; line < lineCount; line++ {
 		plan.First[line] = len(plan.Rows)
 		if fold != nil && fold.mask[line] {
 			continue
 		}
 
-		plan.wrapLine(line, tokens, cols)
+		if plainOnly {
+			plainSeg[0].Text = d.Lines[line]
+			plan.wrapLine(line, plainSeg[:], cols)
+		} else {
+			plan.wrapLine(line, d.Tokens[line], cols)
+		}
 	}
 
-	plan.First[len(d.Tokens)] = len(plan.Rows)
+	plan.First[lineCount] = len(plan.Rows)
 
 	return plan
 }
