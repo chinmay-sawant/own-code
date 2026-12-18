@@ -1,0 +1,1644 @@
+{
+  "schema": 1,
+  "purpose": "Breadcrumb trail and collected-item index for the own-code GUI click test. Screenshots and dumps live outside the repo in tourDir. This file stores their locations plus what each step showed.",
+  "generatedAt": "2026-12-18T08:21:28.856337+00:00",
+  "app": {
+    "repo": "/home/chinmay/ChinmayPersonalProjects/own-code",
+    "branch": "master",
+    "mergeCommit": "8d94a44eb675c12018e02851760591170685fac5",
+    "pr": "PR #21 feature/002-cleanup merged 2026-12-18T07:41:51Z as 8d94a44",
+    "binary": "/tmp/opencode/own-code-dev",
+    "build": "go build -tags ownframe_debug -o /tmp/opencode/own-code-dev ./cmd/own-code",
+    "monitor": "1920x1080 monitor XWAYLAND1 at +0+320, window 1920x1032"
+  },
+  "phases": [
+    {
+      "id": "A",
+      "root": "/home/chinmay/ChinmayPersonalProjects/own-code",
+      "config": "user config (restored session, Light theme, auto-save on)",
+      "debugAddr": "127.0.0.1:8145",
+      "notes": "Read-only intent. One accidental edit-and-autosave incident (frames 06-09, 16-19) was undone in-app and restored with git checkout. Repo git status verified clean after."
+    },
+    {
+      "id": "B",
+      "root": "/tmp/opencode/own-code-tour/ws",
+      "config": "isolated XDG dirs under /tmp/opencode/own-code-tour/xdg-config, xdg-data, xdg-cache (fresh defaults, Midnight theme, auto-save off)",
+      "debugAddr": "127.0.0.1:8146",
+      "notes": "Disposable workspace: main.go program, README.md, generated img.png. Used for editing, dirty diff, manufactured merge conflict, DAP, and image tests.",
+      "gitLog": [
+        "b53b885 merge feature (resolved current)",
+        "3679316 main changes operands",
+        "21e27e3 feature changes operands",
+        "e43d169 apply tour edits",
+        "b9eea23 tour workspace seed"
+      ],
+      "gitStatusAtManifestTime": [
+        "?? go.mod"
+      ]
+    }
+  ],
+  "tourDir": "/tmp/opencode/own-code-tour",
+  "artifacts": {
+    "screenshots": [
+      {
+        "file": "01-launch-devdock.png",
+        "path": "/tmp/opencode/own-code-tour/01-launch-devdock.png",
+        "bytes": 189369
+      },
+      {
+        "file": "01b-window-capture.png",
+        "path": "/tmp/opencode/own-code-tour/01b-window-capture.png",
+        "bytes": 202044
+      },
+      {
+        "file": "02-toast-dismissed.png",
+        "path": "/tmp/opencode/own-code-tour/02-toast-dismissed.png",
+        "bytes": 186019
+      },
+      {
+        "file": "03-explorer-filter.png",
+        "path": "/tmp/opencode/own-code-tour/03-explorer-filter.png",
+        "bytes": 164644
+      },
+      {
+        "file": "04-quickopen-dap.png",
+        "path": "/tmp/opencode/own-code-tour/04-quickopen-dap.png",
+        "bytes": 167167
+      },
+      {
+        "file": "05-go-file-dap_debug.png",
+        "path": "/tmp/opencode/own-code-tour/05-go-file-dap_debug.png",
+        "bytes": 176094
+      },
+      {
+        "file": "06-goto-line120.png",
+        "path": "/tmp/opencode/own-code-tour/06-goto-line120.png",
+        "bytes": 173061
+      },
+      {
+        "file": "07-find-fakeDAPAdapter.png",
+        "path": "/tmp/opencode/own-code-tour/07-find-fakeDAPAdapter.png",
+        "bytes": 181791
+      },
+      {
+        "file": "08-undo-stray-edit.png",
+        "path": "/tmp/opencode/own-code-tour/08-undo-stray-edit.png",
+        "bytes": 180646
+      },
+      {
+        "file": "09-after-restore.png",
+        "path": "/tmp/opencode/own-code-tour/09-after-restore.png",
+        "bytes": 178162
+      },
+      {
+        "file": "10-lsp-hover.png",
+        "path": "/tmp/opencode/own-code-tour/10-lsp-hover.png",
+        "bytes": 178162
+      },
+      {
+        "file": "11-lsp-hover2.png",
+        "path": "/tmp/opencode/own-code-tour/11-lsp-hover2.png",
+        "bytes": 178162
+      },
+      {
+        "file": "12-goto-dialog.png",
+        "path": "/tmp/opencode/own-code-tour/12-goto-dialog.png",
+        "bytes": 165476
+      },
+      {
+        "file": "13-at-line120.png",
+        "path": "/tmp/opencode/own-code-tour/13-at-line120.png",
+        "bytes": 166624
+      },
+      {
+        "file": "14-after-goto-enter.png",
+        "path": "/tmp/opencode/own-code-tour/14-after-goto-enter.png",
+        "bytes": 166674
+      },
+      {
+        "file": "15-goto-after-click-enter.png",
+        "path": "/tmp/opencode/own-code-tour/15-goto-after-click-enter.png",
+        "bytes": 166676
+      },
+      {
+        "file": "16-goto-jumped.png",
+        "path": "/tmp/opencode/own-code-tour/16-goto-jumped.png",
+        "bytes": 185428
+      },
+      {
+        "file": "17-undo-line120.png",
+        "path": "/tmp/opencode/own-code-tour/17-undo-line120.png",
+        "bytes": 197138
+      },
+      {
+        "file": "18-restored2.png",
+        "path": "/tmp/opencode/own-code-tour/18-restored2.png",
+        "bytes": 192249
+      },
+      {
+        "file": "19-reloaded-clean.png",
+        "path": "/tmp/opencode/own-code-tour/19-reloaded-clean.png",
+        "bytes": 181788
+      },
+      {
+        "file": "20-scm.png",
+        "path": "/tmp/opencode/own-code-tour/20-scm.png",
+        "bytes": 103691
+      },
+      {
+        "file": "21-details.png",
+        "path": "/tmp/opencode/own-code-tour/21-details.png",
+        "bytes": 161821
+      },
+      {
+        "file": "22-problems.png",
+        "path": "/tmp/opencode/own-code-tour/22-problems.png",
+        "bytes": 192071
+      },
+      {
+        "file": "23-settings.png",
+        "path": "/tmp/opencode/own-code-tour/23-settings.png",
+        "bytes": 199105
+      },
+      {
+        "file": "24-settings-lsp.png",
+        "path": "/tmp/opencode/own-code-tour/24-settings-lsp.png",
+        "bytes": 223134
+      },
+      {
+        "file": "25-terminal.png",
+        "path": "/tmp/opencode/own-code-tour/25-terminal.png",
+        "bytes": 172926
+      },
+      {
+        "file": "26-terminal-pwd.png",
+        "path": "/tmp/opencode/own-code-tour/26-terminal-pwd.png",
+        "bytes": 184494
+      },
+      {
+        "file": "27-history-commit.png",
+        "path": "/tmp/opencode/own-code-tour/27-history-commit.png",
+        "bytes": 335613
+      },
+      {
+        "file": "28-split-diff.png",
+        "path": "/tmp/opencode/own-code-tour/28-split-diff.png",
+        "bytes": 331507
+      },
+      {
+        "file": "29-search-empty.png",
+        "path": "/tmp/opencode/own-code-tour/29-search-empty.png",
+        "bytes": 271276
+      },
+      {
+        "file": "30-workspace-search.png",
+        "path": "/tmp/opencode/own-code-tour/30-workspace-search.png",
+        "bytes": 269034
+      },
+      {
+        "file": "31-markdown-preview.png",
+        "path": "/tmp/opencode/own-code-tour/31-markdown-preview.png",
+        "bytes": 220235
+      },
+      {
+        "file": "32-blame.png",
+        "path": "/tmp/opencode/own-code-tour/32-blame.png",
+        "bytes": 315452
+      },
+      {
+        "file": "33a-palette-open.png",
+        "path": "/tmp/opencode/own-code-tour/33a-palette-open.png",
+        "bytes": 253920
+      },
+      {
+        "file": "33b-palette-minimap.png",
+        "path": "/tmp/opencode/own-code-tour/33b-palette-minimap.png",
+        "bytes": 278200
+      },
+      {
+        "file": "34-minimap-on.png",
+        "path": "/tmp/opencode/own-code-tour/34-minimap-on.png",
+        "bytes": 315452
+      },
+      {
+        "file": "35-findbar-empty.png",
+        "path": "/tmp/opencode/own-code-tour/35-findbar-empty.png",
+        "bytes": 315485
+      },
+      {
+        "file": "36-findbar.png",
+        "path": "/tmp/opencode/own-code-tour/36-findbar.png",
+        "bytes": 253631
+      },
+      {
+        "file": "37-findbar2.png",
+        "path": "/tmp/opencode/own-code-tour/37-findbar2.png",
+        "bytes": 316031
+      },
+      {
+        "file": "38-find-results.png",
+        "path": "/tmp/opencode/own-code-tour/38-find-results.png",
+        "bytes": 314228
+      },
+      {
+        "file": "39-split-editor.png",
+        "path": "/tmp/opencode/own-code-tour/39-split-editor.png",
+        "bytes": 259842
+      },
+      {
+        "file": "40-phaseB-launch.png",
+        "path": "/tmp/opencode/own-code-tour/40-phaseB-launch.png",
+        "bytes": 105364
+      },
+      {
+        "file": "41-main-open.png",
+        "path": "/tmp/opencode/own-code-tour/41-main-open.png",
+        "bytes": 87828
+      },
+      {
+        "file": "42-word-selected.png",
+        "path": "/tmp/opencode/own-code-tour/42-word-selected.png",
+        "bytes": 86684
+      },
+      {
+        "file": "43-multicursor-selected.png",
+        "path": "/tmp/opencode/own-code-tour/43-multicursor-selected.png",
+        "bytes": 86683
+      },
+      {
+        "file": "44-word-selected2.png",
+        "path": "/tmp/opencode/own-code-tour/44-word-selected2.png",
+        "bytes": 86881
+      },
+      {
+        "file": "45-multicursor2.png",
+        "path": "/tmp/opencode/own-code-tour/45-multicursor2.png",
+        "bytes": 87107
+      },
+      {
+        "file": "46-multicursor-typed.png",
+        "path": "/tmp/opencode/own-code-tour/46-multicursor-typed.png",
+        "bytes": 88939
+      },
+      {
+        "file": "47-minimap-editmode.png",
+        "path": "/tmp/opencode/own-code-tour/47-minimap-editmode.png",
+        "bytes": 92138
+      },
+      {
+        "file": "48-undone.png",
+        "path": "/tmp/opencode/own-code-tour/48-undone.png",
+        "bytes": 91005
+      },
+      {
+        "file": "49-undone2.png",
+        "path": "/tmp/opencode/own-code-tour/49-undone2.png",
+        "bytes": 87989
+      },
+      {
+        "file": "50-state-now.png",
+        "path": "/tmp/opencode/own-code-tour/50-state-now.png",
+        "bytes": 87982
+      },
+      {
+        "file": "51-after-save.png",
+        "path": "/tmp/opencode/own-code-tour/51-after-save.png",
+        "bytes": 88069
+      },
+      {
+        "file": "52-minimap-editmode.png",
+        "path": "/tmp/opencode/own-code-tour/52-minimap-editmode.png",
+        "bytes": 91354
+      },
+      {
+        "file": "53-edit-dirty.png",
+        "path": "/tmp/opencode/own-code-tour/53-edit-dirty.png",
+        "bytes": 92922
+      },
+      {
+        "file": "54-scm-dirty.png",
+        "path": "/tmp/opencode/own-code-tour/54-scm-dirty.png",
+        "bytes": 92236
+      },
+      {
+        "file": "55-scm-dirty2.png",
+        "path": "/tmp/opencode/own-code-tour/55-scm-dirty2.png",
+        "bytes": 96289
+      },
+      {
+        "file": "56-diff-unified.png",
+        "path": "/tmp/opencode/own-code-tour/56-diff-unified.png",
+        "bytes": 97647
+      },
+      {
+        "file": "57-diff-key-s.png",
+        "path": "/tmp/opencode/own-code-tour/57-diff-key-s.png",
+        "bytes": 97647
+      },
+      {
+        "file": "58a-palette-split.png",
+        "path": "/tmp/opencode/own-code-tour/58a-palette-split.png",
+        "bytes": 92405
+      },
+      {
+        "file": "59-ws-commit-diff.png",
+        "path": "/tmp/opencode/own-code-tour/59-ws-commit-diff.png",
+        "bytes": 97201
+      },
+      {
+        "file": "60-scm-open.png",
+        "path": "/tmp/opencode/own-code-tour/60-scm-open.png",
+        "bytes": 117762
+      },
+      {
+        "file": "61-ws-commit-diff.png",
+        "path": "/tmp/opencode/own-code-tour/61-ws-commit-diff.png",
+        "bytes": 125464
+      },
+      {
+        "file": "62-split-diff.png",
+        "path": "/tmp/opencode/own-code-tour/62-split-diff.png",
+        "bytes": 118967
+      },
+      {
+        "file": "63-scm-conflict.png",
+        "path": "/tmp/opencode/own-code-tour/63-scm-conflict.png",
+        "bytes": 123366
+      },
+      {
+        "file": "64-merge-open.png",
+        "path": "/tmp/opencode/own-code-tour/64-merge-open.png",
+        "bytes": 100674
+      },
+      {
+        "file": "65-scm-working.png",
+        "path": "/tmp/opencode/own-code-tour/65-scm-working.png",
+        "bytes": 123366
+      },
+      {
+        "file": "66-scm-working2.png",
+        "path": "/tmp/opencode/own-code-tour/66-scm-working2.png",
+        "bytes": 123366
+      },
+      {
+        "file": "67-scm-workingtree.png",
+        "path": "/tmp/opencode/own-code-tour/67-scm-workingtree.png",
+        "bytes": 98465
+      },
+      {
+        "file": "68-merge-resolver.png",
+        "path": "/tmp/opencode/own-code-tour/68-merge-resolver.png",
+        "bytes": 91958
+      },
+      {
+        "file": "69-merge-accepted.png",
+        "path": "/tmp/opencode/own-code-tour/69-merge-accepted.png",
+        "bytes": 89737
+      },
+      {
+        "file": "70-edit-result.png",
+        "path": "/tmp/opencode/own-code-tour/70-edit-result.png",
+        "bytes": 98652
+      },
+      {
+        "file": "71-result-saved.png",
+        "path": "/tmp/opencode/own-code-tour/71-result-saved.png",
+        "bytes": 98650
+      },
+      {
+        "file": "72-after-save-click.png",
+        "path": "/tmp/opencode/own-code-tour/72-after-save-click.png",
+        "bytes": 91234
+      },
+      {
+        "file": "73-resolver-resolved.png",
+        "path": "/tmp/opencode/own-code-tour/73-resolver-resolved.png",
+        "bytes": 87551
+      },
+      {
+        "file": "74-staged.png",
+        "path": "/tmp/opencode/own-code-tour/74-staged.png",
+        "bytes": 117117
+      },
+      {
+        "file": "75-breakpoint.png",
+        "path": "/tmp/opencode/own-code-tour/75-breakpoint.png",
+        "bytes": 89131
+      },
+      {
+        "file": "76-bp-clicked.png",
+        "path": "/tmp/opencode/own-code-tour/76-bp-clicked.png",
+        "bytes": 89291
+      },
+      {
+        "file": "77-details-dap.png",
+        "path": "/tmp/opencode/own-code-tour/77-details-dap.png",
+        "bytes": 108558
+      },
+      {
+        "file": "78-dap-launched.png",
+        "path": "/tmp/opencode/own-code-tour/78-dap-launched.png",
+        "bytes": 120790
+      },
+      {
+        "file": "79-dap-retry.png",
+        "path": "/tmp/opencode/own-code-tour/79-dap-retry.png",
+        "bytes": 123729
+      },
+      {
+        "file": "80-dap-paused.png",
+        "path": "/tmp/opencode/own-code-tour/80-dap-paused.png",
+        "bytes": 94254
+      },
+      {
+        "file": "81-dap-poll.png",
+        "path": "/tmp/opencode/own-code-tour/81-dap-poll.png",
+        "bytes": 94515
+      },
+      {
+        "file": "82-dap-stepover.png",
+        "path": "/tmp/opencode/own-code-tour/82-dap-stepover.png",
+        "bytes": 94631
+      },
+      {
+        "file": "83-image-viewer.png",
+        "path": "/tmp/opencode/own-code-tour/83-image-viewer.png",
+        "bytes": 91203
+      },
+      {
+        "file": "84-image-viewer2.png",
+        "path": "/tmp/opencode/own-code-tour/84-image-viewer2.png",
+        "bytes": 90450
+      },
+      {
+        "file": "85-image-viewer3.png",
+        "path": "/tmp/opencode/own-code-tour/85-image-viewer3.png",
+        "bytes": 90450
+      },
+      {
+        "file": "86-image-enter.png",
+        "path": "/tmp/opencode/own-code-tour/86-image-enter.png",
+        "bytes": 90450
+      },
+      {
+        "file": "87a-palette-img-open.png",
+        "path": "/tmp/opencode/own-code-tour/87a-palette-img-open.png",
+        "bytes": 90393
+      },
+      {
+        "file": "87b-palette-img-filter.png",
+        "path": "/tmp/opencode/own-code-tour/87b-palette-img-filter.png",
+        "bytes": 90393
+      },
+      {
+        "file": "88a-titlebar-click.png",
+        "path": "/tmp/opencode/own-code-tour/88a-titlebar-click.png",
+        "bytes": 89593
+      },
+      {
+        "file": "88b-img-typed.png",
+        "path": "/tmp/opencode/own-code-tour/88b-img-typed.png",
+        "bytes": 89587
+      },
+      {
+        "file": "89-image-preview-open.png",
+        "path": "/tmp/opencode/own-code-tour/89-image-preview-open.png",
+        "bytes": 89198
+      },
+      {
+        "file": "90-image-opened.png",
+        "path": "/tmp/opencode/own-code-tour/90-image-opened.png",
+        "bytes": 89198
+      },
+      {
+        "file": "91-palette-img-typed2.png",
+        "path": "/tmp/opencode/own-code-tour/91-palette-img-typed2.png",
+        "bytes": 89198
+      },
+      {
+        "file": "92-palette-img-typed3.png",
+        "path": "/tmp/opencode/own-code-tour/92-palette-img-typed3.png",
+        "bytes": 89593
+      },
+      {
+        "file": "93-image-arrows.png",
+        "path": "/tmp/opencode/own-code-tour/93-image-arrows.png",
+        "bytes": 89587
+      },
+      {
+        "file": "94-image-dblclick.png",
+        "path": "/tmp/opencode/own-code-tour/94-image-dblclick.png",
+        "bytes": 89198
+      }
+    ],
+    "stateDumps": [
+      {
+        "file": "stateB0.json",
+        "path": "/tmp/opencode/own-code-tour/stateB0.json",
+        "bytes": 711000
+      },
+      {
+        "file": "stateB1.json",
+        "path": "/tmp/opencode/own-code-tour/stateB1.json",
+        "bytes": 746821
+      },
+      {
+        "file": "stateB10.json",
+        "path": "/tmp/opencode/own-code-tour/stateB10.json",
+        "bytes": 815650
+      },
+      {
+        "file": "stateB11.json",
+        "path": "/tmp/opencode/own-code-tour/stateB11.json",
+        "bytes": 815653
+      },
+      {
+        "file": "stateB2.json",
+        "path": "/tmp/opencode/own-code-tour/stateB2.json",
+        "bytes": 816007
+      },
+      {
+        "file": "stateB3.json",
+        "path": "/tmp/opencode/own-code-tour/stateB3.json",
+        "bytes": 846019
+      },
+      {
+        "file": "stateB4.json",
+        "path": "/tmp/opencode/own-code-tour/stateB4.json",
+        "bytes": 866305
+      },
+      {
+        "file": "stateB5.json",
+        "path": "/tmp/opencode/own-code-tour/stateB5.json",
+        "bytes": 796612
+      },
+      {
+        "file": "stateB6.json",
+        "path": "/tmp/opencode/own-code-tour/stateB6.json",
+        "bytes": 864448
+      },
+      {
+        "file": "stateB7.json",
+        "path": "/tmp/opencode/own-code-tour/stateB7.json",
+        "bytes": 864525
+      },
+      {
+        "file": "stateB8.json",
+        "path": "/tmp/opencode/own-code-tour/stateB8.json",
+        "bytes": 823205
+      },
+      {
+        "file": "stateB9.json",
+        "path": "/tmp/opencode/own-code-tour/stateB9.json",
+        "bytes": 815704
+      },
+      {
+        "file": "state0.json",
+        "path": "/tmp/opencode/own-code-tour/state0.json",
+        "bytes": 946964
+      },
+      {
+        "file": "state1.json",
+        "path": "/tmp/opencode/own-code-tour/state1.json",
+        "bytes": 960222
+      },
+      {
+        "file": "state10.json",
+        "path": "/tmp/opencode/own-code-tour/state10.json",
+        "bytes": 1328527
+      },
+      {
+        "file": "state11.json",
+        "path": "/tmp/opencode/own-code-tour/state11.json",
+        "bytes": 1326343
+      },
+      {
+        "file": "state12.json",
+        "path": "/tmp/opencode/own-code-tour/state12.json",
+        "bytes": 1332207
+      },
+      {
+        "file": "state2.json",
+        "path": "/tmp/opencode/own-code-tour/state2.json",
+        "bytes": 949872
+      },
+      {
+        "file": "state3.json",
+        "path": "/tmp/opencode/own-code-tour/state3.json",
+        "bytes": 1131513
+      },
+      {
+        "file": "state4.json",
+        "path": "/tmp/opencode/own-code-tour/state4.json",
+        "bytes": 1161206
+      },
+      {
+        "file": "state5.json",
+        "path": "/tmp/opencode/own-code-tour/state5.json",
+        "bytes": 1148089
+      },
+      {
+        "file": "state6.json",
+        "path": "/tmp/opencode/own-code-tour/state6.json",
+        "bytes": 1351339
+      },
+      {
+        "file": "state7.json",
+        "path": "/tmp/opencode/own-code-tour/state7.json",
+        "bytes": 732983
+      },
+      {
+        "file": "state8.json",
+        "path": "/tmp/opencode/own-code-tour/state8.json",
+        "bytes": 782645
+      },
+      {
+        "file": "state9.json",
+        "path": "/tmp/opencode/own-code-tour/state9.json",
+        "bytes": 1379648
+      }
+    ],
+    "opsDumps": [
+      {
+        "file": "ops11.json",
+        "path": "/tmp/opencode/own-code-tour/ops11.json",
+        "bytes": 77261
+      },
+      {
+        "file": "ops12.json",
+        "path": "/tmp/opencode/own-code-tour/ops12.json",
+        "bytes": 78848
+      },
+      {
+        "file": "ops13.json",
+        "path": "/tmp/opencode/own-code-tour/ops13.json",
+        "bytes": 79776
+      },
+      {
+        "file": "ops27.json",
+        "path": "/tmp/opencode/own-code-tour/ops27.json",
+        "bytes": 99067
+      },
+      {
+        "file": "ops30.json",
+        "path": "/tmp/opencode/own-code-tour/ops30.json",
+        "bytes": 102993
+      },
+      {
+        "file": "ops58.json",
+        "path": "/tmp/opencode/own-code-tour/ops58.json",
+        "bytes": 41477
+      },
+      {
+        "file": "ops92.json",
+        "path": "/tmp/opencode/own-code-tour/ops92.json",
+        "bytes": 43080
+      }
+    ],
+    "logs": [
+      {
+        "file": "app-b.log",
+        "path": "/tmp/opencode/own-code-tour/app-b.log",
+        "bytes": 206
+      },
+      {
+        "file": "app.log",
+        "path": "/tmp/opencode/own-code-tour/app.log",
+        "bytes": 206
+      }
+    ],
+    "helperScript": "/tmp/opencode/own-code-tour/click_ops.py",
+    "manifestGenerator": "/tmp/opencode/own-code-tour/build_manifest.py",
+    "uncataloguedScreenshots": []
+  },
+  "breadcrumbs": [
+    {
+      "step": 1,
+      "phase": "A",
+      "frame": "01-launch-devdock.png",
+      "framePath": "/tmp/opencode/own-code-tour/01-launch-devdock.png",
+      "action": "Launch app on repo root with -dev debug listener",
+      "finding": "Restored session: README.md raw source, explorer, OpenCode agent dock, marksman-not-found toast, X342 problems in status bar.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 2,
+      "phase": "A",
+      "frame": "01b-window-capture.png",
+      "framePath": "/tmp/opencode/own-code-tour/01b-window-capture.png",
+      "action": "OS window capture via import -window",
+      "finding": "Same window as 01, captured through XWayland for coordinate comparison.",
+      "analysis": "captured"
+    },
+    {
+      "step": 3,
+      "phase": "A",
+      "frame": "02-toast-dismissed.png",
+      "framePath": "/tmp/opencode/own-code-tour/02-toast-dismissed.png",
+      "action": "Click toast close",
+      "finding": "Toast gone, explorer Outline and Timeline sections visible, pointer clicks confirmed working.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 4,
+      "phase": "A",
+      "frame": "03-explorer-filter.png",
+      "framePath": "/tmp/opencode/own-code-tour/03-explorer-filter.png",
+      "action": "Click explorer filter, type install",
+      "finding": "Keyboard input reaches app. Tree filtered to install-local.sh, install.bat, install.sh.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 5,
+      "phase": "A",
+      "frame": "04-quickopen-dap.png",
+      "framePath": "/tmp/opencode/own-code-tour/04-quickopen-dap.png",
+      "action": "Ctrl+P, type dap_debug",
+      "finding": "Quick Open modal with 2 results and footer hints.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 6,
+      "phase": "A",
+      "frame": "05-go-file-dap_debug.png",
+      "framePath": "/tmp/opencode/own-code-tour/05-go-file-dap_debug.png",
+      "action": "Enter on quick-open result",
+      "finding": "Opened dap_debug_test.go preview tab, Go syntax, workspace index grew to 470 files.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 7,
+      "phase": "A",
+      "frame": "06-goto-line120.png",
+      "framePath": "/tmp/opencode/own-code-tour/06-goto-line120.png",
+      "action": "Click editor body, Ctrl+G, type 120, Return",
+      "finding": "INCIDENT: click entered edit mode, goto dialog never opened, 120 typed into buffer at line 10, extra newline. Buffer dirty, 697 lines.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 8,
+      "phase": "A",
+      "frame": "07-find-fakeDAPAdapter.png",
+      "framePath": "/tmp/opencode/own-code-tour/07-find-fakeDAPAdapter.png",
+      "action": "Ctrl+F in edit mode, type query",
+      "finding": "Auto-save had written the stray edit to disk. Reloaded-from-disk toast, +2 -1 navigator.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 9,
+      "phase": "A",
+      "frame": "08-undo-stray-edit.png",
+      "framePath": "/tmp/opencode/own-code-tour/08-undo-stray-edit.png",
+      "action": "Ctrl+Z twice in app",
+      "finding": "Ops confirm buffer line restored to clean slices import.",
+      "analysis": "ops"
+    },
+    {
+      "step": 10,
+      "phase": "A",
+      "frame": "09-after-restore.png",
+      "framePath": "/tmp/opencode/own-code-tour/09-after-restore.png",
+      "action": "git checkout of the file, wait",
+      "finding": "Buffer and disk both back to HEAD, read mode, stale red gutter mark at line 10, problems still 343.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 11,
+      "phase": "A",
+      "frame": "10-lsp-hover.png",
+      "framePath": "/tmp/opencode/own-code-tour/10-lsp-hover.png",
+      "action": "Rest pointer near newFakeDAPAdapter",
+      "finding": "No hover card. Pointer missed the symbol span.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 12,
+      "phase": "A",
+      "frame": "11-lsp-hover2.png",
+      "framePath": "/tmp/opencode/own-code-tour/11-lsp-hover2.png",
+      "action": "Rest pointer precisely on symbol for 2s",
+      "finding": "Still no hover card ops. Hover in token view not observed.",
+      "analysis": "ops"
+    },
+    {
+      "step": 13,
+      "phase": "A",
+      "frame": "12-goto-dialog.png",
+      "framePath": "/tmp/opencode/own-code-tour/12-goto-dialog.png",
+      "action": "Ctrl+G from token view",
+      "finding": "Dialog open. Ops show syntax hint and :42 example footer.",
+      "analysis": "ops"
+    },
+    {
+      "step": 14,
+      "phase": "A",
+      "frame": "13-at-line120.png",
+      "framePath": "/tmp/opencode/own-code-tour/13-at-line120.png",
+      "action": "Type :120, Return",
+      "finding": "Dialog stayed open. Field contained ::120 because it pre-fills a colon, parser rejected it.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 15,
+      "phase": "A",
+      "frame": "14-after-goto-enter.png",
+      "framePath": "/tmp/opencode/own-code-tour/14-after-goto-enter.png",
+      "action": "Window-activate, Return again",
+      "finding": "Still ::120, dialog still open.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 16,
+      "phase": "A",
+      "frame": "15-goto-after-click-enter.png",
+      "framePath": "/tmp/opencode/own-code-tour/15-goto-after-click-enter.png",
+      "action": "Click dialog field, Return",
+      "finding": "Captured during the goto retry sequence.",
+      "analysis": "captured"
+    },
+    {
+      "step": 17,
+      "phase": "A",
+      "frame": "16-goto-jumped.png",
+      "framePath": "/tmp/opencode/own-code-tour/16-goto-jumped.png",
+      "action": "Select-all in field, type :120, Return",
+      "finding": "Jump worked, view at lines 73-120, breadcrumb shows enclosing serve func. But editor was in edit mode and Enter inserted a blank line at 120, indenting default deeper. Disk modified again by auto-save.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 18,
+      "phase": "A",
+      "frame": "17-undo-line120.png",
+      "framePath": "/tmp/opencode/own-code-tour/17-undo-line120.png",
+      "action": "Ctrl+Z in app",
+      "finding": "Undo of the inserted newline.",
+      "analysis": "captured"
+    },
+    {
+      "step": 19,
+      "phase": "A",
+      "frame": "18-restored2.png",
+      "framePath": "/tmp/opencode/own-code-tour/18-restored2.png",
+      "action": "git checkout file externally",
+      "finding": "Changed-on-disk guard dialog: Disk 697 lines, Yours 696, first difference line 120, with Decide Later, Compare, Reload, Keep Mine.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 20,
+      "phase": "A",
+      "frame": "19-reloaded-clean.png",
+      "framePath": "/tmp/opencode/own-code-tour/19-reloaded-clean.png",
+      "action": "Click Reload in guard dialog",
+      "finding": "Reloaded from disk toast, 696 lines clean, problems back to 342 baseline, git status clean.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 21,
+      "phase": "A",
+      "frame": "20-scm.png",
+      "framePath": "/tmp/opencode/own-code-tour/20-scm.png",
+      "action": "Click Source Control rail icon",
+      "finding": "Working tree clean state, history graph with PR 21 commits at bottom.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 22,
+      "phase": "A",
+      "frame": "21-details.png",
+      "framePath": "/tmp/opencode/own-code-tour/21-details.png",
+      "action": "Click Details rail icon",
+      "finding": "File metadata grid, 22-symbol outline, idle Debugger panel with Start and Breakpoints 0.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 23,
+      "phase": "A",
+      "frame": "22-problems.png",
+      "framePath": "/tmp/opencode/own-code-tour/22-problems.png",
+      "action": "Click Problems rail icon",
+      "finding": "433 problems in 1 file, all template parse errors in components/html/editor.html. 342 errors, 91 warnings.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 24,
+      "phase": "A",
+      "frame": "23-settings.png",
+      "framePath": "/tmp/opencode/own-code-tour/23-settings.png",
+      "action": "Click Settings gear",
+      "finding": "Appearance tab, 10 themes with preview swatches, Light selected.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 25,
+      "phase": "A",
+      "frame": "24-settings-lsp.png",
+      "framePath": "/tmp/opencode/own-code-tour/24-settings-lsp.png",
+      "action": "Open Language servers tab",
+      "finding": "gopls Running, HTML server Running, clangd Not installed, marksman Failed to start, format-on-save via LSP off.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 26,
+      "phase": "A",
+      "frame": "25-terminal.png",
+      "framePath": "/tmp/opencode/own-code-tour/25-terminal.png",
+      "action": "Open Terminal tab in bottom panel",
+      "finding": "Terminal panel with zsh session tab.",
+      "analysis": "ops"
+    },
+    {
+      "step": 27,
+      "phase": "A",
+      "frame": "26-terminal-pwd.png",
+      "framePath": "/tmp/opencode/own-code-tour/26-terminal-pwd.png",
+      "action": "Click terminal, type pwd",
+      "finding": "Prompt renders with path segments and branch, output is the repo root path. Git still clean.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 28,
+      "phase": "A",
+      "frame": "27-history-commit.png",
+      "framePath": "/tmp/opencode/own-code-tour/27-history-commit.png",
+      "action": "Click history commit 5c643f8",
+      "finding": "Commit unified diff with word-level emphasis, hunk expanders, changed-files navigator 1/20, commit hover card.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 29,
+      "phase": "A",
+      "frame": "28-split-diff.png",
+      "framePath": "/tmp/opencode/own-code-tour/28-split-diff.png",
+      "action": "Click Unified toolbar button",
+      "finding": "No change. Button was already in Unified mode, so this click proves nothing about Split.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 30,
+      "phase": "A",
+      "frame": "29-search-empty.png",
+      "framePath": "/tmp/opencode/own-code-tour/29-search-empty.png",
+      "action": "Click Search rail icon",
+      "finding": "Workspace search modal with case, regex, word toggles, replace field, Replace All disabled.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 31,
+      "phase": "A",
+      "frame": "30-workspace-search.png",
+      "framePath": "/tmp/opencode/own-code-tour/30-workspace-search.png",
+      "action": "Type startDelveDAP in workspace search",
+      "finding": "2 files, 3 results grouped by file with highlighted matches. Replace All armed, not clicked.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 32,
+      "phase": "A",
+      "frame": "31-markdown-preview.png",
+      "framePath": "/tmp/opencode/own-code-tour/31-markdown-preview.png",
+      "action": "Open README, click Preview",
+      "finding": "Rendered headings, paragraphs, and link list. Image line renders as link text.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 33,
+      "phase": "A",
+      "frame": "32-blame.png",
+      "framePath": "/tmp/opencode/own-code-tour/32-blame.png",
+      "action": "Open Go file, click Blame",
+      "finding": "Inline blame annotations with author, date, truncated subject per line.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 34,
+      "phase": "A",
+      "frame": "33a-palette-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/33a-palette-open.png",
+      "action": "Ctrl+P from token view",
+      "finding": "Palette open with 5 recent files.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 35,
+      "phase": "A",
+      "frame": "33b-palette-minimap.png",
+      "framePath": "/tmp/opencode/own-code-tour/33b-palette-minimap.png",
+      "action": "Type >minimap in palette",
+      "finding": "One fuzzy row: View Toggle Minimap with highlighted match.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 36,
+      "phase": "A",
+      "frame": "34-minimap-on.png",
+      "framePath": "/tmp/opencode/own-code-tour/34-minimap-on.png",
+      "action": "Enter on minimap command",
+      "finding": "Palette closed, but no minimap strip visible in token or blame view.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 37,
+      "phase": "A",
+      "frame": "35-findbar-empty.png",
+      "framePath": "/tmp/opencode/own-code-tour/35-findbar-empty.png",
+      "action": "Ctrl+F after palette",
+      "finding": "No find bar. Focus landed in explorer filter instead.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 38,
+      "phase": "A",
+      "frame": "36-findbar.png",
+      "framePath": "/tmp/opencode/own-code-tour/36-findbar.png",
+      "action": "Ctrl+P palette open, Ctrl+F inside it",
+      "finding": "Titlebar click reopened Quick Open. Ctrl+F inside palette did nothing.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 39,
+      "phase": "A",
+      "frame": "37-findbar2.png",
+      "framePath": "/tmp/opencode/own-code-tour/37-findbar2.png",
+      "action": "Click editor tab, Ctrl+F",
+      "finding": "Find bar opened. State boxes show find input and count elements.",
+      "analysis": "ops"
+    },
+    {
+      "step": 40,
+      "phase": "A",
+      "frame": "38-find-results.png",
+      "framePath": "/tmp/opencode/own-code-tour/38-find-results.png",
+      "action": "Click find field, type fakeDAPAdapter",
+      "finding": "Count 1/12, current match highlighted at line 19. Minimap strip still absent in token view.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 41,
+      "phase": "A",
+      "frame": "39-split-editor.png",
+      "framePath": "/tmp/opencode/own-code-tour/39-split-editor.png",
+      "action": "Escape find, click Blame, Ctrl+Backslash",
+      "finding": "Split editor with two independent panes. Second pane shows editor.html with inline template parse squiggles.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 42,
+      "phase": "B",
+      "frame": "40-phaseB-launch.png",
+      "framePath": "/tmp/opencode/own-code-tour/40-phaseB-launch.png",
+      "action": "Launch temp workspace with fresh isolated config",
+      "finding": "Midnight dark default theme, 3 tour files, agent panel with no model configured, marksman toast again.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 43,
+      "phase": "B",
+      "frame": "41-main-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/41-main-open.png",
+      "action": "Open main.go from explorer",
+      "finding": "13-line Go program in preview tab, numbers and string highlighted.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 44,
+      "phase": "B",
+      "frame": "42-word-selected.png",
+      "framePath": "/tmp/opencode/own-code-tour/42-word-selected.png",
+      "action": "Double-click add at call site",
+      "finding": "Entered edit mode, caret inside add, word not selected.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 45,
+      "phase": "B",
+      "frame": "43-multicursor-selected.png",
+      "framePath": "/tmp/opencode/own-code-tour/43-multicursor-selected.png",
+      "action": "Ctrl+Alt+L with caret only",
+      "finding": "No visible effect. No occurrences selected without a word selection first.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 46,
+      "phase": "B",
+      "frame": "44-word-selected2.png",
+      "framePath": "/tmp/opencode/own-code-tour/44-word-selected2.png",
+      "action": "Double-click add again in edit mode",
+      "finding": "gopls hover card appears: func add(a int, b int) int, wrapped mid-word.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 47,
+      "phase": "B",
+      "frame": "45-multicursor2.png",
+      "framePath": "/tmp/opencode/own-code-tour/45-multicursor2.png",
+      "action": "Ctrl+Alt+L after word selection",
+      "finding": "Both add occurrences highlighted.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 48,
+      "phase": "B",
+      "frame": "46-multicursor-typed.png",
+      "framePath": "/tmp/opencode/own-code-tour/46-multicursor-typed.png",
+      "action": "Type sum over selections",
+      "finding": "DEFECT: only the definition became sum. Call site kept add with caret after it.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 49,
+      "phase": "B",
+      "frame": "47-minimap-editmode.png",
+      "framePath": "/tmp/opencode/own-code-tour/47-minimap-editmode.png",
+      "action": "Ctrl+P in edit mode, type >minimap, Return",
+      "finding": "DEFECT: palette did not open in edit mode. Text >minimap was typed into the buffer at both carets, splitting lines, 15 lines.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 50,
+      "phase": "B",
+      "frame": "48-undone.png",
+      "framePath": "/tmp/opencode/own-code-tour/48-undone.png",
+      "action": "Ctrl+Z four times",
+      "finding": "Partial undo state: sum>minim at definition, both carets still active, still dirty.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 51,
+      "phase": "B",
+      "frame": "49-undone2.png",
+      "framePath": "/tmp/opencode/own-code-tour/49-undone2.png",
+      "action": "Ctrl+Z eight more times",
+      "finding": "Changes-made banner cleared, but call site still rendered sum>minimap while disk had add. Display desync during multi-cursor undo.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 52,
+      "phase": "B",
+      "frame": "50-state-now.png",
+      "framePath": "/tmp/opencode/own-code-tour/50-state-now.png",
+      "action": "Wait, capture again, check disk and ops",
+      "finding": "Disk grep shows add/add. Ops have a sum op at call site and no minimap op. Buffer and disk agree, display line was stale.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 53,
+      "phase": "B",
+      "frame": "51-after-save.png",
+      "framePath": "/tmp/opencode/own-code-tour/51-after-save.png",
+      "action": "Ctrl+S save",
+      "finding": "File saved toast. Both sites render add again. Git clean throughout.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 54,
+      "phase": "B",
+      "frame": "52-minimap-editmode.png",
+      "framePath": "/tmp/opencode/own-code-tour/52-minimap-editmode.png",
+      "action": "Exit edit, palette Toggle Minimap, re-enter edit",
+      "finding": "Minimap strip visible in edit mode with per-line ticks. Code narrows before the strip. Source view toast explains edits stay in memory until save.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 55,
+      "phase": "B",
+      "frame": "53-edit-dirty.png",
+      "framePath": "/tmp/opencode/own-code-tour/53-edit-dirty.png",
+      "action": "Double-click answer, type the answer is",
+      "finding": "Buffer edit only. Disk untouched, confirming fresh-config auto-save is off. Status shows unsaved.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 56,
+      "phase": "B",
+      "frame": "54-scm-dirty.png",
+      "framePath": "/tmp/opencode/own-code-tour/54-scm-dirty.png",
+      "action": "Open Source Control",
+      "finding": "Correctly reports clean disk tree because the edit is unsaved buffer only.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 57,
+      "phase": "B",
+      "frame": "55-scm-dirty2.png",
+      "framePath": "/tmp/opencode/own-code-tour/55-scm-dirty2.png",
+      "action": "Save with Ctrl+S, check SCM",
+      "finding": "Git shows M main.go. Status ops: 1 change, 1 modified, +4 -4.",
+      "analysis": "ops"
+    },
+    {
+      "step": 58,
+      "phase": "B",
+      "frame": "56-diff-unified.png",
+      "framePath": "/tmp/opencode/own-code-tour/56-diff-unified.png",
+      "action": "Click changed file in SCM list",
+      "finding": "Inline working-tree diff with green changed hunks. Git ground truth shows the save converted leading tabs to 4 spaces on 4 lines.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 59,
+      "phase": "B",
+      "frame": "57-diff-key-s.png",
+      "framePath": "/tmp/opencode/own-code-tour/57-diff-key-s.png",
+      "action": "Press s in inline diff",
+      "finding": "No split toggle in working-tree inline diff. View unchanged.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 60,
+      "phase": "B",
+      "frame": "58a-palette-split.png",
+      "framePath": "/tmp/opencode/own-code-tour/58a-palette-split.png",
+      "action": "Palette, type >split",
+      "finding": "Only fuzzy match is LSP Toggle Inlay Hints. No split-diff palette command.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 61,
+      "phase": "B",
+      "frame": "59-ws-commit-diff.png",
+      "framePath": "/tmp/opencode/own-code-tour/59-ws-commit-diff.png",
+      "action": "Open Source Control, click seed commit",
+      "finding": "Sidebar still in commit context, split diff of README from earlier attempt still showing.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 62,
+      "phase": "B",
+      "frame": "60-scm-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/60-scm-open.png",
+      "action": "Window-activate, click rail icon again",
+      "finding": "SCM sidebar with history row b9eea23 present in ops.",
+      "analysis": "ops"
+    },
+    {
+      "step": 63,
+      "phase": "B",
+      "frame": "61-ws-commit-diff.png",
+      "framePath": "/tmp/opencode/own-code-tour/61-ws-commit-diff.png",
+      "action": "Click seed commit row",
+      "finding": "Commit diff open. Ops show Unified and Split segmented buttons plus diff box IDs.",
+      "analysis": "ops"
+    },
+    {
+      "step": 64,
+      "phase": "B",
+      "frame": "62-split-diff.png",
+      "framePath": "/tmp/opencode/own-code-tour/62-split-diff.png",
+      "action": "Click Split segmented button",
+      "finding": "Split diff verified side by side. Old side empty dark red, added lines green. Toolbar shows 1 hunks copy quirk.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 65,
+      "phase": "B",
+      "frame": "63-scm-conflict.png",
+      "framePath": "/tmp/opencode/own-code-tour/63-scm-conflict.png",
+      "action": "External git merge creates UU conflict, open SCM",
+      "finding": "History updated to 3 commits, main.go tab carries UU badge, status bar 1 changed.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 66,
+      "phase": "B",
+      "frame": "64-merge-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/64-merge-open.png",
+      "action": "Click main.go tab",
+      "finding": "Raw conflict markers in token view, UU badges on tab, breadcrumb, and explorer row.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 67,
+      "phase": "B",
+      "frame": "65-scm-working.png",
+      "framePath": "/tmp/opencode/own-code-tour/65-scm-working.png",
+      "action": "Click Source Control rail icon",
+      "finding": "Sidebar still driven by commit view. No working-tree conflicts section yet.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 68,
+      "phase": "B",
+      "frame": "66-scm-working2.png",
+      "framePath": "/tmp/opencode/own-code-tour/66-scm-working2.png",
+      "action": "Click commit tab close, rail icon",
+      "finding": "Close click missed, commit view persisted.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 69,
+      "phase": "B",
+      "frame": "67-scm-workingtree.png",
+      "framePath": "/tmp/opencode/own-code-tour/67-scm-workingtree.png",
+      "action": "Click commit tab, Ctrl+W, rail icon",
+      "finding": "Working tree view with Merge Conflicts section, 1 conflict, main.go row.",
+      "analysis": "ops"
+    },
+    {
+      "step": 70,
+      "phase": "B",
+      "frame": "68-merge-resolver.png",
+      "framePath": "/tmp/opencode/own-code-tour/68-merge-resolver.png",
+      "action": "Click conflicted row in SCM",
+      "finding": "Resolver with Current add(7, 22), Incoming add(1, 2), Accept buttons. Result area below rendered empty and labels clipped.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 71,
+      "phase": "B",
+      "frame": "69-merge-accepted.png",
+      "framePath": "/tmp/opencode/own-code-tour/69-merge-accepted.png",
+      "action": "Click Accept Current",
+      "finding": "Toolbar shows No conflicts and save guidance. Disk still conflicted, correct. Result pane still visually empty.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 72,
+      "phase": "B",
+      "frame": "70-edit-result.png",
+      "framePath": "/tmp/opencode/own-code-tour/70-edit-result.png",
+      "action": "Click Edit Result",
+      "finding": "Editable resolved buffer: line 10 is add(7, 22), no markers, Changes made, minimap strip. Toast explains Ctrl+S saves.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 73,
+      "phase": "B",
+      "frame": "71-result-saved.png",
+      "framePath": "/tmp/opencode/own-code-tour/71-result-saved.png",
+      "action": "Ctrl+S with Save button focused",
+      "finding": "DEFECT: save did not land. Still Changes made, disk still has markers.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 74,
+      "phase": "B",
+      "frame": "72-after-save-click.png",
+      "framePath": "/tmp/opencode/own-code-tour/72-after-save-click.png",
+      "action": "Click Save button directly",
+      "finding": "Disk resolved to add(7, 22) only. Index still UU because save does not stage.",
+      "analysis": "ops"
+    },
+    {
+      "step": 75,
+      "phase": "B",
+      "frame": "73-resolver-resolved.png",
+      "framePath": "/tmp/opencode/own-code-tour/73-resolver-resolved.png",
+      "action": "Reopen resolver from SCM",
+      "finding": "No conflicts state with Mark Resolved and Stage button.",
+      "analysis": "ops"
+    },
+    {
+      "step": 76,
+      "phase": "B",
+      "frame": "74-staged.png",
+      "framePath": "/tmp/opencode/own-code-tour/74-staged.png",
+      "action": "Click Mark Resolved and Stage",
+      "finding": "Conflict staged toast, Staged Changes section. Git: staged M, all conflicts fixed but still merging.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 77,
+      "phase": "B",
+      "frame": "75-breakpoint.png",
+      "framePath": "/tmp/opencode/own-code-tour/75-breakpoint.png",
+      "action": "Goto line 10, press F9 in token view",
+      "finding": "No breakpoint dot appeared. F9 did not toggle from token view here.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 78,
+      "phase": "B",
+      "frame": "76-bp-clicked.png",
+      "framePath": "/tmp/opencode/own-code-tour/76-bp-clicked.png",
+      "action": "Click inline gutter bp button for line 10",
+      "finding": "Red breakpoint dot on line 10.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 79,
+      "phase": "B",
+      "frame": "77-details-dap.png",
+      "framePath": "/tmp/opencode/own-code-tour/77-details-dap.png",
+      "action": "Open Details panel",
+      "finding": "Debugger idle, Breakpoints 1 main.go:10, eval field present. Indentation reports Tabs although disk file uses spaces.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 80,
+      "phase": "B",
+      "frame": "78-dap-launched.png",
+      "framePath": "/tmp/opencode/own-code-tour/78-dap-launched.png",
+      "action": "Click Start first time",
+      "finding": "Launch failed. Panel status error, generic build error text. Temp workspace had no go.mod yet.",
+      "analysis": "ops"
+    },
+    {
+      "step": 81,
+      "phase": "B",
+      "frame": "79-dap-retry.png",
+      "framePath": "/tmp/opencode/own-code-tour/79-dap-retry.png",
+      "action": "go mod init 1.23, click Start again",
+      "finding": "Still error. Click may have missed the moved Start button.",
+      "analysis": "ops"
+    },
+    {
+      "step": 82,
+      "phase": "B",
+      "frame": "80-dap-paused.png",
+      "framePath": "/tmp/opencode/own-code-tour/80-dap-paused.png",
+      "action": "Align temp go.mod to 1.26.12, click Start",
+      "finding": "Manual build with GOEXPERIMENT=nodwarf5 passes on 1.26.12. App still showed stale error from missed click coords.",
+      "analysis": "ops"
+    },
+    {
+      "step": 83,
+      "phase": "B",
+      "frame": "81-dap-poll.png",
+      "framePath": "/tmp/opencode/own-code-tour/81-dap-poll.png",
+      "action": "Click exact Start center from live state, poll status",
+      "finding": "Status running, dlv dap process alive, call stack Running, no variables. Process tree shows debug target alive under dlv.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 84,
+      "phase": "B",
+      "frame": "82-dap-stepover.png",
+      "framePath": "/tmp/opencode/own-code-tour/82-dap-stepover.png",
+      "action": "Click Step Over button",
+      "finding": "No visible change in 6 seconds of status polls. Target later confirmed in tracing-stop at the breakpoint.",
+      "analysis": "ops"
+    },
+    {
+      "step": 85,
+      "phase": "B",
+      "frame": "83-image-viewer.png",
+      "framePath": "/tmp/opencode/own-code-tour/83-image-viewer.png",
+      "action": "Exit edit, palette img.png attempt",
+      "finding": "Image did not open. Still main.go token view.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 86,
+      "phase": "B",
+      "frame": "84-image-viewer2.png",
+      "framePath": "/tmp/opencode/own-code-tour/84-image-viewer2.png",
+      "action": "Click img.png explorer row",
+      "finding": "Row selected only, no tab opened.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 87,
+      "phase": "B",
+      "frame": "85-image-viewer3.png",
+      "framePath": "/tmp/opencode/own-code-tour/85-image-viewer3.png",
+      "action": "Double-click img.png row",
+      "finding": "Still main.go. Row stays selected.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 88,
+      "phase": "B",
+      "frame": "86-image-enter.png",
+      "framePath": "/tmp/opencode/own-code-tour/86-image-enter.png",
+      "action": "Press Enter on selected row",
+      "finding": "Still main.go. Status bar shows img.png segment but editor unchanged.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 89,
+      "phase": "B",
+      "frame": "87a-palette-img-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/87a-palette-img-open.png",
+      "action": "Click tab, Ctrl+P",
+      "finding": "Palette did not open from that focus state.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 90,
+      "phase": "B",
+      "frame": "87b-palette-img-filter.png",
+      "framePath": "/tmp/opencode/own-code-tour/87b-palette-img-filter.png",
+      "action": "Type img.png blind",
+      "finding": "Text went nowhere visible. Buffer unchanged.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 91,
+      "phase": "B",
+      "frame": "88a-titlebar-click.png",
+      "framePath": "/tmp/opencode/own-code-tour/88a-titlebar-click.png",
+      "action": "Click titlebar quick-open field",
+      "finding": "Palette open with README.md, main.go, img.png rows.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 92,
+      "phase": "B",
+      "frame": "88b-img-typed.png",
+      "framePath": "/tmp/opencode/own-code-tour/88b-img-typed.png",
+      "action": "Type img.png into palette",
+      "finding": "Field still showed placeholder. Typed text did not land.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 93,
+      "phase": "B",
+      "frame": "89-image-preview-open.png",
+      "framePath": "/tmp/opencode/own-code-tour/89-image-preview-open.png",
+      "action": "Click img.png palette row from ops coords",
+      "finding": "Row became selected, palette stayed open, no preview tab.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 94,
+      "phase": "B",
+      "frame": "90-image-opened.png",
+      "framePath": "/tmp/opencode/own-code-tour/90-image-opened.png",
+      "action": "Press Enter in palette",
+      "finding": "No change. Keyboard events not reaching palette in this state.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 95,
+      "phase": "B",
+      "frame": "91-palette-img-typed2.png",
+      "framePath": "/tmp/opencode/own-code-tour/91-palette-img-typed2.png",
+      "action": "Click palette input box from state",
+      "finding": "Attempted field click via box ID palette.",
+      "analysis": "captured"
+    },
+    {
+      "step": 96,
+      "phase": "B",
+      "frame": "92-palette-img-typed3.png",
+      "framePath": "/tmp/opencode/own-code-tour/92-palette-img-typed3.png",
+      "action": "Click input center, type img.png",
+      "finding": "Field shows focus border but placeholder remains. Text still did not land.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 97,
+      "phase": "B",
+      "frame": "93-image-arrows.png",
+      "framePath": "/tmp/opencode/own-code-tour/93-image-arrows.png",
+      "action": "Down, Down, Enter in palette",
+      "finding": "No selection change, no open. Keyboard delivery to palette failed.",
+      "analysis": "viewed"
+    },
+    {
+      "step": 98,
+      "phase": "B",
+      "frame": "94-image-dblclick.png",
+      "framePath": "/tmp/opencode/own-code-tour/94-image-dblclick.png",
+      "action": "Double-click palette row center",
+      "finding": "Still palette open on main.go. Image viewer opening not verified due to automation input limits.",
+      "analysis": "viewed"
+    }
+  ],
+  "incidents": [
+    {
+      "id": "phaseA-stray-edit",
+      "summary": "Click in read-mode editor entered edit mode, goto text typed into buffer, restored auto-save wrote it to disk twice (frames 06-09 and 16-19).",
+      "resolution": "Undid in app, git checkout restored file, Reload in changed-on-disk guard. git status verified empty after each restore and at manifest time except this manifest folder.",
+      "frames": [
+        "06-goto-line120.png",
+        "07-find-fakeDAPAdapter.png",
+        "09-after-restore.png",
+        "16-goto-jumped.png",
+        "18-restored2.png",
+        "19-reloaded-clean.png"
+      ]
+    }
+  ],
+  "defects": [
+    "DAP live stopped state never reflected in UI: panel stuck RUNNING with empty stack while target sat in tracing-stop at the breakpoint. Pending events drain only inside debug action handlers (internal/app/dap_debug.go lines 414, 605, 660, 684); pollDebugEvents has no production call site, only tests call it.",
+    "DAP launch build errors are opaque: panel shows only 'Build error: Check the debug console for details' with no build output attached.",
+    "Save from the Phase B edit path converted leading tabs to 4 spaces on all indented lines (git +4 -4 for a one-line edit). The Phase A auto-save incident preserved tabs, so the corruption is path dependent.",
+    "Multi-cursor select-all-occurrences typing replaced only the definition occurrence, leaving the call site unchanged. Plain typing afterwards inserted at both carets.",
+    "Ctrl+P inside the edit field does not open the palette. Typed text goes into the buffer at all carets.",
+    "Multi-cursor undo unwound per character per caret and left a transient display desync at the call site (rendered sum while disk had add). Saving healed the display. Buffer and disk never diverged per git.",
+    "Problems panel flooded with 433 false positives from components/html/editor.html template syntax on the repo itself.",
+    "Merge resolver Result pane rendered empty in resolver view and pane labels were clipped (CURRENT as URRRENT). Edit Result showed the correct buffer.",
+    "Ctrl+S was swallowed while the toolbar Save button had focus during merge-result editing. Clicking Save worked.",
+    "Minimap strip absent in token and blame views after pallet toggle. Strip appears in edit mode.",
+    "LSP hover in token view produced no card in two rests. Edit-mode hover worked but wraps mid-word.",
+    "F9 in token view did not toggle a breakpoint. Inline gutter button click did.",
+    "Working-tree inline diff exposes no Unified/Split toggle and s key had no effect there. Split diff verified in commit view only.",
+    "Go-to-line field pre-fills a colon, so typing :120 yields ::120 and Enter silently does nothing.",
+    "Copy quirks: '1 hunks', palette footer counts commands as files, commit file rows show +0 -0 stats, Details reports Tabs indentation for a spaces file.",
+    "Environment, not app defects: marksman and clangd binaries are not installed on this machine, so the markdown and C/C++ servers fail with install hints and a launch toast."
+  ],
+  "unverified": [
+    "Image viewer opening (automation keyboard focus could not drive palette or explorer open in Phase B).",
+    "Live SSH remote workspace (needs a reachable host running own-code -remote-server).",
+    "OpenCode live chat, tools, proposals (needs Console API key and tool-capable model).",
+    "Vertical and 3-4 pane grid split layouts (horizontal split verified).",
+    "LSP rename, format document, code actions, workspace symbols (hover and diagnostics-endpoint states only).",
+    "Git write operations from the UI: stage hunk or line, unstage, revert, stash, amend, branch create or delete, commit dialog. Deliberately not executed.",
+    "Workspace replace execution (Replace All was visible and armed in search, deliberately not clicked).",
+    "WASM plugin API (still deferred in plans/v0.0.3/00-master-checklist.md).",
+    "Theme switching (theme list and two live themes verified: Light from restored config, Midnight from fresh config)."
+  ],
+  "repoGitStatusBeforeWritingManifest": [],
+  "cleanup": "Both app instances closed cleanly (exit 0). Screenshots stay in tourDir. Delete /tmp/opencode/own-code-tour to discard Phase B workspace remainders; this manifest remains as the index."
+}
