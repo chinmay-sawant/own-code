@@ -25,7 +25,7 @@ const (
 	minimapIndentPx = 1 // px per indent column
 	// minimapDragGear divides scrub speed: the pointer travels this many px
 	// per thumb-travel px. 1:1 mapping flings tall files past the target.
-	minimapDragGear = 3.6
+	minimapDragGear = 1.5
 )
 
 // minimapLine is the cached shape of one line.
