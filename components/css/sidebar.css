@@ -328,7 +328,7 @@ no position:sticky is used inside this list. */
 .note-one { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-hsplit { width: 100%; }
 .side-history { border-bottom: 0; border-top: 1px solid var(--line-soft); }
-.side-history .hist-head { gap: var(--sp-2); padding: 0 6px 0 10px; }
+.side-history .hist-head { gap: var(--sp-3); padding: 0 10px 0 10px; }
 .side-history .hist-hash { width: 42px; flex: 0 0 42px; }
 .side-history .hist-row { gap: var(--sp-4); padding: 0 6px 0 7px; }
 .side-history .hist-subject { font-size: var(--fs-caption); }
@@ -353,6 +353,7 @@ no position:sticky is used inside this list. */
   align-items: center;
   gap: var(--sp-4);
   padding: var(--pad-xl);
+  padding-right: 12px;
   border-bottom: 1px solid var(--line-soft);
   font-size: var(--fs-md);
 }
@@ -360,7 +361,7 @@ no position:sticky is used inside this list. */
 .sc-branch { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: var(--fs-caption); white-space: nowrap; }
 .sc-stats { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; }
 
-.sc-pager { display: flex; align-items: center; gap: 3px; margin-left: 6px; }
+.sc-pager { display: flex; align-items: center; gap: 3px; margin-left: 10px; }
 .sc-page-btn { width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--icon); font-size: var(--fs-lg); line-height: 1; }
 .sc-page-btn:hover { border-color: var(--muted); color: var(--text); }
 .sc-page-num { color: var(--dim); font-size: var(--fs-xs); }
@@ -387,7 +388,7 @@ no position:sticky is used inside this list. */
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: 0 10px 0 12px;
+  padding: 0 12px 0 12px;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -404,7 +405,7 @@ no position:sticky is used inside this list. */
   align-items: center;
   gap: 7px;
   min-height: 38px;
-  padding: 4px 10px 4px 8px;
+  padding: 4px 12px 4px 8px;
   border-left: 2px solid transparent;
   color: var(--muted);
 }
@@ -464,7 +465,8 @@ no position:sticky is used inside this list. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--pad-sm);
+  padding-left: 10px;
+  padding-right: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background-color: var(--panel-2);

@@ -153,7 +153,7 @@ func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 		{".edit-area", []string{" bottom:", " !important; padding:", " ", " !important;"}, []int{20, 6, 12}},
 		{".edit-hint", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important;"}, []int{20, 20, 12}},
 		{".edit-flag", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{16, 6, 4}},
-		{".expand-btn", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{16, 14, 6, 3}},
+		{".expand-btn", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{16, 14, 10, 999}},
 		// Editor scroll rail and context menu.
 		{".editor-scroll-thumb", []string{" right:", " !important; width:", " !important; border-radius:", " !important;"}, []int{8, 8, 4}},
 		{".code-body.minimap-on .track, .code-body.minimap-on .code-sticky, .code-body.minimap-on .preview, .code-body.minimap-on .edit-surface, .code-body.minimap-on .edit-line-hit", []string{" right:", " !important;"}, []int{minimapW + minimapRight}},
@@ -241,16 +241,16 @@ func zoomDiffCSS(b *strings.Builder, px func(int) string) {
 func zoomFloatsCSS(b *strings.Builder, px func(int) string) {
 	writeZoomRules(b, px, []zoomRule{
 		// Bottom-center navigator.
-		{".file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important; height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{210, 420, 34, 2, 6, 10}},
+		{".file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important; height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{220, 440, 34, 6, 6, 999}},
 		{".file-nav-arrow", []string{" width:", " !important; height:", " !important; flex-basis:", " !important; border-radius:", " !important;"}, []int{26, 26, 26, 6}},
 		{".file-nav-change", []string{" width:", " !important; flex-basis:", " !important;"}, []int{20, 20}},
-		{".file-nav-current", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{150, 150, 18, 18}},
-		{".file-nav-dir", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{60, 60, 18, 18}},
+		{".file-nav-current", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{120, 120, 18, 18}},
+		{".file-nav-dir", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{84, 84, 18, 18}},
 		// Inline card.
 		{".inline-card", []string{" max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{220, 8, 10, 7, 8}},
 		// Narrow windows keep the pill centered with scaled geometry.
 		{"@media (max-width: 900px) {.file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important;}"}, []int{160, 320}},
-		{"@media (max-width: 900px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{110, 110}},
+		{"@media (max-width: 900px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{88, 88}},
 		{"@media (max-width: 352px) {.file-nav", []string{" left:", " !important; width:calc(100vw - ", ") !important;}"}, []int{16, 32}},
 		{"@media (max-width: 352px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{60, 60}},
 	})

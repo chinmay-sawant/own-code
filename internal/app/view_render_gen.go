@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128671)
+	b.Grow(128716)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -31,7 +31,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v.Modal {
 		b.WriteString(" tabindex=\"-1\"")
 	}
-	b.WriteString(">\n    <span class=\"brand-mark\">\n      <svg width=\"19\" height=\"19\" viewBox=\"0 0 20 20\" fill=\"none\" stroke-linejoin=\"round\">\n        <path d=\"M10 1.8 18 6v8l-8 4.2L2 14V6z\" stroke-width=\"1.35\"/>\n        <path d=\"M10 1.8v16.4M2 6l8 4.3L18 6\" stroke-width=\"1\" opacity=\".5\"/>\n      </svg>\n    </span>\n    <span class=\"brand-name\">Code Review</span>\n    <span class=\"brand-sub\">workspace</span>\n  </button>\n\n  <button class=\"cmdbar\" id=\"cmdbar\" data-action=\"palette-open\" type=\"button\" title=\"Quick open (Ctrl+P)\"")
+	b.WriteString(">\n    <span class=\"brand-mark\">\n      <svg width=\"19\" height=\"19\" viewBox=\"0 0 20 20\" fill=\"none\" stroke-linejoin=\"round\">\n        <path d=\"M10 1.8 18 6v8l-8 4.2L2 14V6z\" stroke-width=\"1.35\"/>\n        <path d=\"M10 1.8v16.4M2 6l8 4.3L18 6\" stroke-width=\"1\" opacity=\".5\"/>\n      </svg>\n    </span>\n    <span class=\"brand-name\">Code Review</span>\n    <span class=\"brand-sub\">workspace</span>\n    <span class=\"brand-dir\" title=\"")
+	b.WriteString(html.EscapeString(v.Workspace))
+	b.WriteString("\">")
+	b.WriteString(html.EscapeString(v.WorkspaceLabel))
+	b.WriteString("</span>\n  </button>\n\n  <button class=\"cmdbar\" id=\"cmdbar\" data-action=\"palette-open\" type=\"button\" title=\"Quick open (Ctrl+P)\"")
 	if v.Modal {
 		b.WriteString(" tabindex=\"-1\"")
 	}
@@ -1379,19 +1383,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n      </div>\n    </section>\n    ")
 		}
 		b.WriteString("\n\n    ")
-		if (v.WatchNote != "") || (!(v.NoGit)) {
+		if (!(v.NoGit)) && (v.Diff.Note != "") {
 			b.WriteString("\n    <div class=\"side-foot\">\n      <span class=\"dim note-one\" title=\"")
-			if v.WatchNote != "" {
-				b.WriteString(html.EscapeString(v.WatchNote))
-			} else {
-				b.WriteString(html.EscapeString(v.Diff.Note))
-			}
+			b.WriteString(html.EscapeString(v.Diff.Note))
 			b.WriteString("\">")
-			if v.WatchNote != "" {
-				b.WriteString(html.EscapeString(v.WatchNote))
-			} else {
-				b.WriteString(html.EscapeString(v.Diff.Note))
-			}
+			b.WriteString(html.EscapeString(v.Diff.Note))
 			b.WriteString("</span>\n    </div>\n    ")
 		}
 		b.WriteString("\n  ")
@@ -1845,7 +1841,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
-			b.WriteString("><svg width=\"12\" height=\"12\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
+			b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
 			if !(v.Diff.CanNextChange) {
 				b.WriteString(" off")
 			}
@@ -1856,7 +1852,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
-			b.WriteString("><svg width=\"12\" height=\"12\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>\n      <button class=\"crumb-btn")
+			b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>\n      <button class=\"crumb-btn")
 			if v.Wrap {
 				b.WriteString(" on")
 			}
@@ -6762,11 +6758,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						} else {
 							b.WriteString("false")
 						}
-						b.WriteString("\">")
+						b.WriteString("\"><span class=\"opencode-model-check\" aria-hidden=\"true\">")
 						if item178.Active {
-							b.WriteString("<span class=\"opencode-model-check\" aria-hidden=\"true\">&#10003;</span>")
+							b.WriteString("&#10003;")
 						}
-						b.WriteString("<span class=\"opencode-model-item-label\">")
+						b.WriteString("</span><span class=\"opencode-model-item-label\">")
 						b.WriteString(html.EscapeString(item178.Name))
 						b.WriteString("</span></button>")
 					}

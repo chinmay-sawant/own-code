@@ -123,7 +123,7 @@
         <div class="opencode-model-inner{{if .OpenCodePanel.ModelScroll}} has-scroll{{end}}" id="opencode-model-menu-inner" style="top:{{.OpenCodePanel.ModelMenuTop}}px">
           {{range .OpenCodePanel.ModelGroups}}
           <div class="opencode-model-group">{{.Name}}</div>
-          {{range .Models}}<button class="opencode-model-item{{if .Active}} active{{end}}" id="opencode-model-{{.Key}}" data-action="opencode-panel-model-pick:{{.Key}}" type="button" role="option" aria-selected="{{if .Active}}true{{else}}false{{end}}">{{if .Active}}<span class="opencode-model-check" aria-hidden="true">&#10003;</span>{{end}}<span class="opencode-model-item-label">{{.Name}}</span></button>{{end}}
+          {{range .Models}}<button class="opencode-model-item{{if .Active}} active{{end}}" id="opencode-model-{{.Key}}" data-action="opencode-panel-model-pick:{{.Key}}" type="button" role="option" aria-selected="{{if .Active}}true{{else}}false{{end}}"><span class="opencode-model-check" aria-hidden="true">{{if .Active}}&#10003;{{end}}</span><span class="opencode-model-item-label">{{.Name}}</span></button>{{end}}
           {{else}}
           <div class="opencode-model-empty" id="opencode-model-empty">{{.OpenCodePanel.ModelNote}}</div>
           {{end}}

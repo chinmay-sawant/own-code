@@ -325,9 +325,9 @@
     </section>
     {{end}}
 
-    {{if or .WatchNote (not .NoGit)}}
+    {{if and (not .NoGit) .Diff.Note}}
     <div class="side-foot">
-      <span class="dim note-one" title="{{if .WatchNote}}{{.WatchNote}}{{else}}{{.Diff.Note}}{{end}}">{{if .WatchNote}}{{.WatchNote}}{{else}}{{.Diff.Note}}{{end}}</span>
+      <span class="dim note-one" title="{{.Diff.Note}}">{{.Diff.Note}}</span>
     </div>
     {{end}}
   {{end}}
