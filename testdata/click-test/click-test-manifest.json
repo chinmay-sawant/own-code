@@ -43,7 +43,7 @@
       {
         "file": "01-launch-devdock.png",
         "path": "/tmp/opencode/own-code-tour/01-launch-devdock.png",
-        "bytes": 189369
+        "bytes": 277929
       },
       {
         "file": "01b-window-capture.png",
@@ -108,7 +108,7 @@
       {
         "file": "13-at-line120.png",
         "path": "/tmp/opencode/own-code-tour/13-at-line120.png",
-        "bytes": 166624
+        "bytes": 349813
       },
       {
         "file": "14-after-goto-enter.png",
@@ -153,7 +153,7 @@
       {
         "file": "22-problems.png",
         "path": "/tmp/opencode/own-code-tour/22-problems.png",
-        "bytes": 192071
+        "bytes": 277763
       },
       {
         "file": "23-settings.png",
@@ -213,12 +213,12 @@
       {
         "file": "33b-palette-minimap.png",
         "path": "/tmp/opencode/own-code-tour/33b-palette-minimap.png",
-        "bytes": 278200
+        "bytes": 248070
       },
       {
         "file": "34-minimap-on.png",
         "path": "/tmp/opencode/own-code-tour/34-minimap-on.png",
-        "bytes": 315452
+        "bytes": 289659
       },
       {
         "file": "35-findbar-empty.png",
@@ -248,7 +248,7 @@
       {
         "file": "40-phaseB-launch.png",
         "path": "/tmp/opencode/own-code-tour/40-phaseB-launch.png",
-        "bytes": 105364
+        "bytes": 124461
       },
       {
         "file": "41-main-open.png",
@@ -268,22 +268,22 @@
       {
         "file": "44-word-selected2.png",
         "path": "/tmp/opencode/own-code-tour/44-word-selected2.png",
-        "bytes": 86881
+        "bytes": 88999
       },
       {
         "file": "45-multicursor2.png",
         "path": "/tmp/opencode/own-code-tour/45-multicursor2.png",
-        "bytes": 87107
+        "bytes": 89504
       },
       {
         "file": "46-multicursor-typed.png",
         "path": "/tmp/opencode/own-code-tour/46-multicursor-typed.png",
-        "bytes": 88939
+        "bytes": 91600
       },
       {
         "file": "47-minimap-editmode.png",
         "path": "/tmp/opencode/own-code-tour/47-minimap-editmode.png",
-        "bytes": 92138
+        "bytes": 90155
       },
       {
         "file": "48-undone.png",
@@ -313,7 +313,7 @@
       {
         "file": "53-edit-dirty.png",
         "path": "/tmp/opencode/own-code-tour/53-edit-dirty.png",
-        "bytes": 92922
+        "bytes": 91462
       },
       {
         "file": "54-scm-dirty.png",
@@ -328,12 +328,12 @@
       {
         "file": "56-diff-unified.png",
         "path": "/tmp/opencode/own-code-tour/56-diff-unified.png",
-        "bytes": 97647
+        "bytes": 151353
       },
       {
         "file": "57-diff-key-s.png",
         "path": "/tmp/opencode/own-code-tour/57-diff-key-s.png",
-        "bytes": 97647
+        "bytes": 95774
       },
       {
         "file": "58a-palette-split.png",
@@ -358,7 +358,7 @@
       {
         "file": "62-split-diff.png",
         "path": "/tmp/opencode/own-code-tour/62-split-diff.png",
-        "bytes": 118967
+        "bytes": 123412
       },
       {
         "file": "63-scm-conflict.png",
@@ -388,17 +388,17 @@
       {
         "file": "68-merge-resolver.png",
         "path": "/tmp/opencode/own-code-tour/68-merge-resolver.png",
-        "bytes": 91958
+        "bytes": 106306
       },
       {
         "file": "69-merge-accepted.png",
         "path": "/tmp/opencode/own-code-tour/69-merge-accepted.png",
-        "bytes": 89737
+        "bytes": 106336
       },
       {
         "file": "70-edit-result.png",
         "path": "/tmp/opencode/own-code-tour/70-edit-result.png",
-        "bytes": 98652
+        "bytes": 97269
       },
       {
         "file": "71-result-saved.png",
@@ -418,12 +418,12 @@
       {
         "file": "74-staged.png",
         "path": "/tmp/opencode/own-code-tour/74-staged.png",
-        "bytes": 117117
+        "bytes": 105651
       },
       {
         "file": "75-breakpoint.png",
         "path": "/tmp/opencode/own-code-tour/75-breakpoint.png",
-        "bytes": 89131
+        "bytes": 89479
       },
       {
         "file": "76-bp-clicked.png",
@@ -453,12 +453,12 @@
       {
         "file": "81-dap-poll.png",
         "path": "/tmp/opencode/own-code-tour/81-dap-poll.png",
-        "bytes": 94515
+        "bytes": 126749
       },
       {
         "file": "82-dap-stepover.png",
         "path": "/tmp/opencode/own-code-tour/82-dap-stepover.png",
-        "bytes": 94631
+        "bytes": 125467
       },
       {
         "file": "83-image-viewer.png",
@@ -508,7 +508,7 @@
       {
         "file": "90-image-opened.png",
         "path": "/tmp/opencode/own-code-tour/90-image-opened.png",
-        "bytes": 89198
+        "bytes": 79407
       },
       {
         "file": "91-palette-img-typed2.png",
@@ -1640,5 +1640,260 @@
     "Theme switching (theme list and two live themes verified: Light from restored config, Midnight from fresh config)."
   ],
   "repoGitStatusBeforeWritingManifest": [],
-  "cleanup": "Both app instances closed cleanly (exit 0). Screenshots stay in tourDir. Delete /tmp/opencode/own-code-tour to discard Phase B workspace remainders; this manifest remains as the index."
+  "cleanup": "Both app instances closed cleanly (exit 0). Screenshots stay in tourDir. Delete /tmp/opencode/own-code-tour to discard Phase B workspace remainders; this manifest remains as the index.",
+  "verification": {
+    "verifiedAt": "2026-12-18T08:52:07.155033+00:00",
+    "source": "Live relaunch on 1080p monitor with rebuilt ownframe_debug binary (ports 8145 repo root, 8146 temp workspace) plus 10 parallel verification agents on ports 8151-8158 with isolated configs and workspace copies. Frames overwritten in place over the original numbered screenshots.",
+    "fixes": [
+      {
+        "id": "dap-tick-drain",
+        "title": "DAP tick drains stopped event",
+        "status": "live-verified",
+        "unitTests": [
+          "TestDAPDebugTickDrainsStoppedEvent"
+        ],
+        "liveFrames": [
+          "81-dap-poll.png",
+          "82-dap-stepover.png"
+        ],
+        "notes": "Tick drain added in watch.go so pending stopped events reach the UI without a debug action handler. Original tour left the panel stuck at RUNNING with an empty stack. Live relaunch result pending at draft time. Agent 1 (port 8151): status reached paused ~9s after Start with no input, stack main.main main.go:10; Step Over reflected paused line 11 with x 16 int; Stop returned idle."
+      },
+      {
+        "id": "dap-f9-token-view-pointer-line",
+        "title": "F9 in token view toggles breakpoint on the pointer line",
+        "status": "live-verified",
+        "unitTests": [
+          "TestDAPDebugF9TokenViewUsesPointerLine"
+        ],
+        "liveFrames": [
+          "75-breakpoint.png"
+        ],
+        "notes": "Pointer line F9 handling added in goto_view.go and dap_debug.go. Original tour showed no breakpoint dot from F9 in token view, while the gutter button worked. Live relaunch result pending at draft time. Agent 7: F9 in token view set a red gutter breakpoint on the pointer line (main.go:10 in panel list)."
+      },
+      {
+        "id": "folded-save-preserves-tabs",
+        "title": "Folded save preserves tabs",
+        "status": "live-verified",
+        "unitTests": [
+          "TestSaveFoldedDocPreservesTabs"
+        ],
+        "liveFrames": [
+          "53-edit-dirty.png",
+          "56-diff-unified.png"
+        ],
+        "notes": "docRawEditText in unsaved.go and lsp_sync.go preserves leading tabs on a folded save. Original tour converted leading tabs to 4 spaces on 4 lines after a one line edit. Live relaunch result pending at draft time. Agent 5 and lead relaunch: git diff shows only the edited line changed; pre-existing tab lines byte-identical after folded save."
+      },
+      {
+        "id": "syntax-tokenize-same-count-rescan",
+        "title": "Syntax Tokenize rescans later lines when the line count stays the same",
+        "status": "live-verified",
+        "unitTests": [
+          "TestCache_SameCountRescansLaterChangedLines"
+        ],
+        "liveFrames": [
+          "45-multicursor2.png",
+          "46-multicursor-typed.png"
+        ],
+        "notes": "Same count rescan fix in syntax Tokenize. Original tour showed a stale rendered line at the call site during multi-cursor undo while disk and buffer agreed. Live relaunch result pending at draft time. Agent 3: both occurrences highlighted, both rendered sum after typing, undo restored add at both sites, disk verified add(8, 8)."
+      },
+      {
+        "id": "ctrl-p-from-edit-mode",
+        "title": "Ctrl+P opens Quick Open from edit mode",
+        "status": "live-verified",
+        "unitTests": [
+          "TestQuickOpenFromEditModeCtrlP"
+        ],
+        "liveFrames": [
+          "47-minimap-editmode.png"
+        ],
+        "notes": "text_edit.go case p now opens Quick Open in edit mode instead of typing the text into the buffer at all carets. Original tour typed >minimap into the buffer at both carets. Live relaunch result pending at draft time. Agent 4 and lead relaunch: palette opened from edit mode, buffer folded, no stray p inserted."
+      },
+      {
+        "id": "template-css-diagnostic-filter",
+        "title": "Template CSS diagnostics filtered from Problems",
+        "status": "live-verified",
+        "unitTests": [
+          "TestLSPDiagnosticsFilterTemplateCSSNoise"
+        ],
+        "liveFrames": [
+          "22-problems.png"
+        ],
+        "notes": "isTemplateCSSDiag in lsp_diag.go, skipped in lsp_sync.go onNotify. Original tour showed 433 problems from editor.html template syntax. Expected live result is Problems 0. Live relaunch result pending at draft time, not yet verified. Lead relaunch: Problems panel 0 problems in 0 files with editor.html open; status bar X0."
+      },
+      {
+        "id": "minimap-preview-active-gate",
+        "title": "Minimap strip shows on a text file after a markdown preview elsewhere",
+        "status": "live-verified",
+        "unitTests": [
+          "TestMinimapShowsOnTextFileAfterMarkdownPreviewElsewhere"
+        ],
+        "liveFrames": [
+          "34-minimap-on.png"
+        ],
+        "notes": "previewActive gate fix for the minimap. Original tour showed no minimap strip in token or blame view after the palette toggle, and a strip in edit mode. Live relaunch result pending at draft time, not yet verified. Lead relaunch: second-pane minimap strip visible in token view while README preview was active in the first pane."
+      },
+      {
+        "id": "merge-result-rows",
+        "title": "Merge resolver shows interleaved Result rows",
+        "status": "live-verified",
+        "unitTests": [
+          "TestMergeEditorShowsResultLines",
+          "TestMergeSideLabelOnlyOnFirstLine"
+        ],
+        "liveFrames": [
+          "68-merge-resolver.png",
+          "69-merge-accepted.png",
+          "70-edit-result.png",
+          "74-staged.png"
+        ],
+        "notes": "Result rows interleaved in mergeRowModels, Result label in editor.html, longhand padding and a result rule in merge.css, view_render_gen.go regenerated. TestMergeSideLabelOnlyOnFirstLine was updated for the new rows. Original tour rendered the Result area empty with clipped labels. Live relaunch result pending at draft time, not yet verified. Agent 6 and lead relaunch: Result rows above and below the conflict, RESULT/CURRENT/INCOMING labels unclipped after longhand padding fix, accept/edit/save/stage verified end to end."
+      },
+      {
+        "id": "diff-s-u-keys-select-diff",
+        "title": "s and u keys route through selectDiff in the working tree diff",
+        "status": "live-verified",
+        "unitTests": [
+          "TestSplitKeysFromExplorerOpenWorkingDiff"
+        ],
+        "liveFrames": [
+          "57-diff-key-s.png",
+          "62-split-diff.png"
+        ],
+        "notes": "action_table.go routes s and u through selectDiff. Original tour showed no split toggle and no effect from s in the working tree inline diff, with split verified in commit view only. Live relaunch result pending at draft time. Agent 8 and lead relaunch: s from explorer opened working diff in Split, u returned Unified."
+      },
+      {
+        "id": "goto-colon-trimleft",
+        "title": "Goto line accepts a typed colon",
+        "status": "live-verified",
+        "unitTests": [
+          "TestGotoParse",
+          "TestGotoQueryAlias"
+        ],
+        "liveFrames": [
+          "13-at-line120.png"
+        ],
+        "notes": "TrimLeft fix for the prefilled colon so typing :120 no longer yields ::120. Added cases in TestGotoParse and TestGotoQueryAlias. Original tour left the dialog open on ::120. Live relaunch result pending at draft time, not yet verified. Lead relaunch: typed :120 into the prefilled-colon field (::120) and the jump landed with the dialog closed."
+      },
+      {
+        "id": "ctrl-s-from-button-focus",
+        "title": "Ctrl+S saves from button focus at handler level",
+        "status": "unit-verified-live-pending-no-code-change",
+        "unitTests": [
+          "TestCtrlSSavesFromEditSaveButtonFocus",
+          "TestCtrlSSavesMergeResultWithButtonFocus"
+        ],
+        "liveFrames": [
+          "71-result-saved.png",
+          "72-after-save-click.png"
+        ],
+        "notes": "No code change. Both handler level tests pass. The original live failure with the Save button focused was automation modifier delivery, and clicking Save worked. Live relaunch result pending at draft time. Live keyboard-only failure not reproduced at handler level (both focus tests pass); attributed to synthetic modifier delivery during GUI automation, not app dispatch. No code change made for this item."
+      },
+      {
+        "id": "commit-numstat-second-pass",
+        "title": "Commit file rows show numstat from a second pass",
+        "status": "fixed-unit-verified-live-pending",
+        "unitTests": [
+          "TestCommitParentsParsed"
+        ],
+        "liveFrames": [
+          "27-history-commit.png",
+          "62-split-diff.png"
+        ],
+        "notes": "Second numstat pass in commits.go, with assertions in TestCommitParentsParsed and git_log coverage. Original tour showed +0 -0 stats on commit file rows. Live relaunch result pending at draft time. Live per-file commit list stats were not explicitly re-checked in relaunch frames; unit test asserts +3-1 and +3-0 on fixture commits."
+      },
+      {
+        "id": "palette-footer-command-singular",
+        "title": "Palette footer counts commands as commands and singularizes",
+        "status": "live-verified",
+        "unitTests": [
+          "TestPaletteFooterCommandSingular"
+        ],
+        "liveFrames": [
+          "33b-palette-minimap.png"
+        ],
+        "notes": "Command flag plus singularization in palette.html. Original tour counted commands as files in the palette footer. Live relaunch result pending at draft time. Lead relaunch ops contain the exact footer text '1 command' for a single command result."
+      },
+      {
+        "id": "hunks-singularization",
+        "title": "Hunks count singularizes to 1 hunk",
+        "status": "live-verified",
+        "unitTests": [],
+        "liveFrames": [
+          "62-split-diff.png",
+          "57-diff-key-s.png"
+        ],
+        "notes": "Singularization in editor.html and retained_patch_diff.go. No dedicated unit test was named in the fix session facts. Original tour showed 1 hunks in the split diff toolbar. Live relaunch result pending at draft time. Agent 8 frames and lead relaunch show the singular '1 hunk' toolbar label."
+      },
+      {
+        "id": "popup-css-overflow-wrap",
+        "title": "Popup wraps long words instead of overflowing",
+        "status": "live-verified",
+        "unitTests": [],
+        "liveFrames": [
+          "44-word-selected2.png"
+        ],
+        "notes": "overflow-wrap break-word fix in popup.css. No dedicated unit test. Live screenshot check pending at draft time. Frame 44 shows the original hover card wrapping mid-word. Agent 7: hover wraps the whole word int to the next line in token and edit modes; no in/t split."
+      },
+      {
+        "id": "indentation-detection-stale-tabs",
+        "title": "Indentation detector stale Tabs report not reproduced",
+        "status": "not-reproduced-root-cause-unresolved",
+        "unitTests": [
+          "TestIndentationDetectionMatchesDisk"
+        ],
+        "liveFrames": [
+          "77-details-dap.png",
+          "21-details.png"
+        ],
+        "notes": "TestIndentationDetectionMatchesDisk passes for fresh opens. The tour observation of Tabs reported for a spaces file was not reproduced. Root cause unresolved and cosmetic only. This is not recorded as a fix. Lead relaunch again showed Details Indentation Tabs for the spaces-converted main.go in one frame while fresh-open detection is correct; root cause unresolved, cosmetic only."
+      },
+      {
+        "id": "image-viewer",
+        "title": "Image viewer opening",
+        "status": "live-verified",
+        "unitTests": [],
+        "liveFrames": [
+          "90-image-opened.png"
+        ],
+        "notes": "Unverified at draft time. Original tour could not open img.png through the explorer or the palette because automation keyboard focus did not reach those controls. Expected relaunch frame is 90-image-opened.png. No live result is claimed. Agent 2: palette route opened img.png, 800x400 checkerboard rendered with PNG header metadata."
+      },
+      {
+        "id": "ssh-live-workspace",
+        "title": "Live SSH remote workspace",
+        "status": "unverified",
+        "unitTests": [],
+        "liveFrames": [],
+        "notes": "Unverified at draft time. Needs a reachable host running own-code -remote-server. No expected frame filename was assigned for this item."
+      },
+      {
+        "id": "opencode-live-chat",
+        "title": "Live OpenCode chat, tools, and proposals",
+        "status": "unverified",
+        "unitTests": [],
+        "liveFrames": [],
+        "notes": "Unverified at draft time. Needs a Console API key and a tool-capable model. The original tour frames 01-launch-devdock.png and 40-phaseB-launch.png only show the agent dock with no model configured. No expected frame filename was assigned for this item."
+      },
+      {
+        "id": "vertical-grid-splits",
+        "title": "Vertical and grid split layouts",
+        "status": "unverified",
+        "unitTests": [],
+        "liveFrames": [],
+        "notes": "Unverified at draft time. Horizontal split was verified in the original tour at 39-split-editor.png. Vertical splits and 3 to 4 pane grid layouts were not verified, and no expected frame filename was assigned for this item."
+      }
+    ],
+    "remainingUnverified": [
+      "Live SSH remote workspace (needs a reachable host running own-code -remote-server).",
+      "OpenCode live chat, tools, proposals (needs Console API key and tool-capable model).",
+      "Vertical and 3-4 pane grid split layouts (horizontal split verified).",
+      "LSP rename, format document, code actions, workspace symbols (hover and diagnostics verified live; deeper features not exercised).",
+      "Git write operations from the UI: stage hunk or line, unstage, revert, stash, amend, branch create or delete, commit dialog. Deliberately not executed (merge Mark Resolved & Stage was exercised in the temp workspace).",
+      "Workspace replace execution (Replace All was visible and armed in search, deliberately not clicked).",
+      "WASM plugin API (still deferred in plans/v0.0.3/00-master-checklist.md).",
+      "Theme switching beyond the two live themes seen (Light from restored config, Midnight from fresh config); full theme list verified in Settings.",
+      "Commit per-file numstat display in the history list (unit-verified only; live frames show toolbar totals).",
+      "Indentation stale-Tabs observation (cosmetic; detector correct on fresh open, live stale instance not isolated).",
+      "Fixes are in the master working tree uncommitted at verification time, for user review. This manifest update is on branch tools/miscellaneous only."
+    ]
+  }
 }
