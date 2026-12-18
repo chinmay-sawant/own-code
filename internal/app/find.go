@@ -2,13 +2,203 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 )
+
+type findSelectionRange struct {
+	StartLine int
+	StartCol  int
+	EndLine   int
+	EndCol    int
+}
+
+type findSelectionState struct {
+	active       bool
+	capturedPath string
+	captured     []findSelectionRange
+}
+
+var (
+	findSelMu    sync.Mutex
+	findSelByApp = map[*App]*findSelectionState{}
+)
+
+func (a *App) findInSelection() bool {
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	return st != nil && st.active
+}
+
+func (a *App) setFindInSelection(on bool) {
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	if st == nil {
+		if !on {
+			return
+		}
+		st = &findSelectionState{}
+		findSelByApp[a] = st
+	}
+	st.active = on
+	if !st.active && len(st.captured) == 0 {
+		delete(findSelByApp, a)
+	}
+}
+
+func (a *App) toggleFindInSelection() {
+	a.setFindInSelection(!a.findInSelection())
+	a.reindexFind()
+	a.refresh()
+}
+
+func (a *App) captureFindSelection() {
+	if !a.editing || a.edit == nil {
+		return
+	}
+
+	ranges := a.editFindSelectionRanges()
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	if len(ranges) == 0 {
+		if st != nil {
+			st.capturedPath = ""
+			st.captured = nil
+			if !st.active {
+				delete(findSelByApp, a)
+			}
+		}
+		return
+	}
+
+	if st == nil {
+		st = &findSelectionState{}
+		findSelByApp[a] = st
+	}
+	st.capturedPath = a.edit.Path
+	st.captured = ranges
+}
+
+func (a *App) clearFindSelection() {
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	delete(findSelByApp, a)
+}
+
+func (a *App) hasFindSelectionState() bool {
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	return st != nil && (st.active || len(st.captured) > 0)
+}
+
+func (a *App) editFindSelectionRanges() []findSelectionRange {
+	if a.edit == nil {
+		return nil
+	}
+
+	text := a.edit.Text()
+	n := utf8.RuneCountInString(text)
+	cs := a.cursorSet()
+	var ranges []findSelectionRange
+
+	for _, sel := range cs.Selections {
+		start, end := sel.Range(n)
+		if start >= end {
+			continue
+		}
+
+		sLine, sRawCol := offsetLineCol(text, start)
+		eLine, eRawCol := offsetLineCol(text, end)
+		ranges = append(ranges, findSelectionRange{
+			StartLine: sLine,
+			StartCol:  displayColumn(text, sLine, sRawCol),
+			EndLine:   eLine,
+			EndCol:    displayColumn(text, eLine, eRawCol),
+		})
+	}
+
+	return ranges
+}
+
+func (a *App) activeFindSelectionRanges() []findSelectionRange {
+	if a.editing && a.edit != nil {
+		return a.editFindSelectionRanges()
+	}
+
+	doc := a.activeDoc()
+	if doc == nil {
+		return nil
+	}
+
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	if st == nil || st.capturedPath != doc.Path || len(st.captured) == 0 {
+		return nil
+	}
+
+	return slices.Clone(st.captured)
+}
+
+func (a *App) adjustCapturedFindRanges(docPath string, lineDeltas map[int]int) {
+	if len(lineDeltas) == 0 {
+		return
+	}
+
+	findSelMu.Lock()
+	defer findSelMu.Unlock()
+
+	st := findSelByApp[a]
+	if st == nil || st.capturedPath != docPath {
+		return
+	}
+
+	for i := range st.captured {
+		r := &st.captured[i]
+		if delta := lineDeltas[r.EndLine]; delta != 0 {
+			r.EndCol = max(0, r.EndCol+delta)
+		}
+	}
+}
+
+func hitInSelectionRanges(hit findHit, ranges []findSelectionRange) bool {
+	for _, r := range ranges {
+		if hit.Line < r.StartLine || hit.Line > r.EndLine {
+			continue
+		}
+
+		selFrom := 0
+		if hit.Line == r.StartLine {
+			selFrom = r.StartCol
+		}
+
+		if hit.Line == r.EndLine {
+			if hit.Start >= selFrom && hit.End <= r.EndCol {
+				return true
+			}
+		} else if hit.Start >= selFrom {
+			return true
+		}
+	}
+
+	return false
+}
 
 // findHit is one match in source-line rune coordinates.
 type findHit struct {
@@ -50,9 +240,19 @@ func (a *App) reindexFind() {
 		return
 	}
 
+	var selRanges []findSelectionRange
+	if a.findInSelection() {
+		selRanges = a.activeFindSelectionRanges()
+	}
+
 	for lineNo, line := range doc.Lines {
 		for _, span := range m.spansInLine([]rune(line)) {
-			a.findHits = append(a.findHits, findHit{Line: lineNo, Start: span.Start, End: span.End})
+			hit := findHit{Line: lineNo, Start: span.Start, End: span.End}
+			if len(selRanges) > 0 && !hitInSelectionRanges(hit, selRanges) {
+				continue
+			}
+
+			a.findHits = append(a.findHits, hit)
 		}
 	}
 }
@@ -103,7 +303,7 @@ func (a *App) openFind(ctx context.Context) error {
 		}
 	}
 
-	if a.findQuery != "" || a.page.Form().FormValue("find") != "" {
+	if a.page.Form().FocusID() == "find" && (a.findQuery != "" || a.page.Form().FormValue("find") != "") {
 		return a.page.Edit().SelectAll(ctx)
 	}
 
@@ -168,7 +368,7 @@ func (a *App) openReplace(ctx context.Context) error {
 		}
 	}
 
-	if a.findQuery != "" || a.page.Form().FormValue("find") != "" {
+	if a.page.Form().FocusID() == "find" && (a.findQuery != "" || a.page.Form().FormValue("find") != "") {
 		return a.page.Edit().SelectAll(ctx)
 	}
 
@@ -176,10 +376,43 @@ func (a *App) openReplace(ctx context.Context) error {
 }
 
 // replaceSeedQuery returns the single-line edit selection for seeding the
-// find query, or false when there is no usable selection.
+// find query, or false when there is no usable selection. When multiple
+// selections are active, they must all share the same non-empty single-line text.
 func (a *App) replaceSeedQuery() (string, bool) {
 	if !a.editing || a.edit == nil {
 		return "", false
+	}
+
+	if a.hasMultiCursor() {
+		text := a.edit.Text()
+		runes := []rune(text)
+		n := len(runes)
+		cs := a.cursorSet()
+		common := ""
+
+		for _, sel := range cs.Selections {
+			start, end := sel.Range(n)
+			if start == end {
+				continue
+			}
+
+			part := string(runes[start:end])
+			if strings.Contains(part, "\n") || strings.TrimSpace(part) == "" {
+				return "", false
+			}
+
+			if common == "" {
+				common = part
+			} else if part != common {
+				return "", false
+			}
+		}
+
+		if common == "" {
+			return "", false
+		}
+
+		return common, true
 	}
 
 	text, start, end := a.editSelection()
@@ -204,7 +437,7 @@ func (a *App) replaceSeedQuery() (string, bool) {
 // persisted in the session; only the queries and hits are cleared.
 func (a *App) closeFind(ctx context.Context) error {
 	if !a.findOpen && !a.replaceOpen && a.findQuery == "" && a.replaceQuery == "" &&
-		a.findError == "" && len(a.findHits) == 0 {
+		a.findError == "" && len(a.findHits) == 0 && !a.hasFindSelectionState() {
 		return nil
 	}
 
@@ -217,6 +450,7 @@ func (a *App) closeFind(ctx context.Context) error {
 	a.findHits = nil
 	a.findIndex = 0
 	a.findReturn = ""
+	a.clearFindSelection()
 	a.refresh()
 
 	if err := a.page.Redraw(ctx); err != nil {
@@ -340,6 +574,8 @@ func (a *App) toggleFileMatchKey(key string) {
 		a.replaceRegex = !a.replaceRegex
 	case "alt+w":
 		a.replaceWholeWord = !a.replaceWholeWord
+	case "alt+l":
+		a.setFindInSelection(!a.findInSelection())
 	default:
 		return
 	}
@@ -436,6 +672,9 @@ func (a *App) replaceOne(ctx context.Context) error {
 	lines[hit.Line] = string(next)
 	refreshDocLines(doc, lines)
 	a.dirty[doc.Path] = true
+	a.adjustCapturedFindRanges(doc.Path, map[int]int{
+		hit.Line: utf8.RuneCountInString(insert) - (hit.End - hit.Start),
+	})
 
 	a.reindexFind()
 	a.clampFindIndex()
@@ -507,6 +746,7 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 
 	lines := append([]string(nil), doc.Lines...)
 	count := 0
+	lineDeltas := map[int]int{}
 
 	for lineNo, hits := range byLine {
 		lineRunes := []rune(lines[lineNo])
@@ -516,6 +756,7 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 			hit := hits[i]
 			matched := string(lineRunes[hit.Start:hit.End])
 			insert := []rune(m.expandReplacement(matched, a.replaceQuery))
+			lineDeltas[lineNo] += len(insert) - (hit.End - hit.Start)
 			next := make([]rune, 0, len(out)-(hit.End-hit.Start)+len(insert))
 			next = append(next, out[:hit.Start]...)
 			next = append(next, insert...)
@@ -529,6 +770,7 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 
 	refreshDocLines(doc, lines)
 	a.dirty[doc.Path] = true
+	a.adjustCapturedFindRanges(doc.Path, lineDeltas)
 
 	a.reindexFind()
 	a.showToast("success", "Replaced", pluralOccurrences(count)+" in "+doc.Path)
@@ -617,6 +859,9 @@ func (a *App) applyEditRanges(reps []bufferRep) bool {
 		return false
 	}
 
+	prevCS := a.cursorSet()
+	keepSel := a.findInSelection() && hasNonEmptySelection(prevCS, n)
+
 	a.pushUndo()
 	a.editRedo = nil
 
@@ -633,9 +878,17 @@ func (a *App) applyEditRanges(reps []bufferRep) bool {
 	a.edit.SetText(string(out))
 	a.dirty[a.edit.Path] = a.edit.Dirty
 
-	last := ordered[len(ordered)-1]
-	a.editCaret = last.Start + utf8.RuneCountInString(last.Insert)
-	a.editAnchor = a.editCaret
+	if keepSel {
+		mapped := make([]edit.TextSelection, len(prevCS.Selections))
+		for i, sel := range prevCS.Selections {
+			mapped[i] = mapSelectionAcrossReps(sel, n, ordered)
+		}
+		a.setCursorSet(edit.CursorSet{Selections: mapped, Primary: prevCS.Primary})
+	} else {
+		last := ordered[len(ordered)-1]
+		caret := last.Start + utf8.RuneCountInString(last.Insert)
+		a.setSingleCursor(caret, caret)
+	}
 	line, _ := a.editDisplayLineCol()
 	if doc := a.docs[a.edit.Path]; doc != nil && doc.Syntax != nil {
 		doc.Syntax.markDirty(line)
@@ -644,6 +897,47 @@ func (a *App) applyEditRanges(reps []bufferRep) bool {
 	a.ensureEditCaretVisible()
 
 	return true
+}
+
+func hasNonEmptySelection(cs edit.CursorSet, n int) bool {
+	for _, sel := range cs.Selections {
+		s, e := sel.Range(n)
+		if s < e {
+			return true
+		}
+	}
+
+	return false
+}
+
+func mapSelectionAcrossReps(sel edit.TextSelection, n int, repsDesc []bufferRep) edit.TextSelection {
+	s, e := sel.Range(n)
+	backward := sel.Anchor > sel.Caret
+
+	for _, r := range repsDesc {
+		delta := utf8.RuneCountInString(r.Insert) - (r.End - r.Start)
+		switch {
+		case r.End <= s:
+			s += delta
+			e += delta
+		case r.Start >= e:
+		case r.Start >= s && r.End <= e:
+			e += delta
+		default:
+			ed := edit.Edit{Start: r.Start, End: r.End, Text: r.Insert}
+			s = ed.MapOffset(s)
+			e = ed.MapOffset(e)
+			if s > e {
+				s, e = e, s
+			}
+		}
+	}
+
+	if backward {
+		return edit.TextSelection{Anchor: e, Caret: s}
+	}
+
+	return edit.TextSelection{Anchor: s, Caret: e}
 }
 
 // sortBufferReps clamps replacements to the buffer and orders them

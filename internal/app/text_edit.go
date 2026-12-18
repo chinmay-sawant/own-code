@@ -467,6 +467,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 				return nil
 			}
 
+			a.captureFindSelection()
 			a.finishEdit()
 
 			return a.openFind(ctx)
@@ -500,6 +501,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 				}
 			}
 
+			a.captureFindSelection()
 			a.finishEdit()
 
 			return a.openReplace(ctx)
@@ -516,6 +518,9 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			// to it. Brackets inside strings and comments are skipped.
 			return a.jumpToBracket(ctx, a.shift)
 		case "d":
+			if a.alt {
+				return a.addNextOccurrence(ctx)
+			}
 			// Ctrl+D jumps to the definition under the caret. The allows
 			// gate kills the chord when the action is rebound; the
 			// dispatcher below fires the replacement.
@@ -524,10 +529,28 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			}
 
 			return a.gotoDefinitionAtCaret(ctx)
+		case "l":
+			if a.alt {
+				return a.selectAllOccurrences(ctx)
+			}
+
+			return nil
 		case "slash", "/":
 			// Ctrl+/ toggles line comments. Both key names arrive
 			// depending on layout and window mapping.
 			return a.toggleLineComment(ctx)
+		case "ctrl+arrowup", "arrowup":
+			if a.alt {
+				return a.addCursorAbove(ctx)
+			}
+
+			return nil
+		case "ctrl+arrowdown", "arrowdown":
+			if a.alt {
+				return a.addCursorBelow(ctx)
+			}
+
+			return nil
 		case "alt+arrowup":
 			return a.addCursorAbove(ctx)
 		case "alt+arrowdown":

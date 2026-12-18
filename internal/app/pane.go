@@ -72,7 +72,8 @@ func (a *App) imageViewFor(doc *fileDoc, group int) imageView {
 	}
 }
 
-// activeGroup returns the group that receives file opens and shortcuts.
+// activeGroup returns the legacy 0/1 group index for callers backed by [2]
+// arrays; N-pane callers use activeGroupIndex.
 func (a *App) activeGroup() int {
 	if !a.split || a.focusGroup != 1 {
 		return 0
@@ -83,20 +84,32 @@ func (a *App) activeGroup() int {
 
 // groupTabs returns one group's tab paths.
 func (a *App) groupTabs(group int) []string {
+	if group == 0 {
+		return a.tabs
+	}
 	if group == 1 {
 		return a.tabs2
 	}
+	if g := a.group(group); g != nil {
+		return g.Tabs
+	}
 
-	return a.tabs
+	return nil
 }
 
 // groupActive returns one group's active tab index.
 func (a *App) groupActive(group int) int {
+	if group == 0 {
+		return a.active
+	}
 	if group == 1 {
 		return a.active2
 	}
+	if g := a.group(group); g != nil {
+		return g.Active
+	}
 
-	return a.active
+	return 0
 }
 
 // groupDoc returns the document behind one group's active tab.
@@ -110,11 +123,19 @@ func (a *App) groupDoc(group int) *fileDoc {
 	return a.docs[tabs[active]]
 }
 
-// groupPaths returns every path open in either group.
+// groupPaths returns every path open in any group.
 func (a *App) groupPaths() []string {
+	n := a.groupCount()
 	out := make([]string, 0, len(a.tabs)+len(a.tabs2))
 	out = append(out, a.tabs...)
-	out = append(out, a.tabs2...)
+	if n > 1 || len(a.tabs2) > 0 {
+		out = append(out, a.tabs2...)
+	}
+	for g := 2; g < n; g++ {
+		if gs := a.group(g); gs != nil {
+			out = append(out, gs.Tabs...)
+		}
+	}
 
 	return out
 }
@@ -123,6 +144,15 @@ func (a *App) groupPaths() []string {
 func (a *App) paneGeometry() (int, int) {
 	total := a.editorWidth()
 	if !a.split || a.mode != "explorer" {
+		return a.windowControlLeftPx(), total
+	}
+
+	if a.splitAxis != splitAxisHorizontal || a.groupCount() > 2 {
+		for _, r := range a.computePaneRects(total, a.splitDividerHPx()) {
+			if r.Group == 0 {
+				return a.windowControlLeftPx() + r.X, r.W
+			}
+		}
 		return a.windowControlLeftPx(), total
 	}
 
@@ -145,8 +175,17 @@ func (a *App) paneGeometry() (int, int) {
 
 // secondGeometry returns the left edge and width of the second pane.
 func (a *App) secondGeometry() (int, int) {
-	left, width := a.paneGeometry()
 	total := a.editorWidth()
+	if a.split && a.mode == "explorer" && (a.splitAxis != splitAxisHorizontal || a.groupCount() > 2) {
+		for _, r := range a.computePaneRects(total, a.splitDividerHPx()) {
+			if r.Group == 1 {
+				return a.windowControlLeftPx() + r.X, r.W
+			}
+		}
+		return a.windowControlLeftPx(), total
+	}
+
+	left, width := a.paneGeometry()
 
 	secondLeft := left + width + 1
 	secondWidth := total - width - 1
@@ -171,6 +210,14 @@ func (a *App) codeColsFor(width int) int {
 // groupEditorWidth is the pane width for one editor group.
 func (a *App) groupEditorWidth(group int) int {
 	width := a.editorWidth()
+	if a.split && a.mode == "explorer" && (a.splitAxis != splitAxisHorizontal || a.groupCount() > 2) {
+		for _, r := range a.computePaneRects(width, a.splitDividerHPx()) {
+			if r.Group == group {
+				return r.W
+			}
+		}
+		return width
+	}
 	if group == 1 {
 		_, width = a.secondGeometry()
 	} else if a.split {
@@ -282,13 +329,39 @@ func hasWideHeading(lines []string, cols int) bool {
 	return false
 }
 
-// secondView builds the right-hand editor pane.
+// secondView builds the right-hand (or bottom) editor pane.
 func (a *App) secondView() secondaryView {
-	s := secondaryView{Open: true, ActiveTab: a.active2, Focused: a.focusGroup == 1}
-	s.Left, s.Width = a.secondGeometry()
-	s.Tabs, s.TabsPrev, s.TabsNext = a.windowTabRows(1)
-	s.TabsDropAppend = a.tabDropAppend(1)
-	doc := a.groupDoc(1)
+	return a.buildGroupView(1, paneRect{}, false, 0, 0)
+}
+
+// buildGroupView builds one secondary/extra editor pane (group >= 1) using
+// either legacy horizontal secondGeometry (when hasRect is false) or exact
+// paneRect coordinates from computePaneLayout (when hasRect is true).
+func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, originY int) secondaryView {
+	s := secondaryView{
+		Open:      true,
+		Group:     group,
+		Num:       group + 1,
+		ActiveTab: a.groupActive(group),
+		Focused:   a.activeGroupIndex() == group,
+	}
+	if hasRect {
+		s.Left = originX + rect.X
+		s.Top = originY + rect.Y
+		s.Width = rect.W
+		s.Height = rect.H
+		s.Vertical = a.splitAxis == splitAxisVertical && a.groupCount() == 2
+		s.Grid = a.splitAxis == splitAxisGrid || a.groupCount() > 2
+		s.BorderLeft = rect.X > 0
+		s.BorderTop = rect.Y > 0
+	} else {
+		s.Left, s.Width = a.secondGeometry()
+		s.BorderLeft = true
+	}
+
+	s.Tabs, s.TabsPrev, s.TabsNext = a.windowTabRowsForGroup(group)
+	s.TabsDropAppend = a.tabDropAppend(group)
+	doc := a.groupDoc(group)
 	if doc == nil {
 		s.Welcome = true
 
@@ -296,14 +369,14 @@ func (a *App) secondView() secondaryView {
 	}
 
 	s.Active = doc.Path
-	s.Crumbs = a.crumbsWithSymbols(doc, 1)
+	s.Crumbs = a.crumbsWithSymbols(doc, group)
 	s.ActiveDir = dirName(doc.Path)
 	s.ActiveName = baseName(doc.Path)
 	winW, _ := a.page.Size()
 	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
 	fitCrumbNames(s.Crumbs, len([]rune(s.ActiveNameShort))+len([]rune(s.ActiveDirShort))+symbolCrumbRunes(s.Crumbs), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
-	s.Wrap = a.wrapForGroup(1)
+	s.Wrap = a.wrapForGroup(group)
 	s.Lang = doc.Lang
 	s.LangLabel = languageInfo(doc.Lang).Label
 	s.Badge = languageInfo(doc.Lang).Badge
@@ -336,23 +409,30 @@ func (a *App) secondView() secondaryView {
 
 	if doc.Image != nil {
 		s.BlameNote, s.BlameShow = "", false
-		s.Image = a.imageViewFor(doc, 1)
+		s.Image = a.imageViewFor(doc, group)
 
 		return s
 	}
 
 	s.Previewable = doc.Lang == langMarkdown
-	s.Preview = a.preview && s.Previewable && a.activeGroup() == 1
+	s.Preview = a.preview && s.Previewable && a.activeGroupIndex() == group
 
-	cols := a.codeColsForGroup(1)
+	cols := a.codeColsForGroup(group)
+	useGroupHeight := a.split && (a.splitAxis != splitAxisHorizontal || group >= 2)
+	sliceRows := func(total, reserve int) (int, int, int) {
+		if useGroupHeight {
+			return a.windowSliceForGroupReserve(group, total, reserve)
+		}
+		return a.windowSliceReserve(group, total, reserve)
+	}
 
 	if s.Preview {
 		s.BlameNote, s.BlameShow = "", false
 		doc.ensurePreview(cols)
 		// Pinned headings take headroom above the rows, as in the source view.
-		sticky := a.stickyForGroup(1)
+		sticky := a.stickyForPane(group)
 		s.Sticky = sticky
-		start, end, _ := a.windowSliceReserve(1, len(doc.Preview), len(sticky))
+		start, end, _ := sliceRows(len(doc.Preview), len(sticky))
 		s.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
@@ -364,13 +444,13 @@ func (a *App) secondView() secondaryView {
 
 	// Like the first pane, the sticky block takes headroom above the
 	// windowed rows so the pane stays exactly full.
-	sticky := a.stickyForGroup(1)
+	sticky := a.stickyForPane(group)
 	s.Sticky = sticky
 	reserve := len(sticky)
 	s.TrackTop = reserve * a.zx(rowH)
 
-	if plan := a.rowPlan(doc, 1); plan != nil {
-		start, end, _ := a.windowSliceReserve(1, len(plan.Rows), reserve)
+	if plan := a.rowPlan(doc, group); plan != nil {
+		start, end, _ := sliceRows(len(plan.Rows), reserve)
 		if len(plan.Rows) > 0 && start > 0 && start < len(plan.Rows) {
 			if lineStart := plan.firstRow(plan.lineAt(start)); lineStart < start {
 				shift := start - lineStart
@@ -382,41 +462,223 @@ func (a *App) secondView() secondaryView {
 			}
 		}
 		s.Rows = cloneCodeRows(plan.Rows[start:end])
-		a.decorateCodeRows(doc, s.Rows, 1)
+		a.decoratePaneCodeRows(doc, s.Rows, group)
 		a.decorateDiagnostics(doc, s.Rows)
-		a.decorateGuides(doc, s.Rows, 1)
-		a.decorateBlame(doc, s.Rows, 1)
+		a.decorateGuides(doc, s.Rows, group)
+		a.decorateBlame(doc, s.Rows, group)
 		a.decorateFolds(doc, s.Rows)
 		a.decorateWhitespace(doc, s.Rows)
-		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
+		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
 		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 		return s
 	}
 
-	start, end, _ := a.windowSliceReserve(1, len(doc.Lines), reserve)
-	if !a.wrapForGroup(1) {
-		s.ScrollX = a.scrollXFor(1)
+	start, end, _ := sliceRows(len(doc.Lines), reserve)
+	if !a.wrapForGroup(group) {
+		s.ScrollX = a.scrollXFor(group)
 	}
 
 	for i := start; i < end; i++ {
 		row := codeRow{No: i + 1, Line: i, Segments: docRowSegments(doc, i)}
-		if !a.wrapForGroup(1) {
-			row.ScrollX = a.scrollXFor(1)
+		if !a.wrapForGroup(group) {
+			row.ScrollX = a.scrollXFor(group)
 		}
 		s.Rows = append(s.Rows, row)
 	}
 
-	a.decorateCodeRows(doc, s.Rows, 1)
+	a.decoratePaneCodeRows(doc, s.Rows, group)
 	a.decorateDiagnostics(doc, s.Rows)
-	a.decorateGuides(doc, s.Rows, 1)
-	a.decorateBlame(doc, s.Rows, 1)
+	a.decorateGuides(doc, s.Rows, group)
+	a.decorateBlame(doc, s.Rows, group)
 	a.decorateFolds(doc, s.Rows)
 	a.decorateWhitespace(doc, s.Rows)
-	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, 1)
+	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
 	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 	return s
+}
+
+// windowTabRowsForGroup returns visible tab rows and overflow arrows for any
+// group 0..N-1 without indexing fixed [2]int arrays for groups >= 2.
+func (a *App) windowTabRowsForGroup(group int) ([]tabRow, bool, bool) {
+	if group < 2 {
+		return a.windowTabRows(group)
+	}
+
+	gs := a.group(group)
+	if gs == nil {
+		return nil, false, false
+	}
+
+	rows := a.tabRowsFor(group)
+	if len(rows) == 0 {
+		gs.TabStart = 0
+		return nil, false, false
+	}
+
+	gs.ensureMaps()
+	for i := range rows {
+		rows[i].Pinned = gs.Pinned[rows[i].Path]
+		rows[i].Preview = !rows[i].Pinned && gs.PreviewTab == rows[i].Path
+	}
+
+	start := gs.TabStart
+	if start < 0 {
+		start = 0
+	}
+	if start >= len(rows) {
+		start = len(rows) - 1
+	}
+	gs.TabStart = start
+
+	budget := a.groupEditorWidth(group) - 2*a.zx(tabNavPx) - 2*a.zx(tabNavMarginPx) - a.zx(tabFillMinPx)
+	if start > 0 {
+		budget -= a.zx(tabNavPx) + a.zx(tabNavMarginPx)
+	}
+
+	end := a.tabWindowEnd(rows, start, budget, false)
+	if end < len(rows) {
+		end = a.tabWindowEnd(rows, start, budget, true)
+	}
+
+	return rows[start:end], start > 0, end < len(rows)
+}
+
+// stickyForPane returns sticky headers for any group 0..N-1 without indexing
+// a.scrollGroup[group] when group >= 2.
+func (a *App) stickyForPane(group int) []stickyRow {
+	if group < 2 {
+		return a.stickyForGroup(group)
+	}
+	if !a.stickyEnabledForGroup(group) {
+		return nil
+	}
+	doc := a.groupDoc(group)
+	if doc == nil || len(doc.Lines) == 0 {
+		return nil
+	}
+
+	visual := a.groupScrollY(group) / a.zx(rowH)
+	if visual < 0 {
+		visual = 0
+	}
+	topLine := visual
+	if a.previewActive(group, doc) {
+		if visual < len(doc.Preview) {
+			topLine = doc.Preview[visual].Line
+		} else if len(doc.Preview) > 0 {
+			topLine = doc.Preview[len(doc.Preview)-1].Line
+		}
+	} else if plan := a.rowPlan(doc, group); plan != nil {
+		if len(plan.Rows) == 0 {
+			topLine = 0
+		} else {
+			if visual >= len(plan.Rows) {
+				visual = len(plan.Rows) - 1
+			}
+			topLine = plan.Rows[visual].Line
+		}
+	} else if topLine >= len(doc.Lines) {
+		topLine = len(doc.Lines) - 1
+	}
+
+	return stickyChain(doc.Outline, topLine)
+}
+
+// decoratePaneCodeRows applies inline change markers to visible rows for any
+// group 0..N-1 without indexing a.scrollGroup[group] for groups >= 2.
+func (a *App) decoratePaneCodeRows(doc *fileDoc, rows []codeRow, group int) {
+	if group < 2 {
+		a.decorateCodeRows(doc, rows, group)
+		return
+	}
+	if doc == nil || len(rows) == 0 {
+		return
+	}
+
+	changes := a.changedLinesFor(doc.Path)
+	if len(changes) == 0 {
+		return
+	}
+
+	marks := gutterMarks(changes)
+	lines := inlineChangeLines(changes)
+	current := a.groupScrollY(group) / a.zx(rowH)
+	selected := lines[0]
+	for i, line := range lines {
+		if i > 0 && line == lines[i-1]+1 {
+			continue
+		}
+		visual := a.rowOfLine(doc, group, line-1)
+		if visual > current {
+			break
+		}
+		selected = line
+	}
+	selectedEnd := selected
+	for _, line := range lines {
+		if line > selectedEnd+1 {
+			break
+		}
+		if line == selectedEnd+1 {
+			selectedEnd = line
+		}
+	}
+
+	for i := range rows {
+		row := &rows[i]
+		line := row.Line + 1
+		change, ok := inlineChangeAt(changes, line)
+		if !ok {
+			continue
+		}
+		row.ChangeLine = line
+		row.ChangeClass = inlineRowClass(change.Kind)
+		row.ChangeCurrent = line >= selected && line <= selectedEnd
+		if row.No == 0 {
+			continue
+		}
+		if mark, markOK := marks[line]; markOK {
+			row.Mark = mark.Glyph
+			row.MarkClass = mark.Class
+			row.Hint = mark.Hint
+		}
+	}
+}
+
+// editorScrollForGroup computes the vertical scrollbar thumb for any group
+// 0..N-1 using the pane's actual body height and scroll offset.
+func (a *App) editorScrollForGroup(group int) editorScrollView {
+	if group < 2 && (!a.split || (a.splitAxis == splitAxisHorizontal && a.groupCount() == 2)) {
+		return a.editorScroll(group)
+	}
+
+	track := a.groupBodyHeight(group)
+	limit, offset := a.maxGroupScroll(group), a.groupScrollY(group)
+	if limit <= 0 || track <= 0 {
+		return editorScrollView{}
+	}
+	height := max(a.zx(editorScrollMinThumb), track*track/(track+limit))
+	height = min(height, track)
+	top := (track - height) * min(max(offset, 0), limit) / limit
+
+	return editorScrollView{Show: true, Top: top, Height: height}
+}
+
+// minimapForGroup returns the minimap view for any group 0..N-1, suppressing
+// it when a split pane is shorter than the minimum minimap height.
+func (a *App) minimapForGroup(group int) minimapView {
+	if a.groupBodyHeight(group) < a.zx(minimapRowPx)*8 {
+		return minimapView{}
+	}
+	mm := a.minimapFor(group)
+	if mm.Show {
+		if h := a.groupBodyHeight(group); h > 0 && mm.Height > h {
+			mm.Height = h
+		}
+	}
+	return mm
 }
 
 // cloneCodeRows copies a visible slice so gutter marks never leak back into a

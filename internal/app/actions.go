@@ -1507,7 +1507,13 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	if a.dragSelect {
 		a.selX += dx
 		a.selY += dy
-		a.extendEditSelection(a.selX, a.selY)
+		if a.edit != nil && (a.edit.BoxOrigin != nil || (a.alt && a.shift)) {
+			if line, col, ok := a.editPointAt(a.selX, a.selY); ok {
+				a.columnSelectTo(line, col)
+			}
+		} else {
+			a.extendEditSelection(a.selX, a.selY)
+		}
 		a.refreshInlineCardSelection()
 		a.refresh()
 
@@ -1697,6 +1703,9 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	wasSearch := a.searchDrag
 	wasBrowse := a.browseDrag
 	a.dragSelect = false
+	if wasSelect && a.edit != nil {
+		a.edit.BoxOrigin = nil
+	}
 	a.searchDrag = false
 	a.searchDragScale = 0
 	a.historyDrag = false
@@ -1745,6 +1754,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return nil
 	case "shift", "shiftleft", "shiftright":
 		a.shift = true
+
+		return nil
+	case "alt", "altleft", "altright":
+		a.alt = true
 
 		return nil
 	}
@@ -1943,6 +1956,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	switch key {
 	case "alt+c", "alt+r", "alt+w":
 		return a.toggleMatchKeys(ctx, key)
+	case "alt+l":
+		if !a.ctrl && a.findOpen && !a.searchOpen {
+			return a.toggleMatchKeys(ctx, key)
+		}
 	}
 
 	if a.searchOpen && !a.paletteOpen && key == "space" && (a.page.Form().FocusID() == "" ||
@@ -2096,6 +2113,8 @@ func (a *App) onKeyUp(ctx context.Context, key string) error {
 		}
 	case "shift", "shiftleft", "shiftright":
 		a.shift = false
+	case "alt", "altleft", "altright":
+		a.alt = false
 	case "escape":
 		if a.paletteOpen {
 			return a.closePalette(ctx)

@@ -201,14 +201,15 @@ func (a *App) commitEditBuffer() {
 	}
 
 	text := a.edit.Text()
-	lines := make([]string, len(a.edit.Lines))
+	editLines := a.edit.LinesSlice()
+	lines := make([]string, len(editLines))
 
-	for i, line := range a.edit.Lines {
+	for i, line := range editLines {
 		lines[i] = expandTabs(strings.TrimSuffix(line, "\r"))
 	}
 
 	doc.Lines = lines
-	doc.Tabs = tabMapOf(a.edit.Lines)
+	doc.Tabs = tabMapOf(editLines)
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 	doc.ByteSize = int64(len(text))
@@ -231,6 +232,7 @@ func (a *App) saveEdit() {
 		return
 	}
 
+	_ = a.edit.LinesSlice()
 	a.trimEditForSave(path)
 	a.formatEditForSave(path)
 	data := a.edit.Save()

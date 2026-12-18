@@ -6,9 +6,9 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Pure-Go `PieceTable` buffer (`internal/edit/piece_table.go`) with property tests and benchmarks, lifting editable file limits to 4 MB / 100,000 lines and adding read-only Large File Mode up to 50 MB.
-- Multi-cursor and column/box selection (`internal/edit/multicursor.go`, `Ctrl+Alt+Up/Down`, `Ctrl+Alt+D`, `Ctrl+Alt+L`, multi-caret rendering, movement, indent, and per-cursor undo/redo).
-- Table-driven action/key/click dispatcher (`internal/app/action_table.go`) and generalized slice-based `editorGroup` / `splitAxis` layout model (`splitAxisHorizontal`, `splitAxisVertical`, `splitAxisGrid`).
+- Pure-Go `PieceTable` buffer (`internal/edit/piece_table.go`) backing `edit.Buffer` for multi-megabyte files with lazy line slices, incremental `Apply(Edit)`, property tests, and benchmarks, lifting editable file limits to 4 MB / 100,000 lines and adding read-only Large File Mode up to 50 MB.
+- Multi-cursor and column/box selection (`internal/edit/multicursor.go`, `Ctrl+Alt+Up/Down`, `Ctrl+Alt+D`, `Ctrl+Alt+L`, pointer `Alt+Click` and `Alt+Shift+Drag`, Find-in-Selection `Alt+L`, multi-caret rendering, movement, indent, and per-cursor undo/redo).
+- Table-driven action/key/click dispatcher (`internal/app/action_table.go`), vertical and 3–4 pane grid HTML/CSS rendering (`splitAxisVertical`, `splitAxisGrid`), and multi-pane session persistence.
 - Lazy `completionItem/resolve` support on completion selection and navigation when advertised by the language server.
 - Minimap drag scrubbing on the strip and thumb for both primary and split editor panes, plus dedicated symbol breadcrumb unit tests.
 - Font-size (`--fs-*`) and padding (`--pad-*`) CSS tokens across component stylesheets and light-theme file-icon contrast tests.

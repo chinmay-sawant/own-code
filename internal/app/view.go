@@ -153,23 +153,31 @@ type View struct {
 	SaveNote  string
 	Dirty     int
 
-	Split      bool
-	FocusGroup int
+	Split         bool
+	SplitAxis     string
+	SplitVertical bool
+	SplitGrid     bool
+	FocusGroup    int
 	// FocusedPane mirrors FocusGroup for templates: 0 or 1 in split mode,
 	// 0 otherwise. It exists so pane highlight reads as pane state rather
 	// than a bare group index.
 	FocusedPane int
 	PaneLeft    int
+	PaneTop     int
 	PaneWidth   int
+	PaneHeight  int
 	// SplitDivLeft/SplitDivW place the draggable split divider on the
 	// 1 px gutter between the panes. SplitDivTop/SplitDivH stretch it the
 	// full editor height so the hit box never collapses to content height.
 	// Only meaningful when Split.
-	SplitDivLeft int
-	SplitDivW    int
-	SplitDivTop  int
-	SplitDivH    int
-	Second       secondaryView
+	SplitDivLeft     int
+	SplitDivW        int
+	SplitDivTop      int
+	SplitDivH        int
+	SplitDivVertical bool
+	Second           secondaryView
+	ExtraPanes       []secondaryView
+	ExtraDividers    []splitDividerView
 
 	Diff             diffView
 	Merge            mergeView
@@ -352,14 +360,33 @@ type fileNavView struct {
 	CanNextChange bool
 }
 
-// secondaryView is the right-hand editor group. It carries only the fields
-// that pane draws; the left group keeps the top-level View fields.
+// splitDividerView describes one rendered split divider handle.
+type splitDividerView struct {
+	ID       string
+	Left     int
+	Top      int
+	Width    int
+	Height   int
+	Vertical bool
+	Action   string
+}
+
+// secondaryView is the right-hand (or bottom / grid) editor group. It carries
+// only the fields that pane draws; the first group keeps the top-level View fields.
 type secondaryView struct {
 	EditorScroll    editorScrollView
 	Minimap         minimapView
 	Open            bool
+	Group           int
+	Num             int
 	Left            int
+	Top             int
 	Width           int
+	Height          int
+	Vertical        bool
+	Grid            bool
+	BorderLeft      bool
+	BorderTop       bool
 	Tabs            []tabRow
 	TabsPrev        bool
 	TabsNext        bool

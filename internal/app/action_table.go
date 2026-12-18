@@ -99,6 +99,7 @@ func buildActionRegistry() map[string]actionSpec {
 		{ID: "quick-open", Handler: func(a *App, ctx context.Context) error { return a.openPalette(ctx) }},
 		{ID: "find-in-file", Handler: func(a *App, ctx context.Context) error { return a.openFind(ctx) }},
 		{ID: "replace-in-file", Handler: func(a *App, ctx context.Context) error { return a.openReplace(ctx) }},
+		{ID: "find-in-selection", Handler: func(a *App, _ context.Context) error { a.toggleFindInSelection(); return nil }, Redraw: true},
 		{ID: "workspace-search", Handler: func(a *App, ctx context.Context) error { return a.openWorkspaceSearch(ctx) }},
 		{ID: "workspace-replace", Handler: func(a *App, ctx context.Context) error { return a.openWorkspaceReplace(ctx) }},
 		{ID: "save-file", Handler: func(a *App, _ context.Context) error { a.saveDirtyActive(); return nil }, Redraw: true},
@@ -1104,6 +1105,10 @@ func buildExactClickActions() map[string]clickActionSpec {
 		}},
 		"find-word": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			a.toggleFindWholeWord()
+			return a.page.Form().Focus(ctx, "find")
+		}},
+		"find-selection": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.toggleFindInSelection()
 			return a.page.Form().Focus(ctx, "find")
 		}},
 		"replace-one":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.replaceOne(ctx) }},

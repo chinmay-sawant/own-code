@@ -129,6 +129,52 @@ func TestPieceTableEditsAndCoalescing(t *testing.T) {
 	}
 }
 
+func TestPieceTableTextCacheInvalidation(t *testing.T) {
+	t.Parallel()
+
+	pt := NewPieceTable([]byte("hello world"))
+	if got := pt.Text(); got != "hello world" {
+		t.Fatalf("initial Text() = %q", got)
+	}
+	if !pt.textValid {
+		t.Fatal("expected textValid after Text()")
+	}
+
+	// No-op replace leaves text intact.
+	pt.Replace(3, 3, "")
+	if got := pt.Text(); got != "hello world" {
+		t.Fatalf("after no-op Text() = %q", got)
+	}
+
+	// Non-coalesced insert invalidates cache.
+	pt.Insert(5, ",")
+	if pt.textValid {
+		t.Fatal("expected textValid false after Insert")
+	}
+	if got := pt.Text(); got != "hello, world" {
+		t.Fatalf("after Insert Text() = %q", got)
+	}
+
+	// Coalesced insert at tail of add piece invalidates cache.
+	pt.Insert(6, " go")
+	if pt.textValid {
+		t.Fatal("expected textValid false after coalesced Insert")
+	}
+	if got := pt.Text(); got != "hello, go world" {
+		t.Fatalf("after coalesced Insert Text() = %q", got)
+	}
+
+	pt.Delete(5, 9)
+	if got := pt.Text(); got != "hello world" {
+		t.Fatalf("after Delete Text() = %q", got)
+	}
+
+	pt.Apply(Edit{Start: 6, End: 11, Text: "there"})
+	if got := pt.Text(); got != "hello there" {
+		t.Fatalf("after Apply Text() = %q", got)
+	}
+}
+
 func randPieceText(r *rand.Rand, maxLen int) string {
 	alphabet := []rune("abc \n\t12é世🚀")
 	n := r.Intn(maxLen + 1)

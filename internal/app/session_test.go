@@ -341,3 +341,131 @@ func TestSessionFileMode(t *testing.T) {
 		t.Fatalf("replaced file mode = %#o, want %#o", got, sessionFileMode)
 	}
 }
+
+func TestSessionMultiPaneAndAxisSanitizeAndRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "session.json")
+
+	want := sessionState{
+		Root:          "/work/repo",
+		Mode:          "explorer",
+		Tabs:          []string{"README.md"},
+		Tabs2:         []string{"backend/server.go"},
+		FocusGroup:    3,
+		Split:         true,
+		SplitRatio:    0.55,
+		SplitAxis:     "grid",
+		PaneCount:     4,
+		SplitRowRatio: 0.42,
+		ExtraGroups: []sessionGroupState{
+			{Tabs: []string{"backend/store.go", "backend/probe.go"}, Active: 1},
+			{Tabs: []string{"web/theme.css"}, Active: 0},
+		},
+		HistoryRatio: historyDefaultRatio,
+	}
+
+	if err := saveSession(path, want); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	got, err := loadSession(path)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("grid round trip:\n got %+v\nwant %+v", got, want)
+	}
+
+	sanitized := sessionState{
+		SplitAxis:     "VERTICAL",
+		PaneCount:     99,
+		SplitRowRatio: 9.0,
+		FocusGroup:    25,
+		ExtraGroups: []sessionGroupState{
+			{Tabs: []string{"/abs.go", "a.go", "a.go"}, Active: 10},
+		},
+	}.sanitize("/work/repo")
+
+	if sanitized.SplitAxis != "vertical" {
+		t.Fatalf("SplitAxis = %q, want vertical", sanitized.SplitAxis)
+	}
+	if sanitized.PaneCount != sessionMaxPanes {
+		t.Fatalf("PaneCount = %d, want %d", sanitized.PaneCount, sessionMaxPanes)
+	}
+	if sanitized.SplitRowRatio != sessionSplitMax {
+		t.Fatalf("SplitRowRatio = %v, want %v", sanitized.SplitRowRatio, sessionSplitMax)
+	}
+	if sanitized.FocusGroup != sessionMaxPanes-1 {
+		t.Fatalf("FocusGroup = %d, want %d", sanitized.FocusGroup, sessionMaxPanes-1)
+	}
+	if len(sanitized.ExtraGroups) != 1 || len(sanitized.ExtraGroups[0].Tabs) != 1 || sanitized.ExtraGroups[0].Tabs[0] != "a.go" || sanitized.ExtraGroups[0].Active != 0 {
+		t.Fatalf("ExtraGroups = %+v", sanitized.ExtraGroups)
+	}
+
+	low := sessionState{
+		PaneCount:     1,
+		SplitRowRatio: 0.01,
+	}.sanitize("/work/repo")
+	if low.PaneCount != 0 || low.SplitRowRatio != sessionSplitMin {
+		t.Fatalf("low sanitize = %+v", low)
+	}
+}
+
+func TestSessionRestoreVerticalAndGridSplit(t *testing.T) {
+	// Vertical split persistence round-trip.
+	first := newTestApp(t)
+	first.toggleSplitAxis()
+	first.openFileIn(0, "backend/server.go")
+	first.openFileIn(1, "backend/store.go")
+	first.setSplitRatio(0.62)
+	first.setFocusGroup(1)
+
+	vSnap := first.sessionState().sanitize(first.ws.Root)
+	if vSnap.SplitAxis != "vertical" || !vSnap.Split {
+		t.Fatalf("vertical snapshot = %+v", vSnap)
+	}
+
+	restoredV := newTestApp(t)
+	restoredV.restoreStateWithFallback(vSnap, vSnap)
+	if !restoredV.split || restoredV.SplitAxis() != splitAxisVertical || restoredV.splitRatio != 0.62 || restoredV.activeGroupIndex() != 1 {
+		t.Fatalf("restored vertical = split:%v axis:%v ratio:%v focus:%d",
+			restoredV.split, restoredV.SplitAxis(), restoredV.splitRatio, restoredV.activeGroupIndex())
+	}
+
+	// 4-pane grid persistence round-trip.
+	grid := newTestApp(t)
+	grid.setPaneCount(4)
+	grid.openFileIn(0, "backend/server.go")
+	grid.openFileIn(1, "backend/store.go")
+	grid.openFileIn(2, "backend/probe.go")
+	grid.openFileIn(2, "README.md")
+	grid.openFileIn(3, "web/theme.css")
+	grid.splitRatio = 0.45
+	grid.splitRowRatio = 0.55
+	grid.setFocusGroup(3)
+
+	gSnap := grid.sessionState().sanitize(grid.ws.Root)
+	if gSnap.SplitAxis != "grid" || gSnap.PaneCount != 4 || gSnap.SplitRowRatio != 0.55 || len(gSnap.ExtraGroups) != 2 {
+		t.Fatalf("grid snapshot = %+v", gSnap)
+	}
+
+	restoredG := newTestApp(t)
+	restoredG.restoreStateWithFallback(gSnap, gSnap)
+	if !restoredG.split || restoredG.SplitAxis() != splitAxisGrid || restoredG.groupCount() != 4 {
+		t.Fatalf("restored grid layout = split:%v axis:%v count:%d",
+			restoredG.split, restoredG.SplitAxis(), restoredG.groupCount())
+	}
+	if restoredG.splitRatio != 0.45 || restoredG.splitRowRatio != 0.55 || restoredG.activeGroupIndex() != 3 {
+		t.Fatalf("restored grid ratios/focus = ratio:%v rowRatio:%v focus:%d",
+			restoredG.splitRatio, restoredG.splitRowRatio, restoredG.activeGroupIndex())
+	}
+	if g2 := restoredG.group(2); g2 == nil || len(g2.Tabs) != 2 || g2.ActivePath() != "README.md" {
+		t.Fatalf("restored pane 3 = %+v", g2)
+	}
+	if g3 := restoredG.group(3); g3 == nil || len(g3.Tabs) != 2 || g3.ActivePath() != "web/theme.css" {
+		t.Fatalf("restored pane 4 = %+v", g3)
+	}
+}

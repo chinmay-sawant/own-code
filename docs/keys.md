@@ -22,6 +22,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+J`** | Join the line with the next (or the selected lines) while editing |
 | **`Ctrl+Alt+Up` `Ctrl+Alt+Down`** | Add an edit caret on the line above or below |
 | **`Ctrl+Alt+D` `Ctrl+Alt+L`** | Add the next occurrence, or select all occurrences, of the selection or word under the caret |
+| *`Alt+Click` / `Alt+Shift+Drag` in edit mode* | Add/toggle a caret at the clicked position, or drag a rectangular column selection |
 | **`Tab` `Shift+Tab`** | Indent or outdent while editing (`Tab` also cycles snippet placeholders when active) |
 | **`Ctrl+Left` `Ctrl+Right`** | Move the caret by word while editing (add `Shift` to select) |
 | **`Ctrl+Backspace` `Ctrl+Delete`** | Delete the word before or after the caret |
@@ -29,7 +30,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+H`** | Find and replace in the active file (`Enter` replaces next, `Ctrl+Enter` replaces all) |
 | **`Ctrl+Shift+F`** | Search workspace contents |
 | **`Ctrl+Shift+H`** | Search and replace across the workspace (per-file checkboxes, `Space` toggles file, `Ctrl+Enter` confirms) |
-| **`Alt+C` / `Alt+R` / `Alt+W`** | Match case, regular expression, whole word in the find or search bar |
+| **`Alt+C` / `Alt+R` / `Alt+W` / `Alt+L`** | Match case, regular expression, whole word, or find in selection (`Alt+L` in the file find bar) |
 | *Pointer rests ~400 ms on an identifier* | Hover card from the language server (`Esc`, scrolling, or moving away closes it; not rebindable) |
 | **`Ctrl+E`** | Toggle edit mode for the active file |
 | **`Ctrl+S`** | Save the active file (in edit mode, token view, or Merge view) |

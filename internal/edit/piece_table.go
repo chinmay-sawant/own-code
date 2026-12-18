@@ -48,11 +48,16 @@ type PieceTable struct {
 	totalLineBreaks int
 	lines           []lineEntry
 	linesValid      bool
+	cachedText      string
+	textValid       bool
 }
 
 // NewPieceTable builds a PieceTable from raw bytes, normalizing CRLF to LF.
 func NewPieceTable(raw []byte) *PieceTable {
-	orig := normalizeCRLFBytes(raw)
+	return newPieceTableFromNormalized(normalizeCRLFBytes(raw))
+}
+
+func newPieceTableFromNormalized(orig []byte) *PieceTable {
 	pt := &PieceTable{
 		orig: orig,
 	}
@@ -80,18 +85,26 @@ func (pt *PieceTable) Text() string {
 	if pt == nil || pt.totalBytes == 0 {
 		return ""
 	}
+	if pt.textValid {
+		return pt.cachedText
+	}
 
+	var s string
 	if len(pt.pieces) == 1 {
-		return string(pt.pieceBytes(pt.pieces[0]))
+		s = string(pt.pieceBytes(pt.pieces[0]))
+	} else {
+		var b strings.Builder
+		b.Grow(pt.totalBytes)
+		for _, p := range pt.pieces {
+			b.Write(pt.pieceBytes(p))
+		}
+		s = b.String()
 	}
 
-	var b strings.Builder
-	b.Grow(pt.totalBytes)
-	for _, p := range pt.pieces {
-		b.Write(pt.pieceBytes(p))
-	}
+	pt.cachedText = s
+	pt.textValid = true
 
-	return b.String()
+	return s
 }
 
 // Bytes returns a fresh copy of the full buffer contents.
@@ -340,6 +353,8 @@ func (pt *PieceTable) replaceRange(startRune, endRune int, text string) {
 	pt.pieces = next
 	pt.recomputeTotals()
 	pt.linesValid = false
+	pt.textValid = false
+	pt.cachedText = ""
 }
 
 func (pt *PieceTable) tryCoalesceInsert(runePos int, text string) bool {
@@ -359,6 +374,8 @@ func (pt *PieceTable) tryCoalesceInsert(runePos int, text string) bool {
 				pt.totalRunes += insRunes
 				pt.totalLineBreaks += insBreaks
 				pt.linesValid = false
+				pt.textValid = false
+				pt.cachedText = ""
 
 				return true
 			}
@@ -427,6 +444,62 @@ func (pt *PieceTable) suffixPiece(p piece, localRunes int) piece {
 		runeLen:    p.runeLen - localRunes,
 		lineBreaks: breaks,
 	}
+}
+
+func (pt *PieceTable) endsWithNewline() bool {
+	if pt == nil || pt.totalBytes == 0 {
+		return false
+	}
+
+	for i := len(pt.pieces) - 1; i >= 0; i-- {
+		p := pt.pieces[i]
+		if p.byteLen == 0 {
+			continue
+		}
+
+		b := pt.pieceBytes(p)
+		return b[len(b)-1] == '\n'
+	}
+
+	return false
+}
+
+func (pt *PieceTable) setCachedText(s string) {
+	if pt == nil {
+		return
+	}
+
+	if pt.totalBytes == 0 {
+		pt.cachedText = ""
+		pt.textValid = false
+		return
+	}
+
+	pt.cachedText = s
+	pt.textValid = true
+}
+
+func (pt *PieceTable) equalsString(s string) bool {
+	if pt == nil || pt.totalBytes == 0 {
+		return s == ""
+	}
+	if pt.totalBytes != len(s) {
+		return false
+	}
+	if pt.textValid {
+		return pt.cachedText == s
+	}
+
+	off := 0
+	for _, p := range pt.pieces {
+		b := pt.pieceBytes(p)
+		if string(b) != s[off:off+len(b)] {
+			return false
+		}
+		off += len(b)
+	}
+
+	return true
 }
 
 func (pt *PieceTable) pieceBytes(p piece) []byte {
@@ -585,6 +658,43 @@ func normalizeCRLFBytes(raw []byte) []byte {
 		out = append(out, raw[pos:pos+idx]...)
 		out = append(out, '\n')
 		pos += idx + len(crlfBytes)
+	}
+
+	return out
+}
+
+func normalizeCRLFBytesEnsureTrailingNL(raw []byte) []byte {
+	if len(raw) == 0 {
+		return nil
+	}
+
+	if !bytes.Contains(raw, crlfBytes) {
+		extra := 0
+		if raw[len(raw)-1] != '\n' {
+			extra = 1
+		}
+		out := make([]byte, len(raw)+extra)
+		copy(out, raw)
+		if extra == 1 {
+			out[len(raw)] = '\n'
+		}
+		return out
+	}
+
+	out := make([]byte, 0, len(raw)+1)
+	pos := 0
+	for {
+		idx := bytes.Index(raw[pos:], crlfBytes)
+		if idx < 0 {
+			out = append(out, raw[pos:]...)
+			break
+		}
+		out = append(out, raw[pos:pos+idx]...)
+		out = append(out, '\n')
+		pos += idx + len(crlfBytes)
+	}
+	if len(out) > 0 && out[len(out)-1] != '\n' {
+		out = append(out, '\n')
 	}
 
 	return out

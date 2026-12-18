@@ -87,7 +87,14 @@ func (a *App) editorTailRows() int {
 
 // windowSliceForGroup returns the row range the fixed body shows and the track offset for group.
 func (a *App) windowSliceForGroup(group, total int) (int, int, int) {
-	capacity := a.groupClearHeight(group) / a.zx(rowH)
+	return a.windowSliceForGroupReserve(group, total, 0)
+}
+
+// windowSliceForGroupReserve is windowSliceForGroup with headroom for pinned
+// UI (sticky headers), sizing the visible window to groupClearHeight(group)
+// and reading groupScrollY(group) for any split group 0..N-1.
+func (a *App) windowSliceForGroupReserve(group, total, reserve int) (int, int, int) {
+	capacity := a.groupClearHeight(group)/a.zx(rowH) - reserve
 	if capacity < 1 {
 		capacity = 1
 	}

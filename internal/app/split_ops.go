@@ -395,6 +395,7 @@ func focusGroupForClick(id string) (int, bool) {
 
 	if strings.HasPrefix(id, "tab") {
 		rest := strings.TrimPrefix(id, "tab")
+		rest = strings.TrimPrefix(rest, "-")
 		if dash := strings.IndexByte(rest, '-'); dash > 0 {
 			if n, err := strconv.Atoi(rest[:dash]); err == nil && n >= 2 {
 				return n - 1, true

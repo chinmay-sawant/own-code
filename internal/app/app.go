@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -596,6 +597,7 @@ type App struct {
 	navAt      int
 	ctrl       bool
 	shift      bool
+	alt        bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine
 	// reports press-down and click-up with no press count, so two clicks on
 	// the same file or tab inside doubleClickWindow pin instead of
@@ -1467,6 +1469,9 @@ func (a *App) buildView() View {
 
 	if v.Split {
 		v.FocusedPane = a.activeGroupIndex()
+		v.SplitAxis = a.splitAxis.String()
+		v.SplitVertical = a.splitAxis == splitAxisVertical && a.groupCount() == 2
+		v.SplitGrid = a.splitAxis == splitAxisGrid || a.groupCount() > 2
 	}
 
 	if !a.wrapForGroup(0) {
@@ -1509,10 +1514,46 @@ func (a *App) buildView() View {
 	v.CommitDialog = a.commitDialogViewState()
 
 	v.PaneLeft, v.PaneWidth = a.paneGeometry()
+	var splitRects []paneRect
+	var splitOriginX, splitOriginY int
 	if v.Split {
-		v.SplitDivLeft, v.SplitDivW = a.splitDividerGeometry()
-		v.SplitDivTop = a.splitDividerTopPx()
-		v.SplitDivH = a.splitDividerHPx()
+		if a.splitAxis == splitAxisHorizontal && a.groupCount() == 2 {
+			v.SplitDivLeft, v.SplitDivW = a.splitDividerGeometry()
+			v.SplitDivTop = a.splitDividerTopPx()
+			v.SplitDivH = a.splitDividerHPx()
+		} else {
+			splitOriginX = a.windowControlLeftPx()
+			splitOriginY = a.zx(windowControlTop)
+			var divs []paneDivider
+			splitRects, divs = a.computePaneLayout(a.editorWidth(), a.splitDividerHPx())
+			if len(splitRects) > 0 {
+				v.PaneLeft = splitOriginX + splitRects[0].X
+				v.PaneTop = splitOriginY + splitRects[0].Y
+				v.PaneWidth = splitRects[0].W
+				v.PaneHeight = splitRects[0].H
+			}
+			if len(divs) > 0 {
+				d0 := divs[0]
+				v.SplitDivLeft = splitOriginX + d0.X
+				v.SplitDivTop = splitOriginY + d0.Y
+				v.SplitDivW = d0.W
+				v.SplitDivH = d0.H
+				v.SplitDivVertical = d0.Axis == splitAxisVertical
+			}
+			for i := 1; i < len(divs); i++ {
+				d := divs[i]
+				id := "split-divider-" + strconv.Itoa(i+1)
+				v.ExtraDividers = append(v.ExtraDividers, splitDividerView{
+					ID:       id,
+					Left:     splitOriginX + d.X,
+					Top:      splitOriginY + d.Y,
+					Width:    d.W,
+					Height:   d.H,
+					Vertical: d.Axis == splitAxisVertical,
+					Action:   id,
+				})
+			}
+		}
 	}
 
 	if doc := a.groupDoc(0); doc != nil {
@@ -1564,7 +1605,14 @@ func (a *App) buildView() View {
 	}
 
 	if v.Split {
-		v.Second = a.secondView()
+		if len(splitRects) > 1 {
+			v.Second = a.buildGroupView(1, splitRects[1], true, splitOriginX, splitOriginY)
+			for _, r := range splitRects[2:] {
+				v.ExtraPanes = append(v.ExtraPanes, a.buildGroupView(r.Group, r, true, splitOriginX, splitOriginY))
+			}
+		} else {
+			v.Second = a.secondView()
+		}
 	}
 
 	v.TitleBar = a.windowControl
@@ -1614,11 +1662,16 @@ func (a *App) buildView() View {
 	v.NavBackTitle = a.navBackTitle()
 	v.NavForwardTitle = a.navForwardTitle()
 
-	v.EditorScroll = a.editorScroll(0)
-	v.Minimap = a.minimapFor(0)
+	v.EditorScroll = a.editorScrollForGroup(0)
+	v.Minimap = a.minimapForGroup(0)
 	if a.split && a.mode == "explorer" {
-		v.Second.EditorScroll = a.editorScroll(1)
-		v.Second.Minimap = a.minimapFor(1)
+		v.Second.EditorScroll = a.editorScrollForGroup(1)
+		v.Second.Minimap = a.minimapForGroup(1)
+		for i := range v.ExtraPanes {
+			g := v.ExtraPanes[i].Group
+			v.ExtraPanes[i].EditorScroll = a.editorScrollForGroup(g)
+			v.ExtraPanes[i].Minimap = a.minimapForGroup(g)
+		}
 	}
 	v.CommitTip = a.commitTip
 	v.InlineCard = a.inlineCard
@@ -1672,6 +1725,13 @@ func (a *App) fillCode(v *View) {
 	v.Preview = a.preview && v.Previewable && a.activeGroup() == 0
 	cols := a.codeColsForGroup(0)
 
+	slicePane0 := func(total, reserve int) (int, int, int) {
+		if a.split && a.splitAxis != splitAxisHorizontal {
+			return a.windowSliceForGroupReserve(0, total, reserve)
+		}
+		return a.windowSliceReserve(0, total, reserve)
+	}
+
 	if v.Preview {
 		// The blame column paints code rows only; the rendered preview
 		// keeps its own gutter.
@@ -1680,7 +1740,7 @@ func (a *App) fillCode(v *View) {
 		// Pinned headings take headroom above the rows, as in the source view.
 		sticky := a.stickyForGroup(0)
 		v.Sticky = sticky
-		start, end, _ := a.windowSliceReserve(0, len(doc.Preview), len(sticky))
+		start, end, _ := slicePane0(len(doc.Preview), len(sticky))
 		v.TrackTop = len(sticky) * a.zx(rowH)
 
 		if len(doc.Preview) > 0 {
@@ -1698,9 +1758,9 @@ func (a *App) fillCode(v *View) {
 	reserve := len(sticky)
 	v.TrackTop = reserve * a.zx(rowH)
 
-	start, end, _ := a.windowSliceReserve(0, len(doc.Lines), reserve)
+	start, end, _ := slicePane0(len(doc.Lines), reserve)
 	if plan := a.rowPlan(doc, 0); plan != nil {
-		start, end, _ = a.windowSliceReserve(0, len(plan.Rows), reserve)
+		start, end, _ = slicePane0(len(plan.Rows), reserve)
 		// Never start mid-line: a scroll offset landing inside a wrapped
 		// source line would fill the viewport with No==0 continuations and
 		// blank the gutter. Snap back to the line start and keep the same
