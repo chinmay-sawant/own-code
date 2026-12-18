@@ -28,6 +28,7 @@ const (
 // opens or the tab changes.
 func (a *App) resetSettingsScroll() {
 	a.settingsScrollOffset = 0
+	a.settingsRailStale = true
 	a.settingsWheelAccum = 0
 	a.settingsViewH = 0
 	a.settingsContentH = 0
@@ -47,40 +48,53 @@ func (a *App) settingsMaxOffset() int {
 	return max(a.settingsContentH-a.settingsViewH, 0)
 }
 
-// updateSettingsScrollMetrics remeasures the viewport and the full tab
+// updateSettingsScrollMetrics remeasures from the last completed layout
+// and clears the rail hold: callers here (tick, wheel, drag) run between
+// frames, so the boxes match the published view.
+func (a *App) updateSettingsScrollMetrics() bool {
+	changed, measured := a.measureSettingsScrollMetrics()
+	if measured {
+		a.settingsRailStale = false
+	}
+	return changed
+}
+
+// measureSettingsScrollMetrics remeasures the viewport and the full tab
 // content from the last layout and pins the offset to the scrollable range.
 // It reports whether anything changed, so open/tab/resize passes can
 // refresh once more to publish the rail. Missing boxes (dialog not yet
-// painted) leave the stored metrics alone and report false.
-func (a *App) updateSettingsScrollMetrics() bool {
+// painted) leave the stored metrics alone and report false. Measuring
+// right after a Redraw can still read the previous frame's boxes, so
+// redrawSettings uses this directly without clearing the rail hold.
+func (a *App) measureSettingsScrollMetrics() (changed, measured bool) {
 	if !a.settingsOpen {
-		return false
+		return false, false
 	}
 	boxes := a.page.Boxes()
 	vp, ok := findBoxID(boxes, settingsViewportID)
 	if !ok {
-		return false
+		return false, false
 	}
 	inner, ok := findBoxID(boxes, settingsScrollID)
 	if !ok {
-		return false
+		return false, false
 	}
 	viewH, contentH := int(vp.H), int(inner.H)
 	panel, ok := findBoxID(boxes, "settings-panel")
 	if !ok {
-		return false
+		return false, false
 	}
 	offset := min(max(a.settingsScrollOffset, 0), max(contentH-viewH, 0))
 	if viewH == a.settingsViewH && contentH == a.settingsContentH && offset == a.settingsScrollOffset &&
 		int(vp.X) == a.settingsViewX && int(vp.Y) == a.settingsViewY && int(vp.W) == a.settingsViewW &&
 		int(panel.X) == a.settingsPanelX && int(panel.Y) == a.settingsPanelY {
-		return false
+		return false, true
 	}
 	a.settingsViewH, a.settingsContentH = viewH, contentH
 	a.settingsViewX, a.settingsViewY, a.settingsViewW = int(vp.X), int(vp.Y), int(vp.W)
 	a.settingsPanelX, a.settingsPanelY = int(panel.X), int(panel.Y)
 	a.settingsScrollOffset = offset
-	return true
+	return true, true
 }
 
 // fillSettingsScroll publishes the settings edge-rail geometry. The rail
@@ -96,6 +110,9 @@ func (a *App) fillSettingsScroll(v *View) {
 		a.settingsScrollOffset = maxOffset
 	}
 	v.SettingsScrollTop = -a.settingsScrollOffset
+	if a.settingsRailStale {
+		return
+	}
 	if contentH <= viewH || viewH <= 0 {
 		return
 	}
@@ -132,13 +149,16 @@ func (a *App) fillSettingsScroll(v *View) {
 // redrawSettings refreshes, lays out, then remeasures the settings scroll
 // metrics from the fresh boxes: the rail geometry needs a layout that
 // already contains the dialog, which the pre-layout buildView cannot see.
-// A second pass publishes the rail only when the metrics changed it.
+// A second pass publishes the rail only when the metrics changed it. The
+// measure here does not clear the rail hold (see measureSettingsScrollMetrics):
+// right after a Redraw the boxes can still be the previous frame's, so the
+// tick's fresh measure is what releases the rail.
 func (a *App) redrawSettings(ctx context.Context) error {
 	a.refresh()
 	if err := a.page.Redraw(ctx); err != nil {
 		return err
 	}
-	if a.updateSettingsScrollMetrics() {
+	if changed, _ := a.measureSettingsScrollMetrics(); changed {
 		a.refresh()
 		return a.page.Redraw(ctx)
 	}

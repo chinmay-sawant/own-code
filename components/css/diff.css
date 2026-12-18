@@ -210,7 +210,7 @@ cells, leaving the divider and number gutters available to this button. */
   position: static;
   width: auto;
   height: 18px;
-  padding: var(--pad-xs);
+  padding: 0 6px;
   font-size: var(--fs-sub);
   line-height: 16px;
   white-space: nowrap;

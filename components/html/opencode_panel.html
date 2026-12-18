@@ -23,7 +23,7 @@
       <div class="opencode-session-row">
         {{if .Renaming}}
         <input class="opencode-rename" id="opencode-rename" type="text" maxlength="120" aria-label="Session title" value="{{.Title}}">
-        <div class="opencode-session-tools"><button class="settings-btn" id="opencode-rename-cancel" data-action="opencode-session-rename-cancel" type="button">Cancel</button><button class="settings-btn primary" id="opencode-rename-save" data-action="opencode-session-rename-save:{{.ID}}" type="button">Save</button></div>
+        <div class="opencode-session-tools"><button class="btn" id="opencode-rename-cancel" data-action="opencode-session-rename-cancel" type="button">Cancel</button><button class="btn primary" id="opencode-rename-save" data-action="opencode-session-rename-save:{{.ID}}" type="button">Save</button></div>
         {{else}}
         <button class="opencode-session{{if .Active}} active{{end}}" id="opencode-session-{{.ID}}" data-action="opencode-session-pick:{{.ID}}" type="button" title="{{.Title}}" aria-current="{{if .Active}}true{{else}}false{{end}}"{{if $.OpenCodePanel.Busy}} disabled{{end}}>
           <b>{{.Title}}</b><span class="opencode-state state-{{.State}}">{{.Status}}{{if .When}} · {{.When}}{{end}}</span><span class="opencode-continue{{if .CanContinue}} ok{{end}}" id="opencode-continue-{{.ID}}">{{.Continue}}</span>
@@ -52,8 +52,8 @@
   {{if .OpenCodePanel.PendingSwitch}}
   <section class="opencode-banner opencode-switch" id="opencode-switch" role="alertdialog" aria-label="Switch workspace">
     <span>Session "{{.OpenCodePanel.PendingSwitch.Title}}" belongs to another workspace: <code>{{.OpenCodePanel.PendingSwitch.Root}}</code>. Opening it switches the project folder.</span>
-    <button class="settings-btn" id="opencode-switch-cancel" data-action="opencode-switch-cancel" type="button">Cancel</button>
-    <button class="settings-btn primary" id="opencode-switch-confirm" data-action="opencode-switch-confirm" type="button">Switch workspace</button>
+    <button class="btn" id="opencode-switch-cancel" data-action="opencode-switch-cancel" type="button">Cancel</button>
+    <button class="btn primary" id="opencode-switch-confirm" data-action="opencode-switch-confirm" type="button">Switch workspace</button>
   </section>
   {{end}}
   {{if .OpenCodePanel.Notice}}<div class="opencode-banner opencode-notice{{if .OpenCodePanel.Offline}} offline{{end}}" id="opencode-notice" role="status">{{.OpenCodePanel.Notice}}</div>{{end}}
@@ -76,7 +76,7 @@
       {{if .OpenCodePanel.AgentProposals}}
       <section class="opencode-proposals opencode-agent-proposals" aria-label="Agent proposals"><header><b>Agent proposals</b><span>Not applied until you accept</span></header>
         {{range .OpenCodePanel.AgentProposals}}
-        <article class="opencode-proposal-file" id="{{.ID}}"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre>{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}<div class="opencode-prompt-tools"><button class="settings-btn" id="{{.ID}}-review" data-action="opencode-proposal-review:{{.ID}}" type="button">Review hunks</button><button class="settings-btn" id="{{.ID}}-reject" data-action="opencode-proposal-reject:{{.ID}}" type="button">Reject</button><button class="settings-btn primary" id="{{.ID}}-accept" data-action="opencode-proposal-accept:{{.ID}}" type="button">Accept</button></div></article>
+        <article class="opencode-proposal-file" id="{{.ID}}"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre>{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}<div class="opencode-prompt-tools"><button class="btn" id="{{.ID}}-review" data-action="opencode-proposal-review:{{.ID}}" type="button">Review hunks</button><button class="btn" id="{{.ID}}-reject" data-action="opencode-proposal-reject:{{.ID}}" type="button">Reject</button><button class="btn primary" id="{{.ID}}-accept" data-action="opencode-proposal-accept:{{.ID}}" type="button">Accept</button></div></article>
         {{end}}
       </section>
       {{end}}
@@ -90,8 +90,8 @@
     <div>Worktree directory: <code id="opencode-approval-dir">{{.OpenCodePanel.Approval.Directory}}</code></div>
     <div class="opencode-approval-notice">{{.OpenCodePanel.Approval.Notice}}</div>
     <div class="opencode-prompt-tools">
-      <button class="settings-btn" id="opencode-approval-deny" data-action="opencode-session-deny:{{.OpenCodePanel.Approval.CallID}}" type="button">Deny</button>
-      <button class="settings-btn primary" id="opencode-approval-approve" data-action="opencode-session-approve:{{.OpenCodePanel.Approval.CallID}}" type="button">Approve</button>
+      <button class="btn" id="opencode-approval-deny" data-action="opencode-session-deny:{{.OpenCodePanel.Approval.CallID}}" type="button">Deny</button>
+      <button class="btn primary" id="opencode-approval-approve" data-action="opencode-session-approve:{{.OpenCodePanel.Approval.CallID}}" type="button">Approve</button>
     </div>
   </section>
   {{end}}
@@ -101,13 +101,13 @@
     {{if .Draft}}<div class="opencode-chips" id="opencode-inline-chips" aria-label="Context sent">{{range $.OpenCodePanel.InlineChips}}<span class="opencode-chip" id="opencode-inline-chip-{{.ID}}"><b>{{.Label}}</b><i>{{.Detail}}{{if .Truncated}} (truncated){{end}}</i>{{if ne .ID "selection"}}<button class="opencode-chip-x" id="opencode-inline-chip-remove-{{.ID}}" data-action="opencode-panel-inline-ctx-remove:{{.ID}}" type="button" aria-label="Remove {{.Label}} from context">×</button>{{end}}</span>{{end}}</div>
     <pre class="opencode-context-preview" id="opencode-inline-preview" aria-label="Exact context that will be sent">{{.Preview}}</pre>
     <textarea class="opencode-prompt" id="opencode-inline-instruction" rows="2" maxlength="4000" aria-label="Inline edit instruction" placeholder="What should change?">{{.Instruction}}</textarea>
-    <div class="opencode-prompt-tools"><button class="settings-btn" id="opencode-inline-dismiss" data-action="opencode-panel-inline-dismiss" type="button">Cancel</button><button class="settings-btn primary" id="opencode-inline-send" data-action="opencode-panel-inline-send" type="button">Send</button></div>
+    <div class="opencode-prompt-tools"><button class="btn" id="opencode-inline-dismiss" data-action="opencode-panel-inline-dismiss" type="button">Cancel</button><button class="btn primary" id="opencode-inline-send" data-action="opencode-panel-inline-send" type="button">Send</button></div>
     {{else if .Running}}<pre id="opencode-inline-response">{{.Response}}</pre>
-    <div class="opencode-prompt-tools"><button class="settings-btn" id="opencode-inline-stop" data-action="opencode-panel-inline-stop" type="button">Stop</button></div>
+    <div class="opencode-prompt-tools"><button class="btn" id="opencode-inline-stop" data-action="opencode-panel-inline-stop" type="button">Stop</button></div>
     {{else if .Ready}}<pre id="opencode-inline-diff">{{.Diff}}</pre><span class="opencode-message-note">{{.Note}}</span>
-    <div class="opencode-prompt-tools"><button class="settings-btn" id="opencode-inline-reject" data-action="opencode-panel-inline-reject" type="button">Reject</button><button class="settings-btn" id="opencode-inline-retry" data-action="opencode-panel-inline-retry" type="button">Retry</button><button class="settings-btn primary" id="opencode-inline-accept" data-action="opencode-panel-inline-accept" type="button">Accept</button></div>
+    <div class="opencode-prompt-tools"><button class="btn" id="opencode-inline-reject" data-action="opencode-panel-inline-reject" type="button">Reject</button><button class="btn" id="opencode-inline-retry" data-action="opencode-panel-inline-retry" type="button">Retry</button><button class="btn primary" id="opencode-inline-accept" data-action="opencode-panel-inline-accept" type="button">Accept</button></div>
     {{else}}<span class="opencode-message-note" id="opencode-inline-note">{{.Note}}</span>
-    <div class="opencode-prompt-tools"><button class="settings-btn" id="opencode-inline-dismiss" data-action="opencode-panel-inline-dismiss" type="button">Dismiss</button><button class="settings-btn" id="opencode-inline-refresh" data-action="opencode-panel-inline-refresh" type="button">Refresh</button><button class="settings-btn primary" id="opencode-inline-rerun" data-action="opencode-panel-inline-rerun" type="button">Rerun</button></div>
+    <div class="opencode-prompt-tools"><button class="btn" id="opencode-inline-dismiss" data-action="opencode-panel-inline-dismiss" type="button">Dismiss</button><button class="btn" id="opencode-inline-refresh" data-action="opencode-panel-inline-refresh" type="button">Refresh</button><button class="btn primary" id="opencode-inline-rerun" data-action="opencode-panel-inline-rerun" type="button">Rerun</button></div>
     {{end}}
   </section>
   {{end}}
@@ -139,10 +139,10 @@
     </div>
     {{end}}
     <div class="opencode-prompt-tools">
-      <button class="settings-btn opencode-mode-btn" id="opencode-mode-btn" data-action="opencode-panel-mode-toggle" type="button" title="Approval mode" aria-haspopup="listbox" aria-expanded="{{if .OpenCodePanel.ModeMenuOpen}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}>{{if .OpenCodePanel.Autopilot}}Autopilot{{else}}Ask each time{{end}} &#9662;</button>
-      <button class="settings-btn" id="opencode-retry" data-action="opencode-session-retry" type="button" title="Send the last message again as a new request"{{if not .OpenCodePanel.CanRetry}} disabled{{end}}>Retry</button>
-      {{if .OpenCodePanel.Running}}<button class="settings-btn primary" id="opencode-interrupt" data-action="opencode-session-interrupt" type="button">Stop</button>
-      {{else}}<button class="settings-btn primary" id="opencode-prompt-send" data-action="opencode-session-prompt" type="button"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>Send</button>{{end}}
+      <button class="btn opencode-mode-btn" id="opencode-mode-btn" data-action="opencode-panel-mode-toggle" type="button" title="Approval mode" aria-haspopup="listbox" aria-expanded="{{if .OpenCodePanel.ModeMenuOpen}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}>{{if .OpenCodePanel.Autopilot}}Autopilot{{else}}Ask each time{{end}} &#9662;</button>
+      <button class="btn" id="opencode-retry" data-action="opencode-session-retry" type="button" title="Send the last message again as a new request"{{if not .OpenCodePanel.CanRetry}} disabled{{end}}>Retry</button>
+      {{if .OpenCodePanel.Running}}<button class="btn primary" id="opencode-interrupt" data-action="opencode-session-interrupt" type="button">Stop</button>
+      {{else}}<button class="btn primary" id="opencode-prompt-send" data-action="opencode-session-prompt" type="button"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>Send</button>{{end}}
     </div>
   </footer>
 </section>

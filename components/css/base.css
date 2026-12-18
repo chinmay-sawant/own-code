@@ -266,7 +266,7 @@ button.ln:focus-visible,
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   border-radius: var(--radius-md);
   font-family: var(--mono);
   font-size: var(--fs-sm);

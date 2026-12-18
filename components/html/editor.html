@@ -184,7 +184,7 @@
         <span class="empty-mark ok">✅</span>
         <h2>{{if .Diff.EmptyTitle}}{{.Diff.EmptyTitle}}{{else}}Working tree clean{{end}}</h2>
         <p>{{.Diff.Note}}</p>
-        <button class="button" id="empty-check" data-action="diff-refresh" type="button"{{if .Modal}} tabindex="-1"{{end}}>Check again</button>
+        <button class="btn" id="empty-check" data-action="diff-refresh" type="button"{{if .Modal}} tabindex="-1"{{end}}>Check again</button>
       </div>
       {{end}}
     {{else if .Welcome}}
@@ -241,7 +241,7 @@
         <span class="empty-mark{{if eq .EmptyKind "error"}} warn{{end}}">{{if eq .EmptyKind "error"}}⚠️{{else}}·{{end}}</span>
         <h2>{{.EmptyTitle}}</h2>
         <p>{{.EmptyBody}}</p>
-        <button class="button" id="empty-explorer" data-action="mode-explorer" type="button"{{if .Modal}} tabindex="-1"{{end}}>Back to the explorer</button>
+        <button class="btn" id="empty-explorer" data-action="mode-explorer" type="button"{{if .Modal}} tabindex="-1"{{end}}>Back to the explorer</button>
       </div>
     {{else if .Image.On}}
       <div class="image-view" id="image-view"><img class="image-canvas" id="image-canvas" src="{{.Image.Src}}" alt="{{.ActiveName}}" width="{{.Image.W}}" height="{{.Image.H}}" style="width:{{.Image.W}}px;height:{{.Image.H}}px"></div>

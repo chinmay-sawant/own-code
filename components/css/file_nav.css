@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--pad-xs);
+  padding: 0 6px;
   border: 1px solid var(--accent-strong);
   border-radius: var(--radius-pill);
   background-color: var(--panel);
@@ -50,7 +50,7 @@
 
 .file-nav-pos {
   flex: 0 0 auto;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   color: var(--muted);
   font-size: var(--fs-caption);
 }
@@ -66,7 +66,7 @@
   width: 120px;
   flex: 0 0 120px;
   height: 18px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--fs-lg);
@@ -85,7 +85,7 @@
   width: 84px;
   flex: 0 0 84px;
   height: 18px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   color: var(--dim);
   font-family: var(--mono);
   font-size: var(--fs-sm);

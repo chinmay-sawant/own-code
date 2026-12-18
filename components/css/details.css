@@ -97,7 +97,7 @@
 .debug-var-type { flex: 0 0 auto; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
 
 .debug-eval-row { display: flex; align-items: center; gap: var(--sp-2); padding: 4px 16px; }
-.debug-eval-input { flex: 1; min-width: 0; height: 22px; padding: var(--pad-xs); border: 1px solid var(--line); border-radius: var(--radius-sm); background-color: var(--panel-2); color: var(--text); font-family: var(--mono); font-size: var(--fs-sm); }
+.debug-eval-input { flex: 1; min-width: 0; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background-color: var(--panel-2); color: var(--text); font-family: var(--mono); font-size: var(--fs-sm); }
 .debug-eval-input:focus { outline: 0; border-color: var(--accent); }
 .debug-eval-res { padding: 2px 16px 4px; color: var(--green); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

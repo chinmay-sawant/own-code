@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: var(--pad-lg);
+  padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
   color: var(--icon);
   overflow: hidden;
@@ -74,7 +74,7 @@
   height: 30px;
   min-height: 0;
   max-width: 100%;
-  padding: var(--pad-xs);
+  padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 5px;
   line-height: 28px;
@@ -142,7 +142,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--sp-4);
-  padding: var(--pad-lg);
+  padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
   color: var(--dim);
   font-size: var(--fs-sm);
@@ -180,7 +180,7 @@
 .search-replacement { background-color: var(--accent-strong); color: var(--text); border-radius: 2px; }
 .palette-foot.replace-foot { height: 36px; gap: var(--sp-4); }
 .replace-actions { display: inline-flex; align-items: center; gap: var(--sp-3); }
-.replace-btn { height: 24px; display: inline-flex; align-items: center; padding: var(--pad-md); border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: var(--fs-md); font-weight: 650; }
+.replace-btn { height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: var(--fs-md); font-weight: 650; }
 .replace-btn:hover { border-color: var(--muted); background-color: var(--panel-2); }
 .replace-btn.danger { border-color: var(--red); background-color: var(--red-bg); color: var(--red); }
 .replace-btn.danger:hover, .replace-btn.danger:focus-visible { border-color: var(--red); background-color: var(--red); color: var(--bg); }
@@ -192,7 +192,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--pad-lg);
+  padding: 0 12px;
   border-top: 1px solid var(--line-soft);
   color: var(--dim);
   font-size: var(--fs-sm);

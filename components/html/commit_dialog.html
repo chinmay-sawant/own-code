@@ -16,8 +16,8 @@
       <textarea class="commit-message" id="commit-message" data-bind="CommitMessage" rows="4" spellcheck="false" placeholder="Commit message — first line is the subject" aria-label="Commit message">{{.CommitMessage}}</textarea>
       {{if .CommitDialog.Error}}<div class="commit-error" id="commit-error" role="alert">{{.CommitDialog.Error}}</div>{{end}}
       <span class="confirm-actions">
-        <button class="confirm-btn" id="commit-cancel" data-action="commit-cancel" type="button">Cancel</button>
-        <button class="confirm-btn primary" id="commit-confirm" data-action="commit-confirm" type="button">{{if .CommitDialog.Amend}}Amend{{else}}Commit{{end}}</button>
+        <button class="btn" id="commit-cancel" data-action="commit-cancel" type="button">Cancel</button>
+        <button class="btn primary" id="commit-confirm" data-action="commit-confirm" type="button">{{if .CommitDialog.Amend}}Amend{{else}}Commit{{end}}</button>
       </span>
     </div>
     <div class="confirm-foot">

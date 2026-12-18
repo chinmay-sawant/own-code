@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128881)
+	b.Grow(128049)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -758,7 +758,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.TotalDel), 10))
 		b.WriteString("</b></span>\n      ")
 		if (v.Diff.HasChanges) && (v.Diff.Source == "working") {
-			b.WriteString("\n      <span class=\"changes-tools-head\">\n        <button class=\"commit-btn\" id=\"changes-commit\" data-action=\"commit-dialog\" type=\"button\" title=\"Commit staged changes\" aria-label=\"Commit staged changes\"")
+			b.WriteString("\n      <span class=\"changes-tools-head\">\n        <button class=\"btn sm\" id=\"changes-commit\" data-action=\"commit-dialog\" type=\"button\" title=\"Commit staged changes\" aria-label=\"Commit staged changes\"")
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
@@ -2346,7 +2346,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("</h2>\n        <p>")
 			b.WriteString(html.EscapeString(v.Diff.Note))
-			b.WriteString("</p>\n        <button class=\"button\" id=\"empty-check\" data-action=\"diff-refresh\" type=\"button\"")
+			b.WriteString("</p>\n        <button class=\"btn\" id=\"empty-check\" data-action=\"diff-refresh\" type=\"button\"")
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
 			}
@@ -2396,7 +2396,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(v.EmptyTitle))
 		b.WriteString("</h2>\n        <p>")
 		b.WriteString(html.EscapeString(v.EmptyBody))
-		b.WriteString("</p>\n        <button class=\"button\" id=\"empty-explorer\" data-action=\"mode-explorer\" type=\"button\"")
+		b.WriteString("</p>\n        <button class=\"btn\" id=\"empty-explorer\" data-action=\"mode-explorer\" type=\"button\"")
 		if v.Modal {
 			b.WriteString(" tabindex=\"-1\"")
 		}
@@ -5021,9 +5021,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	b.WriteString("\n")
 	b.WriteString("\n")
 	if v.SettingsOpen {
-		b.WriteString("\n<div class=\"palette-layer\" id=\"settings-layer\">\n  <div class=\"palette-back\" id=\"settings-back\" data-action=\"settings-close\" aria-hidden=\"true\"></div>\n  <div class=\"settings-panel\" id=\"settings-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Settings\">\n    <div class=\"settings-header\"><b>Settings</b><button class=\"palette-close\" id=\"settings-close\" data-action=\"settings-close\" type=\"button\" aria-label=\"Close settings\">×</button></div>\n    <div class=\"settings-body\">\n      <div class=\"settings-nav\" role=\"tablist\" aria-label=\"Settings sections\">\n        <button class=\"settings-nav-item")
+		b.WriteString("\n<div class=\"palette-layer\" id=\"settings-layer\">\n  <div class=\"palette-back\" id=\"settings-back\" data-action=\"settings-close\" aria-hidden=\"true\"></div>\n  <div class=\"settings-panel\" id=\"settings-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Settings\">\n    <div class=\"settings-header\"><b>Settings</b><button class=\"palette-close\" id=\"settings-close\" data-action=\"settings-close\" type=\"button\" aria-label=\"Close settings\">×</button></div>\n    <div class=\"settings-body\">\n      <div class=\"settings-nav\" role=\"tablist\" aria-label=\"Settings sections\">\n        <button class=\"btn nav")
 		if v.SettingsTab == "appearance" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-appearance\" data-action=\"settings-tab:appearance\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "appearance" {
@@ -5031,9 +5031,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">Appearance</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">Appearance</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "keyboard" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-keyboard\" data-action=\"settings-tab:keyboard\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "keyboard" {
@@ -5041,9 +5041,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">Keyboard</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">Keyboard</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "files" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-files\" data-action=\"settings-tab:files\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "files" {
@@ -5051,9 +5051,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">Files &amp; Search</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">Files &amp; Search</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "lsp" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-lsp\" data-action=\"settings-tab:lsp\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "lsp" {
@@ -5061,9 +5061,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">Language servers</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">Language servers</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "opencode" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-opencode\" data-action=\"settings-tab:opencode\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "opencode" {
@@ -5071,9 +5071,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">OpenCode</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">OpenCode</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "help" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-help\" data-action=\"settings-tab:help\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "help" {
@@ -5081,9 +5081,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("false")
 		}
-		b.WriteString("\">Help</button>\n        <button class=\"settings-nav-item")
+		b.WriteString("\">Help</button>\n        <button class=\"btn nav")
 		if v.SettingsTab == "about" {
-			b.WriteString(" settings-nav-active")
+			b.WriteString(" on")
 		}
 		b.WriteString("\" id=\"settings-tab-about\" data-action=\"settings-tab:about\" type=\"button\" role=\"tab\" aria-selected=\"")
 		if v.SettingsTab == "about" {
@@ -5099,7 +5099,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.KeymapPending != "" {
 				b.WriteString("<div class=\"settings-conflict\" id=\"keymap-conflict\" role=\"alert\"><span>")
 				b.WriteString(html.EscapeString(v.KeymapPending))
-				b.WriteString("</span><span class=\"settings-conflict-btns\"><button class=\"settings-btn\" id=\"keymap-swap\" data-action=\"keymap-swap\" type=\"button\">Swap</button><button class=\"settings-btn\" id=\"keymap-replace\" data-action=\"keymap-replace\" type=\"button\">Replace</button><button class=\"settings-btn\" id=\"keymap-cancel\" data-action=\"keymap-cancel\" type=\"button\">Cancel</button></span></div>")
+				b.WriteString("</span><span class=\"settings-conflict-btns\"><button class=\"btn\" id=\"keymap-swap\" data-action=\"keymap-swap\" type=\"button\">Swap</button><button class=\"btn\" id=\"keymap-replace\" data-action=\"keymap-replace\" type=\"button\">Replace</button><button class=\"btn\" id=\"keymap-cancel\" data-action=\"keymap-cancel\" type=\"button\">Cancel</button></span></div>")
 			}
 			b.WriteString("\n        ")
 			for i120 := range v.KeymapRows {
@@ -5133,17 +5133,17 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				if item121.Fixed {
 					b.WriteString("<span class=\"settings-key-fixed\">Fixed</span>\n          ")
 				} else if item121.Capturing {
-					b.WriteString("<span class=\"settings-capturing\">Press keys… <button class=\"settings-btn\" id=\"keymap-cancel-")
+					b.WriteString("<span class=\"settings-capturing\">Press keys… <button class=\"btn\" id=\"keymap-cancel-")
 					b.WriteString(html.EscapeString(item121.Action))
 					b.WriteString("\" data-action=\"keymap-cancel\" type=\"button\">Cancel</button></span>\n          ")
 				} else {
-					b.WriteString("<span class=\"settings-key-btns\"><button class=\"settings-btn\" id=\"keymap-rebind-")
+					b.WriteString("<span class=\"settings-key-btns\"><button class=\"btn\" id=\"keymap-rebind-")
 					b.WriteString(html.EscapeString(item121.Action))
 					b.WriteString("\" data-action=\"keymap-rebind:")
 					b.WriteString(html.EscapeString(item121.Action))
 					b.WriteString("\" type=\"button\">Rebind</button>")
 					if item121.Custom {
-						b.WriteString("<button class=\"settings-btn\" id=\"keymap-reset-")
+						b.WriteString("<button class=\"btn\" id=\"keymap-reset-")
 						b.WriteString(html.EscapeString(item121.Action))
 						b.WriteString("\" data-action=\"keymap-reset:")
 						b.WriteString(html.EscapeString(item121.Action))
@@ -5153,7 +5153,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				b.WriteString("\n        </div>\n        ")
 			}
-			b.WriteString("\n        <div class=\"settings-foot\"><button class=\"settings-btn\" id=\"keymap-reset-all\" data-action=\"keymap-reset-all\" type=\"button\">Reset all shortcuts</button></div>\n        ")
+			b.WriteString("\n        <div class=\"settings-foot\"><button class=\"btn\" id=\"keymap-reset-all\" data-action=\"keymap-reset-all\" type=\"button\">Reset all shortcuts</button></div>\n        ")
 		} else if v.SettingsTab == "files" {
 			b.WriteString("\n        <div class=\"settings-title\">Files &amp; Search</div>\n        <div class=\"settings-caption\">One glob per line. <code>*</code> <code>?</code> <code>**</code> and trailing <code>/</code> for folders. No <code>!</code> negation in v1. Invalid lines stay red and never save.</div>\n        <div class=\"settings-sub\">Scan excludes <span class=\"settings-count\">")
 			if v.ScanMatch != 0 {
@@ -5203,7 +5203,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				b.WriteString(" — not saved.</div>")
 			}
-			b.WriteString("\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"settings-toggle-gitignore\" data-action=\"settings-toggle-gitignore\" type=\"button\" aria-pressed=\"")
+			b.WriteString("\n        <div class=\"settings-toggles\">\n          <button class=\"btn toggle\" id=\"settings-toggle-gitignore\" data-action=\"settings-toggle-gitignore\" type=\"button\" aria-pressed=\"")
 			if v.UseGitignore {
 				b.WriteString("true")
 			} else {
@@ -5213,7 +5213,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.UseGitignore {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Use .gitignore (dimmed rows stay expandable)</button>\n          <button class=\"settings-toggle\" id=\"settings-toggle-searchignored\" data-action=\"settings-toggle-searchignored\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span>Use .gitignore (dimmed rows stay expandable)</button>\n          <button class=\"btn toggle\" id=\"settings-toggle-searchignored\" data-action=\"settings-toggle-searchignored\" type=\"button\" aria-pressed=\"")
 			if v.SearchIgnored {
 				b.WriteString("true")
 			} else {
@@ -5223,9 +5223,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.SearchIgnored {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Search ignored files</button>\n        </div>\n        <div class=\"settings-caption\">Custom scan excludes hide entirely (unlike dimmed gitignored rows). Search skips scan-excluded, search-excluded, and — unless toggled — ignored files. Search caps: 200 matches, 8 per file.</div>\n        <div class=\"settings-foot\"><button class=\"settings-btn primary\" id=\"settings-rescan\" data-action=\"settings-rescan\" type=\"button\">Apply &amp; Rescan</button><span class=\"settings-foot-note\">Scan budget honors -files.</span></div>\n        ")
+			b.WriteString("</span>Search ignored files</button>\n        </div>\n        <div class=\"settings-caption\">Custom scan excludes hide entirely (unlike dimmed gitignored rows). Search skips scan-excluded, search-excluded, and — unless toggled — ignored files. Search caps: 200 matches, 8 per file.</div>\n        <div class=\"settings-foot\"><button class=\"btn primary\" id=\"settings-rescan\" data-action=\"settings-rescan\" type=\"button\">Apply &amp; Rescan</button><span class=\"settings-foot-note\">Scan budget honors -files.</span></div>\n        ")
 		} else if v.SettingsTab == "lsp" {
-			b.WriteString("\n        <div class=\"settings-title\">Language servers</div>\n        <div class=\"settings-caption\">Servers run only from this list and your settings.json, never from workspace files. Changes apply right away; a disabled server falls back to the built-in index.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"lsp-master\" data-action=\"lsp-master-toggle\" type=\"button\" aria-pressed=\"")
+			b.WriteString("\n        <div class=\"settings-title\">Language servers</div>\n        <div class=\"settings-caption\">Servers run only from this list and your settings.json, never from workspace files. Changes apply right away; a disabled server falls back to the built-in index.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"btn toggle\" id=\"lsp-master\" data-action=\"lsp-master-toggle\" type=\"button\" aria-pressed=\"")
 			if v.LSPOn {
 				b.WriteString("true")
 			} else {
@@ -5235,7 +5235,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.LSPOn {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Enable language servers</button>\n        </div>\n        <div class=\"settings-sub\">Format on save</div>\n        <div class=\"settings-caption\">Save asks the language server to format first, then falls back to the external formatter.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"lsp-format-save\" data-action=\"settings-toggle-lspformat\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span>Enable language servers</button>\n        </div>\n        <div class=\"settings-sub\">Format on save</div>\n        <div class=\"settings-caption\">Save asks the language server to format first, then falls back to the external formatter.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"btn toggle\" id=\"lsp-format-save\" data-action=\"settings-toggle-lspformat\" type=\"button\" aria-pressed=\"")
 			if v.LSPFormatOnSave {
 				b.WriteString("true")
 			} else {
@@ -5261,7 +5261,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(" · ")
 					b.WriteString(html.EscapeString(item127.Hint))
 				}
-				b.WriteString("</span></span>\n          <span class=\"settings-key-btns\"><button class=\"settings-toggle\" id=\"lsp-toggle-")
+				b.WriteString("</span></span>\n          <span class=\"settings-key-btns\"><button class=\"btn toggle\" id=\"lsp-toggle-")
 				b.WriteString(html.EscapeString(item127.Name))
 				b.WriteString("\" data-action=\"lsp-server-toggle:")
 				b.WriteString(html.EscapeString(item127.Name))
@@ -5291,7 +5291,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			} else {
 				b.WriteString("Not connected. Enter a Console API key or use OPENCODE_API_KEY.")
 			}
-			b.WriteString("</span></div>\n        <label class=\"settings-field\" for=\"opencode-api-key\"><span>Workspace API key</span><input class=\"settings-input\" id=\"opencode-api-key\" type=\"password\" maxlength=\"4096\" autocomplete=\"new-password\" spellcheck=\"false\" aria-label=\"OpenCode Console workspace API key\" placeholder=\"oc_sk_…\" /></label>\n        <div class=\"settings-caption\">A key entered here is saved only after OpenCode accepts it and returns the model catalog. LazyCoder's OPENCODE_API_KEY and OPENCODE_ZEN_API_KEY environment variables are also recognized.</div>\n        <div class=\"settings-foot\"><button class=\"settings-btn primary\" id=\"opencode-connect\" data-action=\"opencode-connect\" type=\"button\">Connect and load models</button><button class=\"settings-btn\" id=\"opencode-key-clear\" data-action=\"opencode-key-clear\" type=\"button\">Clear saved key</button></div>\n        <label class=\"settings-field\" for=\"opencode-model\"><span>Model</span><select class=\"settings-input\" id=\"opencode-model\" data-bind=\"OpenCodeModelSelection\" aria-label=\"OpenCode Console model\">\n          <option value=\"\">")
+			b.WriteString("</span></div>\n        <label class=\"settings-field\" for=\"opencode-api-key\"><span>Workspace API key</span><input class=\"settings-input\" id=\"opencode-api-key\" type=\"password\" maxlength=\"4096\" autocomplete=\"new-password\" spellcheck=\"false\" aria-label=\"OpenCode Console workspace API key\" placeholder=\"oc_sk_…\" /></label>\n        <div class=\"settings-caption\">A key entered here is saved only after OpenCode accepts it and returns the model catalog. LazyCoder's OPENCODE_API_KEY and OPENCODE_ZEN_API_KEY environment variables are also recognized.</div>\n        <div class=\"settings-foot\"><button class=\"btn primary\" id=\"opencode-connect\" data-action=\"opencode-connect\" type=\"button\">Connect and load models</button><button class=\"btn\" id=\"opencode-key-clear\" data-action=\"opencode-key-clear\" type=\"button\">Clear saved key</button></div>\n        <label class=\"settings-field\" for=\"opencode-model\"><span>Model</span><select class=\"settings-input\" id=\"opencode-model\" data-bind=\"OpenCodeModelSelection\" aria-label=\"OpenCode Console model\">\n          <option value=\"\">")
 			if len(v.OpenCodeModels) > 0 {
 				b.WriteString("Choose a chat model")
 			} else {
@@ -5313,11 +5313,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(html.EscapeString(item129.Details))
 				b.WriteString("</option>")
 			}
-			b.WriteString("\n        </select></label>\n        <div class=\"settings-foot\"><button class=\"settings-btn\" id=\"opencode-model-save\" data-action=\"opencode-model-save\" type=\"button\"")
+			b.WriteString("\n        </select></label>\n        <div class=\"settings-foot\"><button class=\"btn\" id=\"opencode-model-save\" data-action=\"opencode-model-save\" type=\"button\"")
 			if !(len(v.OpenCodeModels) > 0) {
 				b.WriteString(" disabled")
 			}
-			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Chat sidebar</div>\n        <div class=\"settings-caption\">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
+			b.WriteString(">Save model</button><span class=\"settings-foot-note\">The catalog reflects models and providers enabled for this workspace key.</span></div>\n        <div class=\"settings-title\">Chat sidebar</div>\n        <div class=\"settings-caption\">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>\n        <div class=\"settings-toggles\"><button class=\"btn toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
 			if v.OpenCodePanelOnStart {
 				b.WriteString("true")
 			} else {
@@ -5327,7 +5327,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.OpenCodePanelOnStart {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Open the chat sidebar at startup</button></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-foot\"><button class=\"settings-toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span>Open the chat sidebar at startup</button></div>\n        <div class=\"settings-title\">Autopilot</div>\n        <div class=\"settings-caption\">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>\n        <div class=\"settings-toggles\"><button class=\"btn toggle\" id=\"opencode-autopilot\" data-action=\"opencode-autopilot-toggle\" type=\"button\" aria-pressed=\"")
 			if v.OpenCodeAutopilot {
 				b.WriteString("true")
 			} else {
@@ -5371,7 +5371,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.AppScope))
 			b.WriteString("</span></div>\n        ")
 		} else {
-			b.WriteString("\n        <div class=\"settings-title\">Color theme</div>\n        <div class=\"settings-caption\">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Theme mode\">\n          <button class=\"settings-btn")
+			b.WriteString("\n        <div class=\"settings-title\">Color theme</div>\n        <div class=\"settings-caption\">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Theme mode\">\n          <button class=\"btn")
 			if !(v.ThemeOS) {
 				b.WriteString(" primary")
 			}
@@ -5381,7 +5381,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			} else {
 				b.WriteString("true")
 			}
-			b.WriteString("\">Fixed</button>\n          <button class=\"settings-btn")
+			b.WriteString("\">Fixed</button>\n          <button class=\"btn")
 			if v.ThemeOS {
 				b.WriteString(" primary")
 			}
@@ -5435,25 +5435,25 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("\n        <div class=\"settings-sub\">Font size <span class=\"settings-count\">")
 			b.WriteString(html.EscapeString(v.FontLabel))
-			b.WriteString("</span></div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Base font size\">\n          <button class=\"settings-btn\" id=\"font-dec\" data-action=\"font-dec\" type=\"button\" aria-label=\"Decrease font size\">−</button>\n          <span class=\"settings-step-value\">")
+			b.WriteString("</span></div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Base font size\">\n          <button class=\"btn\" id=\"font-dec\" data-action=\"font-dec\" type=\"button\" aria-label=\"Decrease font size\">−</button>\n          <span class=\"settings-step-value\">")
 			b.WriteString(html.EscapeString(v.FontLabel))
-			b.WriteString("</span>\n          <button class=\"settings-btn\" id=\"font-inc\" data-action=\"font-inc\" type=\"button\" aria-label=\"Increase font size\">+</button>\n          <button class=\"settings-btn\" id=\"font-reset\" data-action=\"font-reset\" type=\"button\">Reset</button>\n        </div>\n        <div class=\"settings-sub\">Interface zoom <span class=\"settings-count\">")
+			b.WriteString("</span>\n          <button class=\"btn\" id=\"font-inc\" data-action=\"font-inc\" type=\"button\" aria-label=\"Increase font size\">+</button>\n          <button class=\"btn\" id=\"font-reset\" data-action=\"font-reset\" type=\"button\">Reset</button>\n        </div>\n        <div class=\"settings-sub\">Interface zoom <span class=\"settings-count\">")
 			b.WriteString(html.EscapeString(v.ZoomLabel))
-			b.WriteString("</span></div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Interface zoom\">\n          <button class=\"settings-btn\" id=\"zoom-dec\" data-action=\"zoom-dec\" type=\"button\" aria-label=\"Zoom out\">−</button>\n          <span class=\"settings-step-value\">")
+			b.WriteString("</span></div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Interface zoom\">\n          <button class=\"btn\" id=\"zoom-dec\" data-action=\"zoom-dec\" type=\"button\" aria-label=\"Zoom out\">−</button>\n          <span class=\"settings-step-value\">")
 			b.WriteString(html.EscapeString(v.ZoomLabel))
-			b.WriteString("</span>\n          <button class=\"settings-btn\" id=\"zoom-inc\" data-action=\"zoom-inc\" type=\"button\" aria-label=\"Zoom in\">+</button>\n          <button class=\"settings-btn\" id=\"zoom-reset-btn\" data-action=\"zoom-reset\" type=\"button\">Reset</button>\n        </div>\n        <div class=\"settings-sub\">Per-view overrides</div>\n        <div class=\"settings-caption\">Editor and terminal can differ from the interface zoom. Cleared views follow the global zoom.</div>\n        <div class=\"settings-perview\" id=\"perview-editor\"><span class=\"settings-perview-label\">Editor</span><span class=\"settings-stepper\"><button class=\"settings-btn\" id=\"editor-zoom-dec\" data-action=\"editor-zoom-dec\" type=\"button\" aria-label=\"Editor zoom out\">−</button><span class=\"settings-step-value\">")
+			b.WriteString("</span>\n          <button class=\"btn\" id=\"zoom-inc\" data-action=\"zoom-inc\" type=\"button\" aria-label=\"Zoom in\">+</button>\n          <button class=\"btn\" id=\"zoom-reset-btn\" data-action=\"zoom-reset\" type=\"button\">Reset</button>\n        </div>\n        <div class=\"settings-sub\">Per-view overrides</div>\n        <div class=\"settings-caption\">Editor and terminal can differ from the interface zoom. Cleared views follow the global zoom.</div>\n        <div class=\"settings-perview\" id=\"perview-editor\"><span class=\"settings-perview-label\">Editor</span><span class=\"settings-stepper\"><button class=\"btn\" id=\"editor-zoom-dec\" data-action=\"editor-zoom-dec\" type=\"button\" aria-label=\"Editor zoom out\">−</button><span class=\"settings-step-value\">")
 			b.WriteString(html.EscapeString(v.EditorZoomLabel))
-			b.WriteString("</span><button class=\"settings-btn\" id=\"editor-zoom-inc\" data-action=\"editor-zoom-inc\" type=\"button\" aria-label=\"Editor zoom in\">+</button>")
+			b.WriteString("</span><button class=\"btn\" id=\"editor-zoom-inc\" data-action=\"editor-zoom-inc\" type=\"button\" aria-label=\"Editor zoom in\">+</button>")
 			if v.EditorZoom != 0 {
-				b.WriteString("<button class=\"settings-btn\" id=\"editor-zoom-clear\" data-action=\"editor-zoom-clear\" type=\"button\">Clear</button>")
+				b.WriteString("<button class=\"btn\" id=\"editor-zoom-clear\" data-action=\"editor-zoom-clear\" type=\"button\">Clear</button>")
 			}
-			b.WriteString("</span></div>\n        <div class=\"settings-perview\" id=\"perview-terminal\"><span class=\"settings-perview-label\">Terminal</span><span class=\"settings-stepper\"><button class=\"settings-btn\" id=\"terminal-zoom-dec\" data-action=\"terminal-zoom-dec\" type=\"button\" aria-label=\"Terminal zoom out\">−</button><span class=\"settings-step-value\">")
+			b.WriteString("</span></div>\n        <div class=\"settings-perview\" id=\"perview-terminal\"><span class=\"settings-perview-label\">Terminal</span><span class=\"settings-stepper\"><button class=\"btn\" id=\"terminal-zoom-dec\" data-action=\"terminal-zoom-dec\" type=\"button\" aria-label=\"Terminal zoom out\">−</button><span class=\"settings-step-value\">")
 			b.WriteString(html.EscapeString(v.TerminalZoomLabel))
-			b.WriteString("</span><button class=\"settings-btn\" id=\"terminal-zoom-inc\" data-action=\"terminal-zoom-inc\" type=\"button\" aria-label=\"Terminal zoom in\">+</button>")
+			b.WriteString("</span><button class=\"btn\" id=\"terminal-zoom-inc\" data-action=\"terminal-zoom-inc\" type=\"button\" aria-label=\"Terminal zoom in\">+</button>")
 			if v.TerminalZoom != 0 {
-				b.WriteString("<button class=\"settings-btn\" id=\"terminal-zoom-clear\" data-action=\"terminal-zoom-clear\" type=\"button\">Clear</button>")
+				b.WriteString("<button class=\"btn\" id=\"terminal-zoom-clear\" data-action=\"terminal-zoom-clear\" type=\"button\">Clear</button>")
 			}
-			b.WriteString("</span></div>\n        <div class=\"settings-sub\">Auto-save</div>\n        <div class=\"settings-caption\">After delay saves shortly after you stop typing. On focus change saves when you switch tabs or panes. Large files skip the delay but still save on navigation. Never applies to merge results or the sample workspace.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Auto-save mode\">\n          <button class=\"settings-btn")
+			b.WriteString("</span></div>\n        <div class=\"settings-sub\">Auto-save</div>\n        <div class=\"settings-caption\">After delay saves shortly after you stop typing. On focus change saves when you switch tabs or panes. Large files skip the delay but still save on navigation. Never applies to merge results or the sample workspace.</div>\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Auto-save mode\">\n          <button class=\"btn")
 			if v.AutoSave == "off" {
 				b.WriteString(" primary")
 			}
@@ -5463,7 +5463,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			} else {
 				b.WriteString("false")
 			}
-			b.WriteString("\">Off</button>\n          <button class=\"settings-btn")
+			b.WriteString("\">Off</button>\n          <button class=\"btn")
 			if v.AutoSave == "afterDelay" {
 				b.WriteString(" primary")
 			}
@@ -5473,7 +5473,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			} else {
 				b.WriteString("false")
 			}
-			b.WriteString("\">After delay</button>\n          <button class=\"settings-btn")
+			b.WriteString("\">After delay</button>\n          <button class=\"btn")
 			if v.AutoSave == "onFocusChange" {
 				b.WriteString(" primary")
 			}
@@ -5485,9 +5485,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("\">On focus change</button>\n        </div>\n        ")
 			if v.AutoSave == "afterDelay" {
-				b.WriteString("\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Auto-save delay\">\n          <button class=\"settings-btn\" id=\"autosave-delay-dec\" data-action=\"autosave-delay-dec\" type=\"button\" aria-label=\"Shorter auto-save delay\">−</button>\n          <span class=\"settings-step-value\">")
+				b.WriteString("\n        <div class=\"settings-stepper\" role=\"group\" aria-label=\"Auto-save delay\">\n          <button class=\"btn\" id=\"autosave-delay-dec\" data-action=\"autosave-delay-dec\" type=\"button\" aria-label=\"Shorter auto-save delay\">−</button>\n          <span class=\"settings-step-value\">")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(v.AutoSaveDelay), 10))
-				b.WriteString(" ms</span>\n          <button class=\"settings-btn\" id=\"autosave-delay-inc\" data-action=\"autosave-delay-inc\" type=\"button\" aria-label=\"Longer auto-save delay\">+</button>\n        </div>\n        ")
+				b.WriteString(" ms</span>\n          <button class=\"btn\" id=\"autosave-delay-inc\" data-action=\"autosave-delay-inc\" type=\"button\" aria-label=\"Longer auto-save delay\">+</button>\n        </div>\n        ")
 			}
 			b.WriteString("\n        <div class=\"settings-sub\">Frame rate (desktop) <span class=\"settings-count\">")
 			b.WriteString(html.EscapeString(v.FPSLabel))
@@ -5495,7 +5495,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			for i134 := range v.FPSOptions {
 				item135 := &v.FPSOptions[i134]
 				_ = item135
-				b.WriteString("\n          <button class=\"settings-btn")
+				b.WriteString("\n          <button class=\"btn")
 				if item135.Active {
 					b.WriteString(" primary")
 				}
@@ -5513,7 +5513,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(html.EscapeString(item135.Label))
 				b.WriteString("</button>\n          ")
 			}
-			b.WriteString("\n        </div>\n        <div class=\"settings-sub\">Editor display</div>\n        <div class=\"settings-caption\">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"settings-toggle\" id=\"settings-toggle-linenumbers\" data-action=\"settings-toggle-linenumbers\" type=\"button\" aria-pressed=\"")
+			b.WriteString("\n        </div>\n        <div class=\"settings-sub\">Editor display</div>\n        <div class=\"settings-caption\">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>\n        <div class=\"settings-toggles\">\n          <button class=\"btn toggle\" id=\"settings-toggle-linenumbers\" data-action=\"settings-toggle-linenumbers\" type=\"button\" aria-pressed=\"")
 			if v.LineNumbersOn {
 				b.WriteString("true")
 			} else {
@@ -5523,7 +5523,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.LineNumbersOn {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Line numbers</button>\n          <button class=\"settings-toggle\" id=\"settings-toggle-whitespace\" data-action=\"settings-toggle-whitespace\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span>Line numbers</button>\n          <button class=\"btn toggle\" id=\"settings-toggle-whitespace\" data-action=\"settings-toggle-whitespace\" type=\"button\" aria-pressed=\"")
 			if v.WhitespaceOn {
 				b.WriteString("true")
 			} else {
@@ -5533,7 +5533,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			if v.WhitespaceOn {
 				b.WriteString("✓")
 			}
-			b.WriteString("</span>Show whitespace</button>\n          <button class=\"settings-toggle\" id=\"settings-toggle-wrapfile\" data-action=\"settings-toggle-wrapfile\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span>Show whitespace</button>\n          <button class=\"btn toggle\" id=\"settings-toggle-wrapfile\" data-action=\"settings-toggle-wrapfile\" type=\"button\" aria-pressed=\"")
 			if v.WrapFileOn {
 				b.WriteString("true")
 			} else {
@@ -5689,13 +5689,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n      <span class=\"confirm-actions\">\n        ")
 		if (v.Confirm.Kind == "unsaved-close-one") || (v.Confirm.Kind == "unsaved-close-many") {
-			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn danger\" id=\"confirm-dont-save\" data-action=\"confirm-dont-save\" type=\"button\">Don't Save</button>\n        <button class=\"confirm-btn primary\" id=\"confirm-save\" data-action=\"confirm-save\" type=\"button\">Save</button>\n        ")
+			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn danger\" id=\"confirm-dont-save\" data-action=\"confirm-dont-save\" type=\"button\">Don't Save</button>\n        <button class=\"btn primary\" id=\"confirm-save\" data-action=\"confirm-save\" type=\"button\">Save</button>\n        ")
 		} else if (v.Confirm.Kind == "external-change") && (v.Confirm.Compare) {
-			b.WriteString("\n        <button class=\"confirm-btn\" id=\"external-compare-back\" data-action=\"external-compare-back\" type=\"button\">Back</button>\n        <button class=\"confirm-btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"confirm-btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
+			b.WriteString("\n        <button class=\"btn\" id=\"external-compare-back\" data-action=\"external-compare-back\" type=\"button\">Back</button>\n        <button class=\"btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
 		} else if v.Confirm.Kind == "external-change" {
-			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Decide Later</button>\n        <button class=\"confirm-btn\" id=\"external-compare\" data-action=\"external-compare\" type=\"button\">Compare</button>\n        <button class=\"confirm-btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"confirm-btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
+			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Decide Later</button>\n        <button class=\"btn\" id=\"external-compare\" data-action=\"external-compare\" type=\"button\">Compare</button>\n        <button class=\"btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
 		} else {
-			b.WriteString("\n        <button class=\"confirm-btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn danger\" id=\"confirm-ok\" data-action=\"confirm-ok\" type=\"button\">")
+			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn danger\" id=\"confirm-ok\" data-action=\"confirm-ok\" type=\"button\">")
 			if v.Confirm.OkLabel != "" {
 				b.WriteString(html.EscapeString(v.Confirm.OkLabel))
 			} else {
@@ -5897,7 +5897,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.CommitDialog.Error))
 			b.WriteString("</div>")
 		}
-		b.WriteString("\n      <span class=\"confirm-actions\">\n        <button class=\"confirm-btn\" id=\"commit-cancel\" data-action=\"commit-cancel\" type=\"button\">Cancel</button>\n        <button class=\"confirm-btn primary\" id=\"commit-confirm\" data-action=\"commit-confirm\" type=\"button\">")
+		b.WriteString("\n      <span class=\"confirm-actions\">\n        <button class=\"btn\" id=\"commit-cancel\" data-action=\"commit-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn primary\" id=\"commit-confirm\" data-action=\"commit-confirm\" type=\"button\">")
 		if v.CommitDialog.Amend {
 			b.WriteString("Amend")
 		} else {
@@ -6373,7 +6373,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					if item163.Renaming {
 						b.WriteString("\n        <input class=\"opencode-rename\" id=\"opencode-rename\" type=\"text\" maxlength=\"120\" aria-label=\"Session title\" value=\"")
 						b.WriteString(html.EscapeString(item163.Title))
-						b.WriteString("\">\n        <div class=\"opencode-session-tools\"><button class=\"settings-btn\" id=\"opencode-rename-cancel\" data-action=\"opencode-session-rename-cancel\" type=\"button\">Cancel</button><button class=\"settings-btn primary\" id=\"opencode-rename-save\" data-action=\"opencode-session-rename-save:")
+						b.WriteString("\">\n        <div class=\"opencode-session-tools\"><button class=\"btn\" id=\"opencode-rename-cancel\" data-action=\"opencode-session-rename-cancel\" type=\"button\">Cancel</button><button class=\"btn primary\" id=\"opencode-rename-save\" data-action=\"opencode-session-rename-save:")
 						b.WriteString(html.EscapeString(item163.ID))
 						b.WriteString("\" type=\"button\">Save</button></div>\n        ")
 					} else {
@@ -6500,7 +6500,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.OpenCodePanel.PendingSwitch.Title))
 			b.WriteString("\" belongs to another workspace: <code>")
 			b.WriteString(html.EscapeString(v.OpenCodePanel.PendingSwitch.Root))
-			b.WriteString("</code>. Opening it switches the project folder.</span>\n    <button class=\"settings-btn\" id=\"opencode-switch-cancel\" data-action=\"opencode-switch-cancel\" type=\"button\">Cancel</button>\n    <button class=\"settings-btn primary\" id=\"opencode-switch-confirm\" data-action=\"opencode-switch-confirm\" type=\"button\">Switch workspace</button>\n  </section>\n  ")
+			b.WriteString("</code>. Opening it switches the project folder.</span>\n    <button class=\"btn\" id=\"opencode-switch-cancel\" data-action=\"opencode-switch-cancel\" type=\"button\">Cancel</button>\n    <button class=\"btn primary\" id=\"opencode-switch-confirm\" data-action=\"opencode-switch-confirm\" type=\"button\">Switch workspace</button>\n  </section>\n  ")
 		}
 		b.WriteString("\n  ")
 		if v.OpenCodePanel.Notice != "" {
@@ -6589,15 +6589,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(html.EscapeString(item173.Note))
 					b.WriteString("</span>")
 				}
-				b.WriteString("<div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"")
+				b.WriteString("<div class=\"opencode-prompt-tools\"><button class=\"btn\" id=\"")
 				b.WriteString(html.EscapeString(item173.ID))
 				b.WriteString("-review\" data-action=\"opencode-proposal-review:")
 				b.WriteString(html.EscapeString(item173.ID))
-				b.WriteString("\" type=\"button\">Review hunks</button><button class=\"settings-btn\" id=\"")
+				b.WriteString("\" type=\"button\">Review hunks</button><button class=\"btn\" id=\"")
 				b.WriteString(html.EscapeString(item173.ID))
 				b.WriteString("-reject\" data-action=\"opencode-proposal-reject:")
 				b.WriteString(html.EscapeString(item173.ID))
-				b.WriteString("\" type=\"button\">Reject</button><button class=\"settings-btn primary\" id=\"")
+				b.WriteString("\" type=\"button\">Reject</button><button class=\"btn primary\" id=\"")
 				b.WriteString(html.EscapeString(item173.ID))
 				b.WriteString("-accept\" data-action=\"opencode-proposal-accept:")
 				b.WriteString(html.EscapeString(item173.ID))
@@ -6615,9 +6615,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.OpenCodePanel.Approval.Directory))
 			b.WriteString("</code></div>\n    <div class=\"opencode-approval-notice\">")
 			b.WriteString(html.EscapeString(v.OpenCodePanel.Approval.Notice))
-			b.WriteString("</div>\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn\" id=\"opencode-approval-deny\" data-action=\"opencode-session-deny:")
+			b.WriteString("</div>\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"btn\" id=\"opencode-approval-deny\" data-action=\"opencode-session-deny:")
 			b.WriteString(html.EscapeString(v.OpenCodePanel.Approval.CallID))
-			b.WriteString("\" type=\"button\">Deny</button>\n      <button class=\"settings-btn primary\" id=\"opencode-approval-approve\" data-action=\"opencode-session-approve:")
+			b.WriteString("\" type=\"button\">Deny</button>\n      <button class=\"btn primary\" id=\"opencode-approval-approve\" data-action=\"opencode-session-approve:")
 			b.WriteString(html.EscapeString(v.OpenCodePanel.Approval.CallID))
 			b.WriteString("\" type=\"button\">Approve</button>\n    </div>\n  </section>\n  ")
 		}
@@ -6658,21 +6658,21 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(html.EscapeString(w174.Preview))
 				b.WriteString("</pre>\n    <textarea class=\"opencode-prompt\" id=\"opencode-inline-instruction\" rows=\"2\" maxlength=\"4000\" aria-label=\"Inline edit instruction\" placeholder=\"What should change?\">")
 				b.WriteString(html.EscapeString(w174.Instruction))
-				b.WriteString("</textarea>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Cancel</button><button class=\"settings-btn primary\" id=\"opencode-inline-send\" data-action=\"opencode-panel-inline-send\" type=\"button\">Send</button></div>\n    ")
+				b.WriteString("</textarea>\n    <div class=\"opencode-prompt-tools\"><button class=\"btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Cancel</button><button class=\"btn primary\" id=\"opencode-inline-send\" data-action=\"opencode-panel-inline-send\" type=\"button\">Send</button></div>\n    ")
 			} else if w174.Running {
 				b.WriteString("<pre id=\"opencode-inline-response\">")
 				b.WriteString(html.EscapeString(w174.Response))
-				b.WriteString("</pre>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-stop\" data-action=\"opencode-panel-inline-stop\" type=\"button\">Stop</button></div>\n    ")
+				b.WriteString("</pre>\n    <div class=\"opencode-prompt-tools\"><button class=\"btn\" id=\"opencode-inline-stop\" data-action=\"opencode-panel-inline-stop\" type=\"button\">Stop</button></div>\n    ")
 			} else if w174.Ready {
 				b.WriteString("<pre id=\"opencode-inline-diff\">")
 				b.WriteString(html.EscapeString(w174.Diff))
 				b.WriteString("</pre><span class=\"opencode-message-note\">")
 				b.WriteString(html.EscapeString(w174.Note))
-				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-reject\" data-action=\"opencode-panel-inline-reject\" type=\"button\">Reject</button><button class=\"settings-btn\" id=\"opencode-inline-retry\" data-action=\"opencode-panel-inline-retry\" type=\"button\">Retry</button><button class=\"settings-btn primary\" id=\"opencode-inline-accept\" data-action=\"opencode-panel-inline-accept\" type=\"button\">Accept</button></div>\n    ")
+				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"btn\" id=\"opencode-inline-reject\" data-action=\"opencode-panel-inline-reject\" type=\"button\">Reject</button><button class=\"btn\" id=\"opencode-inline-retry\" data-action=\"opencode-panel-inline-retry\" type=\"button\">Retry</button><button class=\"btn primary\" id=\"opencode-inline-accept\" data-action=\"opencode-panel-inline-accept\" type=\"button\">Accept</button></div>\n    ")
 			} else {
 				b.WriteString("<span class=\"opencode-message-note\" id=\"opencode-inline-note\">")
 				b.WriteString(html.EscapeString(w174.Note))
-				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"settings-btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Dismiss</button><button class=\"settings-btn\" id=\"opencode-inline-refresh\" data-action=\"opencode-panel-inline-refresh\" type=\"button\">Refresh</button><button class=\"settings-btn primary\" id=\"opencode-inline-rerun\" data-action=\"opencode-panel-inline-rerun\" type=\"button\">Rerun</button></div>\n    ")
+				b.WriteString("</span>\n    <div class=\"opencode-prompt-tools\"><button class=\"btn\" id=\"opencode-inline-dismiss\" data-action=\"opencode-panel-inline-dismiss\" type=\"button\">Dismiss</button><button class=\"btn\" id=\"opencode-inline-refresh\" data-action=\"opencode-panel-inline-refresh\" type=\"button\">Refresh</button><button class=\"btn primary\" id=\"opencode-inline-rerun\" data-action=\"opencode-panel-inline-rerun\" type=\"button\">Rerun</button></div>\n    ")
 			}
 			b.WriteString("\n  </section>\n  ")
 		}
@@ -6846,7 +6846,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("\"><b>Ask each time</b><span>You approve every tool call before it runs.</span></button>\n    </div>\n    ")
 		}
-		b.WriteString("\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"settings-btn opencode-mode-btn\" id=\"opencode-mode-btn\" data-action=\"opencode-panel-mode-toggle\" type=\"button\" title=\"Approval mode\" aria-haspopup=\"listbox\" aria-expanded=\"")
+		b.WriteString("\n    <div class=\"opencode-prompt-tools\">\n      <button class=\"btn opencode-mode-btn\" id=\"opencode-mode-btn\" data-action=\"opencode-panel-mode-toggle\" type=\"button\" title=\"Approval mode\" aria-haspopup=\"listbox\" aria-expanded=\"")
 		if v.OpenCodePanel.ModeMenuOpen {
 			b.WriteString("true")
 		} else {
@@ -6862,15 +6862,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("Ask each time")
 		}
-		b.WriteString(" &#9662;</button>\n      <button class=\"settings-btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
+		b.WriteString(" &#9662;</button>\n      <button class=\"btn\" id=\"opencode-retry\" data-action=\"opencode-session-retry\" type=\"button\" title=\"Send the last message again as a new request\"")
 		if !(v.OpenCodePanel.CanRetry) {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">Retry</button>\n      ")
 		if v.OpenCodePanel.Running {
-			b.WriteString("<button class=\"settings-btn primary\" id=\"opencode-interrupt\" data-action=\"opencode-session-interrupt\" type=\"button\">Stop</button>\n      ")
+			b.WriteString("<button class=\"btn primary\" id=\"opencode-interrupt\" data-action=\"opencode-session-interrupt\" type=\"button\">Stop</button>\n      ")
 		} else {
-			b.WriteString("<button class=\"settings-btn primary\" id=\"opencode-prompt-send\" data-action=\"opencode-session-prompt\" type=\"button\"")
+			b.WriteString("<button class=\"btn primary\" id=\"opencode-prompt-send\" data-action=\"opencode-session-prompt\" type=\"button\"")
 			if (!(v.OpenCodePanel.CanPrompt)) || (!(v.OpenCodeConnected)) || (v.OpenCodePanel.Busy) {
 				b.WriteString(" disabled")
 			}

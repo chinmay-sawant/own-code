@@ -558,7 +558,12 @@ type App struct {
 	// content (see settings_scroll.go); the metrics below come from the
 	// last layout and feed the auto edge rail.
 	settingsScrollOffset int
-	settingsWheelAccum   float64
+	// settingsRailStale holds the edge rail hidden after a tab switch or
+	// dialog open until a fresh measure (tick, wheel, drag) replaces the
+	// metrics: measuring right after Redraw reads the previous frame's
+	// boxes and would publish the old tab's rail geometry.
+	settingsRailStale  bool
+	settingsWheelAccum float64
 	settingsViewH        int
 	settingsContentH     int
 	// settingsViewXYWH is the viewport box from the last layout, in page

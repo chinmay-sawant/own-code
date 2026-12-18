@@ -80,7 +80,8 @@ func TestTabWindowing(t *testing.T) {
 
 	assertTabWindow(t, app, view, names)
 
-	// The strip tools stay pinned to the strip's right edge.
+	// The strip tools stay pinned to the strip's right edge: 8px strip
+	// padding + 26px details tool + two 6px tool margins = 46px for split-toggle.
 	strip, ok := boxByID(app.Page().Boxes(), "tabstrip")
 	if !ok {
 		t.Fatal("missing tabstrip")
@@ -92,7 +93,7 @@ func TestTabWindowing(t *testing.T) {
 			t.Fatalf("missing %s", id)
 		}
 
-		if gap := strip.X + strip.W - (tool.X + tool.W); gap < -1 || gap > 33 {
+		if gap := strip.X + strip.W - (tool.X + tool.W); gap < -1 || gap > 47 {
 			t.Fatalf("%s ends %.1f px before the strip edge", id, gap)
 		}
 	}

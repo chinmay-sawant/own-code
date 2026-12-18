@@ -83,7 +83,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  padding: var(--pad-md);
+  padding: 0 10px;
   border-radius: var(--radius-lg);
   color: var(--muted);
   font-size: var(--fs-lg);
@@ -104,7 +104,7 @@
   background-color: var(--panel-2);
   color: var(--text);
   font-size: var(--fs-lg);
-  padding: var(--pad-sm);
+  padding: 0 8px;
   outline: 0;
   white-space: pre;
   overflow: hidden;
@@ -126,7 +126,7 @@
   display: block;
   height: 22px;
   line-height: 22px;
-  padding: var(--pad-md);
+  padding: 0 10px;
   color: var(--dim);
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -210,7 +210,7 @@
 
 .browse-head .file-item { width: auto; flex: 0 0 auto; }
 
-.browse-path { display: block; flex: 1; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--fs-md); color: var(--muted); padding: var(--pad-2xs); }
+.browse-path { display: block; flex: 1; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--fs-md); color: var(--muted); padding: 0 4px; }
 
 .browse-list { max-height: 180px; overflow: hidden; }
 
@@ -222,7 +222,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: var(--pad-sm);
+  padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background-color: var(--panel-2);
@@ -283,7 +283,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   color: var(--dim);
   font-size: var(--fs-sm);
 }
@@ -424,7 +424,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--pad-sm);
+  padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   color: var(--muted);
@@ -440,7 +440,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   border-radius: var(--radius-pill);
   background-color: var(--accent-soft);
   color: var(--accent);

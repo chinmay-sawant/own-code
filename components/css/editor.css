@@ -915,22 +915,8 @@ button.blame:focus { outline: 0; }
 .empty h2 { margin: 2px 0 0; font-size: 15px; font-weight: 650; }
 .empty p { margin: 0; width: 100%; max-width: 430px; overflow-wrap: anywhere; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 
-.button {
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-top: 6px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background-color: var(--panel-2);
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.button:hover { border-color: var(--muted); background-color: var(--panel-3); }
+/* .button geometry lives in buttons.css (.btn alias). */
+.button { margin-top: 6px; }
 
 @media (max-width: 1300px) {
   .brand-sub { display: none; }
@@ -970,33 +956,7 @@ button.blame:focus { outline: 0; }
   overflow: hidden;
 }
 
-.expand-btn {
-  flex: 0 0 auto;
-  justify-content: center;
-  background-color: var(--accent-strong);
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: var(--fs-md);
-  line-height: 14px;
-  height: 16px;
-  padding-left: 10px;
-  padding-right: 10px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.expand-btn:hover {
-  background-color: var(--accent);
-  color: var(--bg);
-}
-
-.expand-btn.expand-all {
-  font-weight: 600;
-}
+/* .expand-btn lives in diff.css (identical copy removed here). */
 
 @media (max-width: 800px) {
   .crumbs { gap: var(--sp-2); padding-left: 7px; padding-right: 5px; }

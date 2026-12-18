@@ -379,7 +379,7 @@ func renderOpenCodeTranscriptHTML(v openCodePanelView) string {
 				b.WriteString(html.EscapeString(p.Note))
 				b.WriteString(`</span>`)
 			}
-			b.WriteString(`<div class="opencode-prompt-tools"><button class="settings-btn" id="` + id + `-review" data-action="opencode-proposal-review:` + id + `" type="button">Review hunks</button><button class="settings-btn" id="` + id + `-reject" data-action="opencode-proposal-reject:` + id + `" type="button">Reject</button><button class="settings-btn primary" id="` + id + `-accept" data-action="opencode-proposal-accept:` + id + `" type="button">Accept</button></div></article>`)
+			b.WriteString(`<div class="opencode-prompt-tools"><button class="btn" id="` + id + `-review" data-action="opencode-proposal-review:` + id + `" type="button">Review hunks</button><button class="btn" id="` + id + `-reject" data-action="opencode-proposal-reject:` + id + `" type="button">Reject</button><button class="btn primary" id="` + id + `-accept" data-action="opencode-proposal-accept:` + id + `" type="button">Accept</button></div></article>`)
 		}
 		b.WriteString(`</section>`)
 	}
