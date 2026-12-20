@@ -564,8 +564,8 @@ type App struct {
 	// boxes and would publish the old tab's rail geometry.
 	settingsRailStale  bool
 	settingsWheelAccum float64
-	settingsViewH        int
-	settingsContentH     int
+	settingsViewH      int
+	settingsContentH   int
 	// settingsViewXYWH is the viewport box from the last layout, in page
 	// coords, with the panel origin beside it: the fixed rail is
 	// published panel-relative (see fillSettingsScroll).
