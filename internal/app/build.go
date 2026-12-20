@@ -28,7 +28,7 @@ func cachedShellHeadCSS() string {
 		var b strings.Builder
 		b.WriteString(shellHead)
 		for _, name := range []string{
-			"base.css", "window-control.css", "sidebar.css",
+			"base.css", "buttons.css", "window-control.css", "sidebar.css",
 			"settings.css", "editor.css", "diff.css", "history.css", "scrollrails.css", "details.css", "palette.css", "preview.css", "file_nav.css", "inline_card.css", "popup.css", "merge.css", "terminal.css", "opencode_panel.css", "motion.css",
 		} {
 			b.WriteString(file("components/css/" + name))
@@ -90,7 +90,7 @@ func buildHTML() string {
 	b.WriteString(shellHead)
 
 	for _, name := range []string{
-		"base.css", "window-control.css", "sidebar.css",
+		"base.css", "buttons.css", "window-control.css", "sidebar.css",
 		"settings.css", "editor.css", "diff.css", "history.css", "scrollrails.css", "details.css", "palette.css", "preview.css", "file_nav.css", "inline_card.css", "popup.css", "merge.css", "terminal.css", "opencode_panel.css", "motion.css",
 	} {
 		b.WriteString(file("components/css/" + name))

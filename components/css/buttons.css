@@ -1,0 +1,215 @@
+/* Shared button component. One geometry definition per variant, aliased
+   onto the legacy class names so existing markup, mirrors, glass themes,
+   and zoom rules keep working. Padding is literal: a two-value
+   padding: var(--pad-*) renders as zero in blinkless. Later stylesheets
+   keep only per-context overrides (sizes, min-widths, margins). */
+
+.btn,
+.settings-btn,
+.confirm-btn,
+.button {
+  height: 28px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background-color: var(--panel-2);
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover,
+.settings-btn:hover,
+.confirm-btn:hover,
+.button:hover {
+  border-color: var(--muted);
+  background-color: var(--panel-3);
+}
+
+.btn:focus-visible,
+.settings-btn:focus-visible,
+.confirm-btn:focus-visible,
+.button:focus-visible {
+  border-color: var(--muted);
+  background-color: var(--panel-3);
+}
+
+.btn.primary,
+.settings-btn.primary,
+.confirm-btn.primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.btn.primary:hover,
+.settings-btn.primary:hover,
+.confirm-btn.primary:hover {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  filter: brightness(1.08);
+}
+
+.btn.danger,
+.confirm-btn.danger {
+  border-color: var(--red);
+  background-color: var(--red-bg);
+  color: var(--red);
+}
+
+.btn.danger:hover,
+.confirm-btn.danger:hover,
+.btn.danger:focus-visible,
+.confirm-btn.danger:focus-visible {
+  border-color: var(--red);
+  background-color: var(--red);
+  color: var(--bg);
+}
+
+.btn:disabled,
+.settings-btn:disabled,
+.confirm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Dense toolbar variant (20px cluster). Carries the full base treatment
+   so legacy names grouped here (e.g. .commit-btn) need no other rule. */
+.btn.sm,
+.commit-btn {
+  height: 20px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background-color: var(--panel-2);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn.sm:hover,
+.commit-btn:hover {
+  border-color: var(--muted);
+  background-color: var(--panel-3);
+}
+
+/* Borderless ghost for icon/glyph buttons. Size stays in the context
+   class; this variant owns only the shared treatment. */
+.btn.icon,
+.palette-close,
+.side-btn,
+.change-tool,
+.nav-btn,
+.filter-x,
+.toast-x,
+.det-x,
+.term-tool,
+.search-check,
+.file-nav-arrow {
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.btn.icon:hover,
+.palette-close:hover,
+.side-btn:hover,
+.change-tool:hover,
+.nav-btn:hover,
+.filter-x:hover,
+.toast-x:hover,
+.det-x:hover,
+.term-tool:hover,
+.search-check:hover,
+.file-nav-arrow:hover {
+  background-color: var(--panel-3);
+  color: var(--text);
+}
+
+/* Full-width nav row (settings rail). */
+.btn.nav,
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn.nav:hover,
+.settings-nav-item:hover {
+  background-color: var(--panel-3);
+  color: var(--text);
+}
+
+.btn.nav.on,
+.btn.nav.settings-nav-active,
+.settings-nav-item.settings-nav-active {
+  background-color: var(--accent-soft);
+  border-color: var(--line);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.btn.nav:focus-visible,
+.settings-nav-item:focus-visible {
+  background-color: var(--panel-3);
+  color: var(--text);
+}
+
+/* Checkbox row (settings toggles). The -8px left margin that aligns the
+   checkbox with the text column is settings-layout context and stays in
+   settings.css, not here. */
+.btn.toggle,
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn.toggle:hover,
+.settings-toggle:hover,
+.btn.toggle:focus-visible,
+.settings-toggle:focus-visible {
+  background-color: var(--panel-2);
+}
+
+.btn.toggle:disabled,
+.settings-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

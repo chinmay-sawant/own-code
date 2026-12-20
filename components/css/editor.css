@@ -90,6 +90,7 @@
   flex: 0 0 var(--tab-h);
   display: flex;
   align-items: stretch;
+  padding-right: 8px;
   border-bottom: 1px solid var(--line-soft);
   background-color: var(--panel-2);
 }
@@ -150,19 +151,19 @@
 
 .tabs-fill { flex: 1; min-width: 4px; }
 
-.seg { display: flex; align-items: stretch; align-self: center; height: 22px; margin: 0 5px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background-color: var(--panel-2); }
+.seg { display: flex; align-items: stretch; align-self: center; height: 20px; margin: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background-color: var(--panel-2); }
 /* The 9px control face sits 1px lower than the 9.5px mono path text when
    both are centered, so the extra bottom padding lifts the label onto the
    path baseline. */
 .seg-btn { height: 20px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px 2px; color: var(--dim); font-size: 9px; font-weight: 600; }
-.seg-btn.on { background-color: var(--panel-3); color: var(--text); }
+.seg-btn.on { background-color: var(--accent-soft); color: var(--accent); }
 
 .tab-tool {
   width: 26px;
   height: 26px;
   flex: 0 0 26px;
   align-self: center;
-  margin-right: 3px;
+  margin-right: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -199,7 +200,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: 0 10px 0 13px;
+  padding: 0 14px 0 13px;
   border-bottom: 1px solid var(--line-soft);
   background-color: var(--bg);
   color: var(--muted);
@@ -249,14 +250,15 @@
 .crumbs .seg,
 .crumbs .cstat,
 .crumbs .edit-flag { position: relative; z-index: 11; }
-/* The pressed toggle washes the face with a translucent accent veil, which
-   lets overrunning path ink show through. The veil is re-applied as a
-   gradient layer over an opaque bar-colored base, so the wash composites
-   exactly as before and stays opaque to the ink. */
+/* The pressed toggle needs an opaque fill: a translucent accent wash lets
+   overrunning path ink show through, and the gradient veil does not paint
+   in blinkless at all, which left Wrap as a bare blue outline. A solid
+   panel fill occludes the ink and matches the segmented active treatment
+   apart from the accent border and text. */
 .crumbs .crumb-btn.on {
-  background-color: var(--bg);
-  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
-  box-shadow: inset 0 0 18px 10px var(--bg);
+  background-color: var(--panel-3);
+  background-image: none;
+  box-shadow: none;
 }
 /* Same 2px lift as .seg-btn: the meta line shares the row with the mono
    path, so it carries the same bottom padding to hold the baseline. */
@@ -272,6 +274,7 @@
   padding: 0 6px 2px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  background-color: var(--panel-2);
   color: var(--muted);
   font-size: 9px;
 }
@@ -390,7 +393,11 @@
 
 .minimap { position: absolute; top: 0; z-index: 30; overflow: hidden; background-color: var(--panel); border-left: 1px solid var(--line); }
 .mm-row { position: absolute; height: 1px; background-color: var(--dim); }
-.mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--muted); }
+.mm-mark { position: absolute; left: 0; width: 3px; }
+.mm-mark.mm-add { background-color: var(--green); }
+.mm-mark.mm-mod { background-color: var(--amber); }
+.mm-mark.mm-del { background-color: var(--red); }
+.mm-view { position: absolute; left: 0; right: 0; border: 1px solid var(--line); background-color: var(--accent-soft); }
 .mm-band { position: absolute; left: 0; right: 0; width: 100%; cursor: pointer; }
 .editor-scroll-thumb { position: absolute; right: 8px; width: 8px; z-index: 40; background-color: var(--thumb); cursor: ns-resize; }
 .code-body.minimap-on .track,
@@ -908,22 +915,8 @@ button.blame:focus { outline: 0; }
 .empty h2 { margin: 2px 0 0; font-size: 15px; font-weight: 650; }
 .empty p { margin: 0; width: 100%; max-width: 430px; overflow-wrap: anywhere; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 
-.button {
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-top: 6px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background-color: var(--panel-2);
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.button:hover { border-color: var(--muted); background-color: var(--panel-3); }
+/* .button geometry lives in buttons.css (.btn alias). */
+.button { margin-top: 6px; }
 
 @media (max-width: 1300px) {
   .brand-sub { display: none; }
@@ -938,8 +931,8 @@ button.blame:focus { outline: 0; }
 /* Diff expander accordion rows */
 .drow.expand {
   background-color: var(--accent-soft);
-  border-top: 1px solid var(--accent-soft);
-  border-bottom: 1px solid var(--accent-soft);
+  border-top: 0;
+  border-bottom: 0;
   height: var(--row-h);
   line-height: var(--row-h);
   display: flex;
@@ -958,36 +951,12 @@ button.blame:focus { outline: 0; }
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  padding: 0 8px;
-  height: var(--row-h);
+  padding-left: 8px;
+  padding-right: 8px;
   overflow: hidden;
 }
 
-.expand-btn {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-strong);
-  border-radius: var(--radius-sm);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 10px;
-  line-height: 14px;
-  height: 16px;
-  padding: 0 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.expand-btn:hover {
-  background: var(--accent-strong);
-  color: var(--accent);
-  border-color: var(--accent-strong);
-}
-
-.expand-btn.expand-all {
-  font-weight: 600;
-}
+/* .expand-btn lives in diff.css (identical copy removed here). */
 
 @media (max-width: 800px) {
   .crumbs { gap: var(--sp-2); padding-left: 7px; padding-right: 5px; }

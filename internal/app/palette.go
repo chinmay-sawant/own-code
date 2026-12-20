@@ -19,6 +19,9 @@ const (
 type paletteView struct {
 	Open bool
 	Rows []paletteRow
+	// Command marks > command-mode rows so the footer counts commands,
+	// not files.
+	Command bool
 	// Mode is the overlay mode (files, symbols, recent, goto). Note scopes
 	// the results for modes that filter beyond filenames. Busy marks an
 	// in-flight disk fallback.
@@ -315,6 +318,9 @@ func (a *App) paletteView() paletteView {
 
 	for i := range rows {
 		rows[i].Active = i == a.paletteIndex
+		if rows[i].Cmd != "" {
+			out.Command = true
+		}
 	}
 
 	out.Rows = rows

@@ -698,6 +698,9 @@ func (a *App) tickWatch(ctx context.Context) error {
 	if err := a.pollLSP(ctx); err != nil {
 		return err
 	}
+	if a.pollDebugEventsCtx(ctx) && a.page != nil {
+		_ = a.page.Redraw(ctx)
+	}
 	a.scheduleOpenFoldersLoaded()
 	a.receiveDirLoads(ctx)
 

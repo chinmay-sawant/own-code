@@ -154,6 +154,17 @@ func (a *App) currentDebugTarget() (string, int) {
 		line, _ := offsetLineCol(a.edit.Text(), a.editCaret)
 		return doc.Path, min(max(line+1, 1), len(doc.Lines))
 	}
+	if group := a.activeGroup(); true {
+		if docG := a.groupDoc(group); docG != nil && docG.Path == doc.Path {
+			if a.viewPointerHook != nil {
+				if line, _, ok := a.viewPointerHook(); ok && line >= 0 && line < len(doc.Lines) {
+					return doc.Path, line + 1
+				}
+			} else if line, ok := a.pointerSourceLine(group); ok {
+				return doc.Path, line
+			}
+		}
+	}
 	if doc0 := a.groupDoc(0); doc0 != nil && doc0.Path == doc.Path {
 		return doc.Path, a.currentSourceLine()
 	}

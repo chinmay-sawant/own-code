@@ -67,9 +67,16 @@ func TestEditorScrollbarKeepsMovingAcrossDragEvents(t *testing.T) {
 	if !a.startEditorScrollDrag(0) {
 		t.Fatal("scrollbar did not start")
 	}
-	a.moveEditorScrollDrag(20)
+	if err := a.moveEditorScrollDrag(context.Background(), 20); err != nil {
+		t.Fatal(err)
+	}
 	first := a.scrollY
-	a.moveEditorScrollDrag(20)
+	// Pointer deltas arrive in page space, so the second move's dy
+	// includes the scroll the first move applied. The drag must cancel
+	// that feedback out and still advance by the physical 20px.
+	if err := a.moveEditorScrollDrag(context.Background(), 20+float64(first)); err != nil {
+		t.Fatal(err)
+	}
 	if first <= 0 || a.scrollY <= first {
 		t.Fatalf("drag offsets: first %d, second %d", first, a.scrollY)
 	}

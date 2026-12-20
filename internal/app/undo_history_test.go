@@ -253,6 +253,79 @@ func TestUndoHistorySurvivesTabSwitchWithTabs(t *testing.T) {
 	}
 }
 
+// TestSaveFoldedDocPreservesTabs covers the folded-document save fallback
+// (savePath with no live edit buffer): doc.Lines holds tab-expanded text, so
+// the fallback must reconstruct raw text via doc.Tabs instead of writing the
+// expanded lines verbatim.
+func TestSaveFoldedDocPreservesTabs(t *testing.T) {
+	dir := t.TempDir()
+	initial := "package main\n\nfunc main() {\n\tprintln(\"hi\")\n\tif true {\n\t\tprintln(\"nested\")\n\t}\n}\n"
+	writeFile(t, dir, "a.go", initial)
+
+	app, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app.openFile("a.go")
+	app.toggleEdit()
+	typeUndoText(t, app, "// one\n")
+
+	// Fold the buffer: no live edit buffer remains, doc.Lines is expanded.
+	app.finishEdit()
+	if app.edit != nil {
+		t.Fatal("expected folded buffer (nil edit) after finishEdit")
+	}
+
+	if !app.savePath("a.go") {
+		t.Fatal("savePath returned false for folded dirty doc")
+	}
+
+	disk, err := os.ReadFile(filepath.Join(dir, "a.go")) //nolint:gosec // t.TempDir fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	content := string(disk)
+	if !strings.Contains(content, "// one") {
+		t.Fatalf("saved content lost the typed edit: %q", content)
+	}
+	if !strings.Contains(content, "\tprintln(\"hi\")") || !strings.Contains(content, "\t\tprintln(\"nested\")") {
+		t.Fatalf("folded save expanded tabs to spaces: %q", content)
+	}
+	if strings.Contains(content, "    println") {
+		t.Fatalf("folded save wrote space indentation: %q", content)
+	}
+}
+
+func TestIndentationDetectionMatchesDisk(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{"tabs", "package main\n\nfunc main() {\n\tprintln(1)\n\tif true {\n\t\tprintln(2)\n\t}\n}\n", "Tabs"},
+		{"spaces", "package main\n\nfunc main() {\n    println(1)\n    if true {\n        println(2)\n    }\n}\n", "Spaces: 4"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, dir, "a.go", tc.content)
+
+			app, err := New(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(app.Close)
+
+			app.openFile("a.go")
+
+			if got := app.docs["a.go"].Indent; got != tc.want {
+				t.Fatalf("indent = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestUndoHistorySurvivesTabSwitchWithTabsAndCRLF(t *testing.T) {
 	dir := t.TempDir()
 	initial := "package main\r\n\r\nfunc main() {\r\n\tprintln(\"hi\")\r\n}\r\n"

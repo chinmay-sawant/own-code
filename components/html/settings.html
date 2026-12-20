@@ -5,13 +5,13 @@
     <div class="settings-header"><b>Settings</b><button class="palette-close" id="settings-close" data-action="settings-close" type="button" aria-label="Close settings">×</button></div>
     <div class="settings-body">
       <div class="settings-nav" role="tablist" aria-label="Settings sections">
-        <button class="settings-nav-item{{if eq .SettingsTab "appearance"}} settings-nav-active{{end}}" id="settings-tab-appearance" data-action="settings-tab:appearance" type="button" role="tab" aria-selected="{{if eq .SettingsTab "appearance"}}true{{else}}false{{end}}">Appearance</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "keyboard"}} settings-nav-active{{end}}" id="settings-tab-keyboard" data-action="settings-tab:keyboard" type="button" role="tab" aria-selected="{{if eq .SettingsTab "keyboard"}}true{{else}}false{{end}}">Keyboard</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "files"}} settings-nav-active{{end}}" id="settings-tab-files" data-action="settings-tab:files" type="button" role="tab" aria-selected="{{if eq .SettingsTab "files"}}true{{else}}false{{end}}">Files &amp; Search</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "lsp"}} settings-nav-active{{end}}" id="settings-tab-lsp" data-action="settings-tab:lsp" type="button" role="tab" aria-selected="{{if eq .SettingsTab "lsp"}}true{{else}}false{{end}}">Language servers</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "opencode"}} settings-nav-active{{end}}" id="settings-tab-opencode" data-action="settings-tab:opencode" type="button" role="tab" aria-selected="{{if eq .SettingsTab "opencode"}}true{{else}}false{{end}}">OpenCode</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "help"}} settings-nav-active{{end}}" id="settings-tab-help" data-action="settings-tab:help" type="button" role="tab" aria-selected="{{if eq .SettingsTab "help"}}true{{else}}false{{end}}">Help</button>
-        <button class="settings-nav-item{{if eq .SettingsTab "about"}} settings-nav-active{{end}}" id="settings-tab-about" data-action="settings-tab:about" type="button" role="tab" aria-selected="{{if eq .SettingsTab "about"}}true{{else}}false{{end}}">About</button>
+        <button class="btn nav{{if eq .SettingsTab "appearance"}} on{{end}}" id="settings-tab-appearance" data-action="settings-tab:appearance" type="button" role="tab" aria-selected="{{if eq .SettingsTab "appearance"}}true{{else}}false{{end}}">Appearance</button>
+        <button class="btn nav{{if eq .SettingsTab "keyboard"}} on{{end}}" id="settings-tab-keyboard" data-action="settings-tab:keyboard" type="button" role="tab" aria-selected="{{if eq .SettingsTab "keyboard"}}true{{else}}false{{end}}">Keyboard</button>
+        <button class="btn nav{{if eq .SettingsTab "files"}} on{{end}}" id="settings-tab-files" data-action="settings-tab:files" type="button" role="tab" aria-selected="{{if eq .SettingsTab "files"}}true{{else}}false{{end}}">Files &amp; Search</button>
+        <button class="btn nav{{if eq .SettingsTab "lsp"}} on{{end}}" id="settings-tab-lsp" data-action="settings-tab:lsp" type="button" role="tab" aria-selected="{{if eq .SettingsTab "lsp"}}true{{else}}false{{end}}">Language servers</button>
+        <button class="btn nav{{if eq .SettingsTab "opencode"}} on{{end}}" id="settings-tab-opencode" data-action="settings-tab:opencode" type="button" role="tab" aria-selected="{{if eq .SettingsTab "opencode"}}true{{else}}false{{end}}">OpenCode</button>
+        <button class="btn nav{{if eq .SettingsTab "help"}} on{{end}}" id="settings-tab-help" data-action="settings-tab:help" type="button" role="tab" aria-selected="{{if eq .SettingsTab "help"}}true{{else}}false{{end}}">Help</button>
+        <button class="btn nav{{if eq .SettingsTab "about"}} on{{end}}" id="settings-tab-about" data-action="settings-tab:about" type="button" role="tab" aria-selected="{{if eq .SettingsTab "about"}}true{{else}}false{{end}}">About</button>
       </div>
       <div class="settings-content" id="settings-viewport">
         <div class="settings-scroll" id="settings-scroll" style="top:{{.SettingsScrollTop}}px">
@@ -22,16 +22,16 @@
           <span><b>Import VS Code shortcuts</b><span>Supported single-chord commands are imported; context-specific, unsupported, and conflicting entries are skipped.</span></span>
           <span class="keymap-import-pick"><span>Choose file</span><input id="keymap-import-file" type="file" data-bind="KeymapImportPath" title="Choose VS Code keybindings.json"></span>
         </div>
-        {{if .KeymapPending}}<div class="settings-conflict" id="keymap-conflict" role="alert"><span>{{.KeymapPending}}</span><span class="settings-conflict-btns"><button class="settings-btn" id="keymap-swap" data-action="keymap-swap" type="button">Swap</button><button class="settings-btn" id="keymap-replace" data-action="keymap-replace" type="button">Replace</button><button class="settings-btn" id="keymap-cancel" data-action="keymap-cancel" type="button">Cancel</button></span></div>{{end}}
+        {{if .KeymapPending}}<div class="settings-conflict" id="keymap-conflict" role="alert"><span>{{.KeymapPending}}</span><span class="settings-conflict-btns"><button class="btn" id="keymap-swap" data-action="keymap-swap" type="button">Swap</button><button class="btn" id="keymap-replace" data-action="keymap-replace" type="button">Replace</button><button class="btn" id="keymap-cancel" data-action="keymap-cancel" type="button">Cancel</button></span></div>{{end}}
         {{range .KeymapRows}}
         <div class="settings-key{{if .Fixed}} fixed{{end}}{{if .Capturing}} capturing{{end}}{{if .Conflict}} conflict{{end}}" id="keymap-{{.Action}}">
           <span class="settings-key-text"><b>{{.Label}}</b><span>{{.Chord}}{{if .Custom}} (default {{.Default}}){{end}}{{if .Fixed}} · fixed{{end}}</span></span>
           {{if .Fixed}}<span class="settings-key-fixed">Fixed</span>
-          {{else if .Capturing}}<span class="settings-capturing">Press keys… <button class="settings-btn" id="keymap-cancel-{{.Action}}" data-action="keymap-cancel" type="button">Cancel</button></span>
-          {{else}}<span class="settings-key-btns"><button class="settings-btn" id="keymap-rebind-{{.Action}}" data-action="keymap-rebind:{{.Action}}" type="button">Rebind</button>{{if .Custom}}<button class="settings-btn" id="keymap-reset-{{.Action}}" data-action="keymap-reset:{{.Action}}" type="button">Reset</button>{{end}}</span>{{end}}
+          {{else if .Capturing}}<span class="settings-capturing">Press keys… <button class="btn" id="keymap-cancel-{{.Action}}" data-action="keymap-cancel" type="button">Cancel</button></span>
+          {{else}}<span class="settings-key-btns"><button class="btn" id="keymap-rebind-{{.Action}}" data-action="keymap-rebind:{{.Action}}" type="button">Rebind</button>{{if .Custom}}<button class="btn" id="keymap-reset-{{.Action}}" data-action="keymap-reset:{{.Action}}" type="button">Reset</button>{{end}}</span>{{end}}
         </div>
         {{end}}
-        <div class="settings-foot"><button class="settings-btn" id="keymap-reset-all" data-action="keymap-reset-all" type="button">Reset all shortcuts</button></div>
+        <div class="settings-foot"><button class="btn" id="keymap-reset-all" data-action="keymap-reset-all" type="button">Reset all shortcuts</button></div>
         {{else if eq .SettingsTab "files"}}
         <div class="settings-title">Files &amp; Search</div>
         <div class="settings-caption">One glob per line. <code>*</code> <code>?</code> <code>**</code> and trailing <code>/</code> for folders. No <code>!</code> negation in v1. Invalid lines stay red and never save.</div>
@@ -42,26 +42,26 @@
         <textarea class="settings-area{{if .SearchBad}} is-invalid{{end}}" id="excludes-search" data-bind="SearchText" rows="3" spellcheck="false" aria-label="Search exclude globs, one per line">{{.SearchText}}</textarea>
         {{if .SearchBad}}<div class="settings-invalid" id="excludes-search-bad" role="alert">Invalid search globs on line {{range $i, $l := .SearchBad}}{{if $i}}, {{end}}{{$l}}{{end}} — not saved.</div>{{end}}
         <div class="settings-toggles">
-          <button class="settings-toggle" id="settings-toggle-gitignore" data-action="settings-toggle-gitignore" type="button" aria-pressed="{{if .UseGitignore}}true{{else}}false{{end}}"><span class="settings-check">{{if .UseGitignore}}✓{{end}}</span>Use .gitignore (dimmed rows stay expandable)</button>
-          <button class="settings-toggle" id="settings-toggle-searchignored" data-action="settings-toggle-searchignored" type="button" aria-pressed="{{if .SearchIgnored}}true{{else}}false{{end}}"><span class="settings-check">{{if .SearchIgnored}}✓{{end}}</span>Search ignored files</button>
+          <button class="btn toggle" id="settings-toggle-gitignore" data-action="settings-toggle-gitignore" type="button" aria-pressed="{{if .UseGitignore}}true{{else}}false{{end}}"><span class="settings-check">{{if .UseGitignore}}✓{{end}}</span>Use .gitignore (dimmed rows stay expandable)</button>
+          <button class="btn toggle" id="settings-toggle-searchignored" data-action="settings-toggle-searchignored" type="button" aria-pressed="{{if .SearchIgnored}}true{{else}}false{{end}}"><span class="settings-check">{{if .SearchIgnored}}✓{{end}}</span>Search ignored files</button>
         </div>
         <div class="settings-caption">Custom scan excludes hide entirely (unlike dimmed gitignored rows). Search skips scan-excluded, search-excluded, and — unless toggled — ignored files. Search caps: 200 matches, 8 per file.</div>
-        <div class="settings-foot"><button class="settings-btn primary" id="settings-rescan" data-action="settings-rescan" type="button">Apply &amp; Rescan</button><span class="settings-foot-note">Scan budget honors -files.</span></div>
+        <div class="settings-foot"><button class="btn primary" id="settings-rescan" data-action="settings-rescan" type="button">Apply &amp; Rescan</button><span class="settings-foot-note">Scan budget honors -files.</span></div>
         {{else if eq .SettingsTab "lsp"}}
         <div class="settings-title">Language servers</div>
         <div class="settings-caption">Servers run only from this list and your settings.json, never from workspace files. Changes apply right away; a disabled server falls back to the built-in index.</div>
         <div class="settings-toggles">
-          <button class="settings-toggle" id="lsp-master" data-action="lsp-master-toggle" type="button" aria-pressed="{{if .LSPOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPOn}}✓{{end}}</span>Enable language servers</button>
+          <button class="btn toggle" id="lsp-master" data-action="lsp-master-toggle" type="button" aria-pressed="{{if .LSPOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPOn}}✓{{end}}</span>Enable language servers</button>
         </div>
         <div class="settings-sub">Format on save</div>
         <div class="settings-caption">Save asks the language server to format first, then falls back to the external formatter.</div>
         <div class="settings-toggles">
-          <button class="settings-toggle" id="lsp-format-save" data-action="settings-toggle-lspformat" type="button" aria-pressed="{{if .LSPFormatOnSave}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPFormatOnSave}}✓{{end}}</span>Format on save through the language server</button>
+          <button class="btn toggle" id="lsp-format-save" data-action="settings-toggle-lspformat" type="button" aria-pressed="{{if .LSPFormatOnSave}}true{{else}}false{{end}}"><span class="settings-check">{{if .LSPFormatOnSave}}✓{{end}}</span>Format on save through the language server</button>
         </div>
         {{range .LSPRows}}
         <div class="settings-key" id="lsp-row-{{.Name}}">
           <span class="settings-key-text"><b>{{.Name}} · {{.Langs}}</b><span>{{.Status}}{{if .Hint}} · {{.Hint}}{{end}}</span></span>
-          <span class="settings-key-btns"><button class="settings-toggle" id="lsp-toggle-{{.Name}}" data-action="lsp-server-toggle:{{.Name}}" type="button" aria-pressed="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enable {{.Name}}"><span class="settings-check">{{if .Enabled}}✓{{end}}</span>Enabled</button></span>
+          <span class="settings-key-btns"><button class="btn toggle" id="lsp-toggle-{{.Name}}" data-action="lsp-server-toggle:{{.Name}}" type="button" aria-pressed="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enable {{.Name}}"><span class="settings-check">{{if .Enabled}}✓{{end}}</span>Enabled</button></span>
         </div>
         {{end}}
         {{else if eq .SettingsTab "opencode"}}
@@ -70,18 +70,18 @@
         <div class="settings-opencode-status" id="opencode-status" role="status"><span class="settings-opencode-dot{{if .OpenCodeConnected}} connected{{end}}" aria-hidden="true"></span><span>{{if .OpenCodeStatus}}{{.OpenCodeStatus}}{{else}}Not connected. Enter a Console API key or use OPENCODE_API_KEY.{{end}}</span></div>
         <label class="settings-field" for="opencode-api-key"><span>Workspace API key</span><input class="settings-input" id="opencode-api-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" aria-label="OpenCode Console workspace API key" placeholder="oc_sk_…" /></label>
         <div class="settings-caption">A key entered here is saved only after OpenCode accepts it and returns the model catalog. LazyCoder's OPENCODE_API_KEY and OPENCODE_ZEN_API_KEY environment variables are also recognized.</div>
-        <div class="settings-foot"><button class="settings-btn primary" id="opencode-connect" data-action="opencode-connect" type="button">Connect and load models</button><button class="settings-btn" id="opencode-key-clear" data-action="opencode-key-clear" type="button">Clear saved key</button></div>
+        <div class="settings-foot"><button class="btn primary" id="opencode-connect" data-action="opencode-connect" type="button">Connect and load models</button><button class="btn" id="opencode-key-clear" data-action="opencode-key-clear" type="button">Clear saved key</button></div>
         <label class="settings-field" for="opencode-model"><span>Model</span><select class="settings-input" id="opencode-model" data-bind="OpenCodeModelSelection" aria-label="OpenCode Console model">
           <option value="">{{if .OpenCodeModels}}Choose a chat model{{else}}Connect to load available models{{end}}</option>
           {{range .OpenCodeModels}}<option value="{{.Value}}"{{if eq .Value $.OpenCodeModelSelection}} selected{{end}}>{{.Label}} — {{.Details}}</option>{{end}}
         </select></label>
-        <div class="settings-foot"><button class="settings-btn" id="opencode-model-save" data-action="opencode-model-save" type="button"{{if not .OpenCodeModels}} disabled{{end}}>Save model</button><span class="settings-foot-note">The catalog reflects models and providers enabled for this workspace key.</span></div>
+        <div class="settings-foot"><button class="btn" id="opencode-model-save" data-action="opencode-model-save" type="button"{{if not .OpenCodeModels}} disabled{{end}}>Save model</button><span class="settings-foot-note">The catalog reflects models and providers enabled for this workspace key.</span></div>
         <div class="settings-title">Chat sidebar</div>
         <div class="settings-caption">The OpenCode chat sidebar opens when the app starts. Turn this off to start with it closed; you can still open it from the activity bar.</div>
-        <div class="settings-foot"><button class="settings-toggle" id="opencode-panel-start" data-action="opencode-panel-start-toggle" type="button" aria-pressed="{{if .OpenCodePanelOnStart}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodePanelOnStart}}✓{{end}}</span>Open the chat sidebar at startup</button></div>
+        <div class="settings-toggles"><button class="btn toggle" id="opencode-panel-start" data-action="opencode-panel-start-toggle" type="button" aria-pressed="{{if .OpenCodePanelOnStart}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodePanelOnStart}}✓{{end}}</span>Open the chat sidebar at startup</button></div>
         <div class="settings-title">Autopilot</div>
         <div class="settings-caption">On by default. The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>
-        <div class="settings-foot"><button class="settings-toggle" id="opencode-autopilot" data-action="opencode-autopilot-toggle" type="button" aria-pressed="{{if .OpenCodeAutopilot}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodeAutopilot}}✓{{end}}</span>Autopilot (sandboxed)</button></div>
+        <div class="settings-toggles"><button class="btn toggle" id="opencode-autopilot" data-action="opencode-autopilot-toggle" type="button" aria-pressed="{{if .OpenCodeAutopilot}}true{{else}}false{{end}}"><span class="settings-check">{{if .OpenCodeAutopilot}}✓{{end}}</span>Autopilot (sandboxed)</button></div>
         {{else if eq .SettingsTab "help"}}
         <div class="settings-title">Help</div>
         <div class="settings-caption">Every shortcut in one place. Bindings follow your Keyboard rebinds — a customized row names its default. Editing stays in the Keyboard tab.</div>
@@ -99,8 +99,8 @@
         <div class="settings-title">Color theme</div>
         <div class="settings-caption">Choose the colors for the editor and interface. Match OS follows the system light or dark setting: pick one light and one dark theme and the app switches when the system does.</div>
         <div class="settings-stepper" role="group" aria-label="Theme mode">
-          <button class="settings-btn{{if not .ThemeOS}} primary{{end}}" id="theme-mode-fixed" data-action="theme-mode:fixed" type="button" aria-pressed="{{if .ThemeOS}}false{{else}}true{{end}}">Fixed</button>
-          <button class="settings-btn{{if .ThemeOS}} primary{{end}}" id="theme-mode-os" data-action="theme-mode:os" type="button" aria-pressed="{{if .ThemeOS}}true{{else}}false{{end}}">Match OS light/dark</button>
+          <button class="btn{{if not .ThemeOS}} primary{{end}}" id="theme-mode-fixed" data-action="theme-mode:fixed" type="button" aria-pressed="{{if .ThemeOS}}false{{else}}true{{end}}">Fixed</button>
+          <button class="btn{{if .ThemeOS}} primary{{end}}" id="theme-mode-os" data-action="theme-mode:os" type="button" aria-pressed="{{if .ThemeOS}}true{{else}}false{{end}}">Match OS light/dark</button>
         </div>
         {{range .Themes}}
         <button class="settings-theme{{if .Active}} selected{{end}}" id="theme-{{.ID}}" data-action="theme:{{.ID}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">
@@ -110,49 +110,49 @@
         {{end}}
         <div class="settings-sub">Font size <span class="settings-count">{{.FontLabel}}</span></div>
         <div class="settings-stepper" role="group" aria-label="Base font size">
-          <button class="settings-btn" id="font-dec" data-action="font-dec" type="button" aria-label="Decrease font size">−</button>
+          <button class="btn" id="font-dec" data-action="font-dec" type="button" aria-label="Decrease font size">−</button>
           <span class="settings-step-value">{{.FontLabel}}</span>
-          <button class="settings-btn" id="font-inc" data-action="font-inc" type="button" aria-label="Increase font size">+</button>
-          <button class="settings-btn" id="font-reset" data-action="font-reset" type="button">Reset</button>
+          <button class="btn" id="font-inc" data-action="font-inc" type="button" aria-label="Increase font size">+</button>
+          <button class="btn" id="font-reset" data-action="font-reset" type="button">Reset</button>
         </div>
         <div class="settings-sub">Interface zoom <span class="settings-count">{{.ZoomLabel}}</span></div>
         <div class="settings-stepper" role="group" aria-label="Interface zoom">
-          <button class="settings-btn" id="zoom-dec" data-action="zoom-dec" type="button" aria-label="Zoom out">−</button>
+          <button class="btn" id="zoom-dec" data-action="zoom-dec" type="button" aria-label="Zoom out">−</button>
           <span class="settings-step-value">{{.ZoomLabel}}</span>
-          <button class="settings-btn" id="zoom-inc" data-action="zoom-inc" type="button" aria-label="Zoom in">+</button>
-          <button class="settings-btn" id="zoom-reset-btn" data-action="zoom-reset" type="button">Reset</button>
+          <button class="btn" id="zoom-inc" data-action="zoom-inc" type="button" aria-label="Zoom in">+</button>
+          <button class="btn" id="zoom-reset-btn" data-action="zoom-reset" type="button">Reset</button>
         </div>
         <div class="settings-sub">Per-view overrides</div>
         <div class="settings-caption">Editor and terminal can differ from the interface zoom. Cleared views follow the global zoom.</div>
-        <div class="settings-perview" id="perview-editor"><span class="settings-perview-label">Editor</span><span class="settings-stepper"><button class="settings-btn" id="editor-zoom-dec" data-action="editor-zoom-dec" type="button" aria-label="Editor zoom out">−</button><span class="settings-step-value">{{.EditorZoomLabel}}</span><button class="settings-btn" id="editor-zoom-inc" data-action="editor-zoom-inc" type="button" aria-label="Editor zoom in">+</button>{{if .EditorZoom}}<button class="settings-btn" id="editor-zoom-clear" data-action="editor-zoom-clear" type="button">Clear</button>{{end}}</span></div>
-        <div class="settings-perview" id="perview-terminal"><span class="settings-perview-label">Terminal</span><span class="settings-stepper"><button class="settings-btn" id="terminal-zoom-dec" data-action="terminal-zoom-dec" type="button" aria-label="Terminal zoom out">−</button><span class="settings-step-value">{{.TerminalZoomLabel}}</span><button class="settings-btn" id="terminal-zoom-inc" data-action="terminal-zoom-inc" type="button" aria-label="Terminal zoom in">+</button>{{if .TerminalZoom}}<button class="settings-btn" id="terminal-zoom-clear" data-action="terminal-zoom-clear" type="button">Clear</button>{{end}}</span></div>
+        <div class="settings-perview" id="perview-editor"><span class="settings-perview-label">Editor</span><span class="settings-stepper"><button class="btn" id="editor-zoom-dec" data-action="editor-zoom-dec" type="button" aria-label="Editor zoom out">−</button><span class="settings-step-value">{{.EditorZoomLabel}}</span><button class="btn" id="editor-zoom-inc" data-action="editor-zoom-inc" type="button" aria-label="Editor zoom in">+</button>{{if .EditorZoom}}<button class="btn" id="editor-zoom-clear" data-action="editor-zoom-clear" type="button">Clear</button>{{end}}</span></div>
+        <div class="settings-perview" id="perview-terminal"><span class="settings-perview-label">Terminal</span><span class="settings-stepper"><button class="btn" id="terminal-zoom-dec" data-action="terminal-zoom-dec" type="button" aria-label="Terminal zoom out">−</button><span class="settings-step-value">{{.TerminalZoomLabel}}</span><button class="btn" id="terminal-zoom-inc" data-action="terminal-zoom-inc" type="button" aria-label="Terminal zoom in">+</button>{{if .TerminalZoom}}<button class="btn" id="terminal-zoom-clear" data-action="terminal-zoom-clear" type="button">Clear</button>{{end}}</span></div>
         <div class="settings-sub">Auto-save</div>
         <div class="settings-caption">After delay saves shortly after you stop typing. On focus change saves when you switch tabs or panes. Large files skip the delay but still save on navigation. Never applies to merge results or the sample workspace.</div>
         <div class="settings-stepper" role="group" aria-label="Auto-save mode">
-          <button class="settings-btn{{if eq .AutoSave "off"}} primary{{end}}" id="autosave-off" data-action="autosave:off" type="button" aria-pressed="{{if eq .AutoSave "off"}}true{{else}}false{{end}}">Off</button>
-          <button class="settings-btn{{if eq .AutoSave "afterDelay"}} primary{{end}}" id="autosave-afterDelay" data-action="autosave:afterDelay" type="button" aria-pressed="{{if eq .AutoSave "afterDelay"}}true{{else}}false{{end}}">After delay</button>
-          <button class="settings-btn{{if eq .AutoSave "onFocusChange"}} primary{{end}}" id="autosave-onFocusChange" data-action="autosave:onFocusChange" type="button" aria-pressed="{{if eq .AutoSave "onFocusChange"}}true{{else}}false{{end}}">On focus change</button>
+          <button class="btn{{if eq .AutoSave "off"}} primary{{end}}" id="autosave-off" data-action="autosave:off" type="button" aria-pressed="{{if eq .AutoSave "off"}}true{{else}}false{{end}}">Off</button>
+          <button class="btn{{if eq .AutoSave "afterDelay"}} primary{{end}}" id="autosave-afterDelay" data-action="autosave:afterDelay" type="button" aria-pressed="{{if eq .AutoSave "afterDelay"}}true{{else}}false{{end}}">After delay</button>
+          <button class="btn{{if eq .AutoSave "onFocusChange"}} primary{{end}}" id="autosave-onFocusChange" data-action="autosave:onFocusChange" type="button" aria-pressed="{{if eq .AutoSave "onFocusChange"}}true{{else}}false{{end}}">On focus change</button>
         </div>
         {{if eq .AutoSave "afterDelay"}}
         <div class="settings-stepper" role="group" aria-label="Auto-save delay">
-          <button class="settings-btn" id="autosave-delay-dec" data-action="autosave-delay-dec" type="button" aria-label="Shorter auto-save delay">−</button>
+          <button class="btn" id="autosave-delay-dec" data-action="autosave-delay-dec" type="button" aria-label="Shorter auto-save delay">−</button>
           <span class="settings-step-value">{{.AutoSaveDelay}} ms</span>
-          <button class="settings-btn" id="autosave-delay-inc" data-action="autosave-delay-inc" type="button" aria-label="Longer auto-save delay">+</button>
+          <button class="btn" id="autosave-delay-inc" data-action="autosave-delay-inc" type="button" aria-label="Longer auto-save delay">+</button>
         </div>
         {{end}}
         <div class="settings-sub">Frame rate (desktop) <span class="settings-count">{{.FPSLabel}}</span></div>
         <div class="settings-caption">Caps heavy presents without VSync; the app ticks at cap+20 (60 shows, 80 runs). Idle windows still park. Applies on restart.</div>
         <div class="settings-stepper" role="group" aria-label="Desktop frame rate">
           {{range .FPSOptions}}
-          <button class="settings-btn{{if .Active}} primary{{end}}" id="fps-{{.Value}}" data-action="fps:{{.Value}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">{{.Label}}</button>
+          <button class="btn{{if .Active}} primary{{end}}" id="fps-{{.Value}}" data-action="fps:{{.Value}}" type="button" aria-pressed="{{if .Active}}true{{else}}false{{end}}">{{.Label}}</button>
           {{end}}
         </div>
         <div class="settings-sub">Editor display</div>
         <div class="settings-caption">The same switches as the command palette. Wrap for this file applies to the file shown in the focused editor.</div>
         <div class="settings-toggles">
-          <button class="settings-toggle" id="settings-toggle-linenumbers" data-action="settings-toggle-linenumbers" type="button" aria-pressed="{{if .LineNumbersOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LineNumbersOn}}✓{{end}}</span>Line numbers</button>
-          <button class="settings-toggle" id="settings-toggle-whitespace" data-action="settings-toggle-whitespace" type="button" aria-pressed="{{if .WhitespaceOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .WhitespaceOn}}✓{{end}}</span>Show whitespace</button>
-          <button class="settings-toggle" id="settings-toggle-wrapfile" data-action="settings-toggle-wrapfile" type="button" aria-pressed="{{if .WrapFileOn}}true{{else}}false{{end}}"{{if not .WrapFileAvail}} disabled{{end}}><span class="settings-check">{{if .WrapFileOn}}✓{{end}}</span>Wrap this file</button>
+          <button class="btn toggle" id="settings-toggle-linenumbers" data-action="settings-toggle-linenumbers" type="button" aria-pressed="{{if .LineNumbersOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .LineNumbersOn}}✓{{end}}</span>Line numbers</button>
+          <button class="btn toggle" id="settings-toggle-whitespace" data-action="settings-toggle-whitespace" type="button" aria-pressed="{{if .WhitespaceOn}}true{{else}}false{{end}}"><span class="settings-check">{{if .WhitespaceOn}}✓{{end}}</span>Show whitespace</button>
+          <button class="btn toggle" id="settings-toggle-wrapfile" data-action="settings-toggle-wrapfile" type="button" aria-pressed="{{if .WrapFileOn}}true{{else}}false{{end}}"{{if not .WrapFileAvail}} disabled{{end}}><span class="settings-check">{{if .WrapFileOn}}✓{{end}}</span>Wrap this file</button>
         </div>
         {{end}}
         {{if .SettingsNote}}<div class="settings-note" id="settings-note" role="status">{{.SettingsNote}}</div>{{end}}

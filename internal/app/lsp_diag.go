@@ -71,6 +71,23 @@ func newLSPDiag(lines []string, d lsp.Diagnostic) lspDiag {
 	}
 }
 
+// isTemplateCSSDiag reports whether d is embedded-CSS noise from a Go
+// template action on its sent line. The HTML server extracts style="..."
+// attributes and CSS-validates them, so {{...}} actions cascade into
+// dozens of parse errors per attribute. CSS errors on plain lines stay.
+func isTemplateCSSDiag(lines []string, d lsp.Diagnostic) bool {
+	if d.Source != "css" {
+		return false
+	}
+
+	line := d.Range.Start.Line
+	if line < 0 || line >= len(lines) {
+		return false
+	}
+
+	return strings.Contains(lines[line], "{{")
+}
+
 func diagnosticSeverity(sev int) int {
 	if sev < lsp.SeverityError || sev > lsp.SeverityHint {
 		return lsp.SeverityError

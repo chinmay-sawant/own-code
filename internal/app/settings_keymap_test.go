@@ -146,6 +146,55 @@ func TestKeymapRebindFlow(t *testing.T) {
 	}
 }
 
+func TestQuickOpenFromEditModeCtrlP(t *testing.T) {
+	t.Parallel()
+
+	a := newTestApp(t)
+	ctx := context.Background()
+
+	a.openFile("backend/probe.go")
+	a.toggleEdit()
+
+	if !a.editing {
+		t.Fatal("expected edit mode")
+	}
+
+	before := a.edit.Text()
+
+	if err := a.onKeyDown(ctx, "control"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := a.onKeyDown(ctx, "p"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := a.onKeyUp(ctx, "control"); err != nil {
+		t.Fatal(err)
+	}
+
+	if a.editing {
+		t.Fatal("Ctrl+P in edit mode should fold the buffer")
+	}
+
+	if !a.View().Palette.Open {
+		t.Fatal("Ctrl+P in edit mode did not open the palette")
+	}
+
+	if got := docRawEditText(a.activeDoc()); got != before {
+		t.Fatalf("buffer changed by Ctrl+P: got %q, want %q", got, before)
+	}
+
+	// The stray p key event must not insert text after the fold.
+	if err := a.onType(ctx, "p"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := docRawEditText(a.activeDoc()); got != before {
+		t.Fatalf("stray p inserted after fold: got %q, want %q", got, before)
+	}
+}
+
 func TestKeymapCaptureConflictAndReserved(t *testing.T) {
 	t.Parallel()
 

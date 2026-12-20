@@ -108,6 +108,10 @@
 .merge-editor.unavailable .merge-track { opacity: 0.95; }
 
 .mrow {
+  /* Longhands on purpose: the per-kind padding shorthand with var(--pad-md)
+     does not take effect in blinkless, leaving first glyphs clipped. */
+  padding-left: 10px;
+  padding-right: 10px;
   height: var(--row-h);
   min-height: var(--row-h);
   display: flex;
@@ -123,7 +127,8 @@
 }
 
 .merge-head {
-  padding: var(--pad-md);
+  padding-left: 10px;
+  padding-right: 10px;
   border-top: 1px solid var(--tint-red-25);
   border-bottom: 1px solid var(--tint-red-18);
   background: var(--tint-red-11);
@@ -146,13 +151,14 @@
   font-size: var(--fs-sm);
 }
 
-.merge-line { padding: var(--pad-md); }
+.merge-line { padding-left: 10px; padding-right: 10px; }
 .merge-line.ours { background: var(--green-bg); }
 .merge-line.theirs { background: var(--accent-soft); }
 .merge-line.base { background: var(--amber-soft); }
 .merge-line.current.ours { background: var(--green-active); }
 .merge-line.current.theirs { background: var(--accent-strong); }
 .merge-line.current.base { background: var(--tint-amber-20); }
+.merge-line.result { background: var(--panel); }
 
 .merge-side {
   flex: 0 0 62px;
@@ -186,7 +192,8 @@
 .merge-line.base .merge-text { color: var(--muted); }
 
 .merge-meta {
-  padding: var(--pad-md);
+  padding-left: 10px;
+  padding-right: 10px;
   background: var(--tint-amber-07);
   color: var(--amber);
   font-size: var(--fs-caption);
@@ -200,8 +207,9 @@
 }
 
 .merge-actions {
-  gap: var(--sp-2);
-  padding: var(--pad-md);
+  gap: 6px;
+  padding-left: 10px;
+  padding-right: 10px;
   background: var(--panel-2);
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
@@ -209,18 +217,18 @@
 .merge-actions.current { box-shadow: inset 2px 0 0 var(--red); }
 
 .merge-btn {
-  height: 16px;
+  height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--pad-xs);
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--mono);
   font-size: var(--fs-xs);
-  line-height: 14px;
+  line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }

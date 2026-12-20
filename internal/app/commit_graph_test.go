@@ -98,6 +98,18 @@ func TestCommitParentsParsed(t *testing.T) {
 			}
 		}
 
+		// Numstat counts must come through: git prints only one diff block
+		// for --name-status --numstat, so counts need the second pass.
+		if c := log.Commits[0]; c.Add != 3 || c.Del != 1 || len(c.Files) != 1 ||
+			c.Files[0].Path != "app.go" || c.Files[0].Add != 3 || c.Files[0].Del != 1 {
+			t.Fatalf("print-hello counts = +%d -%d files=%+v, want +3 -1 on app.go", c.Add, c.Del, c.Files)
+		}
+
+		if c := log.Commits[1]; c.Add != 3 || c.Del != 0 || len(c.Files) != 1 ||
+			c.Files[0].Status != "A" || c.Files[0].Add != 3 || c.Files[0].Del != 0 {
+			t.Fatalf("add-app counts = +%d -%d files=%+v, want +3 -0 status A on app.go", c.Add, c.Del, c.Files)
+		}
+
 		full, err := loadCommitLog(context.Background(), dir, "")
 		if err != nil {
 			t.Fatal(err)

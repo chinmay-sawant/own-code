@@ -157,6 +157,38 @@ func TestModesAndDiff(t *testing.T) {
 	}
 }
 
+func TestSplitKeysFromExplorerOpenWorkingDiff(t *testing.T) {
+	app := newTestApp(t)
+	ctx := context.Background()
+
+	if err := app.onClick(ctx, ownframe.Box{Action: "mode-explorer"}); err != nil {
+		t.Fatal(err)
+	}
+
+	app.openFile("backend/probe.go")
+
+	if app.View().Mode != "explorer" {
+		t.Fatalf("mode = %q, want explorer", app.View().Mode)
+	}
+
+	if err := app.onKeyDown(ctx, "s"); err != nil {
+		t.Fatal(err)
+	}
+
+	view := app.View()
+	if view.Mode != "changes" || !view.Diff.Split {
+		t.Fatalf("after s from explorer: mode=%q split=%v", view.Mode, view.Diff.Split)
+	}
+
+	if err := app.onKeyDown(ctx, "u"); err != nil {
+		t.Fatal(err)
+	}
+
+	if app.View().Mode != "changes" || app.View().Diff.Split {
+		t.Fatalf("after u: mode=%q split=%v", app.View().Mode, app.View().Diff.Split)
+	}
+}
+
 func TestFilter(t *testing.T) {
 	app := newTestApp(t)
 

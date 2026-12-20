@@ -309,7 +309,7 @@ func (m *lspManager) docText(path string) (text string, fromDisk bool) {
 
 	if a.isDirty(path) {
 		if doc := a.docs[path]; doc != nil {
-			return edit.JoinLines(doc.Lines), false
+			return docRawEditText(doc), false
 		}
 	}
 
@@ -1023,6 +1023,10 @@ func (s *lspServer) onNotify(method string, params json.RawMessage) {
 	diags := make([]lspDiag, 0, len(p.Diagnostics))
 	for _, d := range p.Diagnostics {
 		if d.Severity == lsp.SeverityHint {
+			continue
+		}
+
+		if isTemplateCSSDiag(lines, d) {
 			continue
 		}
 

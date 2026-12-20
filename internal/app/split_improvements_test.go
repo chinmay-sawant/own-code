@@ -740,7 +740,9 @@ func TestSplitThumbDragIsolation(t *testing.T) {
 	if !app.startEditorScrollDrag(1) {
 		t.Fatal("second rail did not start")
 	}
-	app.moveEditorScrollDrag(40)
+	if err := app.moveEditorScrollDrag(context.Background(), 40); err != nil {
+		t.Fatal(err)
+	}
 
 	if app.scrollGroup[0] != 120 {
 		t.Fatalf("group 0 moved by rail-2 drag: %d", app.scrollGroup[0])

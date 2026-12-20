@@ -104,7 +104,7 @@
   --find-hit: rgba(240, 183, 90, 0.28);
   --find-cur: rgba(240, 183, 90, 0.62);
   --find-cur-text: #0b0e14;
-  --mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", "Roboto Mono", monospace;
+  --mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", "Roboto Mono", "Symbols Nerd Font Mono", "MesloLGS NF", "FiraCode Nerd Font Mono", "Hack Nerd Font Mono", monospace;
   --sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --titlebar-h: 42px;
   --status-h: 24px;
@@ -266,7 +266,7 @@ button.ln:focus-visible,
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   border-radius: var(--radius-md);
   font-family: var(--mono);
   font-size: var(--fs-sm);

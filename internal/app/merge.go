@@ -274,24 +274,52 @@ func (a *App) mergeRowModels() []mergeRow {
 		}}
 	}
 
+	lines := mergeResultLines(a.mergeResult)
+
+	resultRow := func(no int, first bool) mergeRow {
+		return mergeRow{
+			Kind:      mergeRowSide,
+			Side:      "result",
+			Conflict:  -1,
+			SideFirst: first,
+			No:        strconv.Itoa(no),
+			Text:      expandTabs(lines[no-1]),
+		}
+	}
+
 	if len(a.mergeConflicts) == 0 {
-		return []mergeRow{
+		rows := []mergeRow{
 			{
 				Kind:  mergeRowMeta,
 				Label: "Result",
 				Text:  "No conflict markers remain. Save and stage the file when it is ready.",
 			},
-			{
-				Kind:     mergeRowAction,
-				Conflict: -1,
-				Current:  true,
-			},
 		}
+		for i := range lines {
+			rows = append(rows, resultRow(i+1, i == 0))
+		}
+
+		return append(rows, mergeRow{
+			Kind:     mergeRowAction,
+			Conflict: -1,
+			Current:  true,
+		})
 	}
 
 	rows := make([]mergeRow, 0, len(a.mergeConflicts)*8)
 
+	cursor := 1
+	resultStarted := false
+	emitResult := func(upto int) {
+		for cursor < upto && cursor <= len(lines) {
+			rows = append(rows, resultRow(cursor, !resultStarted))
+			resultStarted = true
+			cursor++
+		}
+	}
+
 	for i, conflict := range a.mergeConflicts {
+		emitResult(conflict.StartLine)
 		current := i == a.mergeIndex
 		oursLabel := conflict.OursLabel
 		if oursLabel == "" {
@@ -392,9 +420,22 @@ func (a *App) mergeRowModels() []mergeRow {
 			Conflict: i,
 			Current:  current,
 		})
+		cursor = conflict.EndLine + 1
 	}
 
+	emitResult(len(lines) + 1)
+
 	return rows
+}
+
+// mergeResultLines splits the merge result into document lines without the
+// phantom final element a trailing newline would add.
+func mergeResultLines(text string) []string {
+	if text == "" {
+		return nil
+	}
+
+	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 }
 
 // parseMergeChoice maps an action suffix to a merge choice.

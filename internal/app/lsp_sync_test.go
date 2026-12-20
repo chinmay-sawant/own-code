@@ -246,6 +246,54 @@ func pump(t *testing.T, app *App, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
+func TestLSPDiagnosticsFilterTemplateCSSNoise(t *testing.T) {
+	app, fake, dir := lspTestApp(t, map[string]string{
+		"page.html": "<div style=\"height:{{.H}}px\"></div>\n<p>ok</p>\n<div style=\"height: ;broken\"></div>\n",
+	})
+
+	app.openFile("page.html")
+	pump(t, app, "didOpen", func() bool { return fake.count("textDocument/didOpen") == 1 })
+
+	m := app.lspm
+	server := m.docs["page.html"].server
+	report := func(diags ...lsp.Diagnostic) {
+		t.Helper()
+
+		params, err := json.Marshal(lsp.PublishDiagnosticsParams{URI: lsp.URIFromPath(filepath.Join(dir, "page.html")), Diagnostics: diags})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		server.onNotify("textDocument/publishDiagnostics", params)
+	}
+
+	cssErr := func(line, ch int, msg string) lsp.Diagnostic {
+		return lsp.Diagnostic{
+			Range:    lsp.Range{Start: lsp.Position{Line: line, Character: ch}},
+			Severity: lsp.SeverityError, Message: msg, Source: "css",
+		}
+	}
+
+	// Template-line noise, including a diag starting before the {{ on its
+	// line, is dropped. The plain-line CSS error is kept.
+	report(
+		cssErr(0, 20, "identifier expected"),
+		cssErr(0, 5, "emptyRules"),
+		cssErr(2, 10, "identifier expected"),
+	)
+
+	pump(t, app, "filtered diagnostics", func() bool { return app.View().LSP.Total == 1 })
+
+	v := app.View().LSP
+	if v.Errors != 1 || v.Total != 1 {
+		t.Fatalf("lsp view = %+v, want exactly the plain-line CSS error", v)
+	}
+
+	if diags := m.diags["page.html"]; len(diags) != 1 || diags[0].Line != 2 {
+		t.Fatalf("kept diags = %+v, want only line 2 (0-based)", diags)
+	}
+}
+
 func TestLSPSyncLifecycleAndDiagnostics(t *testing.T) {
 	app, fake, _ := lspTestApp(t, map[string]string{"main.go": "bad := 1\nx := 2\n"})
 	ctx := context.Background()

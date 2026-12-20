@@ -303,8 +303,8 @@ func clipFileCrumbPath(paneWidth, windowWidth int, name, dir string) (string, st
 }
 
 const (
-	fileCrumbSplitRightWidePx   = 180
-	fileCrumbSplitRightNarrowPx = 140
+	fileCrumbSplitRightWidePx   = 295
+	fileCrumbSplitRightNarrowPx = 255
 )
 
 // clipFileCrumbPathSplit keeps the split-mode left-pane header inside its

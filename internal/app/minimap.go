@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -21,6 +23,9 @@ const (
 	minimapBands    = 40 // clickable bands
 	minimapMaxCols  = 120
 	minimapIndentPx = 1 // px per indent column
+	// minimapDragGear divides scrub speed: the pointer travels this many px
+	// per thumb-travel px. 1:1 mapping flings tall files past the target.
+	minimapDragGear = 1.5
 )
 
 // minimapLine is the cached shape of one line.
@@ -67,6 +72,14 @@ type minimapBand struct {
 	Line   int
 }
 
+// minimapMark is a changed-line marker on the strip's left edge: one per
+// bucket holding added/modified/deleted lines vs HEAD.
+type minimapMark struct {
+	Top    int
+	Height int
+	Class  string
+}
+
 type minimapView struct {
 	Show     bool
 	Right    int
@@ -74,6 +87,7 @@ type minimapView struct {
 	Height   int
 	Rows     []minimapRow
 	Bands    []minimapBand
+	Marks    []minimapMark
 	ThumbTop int
 	ThumbH   int
 }
@@ -99,12 +113,18 @@ func (a *App) toggleMinimap() {
 
 // minimapShows reports whether group currently displays the minimap strip.
 func (a *App) minimapShows(group int) bool {
-	if !a.minimapOn || a.mode != "explorer" || a.preview {
+	if !a.minimapOn || a.mode != "explorer" {
 		return false
 	}
 
 	doc := a.groupDoc(group)
 	if doc == nil || doc.Image != nil || len(doc.Lines) == 0 {
+		return false
+	}
+
+	// The preview flag persists across files by design; only an actually
+	// previewed Markdown group hides the strip.
+	if a.previewActive(group, doc) {
 		return false
 	}
 
@@ -129,7 +149,7 @@ func (a *App) minimapFor(group int) minimapView {
 	}
 
 	doc := a.groupDoc(group)
-	height := a.bodyHeight()
+	height := a.groupBodyHeight(group)
 	rowPx := a.zx(minimapRowPx)
 
 	density := doc.minimapDensity()
@@ -138,7 +158,12 @@ func (a *App) minimapFor(group int) minimapView {
 	perBucket := (total + buckets - 1) / buckets
 	buckets = (total + perBucket - 1) / perBucket
 
-	view := minimapView{Show: true, Right: a.zx(minimapRight), Width: a.zx(minimapW), Height: height}
+	// Bars sit at a fixed rowPx pitch per line. The strip only grows to the
+	// full body height once the file outgrows it; a short file clusters at
+	// the top instead of stretching one bar per line over the whole strip.
+	extent := min(height, total*rowPx)
+
+	view := minimapView{Show: true, Right: a.zx(minimapRight), Width: a.zx(minimapW), Height: extent}
 	px := a.zx(minimapIndentPx)
 
 	for b := range buckets {
@@ -163,20 +188,60 @@ func (a *App) minimapFor(group int) minimapView {
 		left := min(indent/n*px, view.Width-px*4)
 		width := max(min(length/n*px+px, view.Width-left-px), px)
 
-		view.Rows = append(view.Rows, minimapRow{Top: b * height / buckets, Left: left, Width: width})
+		view.Rows = append(view.Rows, minimapRow{Top: b * extent / buckets, Left: left, Width: width})
+	}
+
+	// Left-edge marks for lines changed vs HEAD, same change set the editor
+	// gutter uses. One mark per bucket, worst kind wins.
+	if changes := a.changedLinesFor(doc.Path); len(changes) > 0 {
+		rank := func(k inlineKind) int {
+			switch k {
+			case inlineDeleted:
+				return 3
+			case inlineModified:
+				return 2
+			case inlineAdded:
+				return 1
+			}
+			return 0
+		}
+		byBucket := map[int]inlineKind{}
+		for ln, ch := range changes {
+			if rank(ch.Kind) == 0 {
+				continue
+			}
+			b := min(max((ln-1)/perBucket, 0), buckets-1)
+			if rank(ch.Kind) > rank(byBucket[b]) {
+				byBucket[b] = ch.Kind
+			}
+		}
+		markClass := map[inlineKind]string{
+			inlineAdded:    "mm-add",
+			inlineModified: "mm-mod",
+			inlineDeleted:  "mm-del",
+		}
+		markH := max(extent/buckets, rowPx)
+		bs := make([]int, 0, len(byBucket))
+		for b := range byBucket {
+			bs = append(bs, b)
+		}
+		sort.Ints(bs)
+		for _, b := range bs {
+			view.Marks = append(view.Marks, minimapMark{Top: b * extent / buckets, Height: markH, Class: markClass[byBucket[b]]})
+		}
 	}
 
 	bands := min(minimapBands, buckets)
 	for i := range bands {
 		from := i * total / bands
-		view.Bands = append(view.Bands, minimapBand{Top: i * height / bands, Height: height/bands + 1, Line: from})
+		view.Bands = append(view.Bands, minimapBand{Top: i * extent / bands, Height: extent/bands + 1, Line: from})
 	}
 
 	top := a.lineOfRow(doc, group, a.hoverScrollY(group)/a.zx(rowH))
 	visible := max(height/a.zx(rowH), 1)
 
-	view.ThumbTop = min(top*height/total, height-rowPx)
-	view.ThumbH = max(min(visible*height/total, height-view.ThumbTop), rowPx*2)
+	view.ThumbTop = min(top*extent/total, extent-rowPx)
+	view.ThumbH = max(min(visible*extent/total, extent-view.ThumbTop), min(rowPx*2, extent-view.ThumbTop))
 
 	return view
 }
@@ -203,13 +268,14 @@ func (a *App) startMinimapDrag(group int) bool {
 	if travel <= 0 {
 		travel = mm.Height
 	}
+	travel = int(float64(travel) * minimapDragGear)
 
-	a.minimapDrag = editorScrollDrag{active: true, group: group, start: offset, limit: limit, travel: travel}
+	a.minimapDrag = editorScrollDrag{active: true, group: group, start: offset, limit: limit, travel: travel, last: offset}
 
 	return true
 }
 
 // moveMinimapDrag updates the dragged group's scroll offset from dy.
-func (a *App) moveMinimapDrag(dy float64) {
-	a.moveScrollDrag(&a.minimapDrag, dy)
+func (a *App) moveMinimapDrag(ctx context.Context, dy float64) error {
+	return a.moveScrollDrag(ctx, &a.minimapDrag, dy)
 }

@@ -2,7 +2,7 @@
 
 /* The pill is the only box the widget draws: no backdrop, no full-width
    wrapper. The editor behind it stays visible and keeps receiving clicks
-   everywhere outside this 420 px strip. */
+   everywhere outside this 440 px strip. */
 
 /* Centring uses the layout offset, not a translate. The engine hit-tests the
    layout box and paints the transform, so `left: 50%` with
@@ -12,17 +12,17 @@
 
 .file-nav {
   position: fixed;
-  left: calc(50% - 210px);
+  left: calc(50% - 220px);
   bottom: calc(var(--status-h) + 10px);
   z-index: 32;
-  width: 420px;
+  width: 440px;
   height: 34px;
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
-  padding: var(--pad-xs);
+  gap: var(--sp-3);
+  padding: 0 6px;
   border: 1px solid var(--accent-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   background-color: var(--panel);
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
   pointer-events: auto;
@@ -50,7 +50,7 @@
 
 .file-nav-pos {
   flex: 0 0 auto;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   color: var(--muted);
   font-size: var(--fs-caption);
 }
@@ -63,10 +63,10 @@
 
 .file-nav-current {
   display: block;
-  width: 150px;
-  flex: 0 0 150px;
+  width: 120px;
+  flex: 0 0 120px;
   height: 18px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--fs-lg);
@@ -82,10 +82,10 @@
 
 .file-nav-dir {
   display: block;
-  width: 60px;
-  flex: 0 0 60px;
+  width: 84px;
+  flex: 0 0 84px;
   height: 18px;
-  padding: var(--pad-2xs);
+  padding: 0 4px;
   color: var(--dim);
   font-family: var(--mono);
   font-size: var(--fs-sm);
@@ -105,7 +105,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 0 5px;
+  padding: 0 3px;
   font-family: var(--mono);
   font-size: var(--fs-caption);
 }
@@ -118,7 +118,7 @@
    hint is the first thing to go. The offset is half of the new width. */
 @media (max-width: 900px) {
   .file-nav { left: calc(50% - 160px); width: 320px; }
-  .file-nav-current { width: 110px; flex-basis: 110px; }
+  .file-nav-current { width: 88px; flex-basis: 88px; }
   .file-nav-dir { display: none; }
 }
 
