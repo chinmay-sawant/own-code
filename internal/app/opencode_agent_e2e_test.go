@@ -19,10 +19,11 @@ import (
 )
 
 type e2eProvider struct {
-	mu     sync.Mutex
-	steps  []agent.Result
-	block  bool
-	nCalls int
+	mu      sync.Mutex
+	steps   []agent.Result
+	block   bool
+	entered chan struct{}
+	nCalls  int
 }
 
 func (p *e2eProvider) Complete(ctx context.Context, req agent.Request) (agent.Result, error) {
@@ -31,6 +32,12 @@ func (p *e2eProvider) Complete(ctx context.Context, req agent.Request) (agent.Re
 
 func (p *e2eProvider) Stream(ctx context.Context, req agent.Request, emit func(agent.Event)) (agent.Result, error) {
 	if p.block {
+		if p.entered != nil {
+			select {
+			case p.entered <- struct{}{}:
+			default:
+			}
+		}
 		<-ctx.Done()
 		return agent.Result{Status: agent.StatusInterrupted}, ctx.Err()
 	}
@@ -183,10 +190,13 @@ func TestOpenCodeAgentE2EProposalsAndRecovery(t *testing.T) {
 		t.Fatalf("transcript missing approved/denied rows: %+v", done.messages)
 	}
 
-	// Turn 2: a stop while the provider is blocked.
+	// Turn 2: a stop while the provider is blocked. Cancel only once the
+	// provider is entered: a fixed sleep races turn setup on slow runners
+	// and can land during the runner's first writes instead of the stream.
 	sctx, scancel := context.WithCancel(ctx)
-	go func() { time.Sleep(300 * time.Millisecond); scancel() }()
-	done2, _ := e2eDrive(t, results, params("turn-2", "stall", &e2eProvider{block: true}), sctx, nil, scancel, nil)
+	blocked := &e2eProvider{block: true, entered: make(chan struct{}, 1)}
+	go func() { <-blocked.entered; scancel() }()
+	done2, _ := e2eDrive(t, results, params("turn-2", "stall", blocked), sctx, nil, scancel, nil)
 	if !strings.Contains(done2.status, "Stopped") {
 		t.Fatalf("stop status = %q", done2.status)
 	}

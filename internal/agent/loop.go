@@ -207,7 +207,12 @@ type turnRun struct {
 func (r *Runner) run(ctx context.Context, in RunInput) (Outcome, error) {
 	t := &turnRun{r: r, in: in, overrides: map[string]string{}}
 	store := r.cfg.Store
-	turns, err := store.ListTurns(ctx, in.SessionID)
+	// Setup persists with a context that survives cancellation, like finish
+	// and handleCalls. A Stop landing here must end the turn as interrupted
+	// (the step loop checks ctx) instead of failing writes that use ctx.
+	setupCtx, setupCancel := context.WithTimeout(context.WithoutCancel(ctx), finalizeTimeout)
+	defer setupCancel()
+	turns, err := store.ListTurns(setupCtx, in.SessionID)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -217,17 +222,17 @@ func (r *Runner) run(ctx context.Context, in RunInput) (Outcome, error) {
 		}
 	}
 	userID := in.TurnID + "-user"
-	if _, err := store.BeginTurn(ctx, agentstore.Turn{
+	if _, err := store.BeginTurn(setupCtx, agentstore.Turn{
 		SessionID: in.SessionID, ID: in.TurnID, UserMessageID: userID,
 		ProviderID: in.Model.ProviderID, ModelID: in.Model.ModelID, StartedAt: r.cfg.Now(),
 	}); err != nil {
 		return Outcome{}, err
 	}
 	if in.UserText != "" {
-		if err := store.SaveTurnMessage(ctx, agentstore.TurnMessage{ID: userID, SessionID: in.SessionID, TurnID: in.TurnID, Role: "user", CreatedAt: r.cfg.Now()}); err != nil {
+		if err := store.SaveTurnMessage(setupCtx, agentstore.TurnMessage{ID: userID, SessionID: in.SessionID, TurnID: in.TurnID, Role: "user", CreatedAt: r.cfg.Now()}); err != nil {
 			return t.fail(ctx, "persist_error", err)
 		}
-		if err := store.SaveMessagePart(ctx, agentstore.MessagePart{SessionID: in.SessionID, MessageID: userID, ID: "text", Ordinal: 0, Kind: agentstore.PartText, Text: in.UserText, Status: agentstore.PartComplete, UpdatedAt: r.cfg.Now()}); err != nil {
+		if err := store.SaveMessagePart(setupCtx, agentstore.MessagePart{SessionID: in.SessionID, MessageID: userID, ID: "text", Ordinal: 0, Kind: agentstore.PartText, Text: in.UserText, Status: agentstore.PartComplete, UpdatedAt: r.cfg.Now()}); err != nil {
 			return t.fail(ctx, "persist_error", err)
 		}
 	}
@@ -248,8 +253,14 @@ func (r *Runner) run(ctx context.Context, in RunInput) (Outcome, error) {
 			return t.finish(agentstore.TurnInterrupted, "canceled", "canceled")
 		}
 		t.out.Steps = step + 1
-		history, err := store.LoadHistory(ctx, in.SessionID)
+		// Fresh detached context per step: setupCtx may have expired during
+		// a long stream, and a cancel landing here must not fail these
+		// writes as persist_error. The provider call below still gets ctx,
+		// so a canceled turn surfaces there as interrupted.
+		stepCtx, stepCancel := context.WithTimeout(context.WithoutCancel(ctx), finalizeTimeout)
+		history, err := store.LoadHistory(stepCtx, in.SessionID)
 		if err != nil {
+			stepCancel()
 			return t.fail(ctx, "persist_error", err)
 		}
 		messages := BuildMessages(history, t.overrides)
@@ -257,7 +268,9 @@ func (r *Runner) run(ctx context.Context, in RunInput) (Outcome, error) {
 			messages = append([]Message{{Role: RoleSystem, Content: r.cfg.System}}, messages...)
 		}
 		assistantID := fmt.Sprintf("%s-a%d", in.TurnID, step)
-		if err := store.SaveTurnMessage(ctx, agentstore.TurnMessage{ID: assistantID, SessionID: in.SessionID, TurnID: in.TurnID, Role: "assistant", CreatedAt: r.cfg.Now()}); err != nil {
+		err = store.SaveTurnMessage(stepCtx, agentstore.TurnMessage{ID: assistantID, SessionID: in.SessionID, TurnID: in.TurnID, Role: "assistant", CreatedAt: r.cfg.Now()})
+		stepCancel()
+		if err != nil {
 			return t.fail(ctx, "persist_error", err)
 		}
 		sink := &partSink{store: store, session: in.SessionID, message: assistantID, now: r.cfg.Now}
