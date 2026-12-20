@@ -479,6 +479,26 @@ func TestCancelDuringStreamInterruptsTurn(t *testing.T) {
 	}
 }
 
+func TestCancelBeforeStartInterruptsTurn(t *testing.T) {
+	e := newEnv(t, nil)
+	e.session(t, "s1")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	out, err := e.run.Run(ctx, RunInput{SessionID: "s1", TurnID: "t1", UserText: "go", Model: ModelTarget{ToolsSupported: true}})
+	if err != nil {
+		t.Fatalf("run err = %v, outcome = %+v", err, out)
+	}
+	if out.Status != agentstore.TurnInterrupted || out.Reason != "canceled" {
+		t.Fatalf("outcome = %+v", out)
+	}
+	if e.turnStatus(t, "s1", "t1") != agentstore.TurnInterrupted {
+		t.Fatalf("stored turn = %v, want interrupted", e.turnStatus(t, "s1", "t1"))
+	}
+	if n := len(e.prov.reqs()); n != 0 {
+		t.Fatalf("provider called %d times after cancel, want 0", n)
+	}
+}
+
 func TestCancelDuringToolExecution(t *testing.T) {
 	e := newEnv(t, nil)
 	started := make(chan struct{})
