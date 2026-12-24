@@ -70,17 +70,17 @@ func (a *App) measureSettingsScrollMetrics() (changed, measured bool) {
 	if !a.settingsOpen {
 		return false, false
 	}
-	boxes := a.page.Boxes()
-	vp, ok := findBoxID(boxes, settingsViewportID)
+	// BoxByID, not Boxes: this runs on every tick, and Boxes copies them all.
+	vp, ok := a.page.BoxByID(settingsViewportID)
 	if !ok {
 		return false, false
 	}
-	inner, ok := findBoxID(boxes, settingsScrollID)
+	inner, ok := a.page.BoxByID(settingsScrollID)
 	if !ok {
 		return false, false
 	}
 	viewH, contentH := int(vp.H), int(inner.H)
-	panel, ok := findBoxID(boxes, "settings-panel")
+	panel, ok := a.page.BoxByID("settings-panel")
 	if !ok {
 		return false, false
 	}

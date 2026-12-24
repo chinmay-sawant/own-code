@@ -241,11 +241,11 @@ func glassCSS(id string) string {
 .palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(18,27,42,0.15) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.018) 42%, rgba(118,186,255,0.03)) !important; backdrop-filter:blur(34px) saturate(1.35) refract(8px) !important; border-color:#334055 !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(3,8,16,0.26) !important; }
 #settings-layer .palette-back { background-color:rgba(3,8,16,0.02) !important; backdrop-filter:blur(6px) saturate(1) !important; }
-.sidebar, .tabstrip { background-color:rgba(16,23,35,0.78) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; backdrop-filter:blur(16px) saturate(1.3) refract(4px) !important; }
+.sidebar, .tabstrip { background-color:rgba(16,23,35,0.78) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; }
 .sidebar .side-hsplit { background-color:rgba(23,32,47,0.72) !important; border-color:transparent !important; backdrop-filter:none !important; }
 .sidebar .side-hsplit .hsplit-grip { color:transparent !important; }
 .sidebar .side-hsplit:hover .hsplit-grip, .sidebar .side-hsplit:focus-visible .hsplit-grip { color:rgba(118,186,255,0.8) !important; }
-.titlebar, .statusbar { background-color:rgba(14,20,31,0.82) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; backdrop-filter:blur(12px) saturate(1.25) refract(2.5px) !important; }
+.titlebar, .statusbar { background-color:rgba(14,20,31,0.82) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; }
 .btn, .settings-btn { background-image:linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.01)) !important; }
 .settings-header { background-color:rgba(255,255,255,0.02) !important; background-image:linear-gradient(108deg, rgba(255,255,255,0.07), rgba(255,255,255,0.01) 48%, rgba(118,186,255,0.035)) !important; }
 .settings-nav { background-color:rgba(14,23,37,0.20) !important; background-image:linear-gradient(148deg, rgba(255,255,255,0.04), rgba(255,255,255,0.008) 58%, rgba(118,186,255,0.025)) !important; border-right-color:#2a3445 !important; }
@@ -267,11 +267,11 @@ func glassCSS(id string) string {
 .palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(245,248,252,0.17) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.19), rgba(255,255,255,0.045) 42%, rgba(10,132,255,0.018)) !important; backdrop-filter:blur(34px) saturate(1.2) refract(8px) !important; border-color:#cdd5df !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(28,43,64,0.16) !important; }
 #settings-layer .palette-back { background-color:rgba(28,43,64,0.015) !important; backdrop-filter:blur(6px) saturate(1) !important; }
-.sidebar, .tabstrip { background-color:rgba(239,244,250,0.72) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.76), rgba(255,255,255,0.16)) !important; border-color:#c3ccd8 !important; backdrop-filter:blur(16px) saturate(1.25) refract(4px) !important; }
+.sidebar, .tabstrip { background-color:rgba(239,244,250,0.72) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.76), rgba(255,255,255,0.16)) !important; border-color:#c3ccd8 !important; }
 .sidebar .side-hsplit { background-color:rgba(239,244,250,0.78) !important; border-color:transparent !important; backdrop-filter:none !important; }
 .sidebar .side-hsplit .hsplit-grip { color:transparent !important; }
 .sidebar .side-hsplit:hover .hsplit-grip, .sidebar .side-hsplit:focus-visible .hsplit-grip { color:rgba(10,132,255,0.8) !important; }
-.titlebar, .statusbar { background-color:rgba(244,247,251,0.82) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,255,255,0.18)) !important; border-color:#c7d0db !important; backdrop-filter:blur(12px) saturate(1.2) refract(2.5px) !important; }
+.titlebar, .statusbar { background-color:rgba(244,247,251,0.82) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,255,255,0.18)) !important; border-color:#c7d0db !important; }
 .btn, .settings-btn { background-image:linear-gradient(180deg, rgba(255,255,255,0.62), rgba(255,255,255,0.06)) !important; }
 .settings-header { background-color:rgba(255,255,255,0.025) !important; background-image:linear-gradient(108deg, rgba(255,255,255,0.23), rgba(255,255,255,0.055) 48%, rgba(10,132,255,0.035)) !important; }
 .settings-nav { background-color:rgba(239,244,250,0.14) !important; background-image:linear-gradient(148deg, rgba(255,255,255,0.18), rgba(255,255,255,0.035) 58%, rgba(10,132,255,0.025)) !important; border-right-color:#d8dee7 !important; }
@@ -445,7 +445,7 @@ func glassSurfaceCSS(id string) string {
 .tab { background-color:var(--panel-2); }
 .toast, .file-nav { background-image:%[2]s !important; backdrop-filter:blur(30px) saturate(1.3) refract(6px) !important; }
 .file-nav { background-color:%[1]s !important; }
-.details, .activity, .terminal, .workspace-problems { background-color:%[4]s !important; background-image:%[5]s !important; backdrop-filter:blur(16px) saturate(1.3) refract(4px) !important; border-color:%[6]s !important; }
+.details, .activity, .terminal, .workspace-problems { background-color:%[4]s !important; background-image:%[5]s !important; border-color:%[6]s !important; }
 .history, .term-head, .term-foot, .term-note { background-color:transparent !important; background-image:none !important; }
 .browse-backdrop { background-color:%[7]s !important; }
 .filter, .branch-input, .find-input, .explorer-input, .explorer-input-field, .commit-message, .cmdbar, .project-input, .browse-filter, .palette-input { background-color:%[8]s !important; }
