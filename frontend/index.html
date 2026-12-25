@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>own-code: read code and review diffs</title>
+    <meta name="description" content="A desktop app for reading code and reviewing diffs. Run it straight from your WSL2 shell, or on Linux, macOS and Windows. Open source, MIT." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="own-code: read code and review diffs" />
+    <meta property="og:description" content="A desktop app for reading code and reviewing diffs. Run it straight from your WSL2 shell." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      // Apply the remembered theme before first paint.
+      try {
+        var t = localStorage.getItem("own-code-theme");
+        if (/^(midnight|dracula|light|solarized|nord|contrast|glass|glass-light|ember|ember-light)$/.test(t)) {
+          document.documentElement.dataset.theme = t;
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
