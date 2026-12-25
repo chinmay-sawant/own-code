@@ -5,6 +5,8 @@ const (
 	// drawer boundary: the handle's left edge sits half its width left
 	// of the boundary.
 	drawerResizeHalfW = 3
+	// sideFootW is the drawer width that holds the whole explorer footer.
+	sideFootW = 230
 )
 
 // drawerWidth returns the file/source-control drawer width in 1x pixels:
@@ -18,6 +20,11 @@ func (a *App) drawerWidth() int {
 
 	if extra > drawerMaxExtra {
 		extra = drawerMaxExtra
+	}
+
+	// A small window draws it narrower, and names clip to what is drawn.
+	if px := a.columns().Side; px < a.zx(sideWidth+extra) {
+		return int(float64(px) / a.uiZoom())
 	}
 
 	return sideWidth + extra
@@ -38,7 +45,7 @@ func clampDrawerExtra(extra int) int {
 
 // drawerVisiblePx is the drawer width in page pixels.
 func (a *App) drawerVisiblePx() int {
-	return a.zx(a.drawerWidth())
+	return a.columns().Side
 }
 
 // windowControlLeftPx is the editor's left edge: activity bar plus drawer.
@@ -80,6 +87,7 @@ func (a *App) setDrawerExtra(extra int) {
 func (a *App) fillDrawer(v *View) {
 	visible := a.drawerVisiblePx()
 	v.SideW = visible
+	v.SideNarrow = a.drawerWidth() < sideFootW
 	v.DrawerResizeLeft = a.zx(activityW) + visible - a.zx(drawerResizeHalfW)
 	v.DrawerResizeTop = a.zx(windowControlTop)
 	v.DrawerResizeH = a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom)

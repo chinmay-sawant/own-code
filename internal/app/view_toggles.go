@@ -146,6 +146,12 @@ func (a *App) scrollToSourceLine(line int) {
 
 // toggleDetails opens or closes the details drawer.
 func (a *App) toggleDetails() {
-	a.details = !a.details
+	// A drawer hidden for room counts as closed: opening it brings it front.
+	a.details = a.detailsPx() == 0
+	a.detailsNewer = a.details
 	a.refresh()
+	if a.details && a.detailsPx() == 0 {
+		a.showToast("info", "No room for details", "Widen the window or zoom out.")
+		a.refresh()
+	}
 }

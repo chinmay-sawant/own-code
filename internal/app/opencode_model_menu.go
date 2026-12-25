@@ -91,6 +91,7 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	backend := a.openCodeBackend()
 	v.ProviderName = backend.DisplayName
 	v.DockWidth = a.agentDockWidth()
+	v.Open = v.Open && v.DockWidth > 0
 	v.HistoryOpen = a.openCode.historyOpen
 	v.HistoryTop = -a.openCode.historyScroll.offset()
 	v.ModelMenuOpen = a.openCode.modelMenuOpen
@@ -280,12 +281,17 @@ func (a *App) storeOpenCodeSessionModel(sessionID, providerID, modelID string) {
 
 // --- dock geometry -----------------------------------------------------------
 
-// agentDockWidth is the docked chat width in page pixels (0 when closed).
+// agentDockWidth is the docked chat width in page pixels (0 when closed, or
+// when the window has no room for it).
 func (a *App) agentDockWidth() int {
 	if a == nil || !a.openCode.panelOpen {
 		return 0
 	}
-	maxW := a.agentDockMax()
+	return a.columns().Chat
+}
+
+// agentDockBase is the chosen dock width at 100 percent.
+func (a *App) agentDockBase() int {
 	base := a.openCode.dockWidth
 	if base <= 0 && a.settings.OpenCode != nil {
 		base = a.settings.OpenCode.DockWidth
@@ -293,19 +299,12 @@ func (a *App) agentDockWidth() int {
 	if base <= 0 {
 		base = openCodeDockDefault
 	}
-	w := min(a.zx(base), maxW)
-	return max(w, min(a.zx(openCodeDockMin), maxW))
+	return base
 }
 
 // agentDockMax leaves the editor its minimum width beside the dock.
 func (a *App) agentDockMax() int {
-	pageW := defaultWidth
-	if a.page != nil {
-		pageW, _ = a.page.Size()
-	}
-	if a.details {
-		pageW -= a.zx(detailsWidth)
-	}
+	pageW := a.pageWidth() - a.detailsPx()
 	return max(pageW-a.windowControlLeftPx()-a.zx(paneMinWidth), a.zx(openCodeDockFloor))
 }
 
@@ -319,11 +318,18 @@ func (a *App) startOpenCodeDockDrag() {
 // whether the painted width changed, so a clamped drag does not rebuild the view.
 func (a *App) moveOpenCodeDockDrag(dx float64) bool {
 	before := a.agentDockWidth()
+	chosen := a.openCode.dockWidth
 	a.openCode.dockDragDx += dx
 	maxBase := max(openCodeDockFloor, int(float64(a.agentDockMax())/a.uiZoom()))
 	w := a.openCode.dockDragStart - int(math.Round(a.openCode.dockDragDx/a.uiZoom()))
 	a.openCode.dockWidth = max(openCodeDockMin, min(w, maxBase))
-	return a.agentDockWidth() != before
+	if a.agentDockWidth() == before {
+		// Nothing moved on screen: keep the chosen width, which a small
+		// window may be showing clamped.
+		a.openCode.dockWidth = chosen
+		return false
+	}
+	return true
 }
 
 // --- dropdown scrolling ------------------------------------------------------

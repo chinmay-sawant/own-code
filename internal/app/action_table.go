@@ -547,7 +547,7 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 					case a.problemsOpen:
 						a.problemsOpen = false
 						a.refresh()
-					case a.details:
+					case a.detailsPx() > 0:
 						a.details = false
 						a.refresh()
 					case a.toast.Show:

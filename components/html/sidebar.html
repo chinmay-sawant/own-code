@@ -111,8 +111,10 @@
     <div class="side-foot">
       <span class="ws-mark"></span>
       <span class="ws-name" title="{{.Workspace}}">{{.WorkspaceLabel}}</span>
+      {{if not .SideNarrow}}
       <span class="side-sep">·</span>
       <span class="dim">{{.TreeCount}} files</span>
+      {{end}}
       {{if .ScanBudget}}<span class="scan-badge" title="{{.ScanBudget}}">limited</span>{{end}}
       {{if .TreeScroll}}
       <span class="tree-nav">
@@ -190,7 +192,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         <span class="change-tools">
           <button class="change-tool" id="unstage-{{.Path}}" data-action="unstage-file:{{.Path}}" type="button" title="Unstage {{.Path}}" aria-label="Unstage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>−</button>
           <button class="change-tool danger" id="discard-staged-{{.Path}}" data-action="discard-file:{{.Path}}" type="button" title="Discard changes to {{.Path}}" aria-label="Discard changes to {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>↩</button>
@@ -217,7 +219,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         <span class="change-tools">
           <button class="change-tool" id="stage-{{.Path}}" data-action="stage-file:{{.Path}}" type="button" title="Stage {{.Path}}" aria-label="Stage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>+</button>
           <button class="change-tool danger" id="discard-{{.Path}}" data-action="discard-file:{{.Path}}" type="button" title="Discard changes to {{.Path}}" aria-label="Discard changes to {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>↩</button>
@@ -236,7 +238,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         {{if eq $.Diff.Source "working"}}
         <span class="change-tools">
           <button class="change-tool" id="stage-{{.Path}}" data-action="stage-file:{{.Path}}" type="button" title="Stage {{.Path}}" aria-label="Stage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>+</button>

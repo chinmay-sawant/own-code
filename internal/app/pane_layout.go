@@ -103,7 +103,10 @@ func (a *App) historyTrackHeight() int {
 
 // pageWidth is the current page width, with the default as a fallback.
 func (a *App) pageWidth() int {
-	w, _ := a.page.Size()
+	w := 0
+	if a.page != nil {
+		w, _ = a.page.Size()
+	}
 	if w < 1 {
 		w = defaultWidth
 	}
@@ -231,22 +234,7 @@ func (a *App) contentHeight() int {
 // editorWidth is the live editor column after the details drawer. The window
 // already sizes the page to the strip beside the devtools dock.
 func (a *App) editorWidth() int {
-	w := defaultWidth
-	if a.page != nil {
-		w, _ = a.page.Size()
-	}
-
-	if a.details {
-		w -= a.zx(detailsWidth)
-	}
-
-	w -= a.agentDockWidth()
-
-	if w < a.windowControlLeftPx()+a.zx(paneMinWidth) {
-		w = a.windowControlLeftPx() + a.zx(paneMinWidth)
-	}
-
-	return w - a.windowControlLeftPx()
+	return max(1, a.pageWidth()-a.windowControlLeftPx()-a.detailsPx()-a.agentDockWidth())
 }
 
 // codeCols is the number of monospace cells that fit in the focused pane.

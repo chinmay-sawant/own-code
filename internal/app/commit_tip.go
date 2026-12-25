@@ -25,8 +25,9 @@ const (
 	// historySubjectCols is how many runes fit the subject next to the graph
 	// and the hash at the narrowest drawer, clear of the scrollbar. A wider
 	// drawer fits one more per historySubjectRunePx.
-	historySubjectCols   = 29
-	historySubjectRunePx = 5
+	historySubjectCols    = 29
+	historySubjectRunePx  = 5
+	historySubjectMinCols = 8
 )
 
 // commitTipCols is the rune budget of one hover line. cardWidth includes the

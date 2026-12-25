@@ -28,16 +28,21 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 		cols = a.codeCols()
 	}
 
+	// The toolbars, side columns and status bar are fitted to the width, which
+	// can change without moving the wrap column.
+	width := a.pageWidth()
+	same := viewH == a.viewportH && width == a.viewportW && cols == a.viewportCols
+
 	if a.split {
-		if viewH == a.viewportH && cols == a.viewportCols {
+		if same {
 			return false
 		}
-	} else if offsetY == a.scrollY && viewH == a.viewportH && cols == a.viewportCols {
+	} else if same && offsetY == a.scrollY {
 		return false
 	}
 
 	if !a.split {
-		if a.sameRowScroll(offsetY, viewH, cols) {
+		if width == a.viewportW && a.sameRowScroll(offsetY, viewH, cols) {
 			a.scrollY = offsetY
 			a.scrollGroup[0] = offsetY
 			return false
@@ -45,7 +50,8 @@ func (a *App) onScroll(offsetY, viewH int) bool {
 		a.scrollY = offsetY
 		a.scrollGroup[0] = offsetY
 	}
-	resized := viewH != a.viewportH || cols != a.viewportCols
+	resized := !same
+	a.viewportW = width
 	a.viewportH = viewH
 	a.viewportCols = cols
 	a.repositionInlineCard()

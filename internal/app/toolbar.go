@@ -275,10 +275,7 @@ func fileBar(width int, font float64, in fileBarInput) fileBarFit {
 func (a *App) rowWidth(left, width int) int {
 	if a.page != nil {
 		right, _ := a.page.Size()
-		right -= a.agentDockWidth()
-		if a.details {
-			right -= a.zx(detailsWidth)
-		}
+		right -= a.agentDockWidth() + a.detailsPx()
 
 		width = min(width, right-left)
 	}

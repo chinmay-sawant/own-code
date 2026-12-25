@@ -31,9 +31,12 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.side-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
+.side-tools { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
 .side-count { color: var(--dim); font-size: var(--fs-sm); }
 
 .side-btn {

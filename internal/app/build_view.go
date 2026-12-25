@@ -68,7 +68,7 @@ func (a *App) buildView() View {
 	v := View{
 		Mode:                 a.mode,
 		Filter:               clipFilterDisplay(clampFieldLen(a.filter)),
-		Details:              a.details,
+		Details:              a.detailsPx() > 0,
 		DevOn:                a.devOn,
 		MenuOpen:             a.menuOpen,
 		MenuX:                a.menuX,
@@ -379,6 +379,8 @@ func (a *App) buildView() View {
 	v.SpaceHeight = a.contentHeight()
 	a.fillDrawer(&v)
 	a.fillDebug(&v)
+	a.fitStatusBar(&v)
+	a.fitTitleBar(&v)
 
 	return v
 }

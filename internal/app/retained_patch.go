@@ -16,16 +16,18 @@ import (
 // error (including ownframe.ErrPatchRefused) falls back cleanly to a full
 // refresh.
 func (a *App) patchHoverPath(ctx context.Context, nextPath string) bool {
-	prevEmpty := a.hoverPath == ""
-	nextEmpty := nextPath == ""
+	prevEmpty := a.view.HoverPath == ""
+	var nextEmpty bool
 	a.hoverPath = nextPath
-	a.view.HoverPath = nextPath
+	// The path gets only the room the status bar has left for it.
+	text := clipPathHead(nextPath, a.view.StatusBar.PathRunes)
+	nextEmpty = text == ""
+	a.view.HoverPath = text
 
 	if a.page == nil {
 		return false
 	}
 
-	text := nextPath
 	edits := make([]ownframe.ElementEdit, 0, 2)
 	edits = append(edits, ownframe.ElementEdit{
 		ID:   "sb-hover-path",

@@ -152,7 +152,10 @@ type App struct {
 	// drawerExtra widens the file/source-control drawer beyond sideWidth,
 	// up to drawerMaxExtra (about 30%), like the VS Code sidebar resize.
 	// drawerDrag resizes the drawer via the drawer-resize handle.
-	drawerExtra     int
+	drawerExtra int
+	// detailsNewer says details was opened after the chat, for a window that
+	// has room for only one of them.
+	detailsNewer    bool
 	drawerDrag      bool
 	drawerDragExtra int
 	drawerDx        float64
@@ -634,12 +637,14 @@ type App struct {
 	whitespaceOn bool
 	scrollX      int
 	viewportCols int
-	findOpen     bool
-	findQuery    string
-	findCase     bool
-	findIndex    int
-	findHits     []findHit
-	findReturn   string
+	// viewportW is the page width the view was last built for.
+	viewportW  int
+	findOpen   bool
+	findQuery  string
+	findCase   bool
+	findIndex  int
+	findHits   []findHit
+	findReturn string
 	// findDiff marks a bar that searches the diff; findKey and findPath name
 	// what the hits were indexed from.
 	findDiff bool
@@ -775,6 +780,7 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		groups:             make([]groupState, 2),
 		tabScroll:          [2]map[string]int{{}, {}},
 		viewportH:          defaultHeight,
+		viewportW:          defaultWidth,
 		devOn:              true,
 		wrap:               true,
 		branchLogs:         newBranchLogCache(branchLogLimit),

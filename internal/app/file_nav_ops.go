@@ -224,10 +224,7 @@ var fileNavShapes = []struct {
 // and closes it when the area cannot hold even the smallest form.
 func (a *App) placeFileNav(nav *fileNavView) {
 	left := a.windowControlLeftPx()
-	right := a.pageWidth() - a.agentDockWidth()
-	if a.details {
-		right -= a.zx(detailsWidth)
-	}
+	right := a.pageWidth() - a.agentDockWidth() - a.detailsPx()
 
 	area := right - left
 	room := area - 2*a.zx(fileNavInset)

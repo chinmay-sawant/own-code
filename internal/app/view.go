@@ -27,6 +27,10 @@ type View struct {
 	ScanBudget     string
 	WatchNote      string
 	HoverPath      string
+	StatusBar      statusHidden
+	// SideNarrow drops the footer file count, which the header also shows, and
+	// the change rows' line counts, which the diff header also shows.
+	SideNarrow bool
 
 	Tree         []treeRow
 	StickyTree   []treeRow
@@ -84,6 +88,7 @@ type View struct {
 	NavBackTitle    string
 	NavForwardTitle string
 	TitleBar        bool
+	TitleFit        titleHidden
 	TitleBarMax     bool
 	Lang            string
 	LangLabel       string

@@ -281,12 +281,13 @@ func zoomOverlayCSS(b *strings.Builder, px func(int) string) {
 		// Command palette.
 		{".palette", []string{" top:", " !important; width:", " !important; margin-left:-", " !important; border-radius:", " !important;"}, []int{70, 600, 300, 10}},
 		// margin-left undoes the .palette centering above, as palette.css does.
-		{"#palette-panel, #search-panel", []string{" left:calc(50% - ", ") !important; margin-left:0 !important;"}, []int{300}},
+		// A zoomed panel wider than the window shrinks to it.
+		{"#palette-panel, #search-panel", []string{" left:calc(50% - min(", ", calc(50vw - 8px))) !important; width:min(", ", calc(100vw - 16px)) !important; margin-left:0 !important;"}, []int{300, 600}},
 		{".palette-search", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important;"}, []int{44, 8, 12}},
 		{".palette-input", []string{" height:", " !important; padding:0 ", " !important; line-height:", " !important;"}, []int{30, 6, 28}},
 		{".palette-close", []string{" width:", " !important; height:", " !important; border-radius:", " !important;"}, []int{22, 22, 4}},
 		{".palette-row", []string{" height:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{38, 9, 11, 8}},
-		{".palette-text", []string{" width:", " !important;"}, []int{510}},
+		{".palette-text", []string{" width:min(", ", calc(100vw - 100px)) !important;"}, []int{510}},
 		{".palette-head", []string{" height:", " !important; padding:", " ", " 0 !important; line-height:", " !important;"}, []int{22, 6, 11, 14}},
 		{".pal-track", []string{" flex-basis:", " !important; width:", " !important;"}, []int{8, 8}},
 		{".pal-thumb", []string{" width:", " !important;"}, []int{8}},

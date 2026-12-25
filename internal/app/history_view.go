@@ -104,7 +104,7 @@ func (a *App) fillHistory(v *View) {
 			Hash:       commit.Hash,
 			Short:      commit.Short,
 			Subject:    commit.Subject,
-			Lines:      historySubjectLines(commit.Subject, historySubjectCols+(a.drawerWidth()-sideWidth)/historySubjectRunePx),
+			Lines:      historySubjectLines(commit.Subject, max(historySubjectMinCols, historySubjectCols+(a.drawerWidth()-sideWidth)/historySubjectRunePx)),
 			Author:     commit.Author,
 			Date:       commit.Date,
 			Body:       commit.Body,

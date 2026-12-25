@@ -62,23 +62,23 @@ func buildDiffPatches(prev, next View) []ownframe.ElementPatch {
 
 	// 5. #statusbar: addition/deletion counts and encoding/indent when changed.
 	var sbEdits []ownframe.ElementEdit
-	if prev.Diff.Add != next.Diff.Add {
+	if !next.StatusBar.Lines && prev.Diff.Add != next.Diff.Add {
 		t := strconv.Itoa(next.Diff.Add) + " additions"
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-diff-add", Text: &t})
 	}
-	if prev.Diff.Del != next.Diff.Del {
+	if !next.StatusBar.Lines && prev.Diff.Del != next.Diff.Del {
 		t := strconv.Itoa(next.Diff.Del) + " deletions"
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-diff-del", Text: &t})
 	}
-	if prev.Encoding != next.Encoding {
+	if !next.StatusBar.Encoding && prev.Encoding != next.Encoding {
 		t := next.Encoding
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-encoding", Text: &t})
 	}
-	if prev.EOL != next.EOL {
+	if !next.StatusBar.EOL && prev.EOL != next.EOL {
 		t := next.EOL
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-eol", Text: &t})
 	}
-	if prev.Indent != next.Indent {
+	if !next.StatusBar.Indent && prev.Indent != next.Indent {
 		t := next.Indent
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-indent", Text: &t})
 	}

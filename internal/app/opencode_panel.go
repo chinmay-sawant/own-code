@@ -406,7 +406,7 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-history-"):
 		return a.openCodeChromeAction(action)
 	case action == "opencode-panel-toggle":
-		if a.openCode.panelOpen {
+		if a.agentDockWidth() > 0 {
 			a.denyOpenCodeApprovals()
 			a.openCode.panelOpen = false
 			a.refresh()
@@ -496,7 +496,8 @@ const actionAgentChat = "agent-chat"
 
 // toggleAgentChat closes the docked chat, or opens it and focuses the composer.
 func (a *App) toggleAgentChat(ctx context.Context) error {
-	if a.openCode.panelOpen {
+	// A chat hidden for room counts as closed: the key brings it front.
+	if a.agentDockWidth() > 0 {
 		if err := a.opencodePanelAction(ctx, "opencode-panel-hide"); err != nil {
 			return err
 		}
@@ -515,6 +516,10 @@ func (a *App) toggleAgentChat(ctx context.Context) error {
 
 func (a *App) openOpenCodePanel(ctx context.Context) error {
 	a.openCode.panelOpen = true
+	a.detailsNewer = false
+	if a.agentDockWidth() == 0 {
+		a.showToast("info", "No room for the chat", "Widen the window or zoom out.")
+	}
 	a.termFocus = false
 	a.openCode.panelStatus = ""
 	if a.ws == nil || a.ws.Sample {

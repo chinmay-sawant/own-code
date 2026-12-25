@@ -156,19 +156,7 @@ func (a *App) paneGeometry() (int, int) {
 		return a.windowControlLeftPx(), total
 	}
 
-	left := int(float64(total) * a.splitRatio)
-	minW := a.zx(paneMinWidth)
-	if left < minW {
-		left = minW
-	}
-
-	if left > total-minW {
-		left = total - minW
-	}
-
-	if left < 1 {
-		left = total
-	}
+	left := splitSpan(total, a.splitRatio, a.zx(paneMinWidth))
 
 	return a.windowControlLeftPx(), left
 }
