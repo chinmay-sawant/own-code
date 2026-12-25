@@ -862,6 +862,7 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		Change:         a.onChange,
 		KeyDown:        a.onKeyDown,
 		KeyUp:          a.onKeyUp,
+		ClaimKey:       a.claimKey,
 		Submit:         a.onSubmit,
 		Hover:          a.onHover,
 		DragStart:      a.onDragStart,

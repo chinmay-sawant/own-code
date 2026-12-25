@@ -74,4 +74,4 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`N` `P`** | Next or previous hunk in Source Control, or next/previous conflict in Merge view |
 | **`Esc`** | Close Details, Problems, inline line card, the toast, search, menus/overlays, or leave the edit buffer |
 
-`F12` and `Ctrl+Shift+I` belong to the window and toggle the developer dock. `Tab` moves through id bearing controls. While the palette, content search, or branch picker is open, background controls get `tabindex="-1"`, so Tab stays inside the overlay.
+`F12` and `Ctrl+Shift+I` belong to the window and toggle the developer dock. `Tab` moves through id bearing controls, except while the editor or the terminal has the keys. While the palette, content search, or branch picker is open, background controls get `tabindex="-1"`, so Tab stays inside the overlay.
