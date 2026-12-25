@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(132633)
+	b.Grow(132996)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -6983,6 +6983,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(html.EscapeString(item173.Note))
 					b.WriteString("</span>")
 				}
+				if item173.Role == "assistant" {
+					b.WriteString("<button class=\"opencode-mini opencode-copy\" id=\"opencode-copy-")
+					b.WriteString(html.EscapeString(item173.ID))
+					b.WriteString("\" data-action=\"opencode-panel-copy:")
+					b.WriteString(html.EscapeString(item173.ID))
+					b.WriteString("\" type=\"button\" title=\"Copy this reply\">Copy</button>")
+				}
 				b.WriteString("</article>\n      ")
 			}
 		} else {
@@ -6993,6 +7000,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("Choose or create a local session.")
 			}
 			b.WriteString("</div>\n      ")
+		}
+		b.WriteString("\n      ")
+		if len(v.OpenCodePanel.Messages) > 0 {
+			b.WriteString("<div class=\"opencode-copy-chat\"><button class=\"btn\" id=\"opencode-copy-chat\" data-action=\"opencode-panel-copy-chat\" type=\"button\" title=\"Copy the whole chat as Markdown, to share it\">Copy chat</button></div>")
 		}
 		b.WriteString("\n      ")
 		if len(v.OpenCodePanel.Proposals) > 0 {

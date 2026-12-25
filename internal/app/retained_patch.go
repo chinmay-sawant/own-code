@@ -349,8 +349,13 @@ func renderOpenCodeTranscriptHTML(v openCodePanelView) string {
 				b.WriteString(html.EscapeString(m.Note))
 				b.WriteString(`</span>`)
 			}
+			if m.Role == "assistant" {
+				id := html.EscapeString(m.ID)
+				b.WriteString(`<button class="opencode-mini opencode-copy" id="opencode-copy-` + id + `" data-action="opencode-panel-copy:` + id + `" type="button" title="Copy this reply">Copy</button>`)
+			}
 			b.WriteString(`</article>`)
 		}
+		b.WriteString(`<div class="opencode-copy-chat"><button class="btn" id="opencode-copy-chat" data-action="opencode-panel-copy-chat" type="button" title="Copy the whole chat as Markdown, to share it">Copy chat</button></div>`)
 	}
 	if len(v.Proposals) > 0 {
 		b.WriteString(`<section class="opencode-proposals" aria-label="Isolated proposal snapshot"><header><b>Isolated proposal snapshot</b><span>Read-only</span></header>`)

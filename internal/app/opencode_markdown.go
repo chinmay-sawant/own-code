@@ -30,7 +30,9 @@ func renderOpenCodeMarkdown(text string) template.HTML {
 		b.WriteString(`<pre class="md-code">` + highlightMarkdownCode(codeLang, code) + `</pre>`)
 		code = nil
 	}
-	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "```") {
 			if inCode {
@@ -47,9 +49,18 @@ func renderOpenCodeMarkdown(text string) template.HTML {
 			code = append(code, line)
 			continue
 		}
+		if table, used := markdownTable(lines[i:]); used > 0 {
+			flushPara()
+			b.WriteString(table)
+			i += used - 1
+			continue
+		}
 		switch {
 		case trimmed == "":
 			flushPara()
+		case markdownRule(trimmed):
+			flushPara()
+			b.WriteString(`<div class="md-hr"></div>`)
 		case strings.HasPrefix(trimmed, "#"):
 			flushPara()
 			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
@@ -60,7 +71,11 @@ func renderOpenCodeMarkdown(text string) template.HTML {
 			}
 		case markdownBullet(trimmed) != "":
 			flushPara()
-			b.WriteString(`<p class="md-li">&bull; ` + renderMarkdownInline(markdownBullet(trimmed)) + `</p>`)
+			class := "md-li"
+			if len(line)-len(strings.TrimLeft(line, " \t")) >= 2 {
+				class += " nested"
+			}
+			b.WriteString(`<p class="` + class + `">&bull; ` + renderMarkdownInline(markdownBullet(trimmed)) + `</p>`)
 		case markdownNumbered(trimmed) != "":
 			flushPara()
 			num, rest, _ := strings.Cut(trimmed, " ")

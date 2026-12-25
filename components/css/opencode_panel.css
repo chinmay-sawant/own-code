@@ -136,3 +136,11 @@
 .opencode-mode-item:hover { background-color: var(--panel-3); }
 .opencode-mode-item.active { background-color: var(--accent-soft); }
 .opencode-mode-item.active b { color: var(--accent); }
+
+.opencode-message .md-table { width: 100%; margin: 0 0 8px; border-collapse: collapse; font-size: var(--fs-md); line-height: 1.45; }
+.opencode-message .md-table th, .opencode-message .md-table td { padding: 3px 5px; border: 1px solid var(--line); color: var(--text); text-align: left; vertical-align: top; }
+.opencode-message .md-table th { background-color: var(--panel-3); font-weight: 700; }
+.opencode-message .md-hr { height: 1px; margin: 8px 0; background-color: var(--line); }
+.opencode-message .md-li.nested { padding-left: 18px; }
+.opencode-copy { margin-top: 2px; }
+.opencode-copy-chat { display: flex; justify-content: flex-end; margin: 0 0 8px; }

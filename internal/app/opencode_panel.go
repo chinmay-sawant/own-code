@@ -378,6 +378,12 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		a.openCode.historyOpen, a.openCode.modelMenuOpen, a.openCode.modeMenuOpen = false, false, false
 	}
 	switch {
+	case action == "opencode-panel-copy-chat":
+		a.copyOpenCodeChat("")
+		return nil
+	case strings.HasPrefix(action, "opencode-panel-copy:"):
+		a.copyOpenCodeChat(strings.TrimPrefix(action, "opencode-panel-copy:"))
+		return nil
 	case strings.HasPrefix(action, "opencode-panel-tool-toggle:"):
 		id := strings.TrimPrefix(action, "opencode-panel-tool-toggle:")
 		if a.openCode.expandedTools == nil {
