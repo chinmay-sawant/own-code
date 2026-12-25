@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository. Humans: see `README.md`, `docs/` and
+Guidance for coding agents working in this repository. Humans: see `README.md`, `documentation/` and
 `CONTRIBUTING.md`.
 
 ## UI work: read the skill first
@@ -14,7 +14,7 @@ drawn on screen: follow **`skills/ownframe-ui/SKILL.md`**. (Claude Code reads th
 - building the HTML/CSS from supported styles only,
 - debugging with dev mode: `/debug/frame.png` screenshots and the `/debug/ops/all` display-list dump.
 
-Implementation notes: `docs/ui-rendering-and-debugging.md`.
+Implementation notes: `documentation/ui-rendering-and-debugging.md`.
 
 ## Rules in short
 

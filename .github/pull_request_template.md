@@ -77,7 +77,7 @@ None. <!-- Or describe the change and migration path. -->
 ## Checklist
 
 - [ ] Tests added or updated, or the reason for no test is explained
-- [ ] README, `docs/`, or both updated for user-facing changes
+- [ ] README, `documentation/`, or both updated for user-facing changes
 - [ ] New strings are clear and use sentence case
 - [ ] Screenshots use the real app, not a mockup
 - [ ] Release binaries and vendored changes are intentional

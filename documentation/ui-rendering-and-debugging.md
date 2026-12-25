@@ -131,7 +131,7 @@ does the same for blinkless. Nothing is merged to `master` in blinkless or ownfr
 - **File icons** come from `iconFor(path, lang)` in `internal/app/fileicons.go`. Each key needs
   a `.lang-<key>` rule in `base.css` and a light-theme color in `lightIconColors`; tests fail
   when one is missing.
-- **Motion** follows `docs/animation-budget.md`, enforced by `TestAnimationBudget` and
+- **Motion** follows `documentation/animation-budget.md`, enforced by `TestAnimationBudget` and
   `TestIdleTickCPUStaysLow`.
 - A segment button with its own `overflow:hidden` painted its text into a wrong clip box when
   a breadcrumb row held more than one segment; `.crumb-breadcrumbs .crumb-segment` therefore

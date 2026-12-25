@@ -28,8 +28,8 @@ Tests must run serially (`-p 1`); parallel runs flake. Screenshot frames:
 - Before pushing: `make check`. CI runs gofmt, `go vet`, and the serial tests
   on Linux, and builds on Windows and macOS.
 - Add or update tests next to the code you change. Handler tests drive `App`
-  directly and assert on `View()`; see `docs/architecture.md`.
-- If you change a documented key, limit, or theme, update `README.md` or the matching page under `docs/` in the
+  directly and assert on `View()`; see `documentation/architecture.md`.
+- If you change a documented key, limit, or theme, update `README.md` or the matching page under `documentation/` in the
   same PR (the Keys and Limits sections are load-bearing).
 - Commit messages follow `type(scope): summary`, e.g. `fix(split): ...`.
 - Do not commit binaries. Releases are built by CI from a `v*` tag.
@@ -40,4 +40,4 @@ Update `CHANGELOG.md`, then tag and push: `git tag v0.0.1 && git push origin v0.
 `.github/workflows/release.yml` builds each platform and attaches the
 binaries and `SHA256SUMS` to a GitHub Release.
 
-See `docs/architecture.md` for how the code is organized.
+See `documentation/architecture.md` for how the code is organized.

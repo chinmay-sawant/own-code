@@ -55,7 +55,7 @@ The local copy lives in the **user directory**, not in this repo and not under `
 ```
 
 (Implementation notes for this repo, such as debug endpoints and rendering details, stay
-in `docs/` here. See `docs/ui-rendering-and-debugging.md`.)
+in `documentation/` here. See `documentation/ui-rendering-and-debugging.md`.)
 
 ### What to do
 
@@ -175,7 +175,7 @@ Do not guess at pixels. Look at the picture and at the display list.
 ### Target the live WSLg window
 
 For native-window QA on this workstation, read the repo-root reference
-`docs/own-code-wslg-monitor-target.json`. Treat its monitor names, window IDs,
+`documentation/own-code-wslg-monitor-target.json`. Treat its monitor names, window IDs,
 coordinates, and input observations as last-seen values. Before each session,
 run `xrandr --listmonitors`, find the live app with `xwininfo -root -tree`,
 and confirm its absolute geometry is on the 1920 monitor before interacting.
@@ -263,11 +263,11 @@ afterwards, and keep real regression tests.
 
 ### Examples (to be extended)
 
-Add real captures here as they come up. Put images under `docs/images/` and link them.
+Add real captures here as they come up. Put images under `documentation/images/` and link them.
 
-- _Screenshot of the OpenCode panel with an expanded tool row:_ `docs/images/…` (to add)
-- _Ops dump of the straddling text line before the fix (`clip` absent):_ `docs/images/…` (to add)
-- _Same line after the fix (`clip` = the transcript viewport):_ `docs/images/…` (to add)
+- _Screenshot of the OpenCode panel with an expanded tool row:_ `documentation/images/…` (to add)
+- _Ops dump of the straddling text line before the fix (`clip` absent):_ `documentation/images/…` (to add)
+- _Same line after the fix (`clip` = the transcript viewport):_ `documentation/images/…` (to add)
 
 ## Checklist before you report a UI change as done
 

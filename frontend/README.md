@@ -4,12 +4,14 @@ A one-page site for own-code: Vite, React, TypeScript and plain CSS.
 
 ```sh
 npm ci
-npm run dev       # local development
-npm run build     # type check, then build to dist/
+npm run dev       # local development, at http://127.0.0.1:5173/own-code/
+npm run build     # type check, then build to ../docs/
 npm run preview   # serve the build
 ```
 
-The build uses relative asset paths, so `dist/` works at a domain root or under a sub-path.
+`vite.config.ts` mirrors `../ownframe/frontend`: the asset base is `/own-code/` for the project GitHub Pages site, and the build writes to the repo-root `docs/` folder one directory behind `frontend/`. Commit the generated `docs/` output. For a domain hosted at its root, use `npm run build -- --base=/`.
+
+The written guides live in `../documentation/`. GitHub Pages serves `docs/`, so keep that folder name for the build output.
 
 ## Replacing screenshots
 
@@ -27,5 +29,5 @@ Some screenshots are cropped to stay readable. The `crop` and `phone` rectangles
 
 ## Keeping facts in step
 
-- Install commands: `src/Install.tsx`, from `docs/install.md`.
+- Install commands: `src/Install.tsx`, from `documentation/install.md`.
 - Theme colours: `src/themes.css`, from `themeCatalog()` in `internal/app/themes.go`.
