@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(131021)
+	b.Grow(131701)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1765,178 +1765,246 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      ")
 		if v.Diff.HasFiles {
 			b.WriteString("\n      ")
-			if v.Diff.CommitShort != "" {
-				if !(v.Diff.Hide.Hash) {
-					b.WriteString("<span class=\"crumb-commit mono\" id=\"crumb-commit\">")
-					b.WriteString(html.EscapeString(v.Diff.CommitShort))
-					b.WriteString("</span>")
-				}
-				if !(v.Diff.Hide.Subject) {
-					b.WriteString("<span class=\"crumb-subject\" id=\"crumb-subject\" title=\"")
-					b.WriteString(html.EscapeString(v.Diff.CommitSubject))
+			if v.FindOpen {
+				b.WriteString("\n      ")
+				if !(v.Diff.FindNarrow) {
+					b.WriteString("\n      <span class=\"crumb-path diff-path\" id=\"diff-path\" title=\"")
+					b.WriteString(html.EscapeString(v.Diff.Path))
 					b.WriteString("\">")
-					b.WriteString(html.EscapeString(v.Diff.SubjectShort))
+					if v.Diff.DirShort != "" {
+						b.WriteString("<span class=\"diff-dir\">")
+						b.WriteString(html.EscapeString(v.Diff.DirShort))
+						b.WriteString("/</span>")
+					}
+					b.WriteString("<b>")
+					b.WriteString(html.EscapeString(v.Diff.NameShort))
+					b.WriteString("</b></span>\n      ")
+				}
+				b.WriteString("\n      ")
+				renderRenderAppBodySub_Findbar(b, v)
+				b.WriteString("\n      ")
+				if !(v.Diff.FindNarrow) {
+					b.WriteString("\n      <div class=\"seg\">\n        <button class=\"seg-btn")
+					if !(v.Diff.Split) {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"seg-unified\" data-action=\"diff-unified\" type=\"button\" aria-pressed=\"")
+					if v.Diff.Split {
+						b.WriteString("false")
+					} else {
+						b.WriteString("true")
+					}
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Unified</button>\n        <button class=\"seg-btn")
+					if v.Diff.Split {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"seg-split\" data-action=\"diff-split\" type=\"button\" aria-pressed=\"")
+					if v.Diff.Split {
+						b.WriteString("true")
+					} else {
+						b.WriteString("false")
+					}
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Split</button>\n      </div>\n      <button class=\"crumb-btn")
+					if v.Wrap {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"diff-wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Wrap long diff lines (Z)\" aria-pressed=\"")
+					if v.Wrap {
+						b.WriteString("true")
+					} else {
+						b.WriteString("false")
+					}
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Wrap</button>\n      ")
+				}
+				b.WriteString("\n      ")
+			} else {
+				b.WriteString("\n      ")
+				if v.Diff.CommitShort != "" {
+					if !(v.Diff.Hide.Hash) {
+						b.WriteString("<span class=\"crumb-commit mono\" id=\"crumb-commit\">")
+						b.WriteString(html.EscapeString(v.Diff.CommitShort))
+						b.WriteString("</span>")
+					}
+					if !(v.Diff.Hide.Subject) {
+						b.WriteString("<span class=\"crumb-subject\" id=\"crumb-subject\" title=\"")
+						b.WriteString(html.EscapeString(v.Diff.CommitSubject))
+						b.WriteString("\">")
+						b.WriteString(html.EscapeString(v.Diff.SubjectShort))
+						b.WriteString("</span>")
+					}
+					b.WriteString("\n      ")
+					if !(v.Diff.Hide.CopyMessage) {
+						b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-message\" data-action=\"copy-commit-message:")
+						b.WriteString(html.EscapeString(v.Diff.CommitHash))
+						b.WriteString("\" type=\"button\" title=\"Copy commit message\" aria-label=\"Copy commit message\"")
+						if v.Modal {
+							b.WriteString(" tabindex=\"-1\"")
+						}
+						b.WriteString(">Copy message</button>")
+					}
+					b.WriteString("\n      ")
+					if !(v.Diff.Hide.CopyID) {
+						b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-id\" data-action=\"copy-commit-id:")
+						b.WriteString(html.EscapeString(v.Diff.CommitHash))
+						b.WriteString("\" type=\"button\" title=\"Copy commit ID\" aria-label=\"Copy commit ID\"")
+						if v.Modal {
+							b.WriteString(" tabindex=\"-1\"")
+						}
+						b.WriteString(">Copy ID</button>")
+					}
+				}
+				b.WriteString("\n      <span class=\"crumb-path diff-path\" id=\"diff-path\" title=\"")
+				b.WriteString(html.EscapeString(v.Diff.Path))
+				b.WriteString("\">")
+				if v.Diff.DirShort != "" {
+					b.WriteString("<span class=\"diff-dir\">")
+					b.WriteString(html.EscapeString(v.Diff.DirShort))
+					b.WriteString("/</span>")
+				}
+				b.WriteString("<b>")
+				b.WriteString(html.EscapeString(v.Diff.NameShort))
+				b.WriteString("</b></span>\n      ")
+				if !(v.Diff.Hide.Tight) {
+					b.WriteString("<span class=\"tabs-fill\"></span>")
+				}
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.Status) {
+					b.WriteString("<span id=\"diff-status\" class=\"cstat ")
+					b.WriteString(html.EscapeString(v.Diff.StatusCls))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(v.Diff.Status))
 					b.WriteString("</span>")
 				}
 				b.WriteString("\n      ")
-				if !(v.Diff.Hide.CopyMessage) {
-					b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-message\" data-action=\"copy-commit-message:")
-					b.WriteString(html.EscapeString(v.Diff.CommitHash))
-					b.WriteString("\" type=\"button\" title=\"Copy commit message\" aria-label=\"Copy commit message\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
-					}
-					b.WriteString(">Copy message</button>")
+				if !(v.Diff.Hide.Stats) {
+					b.WriteString("<span id=\"diff-stats\" class=\"crumb-stats\"><b class=\"add\">+")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Add), 10))
+					b.WriteString("</b><b class=\"del\">−")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Del), 10))
+					b.WriteString("</b></span>")
 				}
 				b.WriteString("\n      ")
-				if !(v.Diff.Hide.CopyID) {
-					b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-id\" data-action=\"copy-commit-id:")
-					b.WriteString(html.EscapeString(v.Diff.CommitHash))
-					b.WriteString("\" type=\"button\" title=\"Copy commit ID\" aria-label=\"Copy commit ID\"")
+				if !(v.Diff.Hide.Seg) {
+					b.WriteString("<div class=\"seg")
+					if v.Diff.Hide.Tight {
+						b.WriteString(" flush")
+					}
+					b.WriteString("\" id=\"diff-seg\">\n        <button class=\"seg-btn")
+					if !(v.Diff.Split) {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"seg-unified\" data-action=\"diff-unified\" type=\"button\" aria-pressed=\"")
+					if v.Diff.Split {
+						b.WriteString("false")
+					} else {
+						b.WriteString("true")
+					}
+					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
-					b.WriteString(">Copy ID</button>")
-				}
-			}
-			b.WriteString("\n      <span class=\"crumb-path diff-path\" id=\"diff-path\" title=\"")
-			b.WriteString(html.EscapeString(v.Diff.Path))
-			b.WriteString("\">")
-			if v.Diff.DirShort != "" {
-				b.WriteString("<span class=\"diff-dir\">")
-				b.WriteString(html.EscapeString(v.Diff.DirShort))
-				b.WriteString("/</span>")
-			}
-			b.WriteString("<b>")
-			b.WriteString(html.EscapeString(v.Diff.NameShort))
-			b.WriteString("</b></span>\n      ")
-			if !(v.Diff.Hide.Tight) {
-				b.WriteString("<span class=\"tabs-fill\"></span>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Status) {
-				b.WriteString("<span id=\"diff-status\" class=\"cstat ")
-				b.WriteString(html.EscapeString(v.Diff.StatusCls))
-				b.WriteString("\">")
-				b.WriteString(html.EscapeString(v.Diff.Status))
-				b.WriteString("</span>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Stats) {
-				b.WriteString("<span id=\"diff-stats\" class=\"crumb-stats\"><b class=\"add\">+")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Add), 10))
-				b.WriteString("</b><b class=\"del\">−")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Del), 10))
-				b.WriteString("</b></span>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Seg) {
-				b.WriteString("<div class=\"seg")
-				if v.Diff.Hide.Tight {
-					b.WriteString(" flush")
-				}
-				b.WriteString("\" id=\"diff-seg\">\n        <button class=\"seg-btn")
-				if !(v.Diff.Split) {
-					b.WriteString(" on")
-				}
-				b.WriteString("\" id=\"seg-unified\" data-action=\"diff-unified\" type=\"button\" aria-pressed=\"")
-				if v.Diff.Split {
-					b.WriteString("false")
-				} else {
-					b.WriteString("true")
-				}
-				b.WriteString("\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString(">Unified</button>\n        <button class=\"seg-btn")
-				if v.Diff.Split {
-					b.WriteString(" on")
-				}
-				b.WriteString("\" id=\"seg-split\" data-action=\"diff-split\" type=\"button\" aria-pressed=\"")
-				if v.Diff.Split {
-					b.WriteString("true")
-				} else {
-					b.WriteString("false")
-				}
-				b.WriteString("\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString(">Split</button>\n      </div>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Arrows) {
-				b.WriteString("<button class=\"crumb-btn")
-				if !(v.Diff.CanPrevChange) {
-					b.WriteString(" off")
-				}
-				b.WriteString("\" id=\"hunk-prev\" data-action=\"hunk-prev\" type=\"button\" title=\"Previous change\" aria-label=\"Previous change\"")
-				if !(v.Diff.CanPrevChange) {
-					b.WriteString(" disabled")
-				}
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
-				if !(v.Diff.CanNextChange) {
-					b.WriteString(" off")
-				}
-				b.WriteString("\" id=\"hunk-next\" data-action=\"hunk-next\" type=\"button\" title=\"Next change\" aria-label=\"Next change\"")
-				if !(v.Diff.CanNextChange) {
-					b.WriteString(" disabled")
-				}
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Wrap) {
-				b.WriteString("<button class=\"crumb-btn")
-				if v.Wrap {
-					b.WriteString(" on")
-				}
-				b.WriteString("\" id=\"diff-wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Wrap long diff lines (Z)\" aria-pressed=\"")
-				if v.Wrap {
-					b.WriteString("true")
-				} else {
-					b.WriteString("false")
-				}
-				b.WriteString("\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
-				}
-				b.WriteString(">Wrap</button>")
-			}
-			b.WriteString("\n      ")
-			if v.Diff.CanEdit {
-				if !(v.Diff.Hide.Edit) {
-					b.WriteString("<button class=\"crumb-btn\" id=\"diff-edit\" data-action=\"diff-edit\" type=\"button\" title=\"Edit file (click a line or press Ctrl+S to save)\"")
+					b.WriteString(">Unified</button>\n        <button class=\"seg-btn")
+					if v.Diff.Split {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"seg-split\" data-action=\"diff-split\" type=\"button\" aria-pressed=\"")
+					if v.Diff.Split {
+						b.WriteString("true")
+					} else {
+						b.WriteString("false")
+					}
+					b.WriteString("\"")
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
-					b.WriteString(">Edit</button>")
+					b.WriteString(">Split</button>\n      </div>")
 				}
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Refresh) {
-				b.WriteString("<button class=\"crumb-btn\" id=\"crumb-refresh\" data-action=\"diff-refresh\" type=\"button\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.Arrows) {
+					b.WriteString("<button class=\"crumb-btn")
+					if !(v.Diff.CanPrevChange) {
+						b.WriteString(" off")
+					}
+					b.WriteString("\" id=\"hunk-prev\" data-action=\"hunk-prev\" type=\"button\" title=\"Previous change\" aria-label=\"Previous change\"")
+					if !(v.Diff.CanPrevChange) {
+						b.WriteString(" disabled")
+					}
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
+					if !(v.Diff.CanNextChange) {
+						b.WriteString(" off")
+					}
+					b.WriteString("\" id=\"hunk-next\" data-action=\"hunk-next\" type=\"button\" title=\"Next change\" aria-label=\"Next change\"")
+					if !(v.Diff.CanNextChange) {
+						b.WriteString(" disabled")
+					}
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>")
 				}
-				b.WriteString(">Refresh</button>")
-			}
-			b.WriteString("\n      ")
-			if !(v.Diff.Hide.Meta) {
-				b.WriteString("<span class=\"crumb-meta\" id=\"crumb-hunks\">")
-				if v.Diff.Hunks == 1 {
-					b.WriteString("1 hunk")
-				} else {
-					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
-					b.WriteString(" hunks")
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.Wrap) {
+					b.WriteString("<button class=\"crumb-btn")
+					if v.Wrap {
+						b.WriteString(" on")
+					}
+					b.WriteString("\" id=\"diff-wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Wrap long diff lines (Z)\" aria-pressed=\"")
+					if v.Wrap {
+						b.WriteString("true")
+					} else {
+						b.WriteString("false")
+					}
+					b.WriteString("\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Wrap</button>")
 				}
-				b.WriteString("</span>")
+				b.WriteString("\n      ")
+				if v.Diff.CanEdit {
+					if !(v.Diff.Hide.Edit) {
+						b.WriteString("<button class=\"crumb-btn\" id=\"diff-edit\" data-action=\"diff-edit\" type=\"button\" title=\"Edit file (click a line or press Ctrl+S to save)\"")
+						if v.Modal {
+							b.WriteString(" tabindex=\"-1\"")
+						}
+						b.WriteString(">Edit</button>")
+					}
+				}
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.Refresh) {
+					b.WriteString("<button class=\"crumb-btn\" id=\"crumb-refresh\" data-action=\"diff-refresh\" type=\"button\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Refresh</button>")
+				}
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.Meta) {
+					b.WriteString("<span class=\"crumb-meta\" id=\"crumb-hunks\">")
+					if v.Diff.Hunks == 1 {
+						b.WriteString("1 hunk")
+					} else {
+						b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
+						b.WriteString(" hunks")
+					}
+					b.WriteString("</span>")
+				}
+				b.WriteString("\n      ")
 			}
 			b.WriteString("\n      ")
 		} else {
@@ -4138,6 +4206,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n")
 	}
+	b.WriteString("\n")
 	b.WriteString("\n")
 	b.WriteString("\n")
 	b.WriteString("\n")
@@ -7383,101 +7452,9 @@ func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n      ")
 	} else if v.FindOpen {
-		b.WriteString("\n      <div class=\"findbar")
-		if v.ReplaceOpen {
-			b.WriteString(" with-replace")
-		}
-		b.WriteString("\" id=\"findbar\">\n        <input id=\"find\" class=\"find-input\" type=\"text\" data-bind=\"FindQuery\" placeholder=\"Find in file\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Find in file\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(" maxlength=\"255\">\n        <span class=\"find-count mono\" id=\"find-count\" aria-live=\"polite\" aria-atomic=\"true\">")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.FindCurrent), 10))
-		b.WriteString("/")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.FindTotal), 10))
-		b.WriteString("</span>\n        <button class=\"find-btn")
-		if v.FindCase {
-			b.WriteString(" on")
-		}
-		b.WriteString("\" id=\"find-case\" data-action=\"find-case\" type=\"button\" title=\"Match case (Alt+C)\" aria-label=\"Match case\" aria-pressed=\"")
-		if v.FindCase {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-		b.WriteString("\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">Aa</button>\n        <button class=\"find-btn")
-		if v.ReplaceRegex {
-			b.WriteString(" on")
-		}
-		b.WriteString("\" id=\"find-regex\" data-action=\"find-regex\" type=\"button\" title=\"Use regular expression (Alt+R)\" aria-label=\"Use regular expression\" aria-pressed=\"")
-		if v.ReplaceRegex {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-		b.WriteString("\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">.*</button>\n        <button class=\"find-btn")
-		if v.ReplaceWholeWord {
-			b.WriteString(" on")
-		}
-		b.WriteString("\" id=\"find-word\" data-action=\"find-word\" type=\"button\" title=\"Match whole word (Alt+W)\" aria-label=\"Match whole word\" aria-pressed=\"")
-		if v.ReplaceWholeWord {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-		b.WriteString("\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">W</button>\n        <button class=\"find-btn\" id=\"find-prev\" data-action=\"find-prev\" type=\"button\" title=\"Previous match\" aria-label=\"Previous match\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">↑</button>\n        <button class=\"find-btn\" id=\"find-next\" data-action=\"find-next\" type=\"button\" title=\"Next match\" aria-label=\"Next match\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">↓</button>\n        <button class=\"find-btn\" id=\"find-close\" data-action=\"find-close\" type=\"button\" title=\"Close find\" aria-label=\"Close find\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">×</button>\n        ")
-		if v.ReplaceOpen {
-			b.WriteString("\n        <span class=\"replace-row\" id=\"replace-row\">\n          <input id=\"find-replace\" class=\"find-input replace-input\" type=\"text\" data-bind=\"ReplaceQuery\" placeholder=\"Replace in file\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Replace in file\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(" maxlength=\"255\">\n          <button class=\"find-btn text\" id=\"replace-one\" data-action=\"replace-one\" type=\"button\" title=\"Replace next (Enter)\" aria-label=\"Replace next\"")
-			if v.FindError != "" {
-				b.WriteString(" disabled")
-			}
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Replace</button>\n          <button class=\"find-btn text\" id=\"replace-all\" data-action=\"replace-all\" type=\"button\" title=\"Replace all (Ctrl+Enter)\" aria-label=\"Replace all\"")
-			if v.FindError != "" {
-				b.WriteString(" disabled")
-			}
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">All</button>\n        </span>\n        ")
-			if v.FindError != "" {
-				b.WriteString("<span class=\"find-error\" id=\"find-error\" role=\"alert\">")
-				b.WriteString(html.EscapeString(v.FindError))
-				b.WriteString("</span>")
-			}
-			b.WriteString("\n        ")
-		}
-		b.WriteString("\n      </div>\n      ")
+		b.WriteString("\n      ")
+		renderRenderAppBodySub_Findbar(b, v)
+		b.WriteString("\n      ")
 	} else {
 		b.WriteString("\n      <span class=\"tabs-fill\"></span>\n      ")
 		if v.Previewable {
@@ -7875,6 +7852,117 @@ func renderRenderAppBodySub_CodeSticky(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(item204.Name))
 		b.WriteString("</span>\n      </button>\n      ")
 	}
+}
+
+func renderRenderAppBodySub_Findbar(b *bytes.Buffer, v *View) {
+	var numBuf [32]byte
+	b.WriteString("\n      <div class=\"findbar")
+	if v.ReplaceOpen {
+		b.WriteString(" with-replace")
+	}
+	b.WriteString("\" id=\"findbar\">\n        <input id=\"find\" class=\"find-input\" type=\"text\" data-bind=\"FindQuery\" placeholder=\"Find in ")
+	if v.Mode == "changes" {
+		b.WriteString("diff")
+	} else {
+		b.WriteString("file")
+	}
+	b.WriteString("\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Find in ")
+	if v.Mode == "changes" {
+		b.WriteString("diff")
+	} else {
+		b.WriteString("file")
+	}
+	b.WriteString("\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(" maxlength=\"255\">\n        <span class=\"find-count mono\" id=\"find-count\" aria-live=\"polite\" aria-atomic=\"true\">")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.FindCurrent), 10))
+	b.WriteString("/")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.FindTotal), 10))
+	b.WriteString("</span>\n        <button class=\"find-btn")
+	if v.FindCase {
+		b.WriteString(" on")
+	}
+	b.WriteString("\" id=\"find-case\" data-action=\"find-case\" type=\"button\" title=\"Match case (Alt+C)\" aria-label=\"Match case\" aria-pressed=\"")
+	if v.FindCase {
+		b.WriteString("true")
+	} else {
+		b.WriteString("false")
+	}
+	b.WriteString("\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">Aa</button>\n        <button class=\"find-btn")
+	if v.ReplaceRegex {
+		b.WriteString(" on")
+	}
+	b.WriteString("\" id=\"find-regex\" data-action=\"find-regex\" type=\"button\" title=\"Use regular expression (Alt+R)\" aria-label=\"Use regular expression\" aria-pressed=\"")
+	if v.ReplaceRegex {
+		b.WriteString("true")
+	} else {
+		b.WriteString("false")
+	}
+	b.WriteString("\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">.*</button>\n        <button class=\"find-btn")
+	if v.ReplaceWholeWord {
+		b.WriteString(" on")
+	}
+	b.WriteString("\" id=\"find-word\" data-action=\"find-word\" type=\"button\" title=\"Match whole word (Alt+W)\" aria-label=\"Match whole word\" aria-pressed=\"")
+	if v.ReplaceWholeWord {
+		b.WriteString("true")
+	} else {
+		b.WriteString("false")
+	}
+	b.WriteString("\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">W</button>\n        <button class=\"find-btn\" id=\"find-prev\" data-action=\"find-prev\" type=\"button\" title=\"Previous match\" aria-label=\"Previous match\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">↑</button>\n        <button class=\"find-btn\" id=\"find-next\" data-action=\"find-next\" type=\"button\" title=\"Next match\" aria-label=\"Next match\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">↓</button>\n        <button class=\"find-btn\" id=\"find-close\" data-action=\"find-close\" type=\"button\" title=\"Close find\" aria-label=\"Close find\"")
+	if v.Modal {
+		b.WriteString(" tabindex=\"-1\"")
+	}
+	b.WriteString(">×</button>\n        ")
+	if v.ReplaceOpen {
+		b.WriteString("\n        <span class=\"replace-row\" id=\"replace-row\">\n          <input id=\"find-replace\" class=\"find-input replace-input\" type=\"text\" data-bind=\"ReplaceQuery\" placeholder=\"Replace in file\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Replace in file\"")
+		if v.Modal {
+			b.WriteString(" tabindex=\"-1\"")
+		}
+		b.WriteString(" maxlength=\"255\">\n          <button class=\"find-btn text\" id=\"replace-one\" data-action=\"replace-one\" type=\"button\" title=\"Replace next (Enter)\" aria-label=\"Replace next\"")
+		if v.FindError != "" {
+			b.WriteString(" disabled")
+		}
+		if v.Modal {
+			b.WriteString(" tabindex=\"-1\"")
+		}
+		b.WriteString(">Replace</button>\n          <button class=\"find-btn text\" id=\"replace-all\" data-action=\"replace-all\" type=\"button\" title=\"Replace all (Ctrl+Enter)\" aria-label=\"Replace all\"")
+		if v.FindError != "" {
+			b.WriteString(" disabled")
+		}
+		if v.Modal {
+			b.WriteString(" tabindex=\"-1\"")
+		}
+		b.WriteString(">All</button>\n        </span>\n        ")
+		if v.FindError != "" {
+			b.WriteString("<span class=\"find-error\" id=\"find-error\" role=\"alert\">")
+			b.WriteString(html.EscapeString(v.FindError))
+			b.WriteString("</span>")
+		}
+		b.WriteString("\n        ")
+	}
+	b.WriteString("\n      </div>\n")
 }
 
 func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {

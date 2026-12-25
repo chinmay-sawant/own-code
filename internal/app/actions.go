@@ -112,6 +112,11 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if keepFocus {
 			return nil
 		}
+		// The diff bar stays beside its layout toggles; Enter keeps stepping.
+		if a.findOpen && a.findDiff && (box.ID == "seg-unified" || box.ID == "seg-split" || box.ID == "diff-wrap-toggle" ||
+			strings.HasPrefix(box.ID, "diff-expand-")) {
+			return a.page.Form().Focus(ctx, "find")
+		}
 		return a.page.Form().Focus(ctx, "")
 	}
 
@@ -2104,10 +2109,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		case "escape":
 			return a.closePalette(ctx)
 		case "enter":
-			if a.paletteMode == paletteModeRecent {
-				return a.submitRecentPalette(ctx)
-			}
-			return a.onSubmit(ctx)
+			// The window submits after every Enter; see action_table.go.
+			return nil
 		case "tab":
 			if a.paletteMode == paletteModeRecent && a.ctrl {
 				delta := 1

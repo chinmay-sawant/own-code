@@ -58,7 +58,7 @@ func (a *App) setFindInSelection(on bool) {
 
 func (a *App) toggleFindInSelection() {
 	a.setFindInSelection(!a.findInSelection())
-	a.reindexFind()
+	a.research()
 	a.refresh()
 }
 
@@ -200,9 +200,11 @@ func hitInSelectionRanges(hit findHit, ranges []findSelectionRange) bool {
 	return false
 }
 
-// findHit is one match in source-line rune coordinates.
+// findHit is one match in source-line rune coordinates. In a diff Line and
+// Side are read as find_diff.go describes.
 type findHit struct {
 	Line  int
+	Side  int
 	Start int
 	End   int
 }
@@ -226,7 +228,9 @@ func (a *App) reindexFind() {
 	a.findError = ""
 
 	doc := a.activeDoc()
-	if doc == nil || doc.Err != "" || doc.Binary {
+	if a.findDiff {
+		a.findKey = a.diffFindKeyNow()
+	} else if doc == nil || doc.Err != "" || doc.Binary {
 		return
 	}
 
@@ -239,6 +243,14 @@ func (a *App) reindexFind() {
 	if m.empty {
 		return
 	}
+
+	if a.findDiff {
+		a.indexDiffHits(m)
+
+		return
+	}
+
+	a.findPath = doc.Path
 
 	var selRanges []findSelectionRange
 	if a.findInSelection() {
@@ -257,39 +269,61 @@ func (a *App) reindexFind() {
 	}
 }
 
+// research reindexes after the query or a toggle changed and shows a match.
+func (a *App) research() {
+	a.reindexFind()
+	a.seekFind()
+}
+
 // openFind shows the find bar and focuses its field. The replace state is
 // left alone, so Ctrl+F never collapses an open replace bar.
 func (a *App) openFind(ctx context.Context) error {
-	if a.mode != "explorer" {
-		a.showToast("info", "Find", "Find searches the file view. Return to Explorer.")
+	diff := a.mode == "changes"
+	switch {
+	case diff:
+		if !a.view.Diff.HasFiles {
+			a.showToast("info", "Find", "There is no diff to search. Select a changed file first.")
+			a.refresh()
+
+			return nil
+		}
+	case a.mode != "explorer":
+		a.showToast("info", "Find", "Find does not search the merge editor.")
 		a.refresh()
 
 		return nil
-	}
+	default:
+		if doc := a.activeDoc(); doc == nil || doc.Image != nil {
+			if doc != nil {
+				a.showToast("info", "Find", "Find searches text files. Open a source file first.")
+				a.refresh()
+			}
 
-	if doc := a.activeDoc(); doc == nil || doc.Image != nil {
-		if doc != nil {
-			a.showToast("info", "Find", "Find searches text files. Open a source file first.")
-			a.refresh()
+			return nil
 		}
-
-		return nil
 	}
+
+	// A bar left over from the other surface starts again on this one.
+	if a.findOpen && a.findDiff != diff {
+		a.resetFind()
+	}
+	a.findDiff = diff
 
 	wasOpen := a.findOpen
 	if !wasOpen {
 		a.findReturn = a.page.Form().FocusID()
 		a.findOpen = true
+		a.findSeenY = -1
 	}
 
 	if wasOpen {
-		if !a.applyFindBarUpdate(ctx, func() { a.reindexFind() }) {
+		if !a.applyFindBarUpdate(ctx, func() { a.research() }) {
 			if err := a.page.Redraw(ctx); err != nil {
 				return err
 			}
 		}
 	} else {
-		a.reindexFind()
+		a.research()
 		a.refresh()
 
 		if err := a.page.Redraw(ctx); err != nil {
@@ -315,7 +349,7 @@ func (a *App) openFind(ctx context.Context) error {
 // with an empty query.
 func (a *App) openReplace(ctx context.Context) error {
 	if a.mode != "explorer" {
-		a.showToast("info", "Replace", "Replace edits the file view. Return to Explorer.")
+		a.showToast("info", "Replace", "Replace does not apply to a diff. Open the file in Explorer.")
 		a.refresh()
 
 		return nil
@@ -330,11 +364,13 @@ func (a *App) openReplace(ctx context.Context) error {
 		return nil
 	}
 
+	a.findDiff = false
 	wasReplace := a.findOpen && a.replaceOpen
 	seeded := false
 	if !a.findOpen {
 		a.findReturn = a.page.Form().FocusID()
 		a.findOpen = true
+		a.findSeenY = -1
 	}
 
 	if strings.TrimSpace(a.findQuery) == "" {
@@ -348,13 +384,13 @@ func (a *App) openReplace(ctx context.Context) error {
 
 	a.replaceOpen = true
 	if wasReplace && !seeded {
-		if !a.applyFindBarUpdate(ctx, func() { a.reindexFind() }) {
+		if !a.applyFindBarUpdate(ctx, func() { a.research() }) {
 			if err := a.page.Redraw(ctx); err != nil {
 				return err
 			}
 		}
 	} else {
-		a.reindexFind()
+		a.research()
 		a.refresh()
 
 		if err := a.page.Redraw(ctx); err != nil {
@@ -443,6 +479,7 @@ func (a *App) closeFind(ctx context.Context) error {
 
 	previous := a.findReturn
 	a.findOpen = false
+	a.findDiff = false
 	a.replaceOpen = false
 	a.findQuery = ""
 	a.replaceQuery = ""
@@ -474,9 +511,8 @@ func (a *App) findStep(delta int) {
 		return
 	}
 
-	a.findIndex = (a.findIndex + delta + len(a.findHits)) % len(a.findHits)
-	hit := a.findHits[a.findIndex]
-	a.scrollToSourceLine(hit.Line)
+	a.stepFind(delta)
+	a.refresh()
 }
 
 // replaceEnabled reports whether a replace gesture may run: the bar is open,
@@ -488,21 +524,21 @@ func (a *App) replaceEnabled() bool {
 // toggleFindCase flips case sensitivity and rebuilds the matches.
 func (a *App) toggleFindCase() {
 	a.findCase = !a.findCase
-	a.reindexFind()
+	a.research()
 	a.refresh()
 }
 
 // toggleFindRegex flips regex matching and rebuilds the matches.
 func (a *App) toggleFindRegex() {
 	a.replaceRegex = !a.replaceRegex
-	a.reindexFind()
+	a.research()
 	a.refresh()
 }
 
 // toggleFindWholeWord flips whole-word matching and rebuilds the matches.
 func (a *App) toggleFindWholeWord() {
 	a.replaceWholeWord = !a.replaceWholeWord
-	a.reindexFind()
+	a.research()
 	a.refresh()
 }
 
@@ -575,12 +611,16 @@ func (a *App) toggleFileMatchKey(key string) {
 	case "alt+w":
 		a.replaceWholeWord = !a.replaceWholeWord
 	case "alt+l":
+		if a.findDiff {
+			return
+		}
+
 		a.setFindInSelection(!a.findInSelection())
 	default:
 		return
 	}
 
-	a.reindexFind()
+	a.research()
 }
 
 // toggleWorkspaceMatchKey flips one workspace matcher toggle and reruns.
@@ -652,6 +692,7 @@ func (a *App) replaceOne(ctx context.Context) error {
 
 		a.applyEditRanges([]bufferRep{{Start: start, End: end, Insert: insert}})
 		a.reindexFind()
+		a.findAfter(hit, insert)
 		a.clampFindIndex()
 		a.refresh()
 
@@ -677,6 +718,7 @@ func (a *App) replaceOne(ctx context.Context) error {
 	})
 
 	a.reindexFind()
+	a.findAfter(hit, insert)
 	a.clampFindIndex()
 	a.showToast("success", "Replaced", "1 occurrence in "+doc.Path)
 	a.refresh()
@@ -790,32 +832,13 @@ func (a *App) clampFindIndex() {
 		a.findIndex = len(a.findHits) - 1
 	}
 
-	a.setScrollToSourceLine(a.findHits[a.findIndex].Line)
+	a.revealHit()
 }
 
-// setScrollToSourceLine updates the group-0 scroll offset to reveal line
-// without triggering an intermediate refresh.
-func (a *App) setScrollToSourceLine(line int) {
-	target := line
-
-	if doc := a.activeDoc(); a.preview && doc != nil && doc.Lang == langMarkdown && len(doc.PreviewLine) > 0 {
-		if line >= 0 && line < len(doc.PreviewLine) && doc.PreviewLine[line] >= 0 {
-			target = doc.PreviewLine[line]
-		}
-	} else if doc := a.activeDoc(); doc != nil {
-		if line < 0 {
-			line = 0
-		}
-
-		if line >= len(doc.Lines) {
-			line = len(doc.Lines) - 1
-		}
-
-		doc.revealLine(line)
-		target = a.rowOfLine(doc, a.activeGroup(), line)
-	}
-
-	a.setScrollY(target * a.zx(rowH))
+// findAfter makes the first match past a replacement current, so Replace
+// keeps advancing instead of returning to the top.
+func (a *App) findAfter(done findHit, insert string) {
+	a.findIndex = a.findFrom(findPlace{done.Line, done.Start + utf8.RuneCountInString(insert)})
 }
 
 // hitBufferRange maps one display-coordinate hit (doc.Lines carry

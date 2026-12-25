@@ -27,8 +27,8 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+Home` `Ctrl+End`** | Move the caret to the start or end of the file while editing (add `Shift` to select); scroll to the top or bottom otherwise |
 | **`Ctrl+Left` `Ctrl+Right`** | Move the caret by word while editing (add `Shift` to select) |
 | **`Ctrl+Backspace` `Ctrl+Delete`** | Delete the word before or after the caret |
-| **`Ctrl+F`** | Find in the active file (`Enter` next, `Shift+Enter` previous) |
-| **`Ctrl+H`** | Find and replace in the active file (`Enter` replaces next, `Ctrl+Enter` replaces all) |
+| **`Ctrl+F`** | Find in the active file, or in the diff shown in Source Control (`Enter` next, `Shift+Enter` previous) |
+| **`Ctrl+H`** | Find and replace in the active file, not in a diff (`Enter` replaces next, `Ctrl+Enter` replaces all) |
 | **`Ctrl+Shift+F`** | Search workspace contents |
 | **`Ctrl+Shift+H`** | Search and replace across the workspace (per-file checkboxes, `Space` toggles file, `Ctrl+Enter` confirms) |
 | **`Alt+C` / `Alt+R` / `Alt+W` / `Alt+L`** | Match case, regular expression, whole word, or find in selection (`Alt+L` in the file find bar) |

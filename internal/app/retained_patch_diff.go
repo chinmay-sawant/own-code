@@ -104,6 +104,10 @@ func canPatchDiffView(prev, next View) bool {
 	if prev.Diff.Source != "working" || next.Diff.Source != "working" {
 		return false
 	}
+	// The find bar lives in #crumbs, which this patch would replace.
+	if prev.FindOpen || next.FindOpen {
+		return false
+	}
 	if prev.Modal || next.Modal || prev.Details || next.Details {
 		return false
 	}

@@ -639,6 +639,20 @@ type App struct {
 	findIndex    int
 	findHits     []findHit
 	findReturn   string
+	// findDiff marks a bar that searches the diff; findKey and findPath name
+	// what the hits were indexed from.
+	findDiff bool
+	findKey  diffFindKey
+	findPath string
+	// findAnchor is where a changed query starts looking, findSeenY the
+	// offset the find bar last left the view at, findMark the diff match.
+	findAnchor findPlace
+	findSeenY  int
+	findMark   findMark
+	// findStarts caches diffRowStarts.
+	findStarts    []int
+	findStartsFor *diffRow
+	findStartsN   int
 	// replaceQuery is the in-file replacement text for the replace row.
 	replaceQuery string
 

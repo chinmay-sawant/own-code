@@ -971,7 +971,8 @@ func (a *App) applyWatchChanges(ctx context.Context, changes changeSet) {
 		a.invalidateBlame(path)
 	}
 
-	if a.findOpen {
+	// Diff hits follow the rebuilt rows in syncFind.
+	if a.findOpen && !a.findDiff {
 		a.reindexFind()
 	}
 

@@ -688,6 +688,8 @@ type recentRow struct {
 
 // diffView is the Source Control panel and the diff header.
 type diffView struct {
+	// FindNarrow gives the find bar the whole header on a narrow pane.
+	FindNarrow bool
 	// Tools shows the header row with Commit and the stage/discard actions.
 	Tools    bool
 	Files    []diffFileRow

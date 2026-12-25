@@ -34,6 +34,10 @@ func canPatchFindBar(prev, next *View) bool {
 	if !prev.FindOpen || !next.FindOpen {
 		return false
 	}
+	// The diff rows have no find patch; redraw them.
+	if prev.Mode != "explorer" || next.Mode != "explorer" {
+		return false
+	}
 	if prev.Editing || next.Editing || prev.Modal || next.Modal {
 		return false
 	}
@@ -269,7 +273,7 @@ func (a *App) patchFindQuery(ctx context.Context, query string) bool {
 
 	return a.applyFindBarUpdate(ctx, func() {
 		a.findQuery = query
-		a.reindexFind()
+		a.research()
 	})
 }
 
@@ -283,11 +287,7 @@ func (a *App) patchFindStep(ctx context.Context, delta int) bool {
 		return a.applyFindBarUpdate(ctx, func() {})
 	}
 
-	return a.applyFindBarUpdate(ctx, func() {
-		a.findIndex = (a.findIndex + delta + len(a.findHits)) % len(a.findHits)
-		hit := a.findHits[a.findIndex]
-		a.setScrollToSourceLine(hit.Line)
-	})
+	return a.applyFindBarUpdate(ctx, func() { a.stepFind(delta) })
 }
 
 // canPatchTerminalScroll reports that scrolling the terminal output leaves

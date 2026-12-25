@@ -540,6 +540,8 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 				Mod:  keyModAny,
 				Run: func(a *App, ctx context.Context, _ string) error {
 					switch {
+					case a.findOpen:
+						return a.closeFind(ctx)
 					case a.inlineCard.Show:
 						a.closeInlineCard()
 					case a.problemsOpen:
@@ -674,7 +676,9 @@ func (a *App) dispatchOverlayAndFocusKeys(ctx context.Context, key string) (bool
 			}
 			return true, nil
 		case "enter":
-			return true, a.onSubmit(ctx)
+			// The submit that follows picks the row. Picking it here too
+			// would also pick from whatever palette the command opened.
+			return true, nil
 		default:
 			return true, nil
 		}
@@ -685,14 +689,9 @@ func (a *App) dispatchOverlayAndFocusKeys(ctx context.Context, key string) (bool
 		case "escape":
 			return true, a.closeFind(ctx)
 		case "enter":
-			if focus == "find" {
-				a.findStep(1)
-				return true, a.page.Redraw(ctx)
-			}
-			if a.ctrl {
-				return true, a.replaceAllInFile(ctx)
-			}
-			return true, a.replaceOne(ctx)
+			// The window submits after every Enter; onSubmit steps or
+			// replaces, so doing it here too would run it twice.
+			return true, nil
 		default:
 			return true, nil
 		}

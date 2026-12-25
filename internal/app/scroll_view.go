@@ -187,7 +187,10 @@ func (a *App) scrollTo(y int) {
 // resetGroupScroll plus per-tab save/restore instead, so the other pane and
 // the tab's own position survive.
 func (a *App) resetScroll() {
-	a.resetFind()
+	// A diff's find bar survives moving around the diffs; syncFind reindexes.
+	if !a.findDiff || a.mode != "changes" {
+		a.resetFind()
+	}
 	a.changeNav = changeNavigation{}
 	needScrollReset := a.scrollY != 0 || a.lastScroll != 0
 	a.scrollY = 0

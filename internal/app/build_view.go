@@ -61,6 +61,7 @@ func (a *App) publishPreviewImages() {
 
 // buildView assembles one frame from the current state.
 func (a *App) buildView() View {
+	a.syncFind()
 	winW, _ := a.page.Size()
 	workspace := baseName(a.ws.Root)
 	opencodeSettings := a.openCodeSettingsView()

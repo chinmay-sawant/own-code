@@ -35,6 +35,7 @@ func (a *App) toggleWrap() {
 // resetFind clears the find bar without touching focus.
 func (a *App) resetFind() {
 	a.findOpen = false
+	a.findDiff = false
 	a.replaceOpen = false
 	a.findQuery = ""
 	a.replaceQuery = ""

@@ -132,6 +132,9 @@ cells, leaving the divider and number gutters available to this button. */
 
 .em-a { background-color: var(--green-word); border-radius: 2px; }
 .em-d { background-color: var(--red-word); border-radius: 2px; }
+/* A find match wins over the word-change fill under it. */
+.em-a.find-hit, .em-d.find-hit { background-color: var(--find-hit); }
+.em-a.find-cur, .em-d.find-cur { background-color: var(--find-cur); }
 
 .diff-edit-hit {
   position: absolute;

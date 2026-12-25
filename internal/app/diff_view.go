@@ -383,6 +383,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 	d.Name = baseName(file.Path)
 	d.Dir = dirName(file.Path)
 	d.Lang = languageOf(file.Path)
+	d.FindNarrow = v.PaneWidth < a.zx(findNarrowW)
 	d.Badge = languageInfo(languageOf(file.Path)).Badge
 	d.Status = file.Status
 	d.StatusCls = "st-" + strings.ToLower(file.Status)
@@ -475,6 +476,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 			current = a.changeNav.row
 		}
 		markCurrentDiffChangeWithStarts(rows, visible, start, current, a.cachedChangeStarts(rows))
+		a.markDiffFindRows(rows, visible, start)
 		a.sliceUnwrappedDiffRows(visible)
 		d.Rows = visible
 	}
