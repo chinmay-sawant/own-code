@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-25
+
 ### Added
 - Pure-Go `PieceTable` buffer (`internal/edit/piece_table.go`) backing `edit.Buffer` for multi-megabyte files with lazy line slices, incremental `Apply(Edit)`, property tests, and benchmarks, lifting editable file limits to 4 MB / 100,000 lines and adding read-only Large File Mode up to 50 MB.
 - Debug Adapter Protocol (DAP) client and framing foundation (`internal/dap`) plus UI session controller and `#debug-panel` inside Details (`F5`/`Shift+F5`/`F9`/`F10`/`F11`/`Shift+F11`, breakpoints, call stack, variables, eval).
