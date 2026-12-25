@@ -374,7 +374,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	s.ActiveName = baseName(doc.Path)
 	winW, _ := a.page.Size()
 	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
-	fitCrumbNames(s.Crumbs, len([]rune(s.ActiveNameShort))+len([]rune(s.ActiveDirShort))+symbolCrumbRunes(s.Crumbs), s.ActiveNameShort)
+	fitCrumbNames(s.Crumbs, a.crumbRowBudget(s.Width, winW, secondCrumbRightWidePx, secondCrumbRightNarrowPx), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
 	s.Wrap = a.wrapForGroup(group)
 	s.Lang = doc.Lang
@@ -579,10 +579,10 @@ func (a *App) stickyForPane(group int) []stickyRow {
 			if visual >= len(plan.Rows) {
 				visual = len(plan.Rows) - 1
 			}
-			topLine = plan.Rows[visual].Line
+			topLine = scrolledOutLine(plan.Rows, visual)
 		}
-	} else if topLine >= len(doc.Lines) {
-		topLine = len(doc.Lines) - 1
+	} else {
+		topLine = min(topLine, len(doc.Lines)-1) - 1
 	}
 
 	return stickyChain(doc.Outline, topLine)

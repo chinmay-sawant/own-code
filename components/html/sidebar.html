@@ -100,7 +100,7 @@
       </button>
       {{if .SideSecs.TimelineOpen}}
       <div class="sec-body">
-        {{range .SideSecs.Timeline}}<button class="sec-row" data-action="timeline:{{.Hash}}" type="button" title="{{.Short}} · {{.Meta}}" aria-label="Commit {{.Short}}: {{.Subject}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="sec-kind mono">{{.Short}}</span><span class="tname">{{.Subject}}</span></button>{{end}}
+        {{range .SideSecs.Timeline}}<button class="sec-row" data-action="timeline:{{.Hash}}" type="button" title="{{.Subject}} · {{.Short}} · {{.Meta}}" aria-label="Commit {{.Short}}: {{.Subject}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="sec-kind mono">{{.Short}}</span><span class="tname">{{.Subject}}</span></button>{{end}}
         {{if .SideSecs.TimelineNote}}<div class="sec-empty">{{.SideSecs.TimelineNote}}</div>{{end}}
         {{if .SideSecs.TimelineMore}}<div class="sec-empty">+{{.SideSecs.TimelineMore}} older commits</div>{{end}}
       </div>

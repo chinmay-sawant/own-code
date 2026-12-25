@@ -129,16 +129,10 @@ func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
 	}
 }
 
-// symbolCrumbRunes is the width the symbol segments take, so they are added
-// to the path budget instead of eating into the file name's share.
-func symbolCrumbRunes(crumbs []breadcrumbSegment) int {
-	n := 0
+// crumbRowBudget is the characters one pane's breadcrumb row can hold at the
+// current zoom, symbols and separators included.
+func (a *App) crumbRowBudget(paneWidth, windowWidth, rightWide, rightNarrow int) int {
+	unzoomed := int(float64(paneWidth) / a.uiZoom())
 
-	for _, c := range crumbs {
-		if c.Symbol {
-			n += len([]rune(c.Name)) + 3
-		}
-	}
-
-	return n
+	return crumbBudget(unzoomed, windowWidth, rightWide, rightNarrow)
 }

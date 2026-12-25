@@ -307,6 +307,9 @@ no position:sticky is used inside this list. */
 .sec-body { overflow: hidden; padding-bottom: var(--sp-1); }
 .sec-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: 22px; padding: 0 10px 0 6px; color: var(--muted); font-size: var(--fs-lg); }
 .sec-row:hover { background-color: var(--panel-2); color: var(--text); }
+/* Rows are one line tall, so a long commit subject or symbol is cut at the
+   edge instead of wrapping into the row below. The title has it in full. */
+.sec-row .tname { overflow-wrap: normal; text-overflow: ellipsis; white-space: nowrap; }
 .sec-kind { flex: 0 0 auto; min-width: 34px; color: var(--dim); font-size: var(--fs-sm); }
 .sec-empty { height: 22px; padding: 0 12px; color: var(--dim); font-size: var(--fs-sub); line-height: 22px; }
 

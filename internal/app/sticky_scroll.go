@@ -82,7 +82,7 @@ func stickyChain(rows []symbolRow, topLine int) []stickyRow {
 	return chain
 }
 
-// stickyTopLine is the source line at the top of one editor group's view,
+// stickyTopLine is the last source line that scrolled out of one editor group's view,
 // following the wrapped plan when soft wrap is on.
 func (a *App) stickyTopLine(group int) int {
 	doc := a.groupDoc(group)
@@ -113,14 +113,26 @@ func (a *App) stickyTopLine(group int) int {
 			visual = len(plan.Rows) - 1
 		}
 
-		return plan.Rows[visual].Line
+		return scrolledOutLine(plan.Rows, visual)
 	}
 
 	if visual >= len(doc.Lines) {
 		visual = len(doc.Lines) - 1
 	}
 
-	return visual
+	return visual - 1
+}
+
+// scrolledOutLine is the last source line whose first row is above the row at
+// visual. A line that starts on the top row is on screen, so its header is not
+// pinned over itself; a wrapped line cut by the top edge is.
+func scrolledOutLine(rows []codeRow, visual int) int {
+	line := rows[visual].Line
+	if visual > 0 && rows[visual-1].Line == line {
+		return line
+	}
+
+	return line - 1
 }
 
 // stickyEnabledForGroup reports whether pinned headers may show in one

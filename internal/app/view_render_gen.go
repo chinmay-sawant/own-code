@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(130493)
+	b.Grow(130855)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -661,6 +661,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("<button class=\"sec-row\" data-action=\"timeline:")
 					b.WriteString(html.EscapeString(item8.Hash))
 					b.WriteString("\" type=\"button\" title=\"")
+					b.WriteString(html.EscapeString(item8.Subject))
+					b.WriteString(" · ")
 					b.WriteString(html.EscapeString(item8.Short))
 					b.WriteString(" · ")
 					b.WriteString(html.EscapeString(item8.Meta))
@@ -2927,11 +2929,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if v.Terminal.Focus {
 			b.WriteString(" tabindex=\"-1\"")
 		}
-		b.WriteString(">L</button>\n    <button class=\"tab-tool on\" id=\"split-close\" data-action=\"split-toggle\" type=\"button\" title=\"Close the split editor\" aria-label=\"Close the split editor\"")
+		b.WriteString(">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.4 8H2.8M6.8 4 2.8 8l4 4\"/></svg>\n    </button>\n    <button class=\"tab-tool on\" id=\"split-close\" data-action=\"split-toggle\" type=\"button\" title=\"Close the split editor\" aria-label=\"Close the split editor\"")
 		if v.Terminal.Focus {
 			b.WriteString(" tabindex=\"-1\"")
 		}
-		b.WriteString(">▥</button>\n  </div>\n\n  <div class=\"crumbs\" id=\"crumbs-2\">\n    ")
+		b.WriteString(">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.4\"><rect x=\"1.6\" y=\"2.4\" width=\"12.8\" height=\"11.2\" rx=\"1.6\"/><path d=\"M8 2.4v11.2\"/></svg>\n    </button>\n  </div>\n\n  <div class=\"crumbs\" id=\"crumbs-2\">\n    ")
 		if v.Second.Active != "" {
 			b.WriteString("\n    <span class=\"cstat ")
 			b.WriteString(html.EscapeString(v.Second.StatusClass))

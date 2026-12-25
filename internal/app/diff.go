@@ -248,6 +248,16 @@ func clipDiffPath(paneWidth, windowWidth int, name, dir string) (string, string)
 	return clipCrumbPath(paneWidth, windowWidth, name, dir, crumbsRightWidePx, crumbsRightNarrowPx, true)
 }
 
+// crumbBudget is how many characters fit left of the header's buttons.
+func crumbBudget(paneWidth, windowWidth, rightWide, rightNarrow int) int {
+	right := rightWide
+	if windowWidth <= crumbsNarrowPx {
+		right = rightNarrow
+	}
+
+	return int(float64(paneWidth-crumbsPadPx-right) / crumbsMonoPx)
+}
+
 // clipCrumbPath keeps a directory/name pair on one line within paneWidth and
 // marks the cut with an ellipsis.
 func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, rightNarrow int, hideNarrowDir bool) (string, string) {
@@ -255,12 +265,7 @@ func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, righ
 		dir = ""
 	}
 
-	right := rightWide
-	if windowWidth <= crumbsNarrowPx {
-		right = rightNarrow
-	}
-
-	budget := int(float64(paneWidth-crumbsPadPx-right) / crumbsMonoPx)
+	budget := crumbBudget(paneWidth, windowWidth, rightWide, rightNarrow)
 
 	nr := []rune(name)
 	dr := []rune(dir)

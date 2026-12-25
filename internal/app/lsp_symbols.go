@@ -101,19 +101,39 @@ func (m *lspManager) requestDocSymbols(ld *lspDoc, ds *docSyms) {
 			return false
 		}
 
+		doc := m.app.docs[path]
 		rows := make([]symbolRow, 0, len(syms))
+
 		for _, s := range syms {
-			rows = appendSymbol(rows, s.Name, lsp.SymbolKindName(s.Kind), s.Range.Start.Line, s.Depth)
+			kind := lsp.SymbolKindName(s.Kind)
+			if doc != nil && doc.Lang == langMarkdown {
+				kind = markdownSymbolKind(doc.Lines, s.Range.Start.Line, s.Depth)
+			}
+
+			rows = appendSymbol(rows, s.Name, kind, s.Range.Start.Line, s.Depth)
 		}
 
 		ds.version, ds.ok, ds.rows = version, len(rows) > 0, rows
 
-		if doc := m.app.docs[path]; doc != nil && len(rows) > 0 {
+		if doc != nil && len(rows) > 0 {
 			doc.Outline = rows[:min(len(rows), maxOutlineRows)]
 		}
 
 		return true
 	})
+}
+
+// markdownSymbolKind labels a heading the server reported. LSP has no heading
+// kind (servers send "string"), so the level comes from the source line, or
+// from the nesting depth for headings that are underlined instead of marked.
+func markdownSymbolKind(lines []string, line, depth int) string {
+	if line >= 0 && line < len(lines) {
+		if level, _ := headingLevel([]rune(strings.TrimLeft(lines[line], " "))); level > 0 {
+			return headingKind(level)
+		}
+	}
+
+	return headingKind(depth + 1)
 }
 
 // docSymbolRows returns the server's symbols when they match the document's

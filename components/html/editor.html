@@ -309,8 +309,12 @@
     {{if .Second.TabsNext}}<button class="tab-nav" id="tabs2-next" data-action="tabs2-next" type="button" title="Later tabs" aria-label="Later tabs"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
     </button>{{end}}
-    <button class="tab-tool" id="pane-left" data-action="focus-group:0" type="button" title="Focus the left editor (Ctrl+1)" aria-label="Focus the left editor"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>L</button>
-    <button class="tab-tool on" id="split-close" data-action="split-toggle" type="button" title="Close the split editor" aria-label="Close the split editor"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>▥</button>
+    <button class="tab-tool" id="pane-left" data-action="focus-group:0" type="button" title="Focus the left editor (Ctrl+1)" aria-label="Focus the left editor"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 8H2.8M6.8 4 2.8 8l4 4"/></svg>
+    </button>
+    <button class="tab-tool on" id="split-close" data-action="split-toggle" type="button" title="Close the split editor" aria-label="Close the split editor"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.4"><rect x="1.6" y="2.4" width="12.8" height="11.2" rx="1.6"/><path d="M8 2.4v11.2"/></svg>
+    </button>
   </div>
 
   <div class="crumbs" id="crumbs-2">
