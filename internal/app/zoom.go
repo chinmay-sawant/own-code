@@ -55,6 +55,26 @@ func (a *App) zf(v float64) float64 {
 	return v * a.uiZoom()
 }
 
+// codeFontPx is the editor, diff and terminal font at 100% (.cline, .drow and
+// .term-body), and monoAdvance the advance of that face per font pixel:
+// Liberation Mono moves 1229 units of 2048.
+const (
+	codeFontPx  = 12
+	monoAdvance = 1229.0 / 2048
+)
+
+// cellW is the painted width of one column in view, "editor" or "terminal".
+// zoomOverrideCSSWithFont rounds the font to a whole pixel, so scaling a cell
+// width by the zoom would drift off the text, further with every column.
+func (a *App) cellW(view string) float64 {
+	z := a.uiZoom()
+	if v, ok := a.zoomPerView[view]; ok && v > 0 && math.Abs(v-1) >= zoomEpsilon {
+		z = clampSettingsZoom(v) // a view override replaces the layout zoom
+	}
+
+	return max(1, math.Round(codeFontPx*z*a.baseFontSize()/defaultFontSize)) * monoAdvance
+}
+
 // zoomLabel renders the status bar chip, e.g. "110%".
 func (a *App) zoomLabel() string {
 	return fmt.Sprintf("%.0f%%", math.Round(a.uiZoom()*zoomPercent))

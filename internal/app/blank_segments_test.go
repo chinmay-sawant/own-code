@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +42,7 @@ func TestDecorationKeepsBlankSegments(t *testing.T) {
 			scale = 96.0 / 72.0
 		}
 
-		advance := app.zf(codeCellW)
+		advance := app.cellW("editor")
 		painted := 0
 
 		for _, op := range display.Ops {
@@ -65,15 +66,44 @@ func TestDecorationKeepsBlankSegments(t *testing.T) {
 
 // A bracket match splits the indent off the brace; the indent must survive.
 func TestDecorationKeepsIndentBeforeBracket(t *testing.T) {
-	segs := []segment{{Text: "    ", Class: classPlain}, {Text: "}", Class: classPlain + " bracket-match"}}
+	const text = "package a\n\nfunc f() {\n    {\n    }\n}\n"
 
-	got := joinBlankSegments(segs)
-	if len(got) != 1 || got[0].Text != "    }" {
-		t.Fatalf("segments = %+v", got)
+	app, _, _ := lspTestApp(t, map[string]string{"a.go": text})
+	app.openFile("a.go")
+	// Line 4, column 5 is the inner "{".
+	if err := app.gotoLine(context.Background(), 4, 5); err != nil {
+		t.Fatal(err)
 	}
 
-	if segs[0].Text != "    " {
-		t.Fatal("cached input was changed")
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	display := app.Page().Probe().Display()
+	scale := display.PixelPerPoint
+	if scale == 0 {
+		scale = 96.0 / 72.0
+	}
+
+	start := math.Inf(1)
+
+	for _, op := range display.Ops {
+		if strings.HasPrefix(op.Text, "func") {
+			start = op.X
+		}
+	}
+
+	var cols []int
+
+	for _, op := range display.Ops {
+		if at := strings.IndexRune(op.Text, '}'); at >= 0 {
+			cols = append(cols, at+int(math.Round((op.X-start)*scale/app.cellW("editor"))))
+		}
+	}
+
+	// The inner brace, then the function's.
+	if !slices.Equal(cols, []int{4, 0}) {
+		t.Fatalf("braces painted at columns %v, want [4 0]", cols)
 	}
 }
 
@@ -113,22 +143,37 @@ func TestDiffRowsKeepBlankSegments(t *testing.T) {
 	clear(app.diffRowsCache) // the reload already built the rows
 	app.rebuildDiffRows()
 	app.wrap = false
+	app.refresh()
 
-	checked := 0
+	// The new side paints "value = compute", a blank, then the bracket.
+	if err := app.Page().Redraw(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 
-	for _, row := range app.buildView().Diff.Rows {
-		for _, side := range [][]segment{row.Left, row.Right} {
-			for i, seg := range side {
-				checked++
+	display := app.Page().Probe().Display()
+	scale := display.PixelPerPoint
+	if scale == 0 {
+		scale = 96.0 / 72.0
+	}
 
-				if i < len(side)-1 && strings.TrimSpace(seg.Text) == "" {
-					t.Errorf("blank segment before %q in %+v", side[i+1].Text, side)
-				}
-			}
+	// Both sides start in the same column; the old line's run marks it.
+	start, col := math.Inf(1), -1.0
+
+	for _, op := range display.Ops {
+		if strings.HasPrefix(op.Text, "value") {
+			start = math.Min(start, op.X)
 		}
 	}
 
-	if checked == 0 {
-		t.Fatal("no diff segments")
+	for _, op := range display.Ops {
+		if at := strings.Index(op.Text, "[index]"); at >= 0 && strings.Contains(op.Text[:at], " ") {
+			col = float64(at) + (op.X-start)*scale/app.cellW("editor")
+		} else if at == 0 && !strings.Contains(op.Text, "compute") {
+			col = (op.X - start) * scale / app.cellW("editor")
+		}
+	}
+
+	if math.Abs(col-16) > 0.5 {
+		t.Errorf("new line's bracket painted at column %.1f, want 16", col)
 	}
 }

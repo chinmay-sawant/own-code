@@ -263,7 +263,7 @@ func TestLineNumberToggleGivesWrapMoreColumns(t *testing.T) {
 	app.lineNumbersOff = true
 	hidden := app.codeColsFor(width)
 
-	want := int(float64(app.zx(lnFullW-lnSlimW)) / app.zf(codeCellW))
+	want := int(float64(app.zx(lnFullW-lnSlimW)) / app.cellW("editor"))
 	if hidden-shown < want-1 || hidden-shown > want+1 {
 		t.Fatalf("columns %d to %d, want about %d more", shown, hidden, want)
 	}

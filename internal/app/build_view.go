@@ -492,7 +492,6 @@ func (a *App) fillCode(v *View) {
 		a.decorateFolds(doc, v.Rows)
 		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
-		joinBlankRows(v.Rows)
 		v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 
 		return
@@ -520,7 +519,6 @@ func (a *App) fillCode(v *View) {
 	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
-	joinBlankRows(v.Rows)
 	v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 }
 
@@ -531,7 +529,7 @@ func (a *App) sliceUnwrappedCodeRowsFor(rows []codeRow, cols, group int) {
 		return
 	}
 
-	col, rem := a.hscrollWindowFor(group, a.zf(codeCellW), cols)
+	col, rem := a.hscrollWindowFor(group, a.cellW("editor"), cols)
 
 	for i := range rows {
 		rows[i].Segments = sliceSegments(rows[i].Segments, col, cols)

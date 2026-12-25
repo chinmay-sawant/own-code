@@ -252,7 +252,32 @@ button.ln:focus-visible,
 .find-hit { background-color: var(--find-hit); border-radius: 2px; }
 .find-cur { background-color: var(--find-cur); color: var(--find-cur-text); }
 .bracket-match { background-color: var(--find-hit); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--accent-strong); }
-.indent-guide { background-color: var(--guide-line); }
+/* One thin line at the left of each indent level. A positioned line, because an
+   inline box paints only its text height and would leave gaps between rows. */
+.indent-guide { position: relative; }
+.indent-guide::before { content: ""; position: absolute; left: 0; top: -0.27em; bottom: -0.27em; width: 1px; background-color: var(--guide-line); }
+/* Deeper levels of one row, step cells apart (0.6em a cell), drawn by the same line. */
+.ig2x2::before { box-shadow: 1.2em 0 0 var(--guide-line); }
+.ig2x3::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line); }
+.ig2x4::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line), 3.6em 0 0 var(--guide-line); }
+.ig2x5::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line), 3.6em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line); }
+.ig2x6::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line), 3.6em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 6em 0 0 var(--guide-line); }
+.ig2x7::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line), 3.6em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 6em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line); }
+.ig2x8::before { box-shadow: 1.2em 0 0 var(--guide-line), 2.4em 0 0 var(--guide-line), 3.6em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 6em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line), 8.4em 0 0 var(--guide-line); }
+.ig4x2::before { box-shadow: 2.4em 0 0 var(--guide-line); }
+.ig4x3::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line); }
+.ig4x4::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line); }
+.ig4x5::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line); }
+.ig4x6::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 12em 0 0 var(--guide-line); }
+.ig4x7::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 12em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line); }
+.ig4x8::before { box-shadow: 2.4em 0 0 var(--guide-line), 4.8em 0 0 var(--guide-line), 7.2em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 12em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line), 16.8em 0 0 var(--guide-line); }
+.ig8x2::before { box-shadow: 4.8em 0 0 var(--guide-line); }
+.ig8x3::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line); }
+.ig8x4::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line); }
+.ig8x5::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line), 19.2em 0 0 var(--guide-line); }
+.ig8x6::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line), 19.2em 0 0 var(--guide-line), 24em 0 0 var(--guide-line); }
+.ig8x7::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line), 19.2em 0 0 var(--guide-line), 24em 0 0 var(--guide-line), 28.8em 0 0 var(--guide-line); }
+.ig8x8::before { box-shadow: 4.8em 0 0 var(--guide-line), 9.6em 0 0 var(--guide-line), 14.4em 0 0 var(--guide-line), 19.2em 0 0 var(--guide-line), 24em 0 0 var(--guide-line), 28.8em 0 0 var(--guide-line), 33.6em 0 0 var(--guide-line); }
 .bracket-flash { background-color: var(--accent-strong); border-radius: 2px; }
 
 /* Small shared pieces ------------------------------------------------------ */

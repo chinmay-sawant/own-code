@@ -8,7 +8,7 @@ import (
 const paneMinWidth = 220
 
 // codeClipSlack keeps the last glyph inside the row. The painted advance
-// matches a.zf(codeCellW); without this slack a full row still enters the right padding.
+// matches a.cellW("editor"); without this slack a full row still enters the right padding.
 const codeClipSlack = 8
 
 // Preview rows keep the source line-number gutter. .prow pads both sides,
@@ -199,7 +199,7 @@ func (a *App) secondGeometry() (int, int) {
 // codeColsFor is the monospace cell count inside a pane width.
 func (a *App) codeColsFor(width int) int {
 	avail := width - a.zx(codeGutter-lnFullW+a.lnColumnW()) - a.zx(codePadRight) - a.zx(editorBorderPad) - a.zx(codeClipSlack)
-	cols := int(float64(avail) / a.zf(codeCellW))
+	cols := int(float64(avail) / a.cellW("editor"))
 	if cols < wrapMinCols {
 		cols = wrapMinCols
 	}
@@ -240,7 +240,7 @@ func (a *App) codeColsForGroup(group int) int {
 	// wrap budget shrinks while it shows and wrapped rows never slide under
 	// the annotations.
 	if doc := a.groupDoc(group); a.blameShows(doc) {
-		cols -= int(float64(a.zx(blameGutterW)) / a.zf(codeCellW))
+		cols -= int(float64(a.zx(blameGutterW)) / a.cellW("editor"))
 		if cols < wrapMinCols {
 			cols = wrapMinCols
 		}
@@ -470,7 +470,6 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		a.decorateFolds(doc, s.Rows)
 		a.decorateWhitespace(doc, s.Rows)
 		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
-		joinBlankRows(s.Rows)
 		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 		return s
@@ -497,7 +496,6 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	a.decorateFolds(doc, s.Rows)
 	a.decorateWhitespace(doc, s.Rows)
 	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
-	joinBlankRows(s.Rows)
 	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 	return s

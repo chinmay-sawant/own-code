@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+
 	"github.com/chinmay-sawant/own-code/internal/edit"
 )
 
@@ -115,8 +117,13 @@ func (a *App) markBracketMatchRows(rows []codeRow) {
 	}
 }
 
-// markIndentGuideRows tags one leading-space cell per indent level. Wrapped
-// continuation rows and rows with no leading spaces are skipped.
+// guideLevels is how many levels one guide cell draws for the usual indent
+// widths: its own line and box-shadow copies of it (the ig rules in base.css).
+// One box a row keeps scrolling cheap.
+const guideLevels = 8
+
+// markIndentGuideRows tags the leading-space cells that draw the indent guides.
+// Wrapped continuation rows and rows with no leading spaces are skipped.
 func markIndentGuideRows(rows []codeRow, step int) {
 	if step <= 0 {
 		return
@@ -134,8 +141,18 @@ func markIndentGuideRows(rows []codeRow, step int) {
 		}
 
 		segs := row.Segments
-		for col := 0; col < lead; col += step {
-			segs = markRange(segs, col, col+1, "indent-guide")
+		levels := 1
+		if step == 2 || step == 4 || step == 8 {
+			levels = guideLevels
+		}
+
+		for col := 0; col < lead; col += levels * step {
+			class := "indent-guide"
+			if n := min(levels, (lead-col+step-1)/step); n > 1 {
+				class += fmt.Sprintf(" ig%dx%d", step, n)
+			}
+
+			segs = markRange(segs, col, col+1, class)
 		}
 
 		row.Segments = segs

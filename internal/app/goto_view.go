@@ -129,7 +129,7 @@ func (a *App) pointerLineColIn(group int, boxX, boxY, x, y float64) (int, int, b
 	}
 
 	raw := strings.TrimSuffix(doc.Lines[line], "\r")
-	displayCol := rowStart + int((x-textLeft+float64(scrollX))/a.zf(codeCellW))
+	displayCol := rowStart + int((x-textLeft+float64(scrollX))/a.cellW("editor"))
 
 	if displayCol >= utf8.RuneCountInString(expandTabs(raw)) {
 		return 0, 0, false

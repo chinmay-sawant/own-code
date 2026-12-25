@@ -59,10 +59,7 @@
 
 .drow.hunk { background-color: var(--accent-soft); }
 .drow.current .dnum:first-child { border-left: 2px solid var(--accent); }
-/* Slack after the text: glyphs paint up to 7% wider than layout measures at
-   this font size, so a box that fits the text exactly cuts the last glyph. */
-.dhunk { padding-left: var(--sp-5); padding-right: var(--sp-5); color: var(--accent); font-size: var(--fs-caption); overflow: hidden; }
-.dhunk:last-child { flex: 1 1 auto; }
+.dhunk { padding-left: var(--sp-5); color: var(--accent); font-size: var(--fs-caption); overflow: hidden; }
 
 /* Per-line discard arrow, VS Code-style. It overlays the left edge of the
 gutter on changed rows so every add/del block offers a revert without

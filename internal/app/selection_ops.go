@@ -256,7 +256,7 @@ func (a *App) editPointAt(x, y float64) (int, int, bool) {
 	if !a.wrapForGroup(0) {
 		x += float64(a.scrollX)
 	}
-	displayCol := rowStart + int((x-textLeft)/a.zf(codeCellW)+roundHalf)
+	displayCol := rowStart + int((x-textLeft)/a.cellW("editor")+roundHalf)
 	length := 0
 	if line >= 0 && line < len(doc.Lines) {
 		length = utf8.RuneCountInString(expandTabs(doc.Lines[line]))

@@ -759,7 +759,7 @@ func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blam
 		inline = append(inline, blameInlineRow{
 			Text:  row.BlameInline,
 			Title: row.BlameTitle,
-			Left:  left + int(math.Ceil(float64(codeRowRuneCount(row))*a.zf(codeCellW))) - row.ScrollX + a.zx(12),
+			Left:  left + int(math.Ceil(float64(codeRowRuneCount(row))*a.cellW("editor"))) - row.ScrollX + a.zx(12),
 			Top:   trackTop + i*rowHeight,
 			Hint:  !blame,
 		})

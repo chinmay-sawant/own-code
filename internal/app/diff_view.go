@@ -8,8 +8,8 @@ import (
 func (a *App) diffColumns() (int, int) {
 	w := a.editorWidth()
 
-	unified := int(float64(w-a.zx(diffUnifiedW)) / a.zf(diffCellW))
-	split := int(float64(w/2-a.zx(diffSplitW)) / a.zf(diffCellW))
+	unified := int(float64(w-a.zx(diffUnifiedW)) / a.cellW("editor"))
+	split := int(float64(w/2-a.zx(diffSplitW)) / a.cellW("editor"))
 
 	if unified < wrapMinCols {
 		unified = wrapMinCols
@@ -472,12 +472,6 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		}
 		markCurrentDiffChangeWithStarts(rows, visible, start, current, a.cachedChangeStarts(rows))
 		a.sliceUnwrappedDiffRows(visible)
-
-		for i := range visible {
-			visible[i].Left = joinBlankSegments(visible[i].Left)
-			visible[i].Right = joinBlankSegments(visible[i].Right)
-		}
-
 		d.Rows = visible
 	}
 }
@@ -496,7 +490,7 @@ func (a *App) sliceUnwrappedDiffRows(visible []diffRow) {
 	}
 
 	unified, split := a.diffColumns()
-	col, rem := a.hscrollWindow(a.zf(diffCellW), unified)
+	col, rem := a.hscrollWindow(a.cellW("editor"), unified)
 
 	for i := range visible {
 		row := &visible[i]

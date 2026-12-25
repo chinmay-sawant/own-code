@@ -4,17 +4,13 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/chinmay-sawant/ownframe"
 )
 
-// The painter lays glyphs out at the font size rounded up, while layout
-// measures the true size. A clipped monospace label at 9.5px paints at the
-// 10px advance, so its clip needs room for that.
-func TestShortLabelsLeaveRoomForPaintedGlyphs(t *testing.T) {
-	const paintedAdvance = 10 * 0.6
-
+// A label sized to its text must not clip it: the clip has to reach the end of
+// the run the display list paints.
+func TestShortLabelsAreNotClipped(t *testing.T) {
 	app := newTestApp(t)
 	app.mode = "changes"
 	app.selectDiff("web/theme.css")
@@ -56,8 +52,8 @@ func TestShortLabelsLeaveRoomForPaintedGlyphs(t *testing.T) {
 			continue
 		}
 
-		painted := op.X*scale + paintedAdvance*float64(utf8.RuneCountInString(op.Text))
-		if right := (cx + cw) * scale; right < painted {
+		painted := (op.X + op.W) * scale
+		if right := (cx + cw) * scale; right < painted-0.1 {
 			t.Errorf("%q: clip ends at %.1f, glyphs reach %.1f", op.Text, right, painted)
 		}
 	}

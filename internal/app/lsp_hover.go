@@ -303,7 +303,7 @@ func (m *lspManager) hoverTargetIn(group int, boxX, boxY, x, y float64) (hoverTa
 		return hoverTarget{}, false
 	}
 
-	cell := a.zf(codeCellW)
+	cell := a.cellW("editor")
 	displayCol := rowStart + int((x-textLeft+float64(scrollX))/cell)
 
 	raw = strings.TrimSuffix(raw, "\r")

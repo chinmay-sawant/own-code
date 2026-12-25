@@ -155,7 +155,7 @@ func (a *App) maxLineWidthFor(group int) int {
 			}
 		}
 
-		return int(math.Ceil(float64(maxRunes) * a.zf(diffCellW)))
+		return int(math.Ceil(float64(maxRunes) * a.cellW("editor")))
 	}
 
 	doc := a.groupDoc(group)
@@ -171,7 +171,7 @@ func (a *App) maxLineWidthFor(group int) int {
 		}
 	}
 
-	return int(math.Ceil(float64(maxRunes) * a.zf(codeCellW)))
+	return int(math.Ceil(float64(maxRunes) * a.cellW("editor")))
 }
 
 // MaxLineWidth returns the maximum line width in pixels of the active document.

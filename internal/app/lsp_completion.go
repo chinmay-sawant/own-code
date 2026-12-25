@@ -692,7 +692,7 @@ func (a *App) editCaretAnchor() (int, int, int) {
 	}
 
 	rh := a.zx(rowH)
-	x := int(textLeft) - scrollX + int(float64(max(col-rowStart, 0))*a.zf(codeCellW))
+	x := int(textLeft) - scrollX + int(float64(max(col-rowStart, 0))*a.cellW("editor"))
 	top := int(box.Y) + a.stickyTopPx(group) + row*rh - a.hoverScrollY(group)
 
 	return x, top, top + rh

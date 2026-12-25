@@ -44,8 +44,8 @@ const (
 
 	codeGutter   = 54
 	codePadRight = 22
-	codeCellW    = 7.33 // monospace advance at the 12.2 px editor font
-	diffCellW    = 7.2  // monospace advance at the 12 px diff font
+	codeCellW    = codeFontPx * monoAdvance // one column of the editor face
+	diffCellW    = codeFontPx * monoAdvance // the diff face is the same
 	diffUnifiedW = 46 + 46 + 20 + 18
 	diffSplitW   = 44 + 12
 	wrapMinCols  = 8

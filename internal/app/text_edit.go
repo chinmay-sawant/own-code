@@ -1039,7 +1039,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 
 		if row.Line == caretLine && row.Start == caretStart && caretCol >= row.Start && caretCol <= row.Start+length {
 			row.Caret = true
-			row.CaretLeft = int(float64(caretCol-row.Start) * a.zf(codeCellW))
+			row.CaretLeft = int(float64(caretCol-row.Start) * a.cellW("editor"))
 			if !a.wrapForGroup(0) && a.scrollX > 0 {
 				row.CaretLeft -= a.scrollX
 			}
@@ -1047,7 +1047,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 
 		for _, ex := range extras {
 			if row.Line == ex.line && row.Start == ex.rowStart && ex.col >= row.Start && ex.col <= row.Start+length {
-				left := int(float64(ex.col-row.Start) * a.zf(codeCellW))
+				left := int(float64(ex.col-row.Start) * a.cellW("editor"))
 				if !a.wrapForGroup(0) && a.scrollX > 0 {
 					left -= a.scrollX
 				}
@@ -1099,7 +1099,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 				continue
 			}
 
-			left, width := selectionSpan(from, to, row.Start, newline, a.zf(codeCellW))
+			left, width := selectionSpan(from, to, row.Start, newline, a.cellW("editor"))
 			if !a.wrapForGroup(0) {
 				left -= a.scrollX
 			}

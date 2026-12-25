@@ -226,10 +226,7 @@
   font-size: var(--fs-caption);
 }
 
-/* The box takes spare room: glyphs paint up to 7% wider than layout measures
-   at fractional font sizes, and a max-width in percent resolves against the
-   label itself. Either one cut "zsh" short. */
-.term-foot-shell { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-foot-shell { min-width: 0; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-foot-fill { flex: 1; }
 .term-foot-state { flex: 0 0 auto; color: var(--muted); }
 .term-foot-state.live { color: var(--green); }
