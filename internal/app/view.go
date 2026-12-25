@@ -879,6 +879,7 @@ type mergeView struct {
 	Dir         string
 	NameShort   string
 	DirShort    string
+	NoteShort   string
 	// Index is 1-based and only meaningful when Total is greater than zero.
 	Index      int
 	Total      int
@@ -886,12 +887,16 @@ type mergeView struct {
 	Dirty      bool
 	CanStage   bool
 	HasMarkers bool
-	// Narrow shortens the header controls in the split-width editor.
-	Narrow     bool
-	BaseSource string
-	Note       string
-	TrackTop   int
-	Rows       []mergeRow
+	// Hide is what the header leaves out; the rest pick short button labels
+	// in the rows.
+	Hide           mergeHidden
+	ShortActions   bool
+	HideRowCompare bool
+	ShortFooter    bool
+	BaseSource     string
+	Note           string
+	TrackTop       int
+	Rows           []mergeRow
 }
 
 // mergeRow is one fixed-height row in the merge editor: a conflict header,

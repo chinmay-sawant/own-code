@@ -53,17 +53,17 @@
 
   <div class="crumbs{{if .FindFirst}} finding{{end}}{{if .CrumbHide.Toggles}} tight{{end}}" id="crumbs">
     {{if eq .Mode "merge"}}
-      <span class="cstat st-uu">UU</span>
+      {{if not .Merge.Hide.Status}}<span class="cstat st-uu" id="merge-status">UU</span>{{end}}
       <span class="crumb-path diff-path merge-path" id="merge-path" title="{{.Merge.Path}}">{{if .Merge.DirShort}}<span class="diff-dir">{{.Merge.DirShort}}/</span>{{end}}<b>{{.Merge.NameShort}}</b></span>
-      <span class="tabs-fill"></span>
-      <span class="merge-count mono" id="merge-count">{{if .Merge.Total}}Conflict {{.Merge.Index}} of {{.Merge.Total}}{{else}}No conflicts{{end}}</span>
-      <button class="crumb-btn{{if le .Merge.Index 1}} off{{end}}" id="merge-prev" data-action="merge-prev" type="button" title="Previous conflict (p)" aria-label="Previous conflict"{{if le .Merge.Index 1}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>↑</button>
-      <button class="crumb-btn{{if ge .Merge.Index .Merge.Total}} off{{end}}" id="merge-next" data-action="merge-next" type="button" title="Next conflict (n)" aria-label="Next conflict"{{if ge .Merge.Index .Merge.Total}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>↓</button>
-      <button class="crumb-btn{{if .Merge.Compare}} on{{end}}" id="merge-compare" data-action="merge-compare" type="button" title="Compare the common base" aria-pressed="{{if .Merge.Compare}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Narrow}}Compare{{else}}Compare Base{{end}}</button>
-      <button class="crumb-btn{{if .Merge.Dirty}} on{{end}}" id="merge-save" data-action="merge-save" type="button" title="Save the merge result (Ctrl+S)"{{if .Modal}} tabindex="-1"{{end}}>Save{{if .Merge.Dirty}} ·{{end}}</button>
-      <button class="crumb-btn stage{{if not .Merge.CanStage}} off{{end}}" id="merge-stage" data-action="merge-stage" type="button" title="Resolve and stage this file"{{if not .Merge.CanStage}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Narrow}}Stage{{else}}Mark Resolved &amp; Stage{{end}}</button>
-      <button class="crumb-btn" id="merge-edit" data-action="merge-edit" type="button" title="Edit the merge result in the text editor"{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Narrow}}Edit{{else}}Edit Result{{end}}</button>
-      <span class="merge-note" title="{{.Merge.Note}}">{{.Merge.Note}}</span>
+      {{if not .Merge.Hide.Tight}}<span class="tabs-fill"></span>{{end}}
+      <span class="merge-count mono" id="merge-count">{{if .Merge.Total}}{{if not .Merge.Hide.ShortCount}}Conflict {{end}}{{.Merge.Index}} of {{.Merge.Total}}{{else}}No conflicts{{end}}</span>
+      {{if not .Merge.Hide.Arrows}}<button class="crumb-btn{{if le .Merge.Index 1}} off{{end}}" id="merge-prev" data-action="merge-prev" type="button" title="Previous conflict (p)" aria-label="Previous conflict"{{if le .Merge.Index 1}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>↑</button>
+      <button class="crumb-btn{{if ge .Merge.Index .Merge.Total}} off{{end}}" id="merge-next" data-action="merge-next" type="button" title="Next conflict (n)" aria-label="Next conflict"{{if ge .Merge.Index .Merge.Total}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>↓</button>{{end}}
+      {{if not .Merge.Hide.Compare}}<button class="crumb-btn{{if .Merge.Compare}} on{{end}}" id="merge-compare" data-action="merge-compare" type="button" title="Compare the common base" aria-pressed="{{if .Merge.Compare}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Hide.Short}}Compare{{else}}Compare Base{{end}}</button>{{end}}
+      {{if not .Merge.Hide.Save}}<button class="crumb-btn{{if .Merge.Dirty}} on{{end}}" id="merge-save" data-action="merge-save" type="button" title="Save the merge result (Ctrl+S)"{{if .Modal}} tabindex="-1"{{end}}>Save{{if .Merge.Dirty}} ·{{end}}</button>{{end}}
+      {{if not .Merge.Hide.Stage}}<button class="crumb-btn stage{{if not .Merge.CanStage}} off{{end}}" id="merge-stage" data-action="merge-stage" type="button" title="Resolve and stage this file"{{if not .Merge.CanStage}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Hide.Short}}Stage{{else}}Mark Resolved &amp; Stage{{end}}</button>{{end}}
+      {{if not .Merge.Hide.Edit}}<button class="crumb-btn" id="merge-edit" data-action="merge-edit" type="button" title="Edit the merge result in the text editor"{{if .Modal}} tabindex="-1"{{end}}>{{if .Merge.Hide.Short}}Edit{{else}}Edit Result{{end}}</button>{{end}}
+      {{if not .Merge.Hide.Note}}<span class="merge-note" id="merge-note" title="{{.Merge.Note}}">{{.Merge.NoteShort}}</span>{{end}}
     {{else if eq .Mode "changes"}}
       {{if .Diff.HasFiles}}
       {{if .FindOpen}}
@@ -122,14 +122,14 @@
           {{else if eq .Kind "action"}}
           <div class="mrow merge-actions{{if .Current}} current{{end}}" id="merge-actions-{{.Conflict}}">
             {{if ge .Conflict 0}}
-            <button class="merge-btn ours" id="merge-ours-{{.Conflict}}" data-action="merge-accept:ours:{{.Conflict}}" type="button" title="Accept the current-branch lines"{{if $.Modal}} tabindex="-1"{{end}}>Accept Current</button>
-            <button class="merge-btn theirs" id="merge-theirs-{{.Conflict}}" data-action="merge-accept:theirs:{{.Conflict}}" type="button" title="Accept the incoming-branch lines"{{if $.Modal}} tabindex="-1"{{end}}>Accept Incoming</button>
-            <button class="merge-btn both" id="merge-both-{{.Conflict}}" data-action="merge-accept:both:{{.Conflict}}" type="button" title="Keep both sides"{{if $.Modal}} tabindex="-1"{{end}}>Accept Both</button>
-            <button class="merge-btn compare{{if $.Merge.Compare}} on{{end}}" id="merge-compare-{{.Conflict}}" data-action="merge-compare" type="button" title="Show the common base"{{if $.Modal}} tabindex="-1"{{end}}>Compare</button>
+            <button class="merge-btn ours" id="merge-ours-{{.Conflict}}" data-action="merge-accept:ours:{{.Conflict}}" type="button" title="Accept the current-branch lines"{{if $.Modal}} tabindex="-1"{{end}}>{{if not $.Merge.ShortActions}}Accept {{end}}Current</button>
+            <button class="merge-btn theirs" id="merge-theirs-{{.Conflict}}" data-action="merge-accept:theirs:{{.Conflict}}" type="button" title="Accept the incoming-branch lines"{{if $.Modal}} tabindex="-1"{{end}}>{{if not $.Merge.ShortActions}}Accept {{end}}Incoming</button>
+            <button class="merge-btn both" id="merge-both-{{.Conflict}}" data-action="merge-accept:both:{{.Conflict}}" type="button" title="Keep both sides"{{if $.Modal}} tabindex="-1"{{end}}>{{if not $.Merge.ShortActions}}Accept {{end}}Both</button>
+            {{if not $.Merge.HideRowCompare}}<button class="merge-btn compare{{if $.Merge.Compare}} on{{end}}" id="merge-compare-{{.Conflict}}" data-action="merge-compare" type="button" title="Show the common base"{{if $.Modal}} tabindex="-1"{{end}}>Compare</button>{{end}}
             {{else}}
             <button class="merge-btn" id="merge-save-footer" data-action="merge-save" type="button"{{if $.Modal}} tabindex="-1"{{end}}>Save</button>
-            <button class="merge-btn stage" id="merge-stage-footer" data-action="merge-stage" type="button"{{if not $.Merge.CanStage}} disabled{{end}}{{if $.Modal}} tabindex="-1"{{end}}>{{if $.Merge.Narrow}}Stage{{else}}Mark Resolved &amp; Stage{{end}}</button>
-            <button class="merge-btn" id="merge-edit-footer" data-action="merge-edit" type="button"{{if $.Modal}} tabindex="-1"{{end}}>{{if $.Merge.Narrow}}Edit{{else}}Edit Result{{end}}</button>
+            <button class="merge-btn stage" id="merge-stage-footer" data-action="merge-stage" type="button"{{if not $.Merge.CanStage}} disabled{{end}}{{if $.Modal}} tabindex="-1"{{end}}>{{if $.Merge.ShortFooter}}Stage{{else}}Mark Resolved &amp; Stage{{end}}</button>
+            <button class="merge-btn" id="merge-edit-footer" data-action="merge-edit" type="button"{{if $.Modal}} tabindex="-1"{{end}}>{{if $.Merge.ShortFooter}}Edit{{else}}Edit Result{{end}}</button>
             {{end}}
           </div>
           {{else if eq .Kind "meta"}}

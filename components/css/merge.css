@@ -68,9 +68,8 @@
   font-weight: 800;
 }
 
-/* Keep the path at its text width instead of letting it claim half of the
-   free space and run under the conflict counter. */
-.merge-path { flex: 0 1 auto; max-width: 42%; }
+/* Keep the path at its text width; Go clips it to fit (see mergeBar). */
+.merge-path { flex: 0 1 auto; }
 .merge-path b { color: var(--text); }
 /* The path can paint past its measured box; the count and note carry the
    crumbs background so the path ink never mixes with their labels. */
@@ -87,7 +86,7 @@
   position: relative;
   z-index: 11;
   background-color: var(--bg);
-  flex: 0 1 180px;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -241,7 +240,3 @@
 .merge-btn:disabled { opacity: 0.45; cursor: default; }
 .merge-btn:focus { outline: 0; }
 .merge-btn:focus-visible { outline: 0; border-color: var(--muted); background-color: var(--panel-3); }
-
-@media (max-width: 1120px) {
-  .merge-note { display: none; }
-}

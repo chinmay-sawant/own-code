@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(131783)
+	b.Grow(131817)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1663,7 +1663,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	}
 	b.WriteString("\" id=\"crumbs\">\n    ")
 	if v.Mode == "merge" {
-		b.WriteString("\n      <span class=\"cstat st-uu\">UU</span>\n      <span class=\"crumb-path diff-path merge-path\" id=\"merge-path\" title=\"")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Status) {
+			b.WriteString("<span class=\"cstat st-uu\" id=\"merge-status\">UU</span>")
+		}
+		b.WriteString("\n      <span class=\"crumb-path diff-path merge-path\" id=\"merge-path\" title=\"")
 		b.WriteString(html.EscapeString(v.Merge.Path))
 		b.WriteString("\">")
 		if v.Merge.DirShort != "" {
@@ -1673,101 +1677,131 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("<b>")
 		b.WriteString(html.EscapeString(v.Merge.NameShort))
-		b.WriteString("</b></span>\n      <span class=\"tabs-fill\"></span>\n      <span class=\"merge-count mono\" id=\"merge-count\">")
+		b.WriteString("</b></span>\n      ")
+		if !(v.Merge.Hide.Tight) {
+			b.WriteString("<span class=\"tabs-fill\"></span>")
+		}
+		b.WriteString("\n      <span class=\"merge-count mono\" id=\"merge-count\">")
 		if v.Merge.Total != 0 {
-			b.WriteString("Conflict ")
+			if !(v.Merge.Hide.ShortCount) {
+				b.WriteString("Conflict ")
+			}
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Merge.Index), 10))
 			b.WriteString(" of ")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Merge.Total), 10))
 		} else {
 			b.WriteString("No conflicts")
 		}
-		b.WriteString("</span>\n      <button class=\"crumb-btn")
-		if v.Merge.Index <= 1 {
-			b.WriteString(" off")
+		b.WriteString("</span>\n      ")
+		if !(v.Merge.Hide.Arrows) {
+			b.WriteString("<button class=\"crumb-btn")
+			if v.Merge.Index <= 1 {
+				b.WriteString(" off")
+			}
+			b.WriteString("\" id=\"merge-prev\" data-action=\"merge-prev\" type=\"button\" title=\"Previous conflict (p)\" aria-label=\"Previous conflict\"")
+			if v.Merge.Index <= 1 {
+				b.WriteString(" disabled")
+			}
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">↑</button>\n      <button class=\"crumb-btn")
+			if v.Merge.Index >= v.Merge.Total {
+				b.WriteString(" off")
+			}
+			b.WriteString("\" id=\"merge-next\" data-action=\"merge-next\" type=\"button\" title=\"Next conflict (n)\" aria-label=\"Next conflict\"")
+			if v.Merge.Index >= v.Merge.Total {
+				b.WriteString(" disabled")
+			}
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">↓</button>")
 		}
-		b.WriteString("\" id=\"merge-prev\" data-action=\"merge-prev\" type=\"button\" title=\"Previous conflict (p)\" aria-label=\"Previous conflict\"")
-		if v.Merge.Index <= 1 {
-			b.WriteString(" disabled")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Compare) {
+			b.WriteString("<button class=\"crumb-btn")
+			if v.Merge.Compare {
+				b.WriteString(" on")
+			}
+			b.WriteString("\" id=\"merge-compare\" data-action=\"merge-compare\" type=\"button\" title=\"Compare the common base\" aria-pressed=\"")
+			if v.Merge.Compare {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">")
+			if v.Merge.Hide.Short {
+				b.WriteString("Compare")
+			} else {
+				b.WriteString("Compare Base")
+			}
+			b.WriteString("</button>")
 		}
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Save) {
+			b.WriteString("<button class=\"crumb-btn")
+			if v.Merge.Dirty {
+				b.WriteString(" on")
+			}
+			b.WriteString("\" id=\"merge-save\" data-action=\"merge-save\" type=\"button\" title=\"Save the merge result (Ctrl+S)\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">Save")
+			if v.Merge.Dirty {
+				b.WriteString(" ·")
+			}
+			b.WriteString("</button>")
 		}
-		b.WriteString(">↑</button>\n      <button class=\"crumb-btn")
-		if v.Merge.Index >= v.Merge.Total {
-			b.WriteString(" off")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Stage) {
+			b.WriteString("<button class=\"crumb-btn stage")
+			if !(v.Merge.CanStage) {
+				b.WriteString(" off")
+			}
+			b.WriteString("\" id=\"merge-stage\" data-action=\"merge-stage\" type=\"button\" title=\"Resolve and stage this file\"")
+			if !(v.Merge.CanStage) {
+				b.WriteString(" disabled")
+			}
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">")
+			if v.Merge.Hide.Short {
+				b.WriteString("Stage")
+			} else {
+				b.WriteString("Mark Resolved &amp; Stage")
+			}
+			b.WriteString("</button>")
 		}
-		b.WriteString("\" id=\"merge-next\" data-action=\"merge-next\" type=\"button\" title=\"Next conflict (n)\" aria-label=\"Next conflict\"")
-		if v.Merge.Index >= v.Merge.Total {
-			b.WriteString(" disabled")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Edit) {
+			b.WriteString("<button class=\"crumb-btn\" id=\"merge-edit\" data-action=\"merge-edit\" type=\"button\" title=\"Edit the merge result in the text editor\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">")
+			if v.Merge.Hide.Short {
+				b.WriteString("Edit")
+			} else {
+				b.WriteString("Edit Result")
+			}
+			b.WriteString("</button>")
 		}
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
+		b.WriteString("\n      ")
+		if !(v.Merge.Hide.Note) {
+			b.WriteString("<span class=\"merge-note\" id=\"merge-note\" title=\"")
+			b.WriteString(html.EscapeString(v.Merge.Note))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(v.Merge.NoteShort))
+			b.WriteString("</span>")
 		}
-		b.WriteString(">↓</button>\n      <button class=\"crumb-btn")
-		if v.Merge.Compare {
-			b.WriteString(" on")
-		}
-		b.WriteString("\" id=\"merge-compare\" data-action=\"merge-compare\" type=\"button\" title=\"Compare the common base\" aria-pressed=\"")
-		if v.Merge.Compare {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-		b.WriteString("\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">")
-		if v.Merge.Narrow {
-			b.WriteString("Compare")
-		} else {
-			b.WriteString("Compare Base")
-		}
-		b.WriteString("</button>\n      <button class=\"crumb-btn")
-		if v.Merge.Dirty {
-			b.WriteString(" on")
-		}
-		b.WriteString("\" id=\"merge-save\" data-action=\"merge-save\" type=\"button\" title=\"Save the merge result (Ctrl+S)\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">Save")
-		if v.Merge.Dirty {
-			b.WriteString(" ·")
-		}
-		b.WriteString("</button>\n      <button class=\"crumb-btn stage")
-		if !(v.Merge.CanStage) {
-			b.WriteString(" off")
-		}
-		b.WriteString("\" id=\"merge-stage\" data-action=\"merge-stage\" type=\"button\" title=\"Resolve and stage this file\"")
-		if !(v.Merge.CanStage) {
-			b.WriteString(" disabled")
-		}
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">")
-		if v.Merge.Narrow {
-			b.WriteString("Stage")
-		} else {
-			b.WriteString("Mark Resolved &amp; Stage")
-		}
-		b.WriteString("</button>\n      <button class=\"crumb-btn\" id=\"merge-edit\" data-action=\"merge-edit\" type=\"button\" title=\"Edit the merge result in the text editor\"")
-		if v.Modal {
-			b.WriteString(" tabindex=\"-1\"")
-		}
-		b.WriteString(">")
-		if v.Merge.Narrow {
-			b.WriteString("Edit")
-		} else {
-			b.WriteString("Edit Result")
-		}
-		b.WriteString("</button>\n      <span class=\"merge-note\" title=\"")
-		b.WriteString(html.EscapeString(v.Merge.Note))
-		b.WriteString("\">")
-		b.WriteString(html.EscapeString(v.Merge.Note))
-		b.WriteString("</span>\n    ")
+		b.WriteString("\n    ")
 	} else if v.Mode == "changes" {
 		b.WriteString("\n      ")
 		if v.Diff.HasFiles {
@@ -2083,7 +2117,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
-					b.WriteString(">Accept Current</button>\n            <button class=\"merge-btn theirs\" id=\"merge-theirs-")
+					b.WriteString(">")
+					if !(v.Merge.ShortActions) {
+						b.WriteString("Accept ")
+					}
+					b.WriteString("Current</button>\n            <button class=\"merge-btn theirs\" id=\"merge-theirs-")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-accept:theirs:")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
@@ -2091,7 +2129,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
-					b.WriteString(">Accept Incoming</button>\n            <button class=\"merge-btn both\" id=\"merge-both-")
+					b.WriteString(">")
+					if !(v.Merge.ShortActions) {
+						b.WriteString("Accept ")
+					}
+					b.WriteString("Incoming</button>\n            <button class=\"merge-btn both\" id=\"merge-both-")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
 					b.WriteString("\" data-action=\"merge-accept:both:")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
@@ -2099,17 +2141,25 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					if v.Modal {
 						b.WriteString(" tabindex=\"-1\"")
 					}
-					b.WriteString(">Accept Both</button>\n            <button class=\"merge-btn compare")
-					if v.Merge.Compare {
-						b.WriteString(" on")
+					b.WriteString(">")
+					if !(v.Merge.ShortActions) {
+						b.WriteString("Accept ")
 					}
-					b.WriteString("\" id=\"merge-compare-")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
-					b.WriteString("\" data-action=\"merge-compare\" type=\"button\" title=\"Show the common base\"")
-					if v.Modal {
-						b.WriteString(" tabindex=\"-1\"")
+					b.WriteString("Both</button>\n            ")
+					if !(v.Merge.HideRowCompare) {
+						b.WriteString("<button class=\"merge-btn compare")
+						if v.Merge.Compare {
+							b.WriteString(" on")
+						}
+						b.WriteString("\" id=\"merge-compare-")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item28.Conflict), 10))
+						b.WriteString("\" data-action=\"merge-compare\" type=\"button\" title=\"Show the common base\"")
+						if v.Modal {
+							b.WriteString(" tabindex=\"-1\"")
+						}
+						b.WriteString(">Compare</button>")
 					}
-					b.WriteString(">Compare</button>\n            ")
+					b.WriteString("\n            ")
 				} else {
 					b.WriteString("\n            <button class=\"merge-btn\" id=\"merge-save-footer\" data-action=\"merge-save\" type=\"button\"")
 					if v.Modal {
@@ -2123,7 +2173,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">")
-					if v.Merge.Narrow {
+					if v.Merge.ShortFooter {
 						b.WriteString("Stage")
 					} else {
 						b.WriteString("Mark Resolved &amp; Stage")
@@ -2133,7 +2183,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(" tabindex=\"-1\"")
 					}
 					b.WriteString(">")
-					if v.Merge.Narrow {
+					if v.Merge.ShortFooter {
 						b.WriteString("Edit")
 					} else {
 						b.WriteString("Edit Result")

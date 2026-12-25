@@ -327,6 +327,7 @@ type App struct {
 	mergeUnavailable bool
 	mergeNote        string
 	mergeRows        []mergeRow
+	mergeCols        int // columns a note row holds, from the last fill
 
 	popup        popupState
 	confirmOpen  bool

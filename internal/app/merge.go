@@ -225,7 +225,6 @@ func (a *App) fillMerge(v *View) {
 		Total:       len(a.mergeConflicts),
 		Compare:     a.mergeCompare,
 		Dirty:       a.mergeDirty,
-		Narrow:      v.PaneWidth < a.zx(700),
 		HasMarkers:  merge.HasMarkers(a.mergeResult),
 		BaseSource:  a.mergeBaseSource,
 		Note:        a.mergeNote,
@@ -236,9 +235,7 @@ func (a *App) fillMerge(v *View) {
 		mv.Index = min(a.mergeIndex, mv.Total-1) + 1
 	}
 
-	winW, _ := a.page.Size()
-	mv.NameShort, mv.DirShort = clipDiffPath(v.PaneWidth, winW, mv.Name, mv.Dir)
-
+	a.mergeCols = a.mergeMetaCols(v)
 	rows := a.mergeRowModels()
 	a.mergeRows = rows
 
@@ -260,12 +257,18 @@ func (a *App) fillMerge(v *View) {
 		}
 	}
 
+	a.fitMerge(v, &mv)
 	v.Merge = mv
 }
 
 // mergeRowModels builds the fixed-height rows for the merge editor. Rows are
-// conflict headers, ours/theirs/base lines, and one action row per conflict.
+// conflict headers, ours/theirs/base lines, one action row per conflict, and
+// the file's Save row at the end.
 func (a *App) mergeRowModels() []mergeRow {
+	return wrapMergeNotes(a.mergeContentRows(), a.mergeCols)
+}
+
+func (a *App) mergeContentRows() []mergeRow {
 	if a.mergeUnavailable {
 		return []mergeRow{{
 			Kind:  mergeRowMeta,
@@ -283,7 +286,7 @@ func (a *App) mergeRowModels() []mergeRow {
 			Conflict:  -1,
 			SideFirst: first,
 			No:        strconv.Itoa(no),
-			Text:      expandTabs(lines[no-1]),
+			Text:      expandTabs(strings.TrimSuffix(lines[no-1], "\r")),
 		}
 	}
 
@@ -307,6 +310,10 @@ func (a *App) mergeRowModels() []mergeRow {
 	}
 
 	rows := make([]mergeRow, 0, len(a.mergeConflicts)*8)
+	// The header drops the note in narrow panes, so a warning is a row too.
+	if a.mergeNote != "" {
+		rows = append(rows, mergeRow{Kind: mergeRowMeta, Conflict: -1, Label: "Note", Text: a.mergeNote})
+	}
 
 	cursor := 1
 	resultStarted := false
@@ -425,7 +432,8 @@ func (a *App) mergeRowModels() []mergeRow {
 
 	emitResult(len(lines) + 1)
 
-	return rows
+	// Save and Edit Result stay reachable when the header has no room.
+	return append(rows, mergeRow{Kind: mergeRowAction, Conflict: -1})
 }
 
 // mergeResultLines splits the merge result into document lines without the
@@ -560,7 +568,9 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 		return false
 	}
 
-	if err := a.ws.writeFile(path, []byte(a.mergeResult)); err != nil {
+	// The result holds the file's own bytes; encoding them again would double
+	// CRLF endings and the BOM.
+	if err := a.ws.writeFileRaw(path, []byte(a.mergeResult)); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
 
@@ -708,8 +718,16 @@ func (a *App) editMergeResult() {
 	doc := a.ws.openDoc(path)
 	a.docs[path] = doc
 
-	buffer := edit.NewBuffer(path, raw)
-	buffer.SetText(result)
+	// The editor holds decoded text and encodes it again on save.
+	decode := func(b []byte) string {
+		if text, _, _, ok := decodeText(b); ok {
+			return text
+		}
+
+		return string(b)
+	}
+	buffer := edit.NewBuffer(path, []byte(decode(raw)))
+	buffer.SetText(decode([]byte(result)))
 	a.edit = buffer
 	a.editing = true
 	a.editCaret = 0

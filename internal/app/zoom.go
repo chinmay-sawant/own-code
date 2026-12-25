@@ -423,6 +423,7 @@ func zoomFontTable() []zoomFont {
 		// Merge editor.
 		{".mrow", 12},
 		{".merge-head", 9.5},
+		{".merge-meta", 9.5},
 		{".merge-btn", 8.5},
 	}
 }
