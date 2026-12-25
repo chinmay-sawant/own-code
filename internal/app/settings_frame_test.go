@@ -46,7 +46,9 @@ func TestSettingsFrameSteadyAndScrollable(t *testing.T) {
 				t.Fatal(err)
 			}
 			if c.zoom != 1 {
-				a.setZoom(ctx, c.zoom)
+				if err := a.setZoom(ctx, c.zoom); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := a.onClick(ctx, ownframe.Box{Action: "settings-open"}); err != nil {
 				t.Fatal(err)

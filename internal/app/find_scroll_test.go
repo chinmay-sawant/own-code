@@ -180,7 +180,6 @@ func TestFindDiffExpandReloadCommitBranch(t *testing.T) {
 		t.Fatalf("expand: %d -> %d hits, current %q, want %q on a new row", total, len(app.findHits), currentText(app), want)
 	}
 
-	rowBefore = app.findHits[app.findIndex].Line
 	writeFile(t, dir, "long.txt", "new first\nnew second\n"+findScrollText("work"))
 	app.ReloadChanges(ctx, false)
 	// A reload collapses the hidden lines again.

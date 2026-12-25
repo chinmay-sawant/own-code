@@ -3,8 +3,8 @@ module github.com/chinmay-sawant/own-code
 go 1.26.12
 
 require (
-	github.com/chinmay-sawant/blinkless v0.2.3-0.20261224171736-8c4f78d0c624
-	github.com/chinmay-sawant/ownframe v0.0.17-0.20261217095610-69199b9e99e8
+	github.com/chinmay-sawant/blinkless v0.2.3-0.20261225121523-39b5457cce14
+	github.com/chinmay-sawant/ownframe v0.0.18-0.20261225122439-df317841386c
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
@@ -23,8 +23,8 @@ require (
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/benoitkugler/textlayout v0.3.2 // indirect
 	github.com/benoitkugler/textprocessing v0.0.6 // indirect
-	github.com/chinmay-sawant/skialess v0.2.1-0.20261224172041-96308fe0575c // indirect
-	github.com/chinmay-sawant/skialess/ebiten v0.2.1-0.20261224172041-96308fe0575c // indirect
+	github.com/chinmay-sawant/skialess v0.2.1-0.20261225121529-85f6379a7871 // indirect
+	github.com/chinmay-sawant/skialess/ebiten v0.2.1-0.20261225121529-85f6379a7871 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
@@ -56,11 +56,4 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/token v1.1.0 // indirect
 	star-tex.org/x/tex v0.7.1 // indirect
-)
-
-replace (
-	github.com/chinmay-sawant/blinkless => ../blinkless
-	github.com/chinmay-sawant/ownframe => ../ownframe
-	github.com/chinmay-sawant/skialess => ../skialess
-	github.com/chinmay-sawant/skialess/ebiten => ../skialess/ebiten
 )

@@ -447,7 +447,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 
 	// A field keeps its keys. Only chords that leave the buffer alone still
 	// reach the editor.
-	if a.fieldOwnsKeys() && !(a.ctrl && keepsBuffer(key)) {
+	if a.fieldOwnsKeys() && (!a.ctrl || !keepsBuffer(key)) {
 		_, err := a.dispatchOverlayAndFocusKeys(ctx, key)
 
 		return err

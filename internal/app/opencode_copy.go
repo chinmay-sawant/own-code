@@ -46,8 +46,8 @@ func (a *App) copyOpenCodeChat(id string) {
 			}
 		}
 	}
-	switch {
-	case text == "":
+	switch text {
+	case "":
 		a.showToast("info", "Nothing to copy", "This chat has no text yet.")
 	default:
 		if err := ownframe.Write(text); err != nil {

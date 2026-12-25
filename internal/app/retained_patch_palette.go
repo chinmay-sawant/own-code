@@ -50,7 +50,7 @@ func canPatchPaletteList(prev, next *View) bool {
 	if prev.Palette.Mode != next.Palette.Mode {
 		return false
 	}
-	if len(prev.Palette.Rows) != len(next.Palette.Rows) && !(prev.Palette.Scroll && next.Palette.Scroll) {
+	if len(prev.Palette.Rows) != len(next.Palette.Rows) && (!prev.Palette.Scroll || !next.Palette.Scroll) {
 		return false
 	}
 
