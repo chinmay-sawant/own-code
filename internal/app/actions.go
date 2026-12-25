@@ -1220,6 +1220,13 @@ func (a *App) treeKeyDown(ctx context.Context, key string) (bool, error) {
 	return true, nil
 }
 
+// dialogOpen reports whether a dialog, menu or palette with a backdrop covers
+// the workspace.
+func (a *App) dialogOpen() bool {
+	return a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen ||
+		a.commitDialogOpen || a.fileMenu || a.browseOpen
+}
+
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.thumbDy = 0
@@ -1231,6 +1238,11 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		a.cardDy = 0
 		a.cardStartLeft = a.inlineCard.Left
 		a.cardStartTop = a.inlineCard.Top
+		return true, nil
+	}
+	// Both side handles come after the dialogs in the document, so they are
+	// hit through a backdrop. Take the press, but resize nothing behind it.
+	if (box.ID == openCodeDockGripID || box.ID == "drawer-resize") && a.dialogOpen() {
 		return true, nil
 	}
 	if box.ID == openCodeDockGripID && a.openCode.panelOpen {
@@ -1474,7 +1486,9 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.openCode.dockDrag {
-		a.moveOpenCodeDockDrag(dx)
+		if !a.moveOpenCodeDockDrag(dx) {
+			return nil
+		}
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -1701,6 +1715,7 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	if a.openCode.dockDrag {
 		a.openCode.dockDrag = false
 		a.persistOpenCodeDockWidth()
+		a.syncTerminalSize(ctx)
 		a.refresh()
 
 		return a.page.Redraw(ctx)

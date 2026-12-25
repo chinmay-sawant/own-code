@@ -467,6 +467,11 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 			fmt.Fprintf(&b, "%s { font-size:%dpx !important; }", f.sel, max(1, int(math.Round(f.base*z*fontRatio))))
 		}
 
+		// The chat handle stays at least 6 px wide when zoomed out, and the
+		// panel pads by the same amount so nothing sits under it.
+		grip := max(openCodeDockGripW, int(math.Round(openCodeDockGripW*z)))
+		fmt.Fprintf(&b, ".opencode-dock-resize { width:%dpx !important; } .opencode-panel { padding-left:%dpx !important; }", grip, grip)
+
 		zoomWindowControlCSS(&b, px)
 		zoomTreeCSS(&b, px)
 		zoomEditorCSS(&b, px)

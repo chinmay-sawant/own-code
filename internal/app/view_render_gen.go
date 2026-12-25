@@ -1436,13 +1436,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(v.ThumbColor))
 		b.WriteString("\"/></svg></span>\n</button>\n")
 	}
-	b.WriteString("\n\n<button class=\"drawer-resize\" id=\"drawer-resize\" type=\"button\" title=\"Drag to resize the drawer (up to 30% wider)\" aria-label=\"Resize the drawer\" tabindex=\"-1\" style=\"left:")
-	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeLeft), 10))
-	b.WriteString("px;top:")
-	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeTop), 10))
-	b.WriteString("px;height:")
-	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeH), 10))
-	b.WriteString("px\"><span class=\"drawer-grip\" aria-hidden=\"true\"></span></button>\n<main class=\"void\" id=\"void\"><div class=\"scroll-space\" style=\"height:")
+	b.WriteString("\n<main class=\"void\" id=\"void\"><div class=\"scroll-space\" style=\"height:")
 	b.Write(strconv.AppendInt(numBuf[:0], int64(v.SpaceHeight), 10))
 	b.WriteString("px\"></div></main>\n\n<section class=\"editor")
 	if v.Split {
@@ -6354,6 +6348,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(">Next</button>\n  </footer>\n</section>\n")
 	}
 	b.WriteString("\n")
+	b.WriteString("\n<button class=\"drawer-resize\" id=\"drawer-resize\" type=\"button\" title=\"Drag to resize the drawer (up to 30% wider)\" aria-label=\"Resize the drawer\" tabindex=\"-1\" style=\"left:")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeLeft), 10))
+	b.WriteString("px;top:")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeTop), 10))
+	b.WriteString("px;height:")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.DrawerResizeH), 10))
+	b.WriteString("px\"><span class=\"drawer-grip\" aria-hidden=\"true\"></span></button>\n")
 	if v.OpenCodePanel.Open {
 		b.WriteString("\n<section class=\"opencode-panel\" id=\"opencode-panel\" style=\"width:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodePanel.DockWidth), 10))

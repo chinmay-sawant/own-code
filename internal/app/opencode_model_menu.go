@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ const (
 	openCodeHistoryMenuID      = "opencode-history-menu"
 	openCodeHistoryMenuInnerID = "opencode-history-menu-inner"
 	openCodeDockGripID         = "opencode-dock-resize"
+	openCodeDockGripW          = 6 // base px; mirrors the .drawer-resize width
 )
 
 // Model states shown instead of a model name.
@@ -309,16 +311,19 @@ func (a *App) agentDockMax() int {
 
 func (a *App) startOpenCodeDockDrag() {
 	a.openCode.dockDrag = true
-	a.openCode.dockDragStart = int(float64(a.agentDockWidth()) / a.uiZoom())
+	a.openCode.dockDragStart = int(math.Round(float64(a.agentDockWidth()) / a.uiZoom()))
 	a.openCode.dockDragDx = 0
 }
 
-// moveOpenCodeDockDrag widens the dock as the grip moves left.
-func (a *App) moveOpenCodeDockDrag(dx float64) {
+// moveOpenCodeDockDrag widens the dock as the grip moves left. It reports
+// whether the painted width changed, so a clamped drag does not rebuild the view.
+func (a *App) moveOpenCodeDockDrag(dx float64) bool {
+	before := a.agentDockWidth()
 	a.openCode.dockDragDx += dx
 	maxBase := max(openCodeDockFloor, int(float64(a.agentDockMax())/a.uiZoom()))
-	w := a.openCode.dockDragStart - int(a.openCode.dockDragDx/a.uiZoom())
+	w := a.openCode.dockDragStart - int(math.Round(a.openCode.dockDragDx/a.uiZoom()))
 	a.openCode.dockWidth = max(openCodeDockMin, min(w, maxBase))
+	return a.agentDockWidth() != before
 }
 
 // --- dropdown scrolling ------------------------------------------------------

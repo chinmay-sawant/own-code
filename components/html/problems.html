@@ -31,3 +31,6 @@
   </footer>
 </section>
 {{end}}
+{{/* Drawer handle: it sits here, after the editor and bottom panels, because
+     hit testing follows document order and they would take its right half. */}}
+<button class="drawer-resize" id="drawer-resize" type="button" title="Drag to resize the drawer (up to 30% wider)" aria-label="Resize the drawer" tabindex="-1" style="left:{{.DrawerResizeLeft}}px;top:{{.DrawerResizeTop}}px;height:{{.DrawerResizeH}}px"><span class="drawer-grip" aria-hidden="true"></span></button>
