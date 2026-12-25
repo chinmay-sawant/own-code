@@ -53,9 +53,9 @@
 .btn.primary:hover,
 .settings-btn.primary:hover,
 .confirm-btn.primary:hover {
-  border-color: var(--accent);
+  /* No filter here: a non-blur filter drops the whole window to bitmap fallback. */
+  border-color: var(--text);
   background-color: var(--accent);
-  filter: brightness(1.08);
 }
 
 .btn.danger,

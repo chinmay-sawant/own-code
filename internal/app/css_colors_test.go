@@ -65,3 +65,23 @@ func TestComponentCSSColorBudget(t *testing.T) {
 		}
 	}
 }
+
+// TestComponentCSSStaysOnGPU fails on CSS the GPU replay cannot draw. One such
+// op moves the whole window to the CPU "bitmap fallback" renderer, so a hover
+// filter on one button degrades every pixel until the pointer leaves.
+func TestComponentCSSStaysOnGPU(t *testing.T) {
+	files, err := filepath.Glob("../../components/css/*.css")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no component CSS found: %v", err)
+	}
+	unsupported := regexp.MustCompile(`(?m)(^|[;{\s])(filter|mix-blend-mode|background-blend-mode)\s*:`)
+	for _, path := range files {
+		raw, err := os.ReadFile(path) //nolint:gosec // fixed repo path from Glob
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := unsupported.FindString(cssComment.ReplaceAllString(string(raw), "")); m != "" {
+			t.Errorf("%s uses %q, which forces the bitmap fallback renderer", filepath.Base(path), m)
+		}
+	}
+}
