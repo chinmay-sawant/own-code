@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128778)
+	b.Grow(128813)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4587,7 +4587,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v.FileNav.Open {
 		v_115 := (v.FileNav.Total <= 1)
 		_ = v_115
-		b.WriteString("\n<div class=\"file-nav\" id=\"file-nav\" role=\"group\" aria-label=\"Changed files\">\n  <button class=\"file-nav-arrow")
+		b.WriteString("\n<div class=\"file-nav")
+		b.WriteString(html.EscapeString(v.FileNav.Shape))
+		b.WriteString("\" id=\"file-nav\" role=\"group\" aria-label=\"Changed files\" style=\"left:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.FileNav.Left), 10))
+		b.WriteString("px;bottom:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.FileNav.Bottom), 10))
+		b.WriteString("px;width:")
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.FileNav.Width), 10))
+		b.WriteString("px\">\n  <button class=\"file-nav-arrow")
 		if v_115 {
 			b.WriteString(" off")
 		}
@@ -7712,27 +7720,29 @@ func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 			b.WriteString(" recent files")
 		}
+	} else if v.Palette.Command {
+		if v.Palette.Count == 1 {
+			b.WriteString("1 command")
+		} else {
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
+			b.WriteString(" commands")
+		}
 	} else {
-		if v.Palette.Command {
-			if v.Palette.Count == 1 {
-				b.WriteString("1 command")
-			} else {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
-				b.WriteString(" commands")
-			}
-		} else if v.Palette.Count == 1 {
+		if v.Palette.Count == 1 {
 			b.WriteString("1 file")
 		} else {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 			b.WriteString(" files")
 		}
-		b.WriteString(" · single-click opens preview · type &gt; for tab commands")
+		b.WriteString(" · click previews · type &gt; for commands")
 	}
 	b.WriteString("</span><span>")
 	if v.Palette.Mode == "goto" {
 		b.WriteString("Enter jump · Esc close")
 	} else if v.Palette.Mode == "recent" {
 		b.WriteString("Ctrl+Tab cycle · Enter open · release Ctrl switch · Esc cancel")
+	} else if v.Palette.Command {
+		b.WriteString("↑↓ choose · Enter run · Esc close")
 	} else {
 		b.WriteString("↑↓ choose · Enter open · Esc close")
 	}

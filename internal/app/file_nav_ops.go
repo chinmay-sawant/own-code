@@ -196,8 +196,59 @@ func (a *App) fileNavViewState() fileNavView {
 	index := a.fileNavChangeIndex(path, rows)
 	nav.CanPrevChange = index > 0
 	nav.CanNextChange = index+1 < len(rows)
+	a.placeFileNav(&nav)
 
 	return nav
+}
+
+// Unzoomed navigator geometry; keep in step with file_nav.css.
+const (
+	fileNavBelow = 10 // between the pill and what is under it
+	fileNavInset = 8  // beside the pill
+)
+
+// fileNavShapes are the pill's forms, widest first. Each narrower one drops
+// the least important part still shown.
+var fileNavShapes = []struct {
+	width int
+	class string
+}{
+	{440, ""},
+	{360, " no-dir"},
+	{300, " no-dir no-stats"},
+	{250, " no-dir no-stats no-steps"},
+	{190, " no-dir no-stats no-steps tight"},
+}
+
+// placeFileNav centres the pill over the editor area, above the bottom panel,
+// and closes it when the area cannot hold even the smallest form.
+func (a *App) placeFileNav(nav *fileNavView) {
+	left := a.windowControlLeftPx()
+	right := a.pageWidth() - a.agentDockWidth()
+	if a.details {
+		right -= a.zx(detailsWidth)
+	}
+
+	area := right - left
+	room := area - 2*a.zx(fileNavInset)
+	if a.bodyHeight() < a.zx(fileNavH+fileNavBelow) {
+		room = 0
+	}
+
+	for _, shape := range fileNavShapes {
+		if w := a.zx(shape.width); w <= room {
+			nav.Shape, nav.Width = shape.class, w
+			nav.Left = left + (area-w)/2
+			nav.Bottom = a.zx(windowControlBottom) + a.zx(fileNavBelow)
+			if a.termOpen || a.problemsOpen {
+				nav.Bottom += a.termPanelHeight()
+			}
+
+			return
+		}
+	}
+
+	nav.Open = false
 }
 
 // fileNavStep moves the changed-file cursor and opens the new file or diff.

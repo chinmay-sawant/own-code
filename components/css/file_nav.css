@@ -4,18 +4,13 @@
    wrapper. The editor behind it stays visible and keeps receiving clicks
    everywhere outside this 440 px strip. */
 
-/* Centring uses the layout offset, not a translate. The engine hit-tests the
-   layout box and paints the transform, so `left: 50%` with
-   `transform: translateX(-50%)` would paint centred while every control took
-   clicks 210 px to the right. Keep the half-width value in step with the
-   width rules below. */
+/* The app sets left, bottom and width inline from the editor area, so the
+   pill never covers the drawer, the chat dock or the bottom panel (see
+   placeFileNav). A narrow area adds shape classes that drop parts. */
 
 .file-nav {
   position: fixed;
-  left: calc(50% - 220px);
-  bottom: calc(var(--status-h) + 10px);
   z-index: 32;
-  width: 440px;
   height: 34px;
   display: flex;
   align-items: center;
@@ -58,8 +53,8 @@
 /* The label is a fixed-width button, so a long name ends in an ellipsis
    instead of painting over the counts. The engine re-shapes a text run only
    when its box has a definite width; a flex-shrunk or max-width box keeps the
-   natural run and spills it. Keep these widths in step with the media queries
-   below. The directory gets the same treatment in its own column. */
+   natural run and spills it. Keep these widths in step with fileNavShapes.
+   The directory gets the same treatment in its own column. */
 
 .file-nav-current {
   display: block;
@@ -114,17 +109,9 @@
    a click meant for the pill underneath. */
 .file-nav-pos, .file-nav-stats { pointer-events: none; }
 
-/* Narrow windows keep both arrows, the count, and the name; the directory
-   hint is the first thing to go. The offset is half of the new width. */
-@media (max-width: 900px) {
-  .file-nav { left: calc(50% - 160px); width: 320px; }
-  .file-nav-current { width: 88px; flex-basis: 88px; }
-  .file-nav-dir { display: none; }
-}
-
-/* Below 352 px the fixed widths no longer fit, so the pill takes the width it
-   has and sits on an even 16 px inset. */
-@media (max-width: 352px) {
-  .file-nav { left: 16px; width: calc(100vw - 32px); }
-  .file-nav-current { width: 60px; flex-basis: 60px; }
-}
+/* Least important first: directory, counts, change arrows, then a shorter
+   name. */
+.file-nav.no-dir .file-nav-dir { display: none; }
+.file-nav.no-stats .file-nav-stats { display: none; }
+.file-nav.no-steps .file-nav-change { display: none; }
+.file-nav.tight .file-nav-current { width: 60px; flex-basis: 60px; }

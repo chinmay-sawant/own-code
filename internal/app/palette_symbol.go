@@ -138,8 +138,7 @@ func (a *App) openSymbolPalette(ctx context.Context) error {
 	// A repeat chord keeps the typed query; a fresh open starts empty.
 	fresh := !a.paletteOpen || a.paletteMode != paletteModeSymbols
 
-	a.paletteOpen = true
-	a.paletteMode = paletteModeSymbols
+	a.showPalette(paletteModeSymbols)
 	a.symbolScope = doc.Path
 	a.paletteIndex = 0
 

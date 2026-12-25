@@ -122,7 +122,7 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	switch {
 	case !a.openCode.connected:
 		v.ModelState, v.ModelLabel = openCodeModelMissingKey, "No API key"
-		v.ModelNote = "Add a " + backend.DisplayName + " key in Settings to choose a model."
+		v.ModelNote = "Add " + withArticle(backend.DisplayName) + " key in Settings to choose a model."
 	case len(v.ModelGroups) == 0:
 		v.ModelState, v.ModelLabel = openCodeModelNoModels, "No available model"
 		v.ModelNote = "The catalog has no chat model with tool support for this key."
@@ -554,4 +554,13 @@ func (a *App) moveOpenCodeRailDrag(dy float64) bool {
 	d.sc.top = next
 	d.sc.detached = next < maxOffset
 	return true
+}
+
+// withArticle prefixes "a" or "an" to a provider's display name.
+func withArticle(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUaeiou", rune(name[0])) {
+		return "an " + name
+	}
+
+	return "a " + name
 }

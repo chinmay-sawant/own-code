@@ -117,10 +117,7 @@ func countSearchFiles(hits []workspaceHit) int {
 
 // openWorkspaceSearch shows the workspace content search panel.
 func (a *App) openWorkspaceSearch(ctx context.Context) error {
-	if !a.searchOpen {
-		a.searchReturn = a.page.Form().FocusID()
-		a.searchOpen = true
-	}
+	a.showSearch()
 
 	a.refresh()
 
@@ -141,10 +138,7 @@ func (a *App) openWorkspaceSearch(ctx context.Context) error {
 // openWorkspaceReplace shows the workspace panel with the replace field
 // focused, for the Ctrl+Shift+H flow.
 func (a *App) openWorkspaceReplace(ctx context.Context) error {
-	if !a.searchOpen {
-		a.searchReturn = a.page.Form().FocusID()
-		a.searchOpen = true
-	}
+	a.showSearch()
 
 	a.refresh()
 
@@ -160,23 +154,7 @@ func (a *App) openWorkspaceReplace(ctx context.Context) error {
 // queries, hits, checks, and errors are cleared.
 func (a *App) closeWorkspaceSearch(ctx context.Context) error {
 	previous := a.searchReturn
-	a.retireReplaceScan()
-	a.cancelSearch()
-	a.searchOpen = false
-	a.searchQuery = ""
-	a.searchReplace = ""
-	a.searchHits = nil
-	a.searchIndex = 0
-	a.searchScroll = historyScroll{}
-	a.searchDrag = false
-	a.searchNote = ""
-	a.searchTruncated = false
-	a.searchBusy = false
-	a.searchTotal = 0
-	a.searchCapped = false
-	a.searchError = ""
-	a.replaceCheck = nil
-	a.searchReturn = ""
+	a.resetWorkspaceSearch()
 	a.refresh()
 
 	if err := a.page.Redraw(ctx); err != nil {
@@ -428,6 +406,27 @@ func (a *App) scrollSearchTo(offset int) {
 		a.searchIndex = max(start, min(a.searchIndex, end-1))
 	}
 	a.refresh()
+}
+
+// resetWorkspaceSearch drops the panel's state without redrawing.
+func (a *App) resetWorkspaceSearch() {
+	a.retireReplaceScan()
+	a.cancelSearch()
+	a.searchOpen = false
+	a.searchQuery = ""
+	a.searchReplace = ""
+	a.searchHits = nil
+	a.searchIndex = 0
+	a.searchScroll = historyScroll{}
+	a.searchDrag = false
+	a.searchNote = ""
+	a.searchTruncated = false
+	a.searchBusy = false
+	a.searchTotal = 0
+	a.searchCapped = false
+	a.searchError = ""
+	a.replaceCheck = nil
+	a.searchReturn = ""
 }
 
 // openSearchHit opens one result at its source line as a preview tab.

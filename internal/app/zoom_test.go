@@ -177,7 +177,7 @@ func TestZoomOverrideTracksLevel(t *testing.T) {
 		".settings-nav-active",
 		".settings-theme",
 		".file-nav-current",
-		"@media (max-width: 900px)",
+		".file-nav.tight .file-nav-current",
 	} {
 		if !strings.Contains(css, want) {
 			t.Fatalf("override missing %q", want)

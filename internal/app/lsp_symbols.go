@@ -155,8 +155,7 @@ func (a *App) openWorkspaceSymbols(ctx context.Context) error {
 	fresh := !a.paletteOpen || a.paletteMode != paletteModeSymbols || a.symbolScope != "" || !st.ws
 
 	st.ws = true
-	a.paletteOpen = true
-	a.paletteMode = paletteModeSymbols
+	a.showPalette(paletteModeSymbols)
 	a.symbolScope = ""
 	a.paletteIndex = 0
 

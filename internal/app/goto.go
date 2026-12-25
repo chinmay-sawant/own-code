@@ -189,8 +189,7 @@ func (a *App) openGotoPalette(ctx context.Context) error {
 	// A repeat chord keeps the typed query; a fresh open prefills ":".
 	fresh := !a.paletteOpen || a.paletteMode != paletteModeGoto
 
-	a.paletteOpen = true
-	a.paletteMode = paletteModeGoto
+	a.showPalette(paletteModeGoto)
 	a.paletteIndex = 0
 
 	if fresh {

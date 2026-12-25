@@ -248,18 +248,15 @@ func zoomDiffCSS(b *strings.Builder, px func(int) string) {
 func zoomFloatsCSS(b *strings.Builder, px func(int) string) {
 	writeZoomRules(b, px, []zoomRule{
 		// Bottom-center navigator.
-		{".file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important; height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{220, 440, 34, 6, 6, 999}},
+		{".file-nav", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{34, 6, 6, 999}},
 		{".file-nav-arrow", []string{" width:", " !important; height:", " !important; flex-basis:", " !important; border-radius:", " !important;"}, []int{26, 26, 26, 6}},
 		{".file-nav-change", []string{" width:", " !important; flex-basis:", " !important;"}, []int{20, 20}},
 		{".file-nav-current", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{120, 120, 18, 18}},
 		{".file-nav-dir", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{84, 84, 18, 18}},
 		// Inline card.
 		{".inline-card", []string{" max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{220, 8, 10, 7, 8}},
-		// Narrow windows keep the pill centered with scaled geometry.
-		{"@media (max-width: 900px) {.file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important;}"}, []int{160, 320}},
-		{"@media (max-width: 900px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{88, 88}},
-		{"@media (max-width: 352px) {.file-nav", []string{" left:", " !important; width:calc(100vw - ", ") !important;}"}, []int{16, 32}},
-		{"@media (max-width: 352px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{60, 60}},
+		// Narrow editor areas; the shape classes come from placeFileNav.
+		{".file-nav.tight .file-nav-current", []string{" width:", " !important; flex-basis:", " !important;"}, []int{60, 60}},
 	})
 }
 
@@ -282,7 +279,7 @@ func zoomOverlayCSS(b *strings.Builder, px func(int) string) {
 		{".palette-search", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important;"}, []int{44, 8, 12}},
 		{".palette-input", []string{" height:", " !important; padding:0 ", " !important; line-height:", " !important;"}, []int{30, 6, 28}},
 		{".palette-close", []string{" width:", " !important; height:", " !important; border-radius:", " !important;"}, []int{22, 22, 4}},
-		{".palette-row", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important;"}, []int{38, 9, 11}},
+		{".palette-row", []string{" height:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{38, 9, 11, 8}},
 		{".palette-text", []string{" width:", " !important;"}, []int{510}},
 		{".palette-head", []string{" height:", " !important; padding:", " ", " 0 !important; line-height:", " !important;"}, []int{22, 6, 11, 14}},
 		{".pal-track", []string{" flex-basis:", " !important; width:", " !important;"}, []int{8, 8}},

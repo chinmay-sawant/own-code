@@ -115,15 +115,17 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 11px;
+  padding: 0 11px 0 8px;
+  border-left: 3px solid transparent;
   overflow: hidden;
   color: var(--muted);
 }
 
-.palette-row:hover, .palette-row.on { background-color: var(--accent-soft); }
+/* Hover is a quiet wash. The keyboard selection, the row Enter runs, adds the
+   accent bar and tint, and comes last so it wins on a hovered row. */
+.palette-row:hover { background-color: var(--panel-3); }
+.palette-row.on { border-left-color: var(--accent); background-color: var(--accent-soft); }
 .palette-row.on .palette-text b { color: var(--text); }
-#palette-panel .palette-row:hover, #palette-panel .palette-row.on,
-#search-panel .palette-row:hover, #search-panel .palette-row.on { background-color: var(--panel-3); }
 
 .palette-text { flex: 1; min-width: 0; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
 .palette-text b { min-width: 0; color: var(--text); font-size: var(--fs-sub); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

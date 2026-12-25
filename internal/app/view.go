@@ -359,6 +359,11 @@ type fileNavView struct {
 	Multiple      bool
 	CanPrevChange bool
 	CanNextChange bool
+	// Geometry from placeFileNav; Shape is the extra classes of a narrow pill.
+	Shape  string
+	Left   int
+	Bottom int
+	Width  int
 }
 
 // splitDividerView describes one rendered split divider handle.
