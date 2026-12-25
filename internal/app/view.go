@@ -75,6 +75,8 @@ type View struct {
 	ActiveDirShort  string
 	ActiveNameShort string
 	Crumbs          []breadcrumbSegment
+	// CrumbHide is what the file header leaves out at this width.
+	CrumbHide       barHidden
 	CmdText         string
 	CmdTitle        string
 	NavBack         bool
@@ -409,6 +411,7 @@ type secondaryView struct {
 	ActiveDirShort  string
 	ActiveNameShort string
 	Crumbs          []breadcrumbSegment
+	Hide            barHidden
 	Lang            string
 	LangLabel       string
 	Badge           string
@@ -705,6 +708,9 @@ type diffView struct {
 	Dir           string
 	NameShort     string
 	DirShort      string
+	SubjectShort  string
+	// Hide is what the header leaves out at this width.
+	Hide          barHidden
 	Lang          string
 	Badge         string
 	Add           int

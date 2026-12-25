@@ -238,6 +238,10 @@
 /* The file name shares the directory's text run, so a directory the engine
    paints wider than it measures cannot run into the name. */
 .file-dir b { flex: none; display: inline; overflow: visible; }
+/* Go drops whole items when the row is full (toolbar.go), so none of these
+   may be squeezed: the engine would cut them in half. */
+.crumbs .seg, .crumbs .cstat, .crumbs .lang-pill, .crumbs .crumb-stats { flex: 0 0 auto; }
+.crumbs .seg.flush { margin: 0 !important; }
 .crumb-stats { display: flex; gap: var(--sp-3); font-family: var(--mono); font-size: 9px; font-weight: 700; }
 /* A long path paints past its measured box, so the trailing controls carry
    the crumbs background and paint above the text. The buttons stay visible
@@ -923,10 +927,6 @@ button.blame:focus { outline: 0; }
   .brand-sub { display: none; }
   .cmdbar { flex-basis: 300px; }
   .quick { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 1120px) {
-  .crumb-meta, .diff-dir { display: none; }
 }
 
 /* Diff expander accordion rows */

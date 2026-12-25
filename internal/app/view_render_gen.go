@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(130882)
+	b.Grow(131021)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -1766,23 +1766,38 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if v.Diff.HasFiles {
 			b.WriteString("\n      ")
 			if v.Diff.CommitShort != "" {
-				b.WriteString("<span class=\"crumb-commit mono\" id=\"crumb-commit\">")
-				b.WriteString(html.EscapeString(v.Diff.CommitShort))
-				b.WriteString("</span><span class=\"crumb-subject\">")
-				b.WriteString(html.EscapeString(v.Diff.CommitSubject))
-				b.WriteString("</span>\n      <button class=\"crumb-btn\" id=\"commit-copy-message\" data-action=\"copy-commit-message:")
-				b.WriteString(html.EscapeString(v.Diff.CommitHash))
-				b.WriteString("\" type=\"button\" title=\"Copy commit message\" aria-label=\"Copy commit message\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
+				if !(v.Diff.Hide.Hash) {
+					b.WriteString("<span class=\"crumb-commit mono\" id=\"crumb-commit\">")
+					b.WriteString(html.EscapeString(v.Diff.CommitShort))
+					b.WriteString("</span>")
 				}
-				b.WriteString(">Copy message</button>\n      <button class=\"crumb-btn\" id=\"commit-copy-id\" data-action=\"copy-commit-id:")
-				b.WriteString(html.EscapeString(v.Diff.CommitHash))
-				b.WriteString("\" type=\"button\" title=\"Copy commit ID\" aria-label=\"Copy commit ID\"")
-				if v.Modal {
-					b.WriteString(" tabindex=\"-1\"")
+				if !(v.Diff.Hide.Subject) {
+					b.WriteString("<span class=\"crumb-subject\" id=\"crumb-subject\" title=\"")
+					b.WriteString(html.EscapeString(v.Diff.CommitSubject))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(v.Diff.SubjectShort))
+					b.WriteString("</span>")
 				}
-				b.WriteString(">Copy ID</button>")
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.CopyMessage) {
+					b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-message\" data-action=\"copy-commit-message:")
+					b.WriteString(html.EscapeString(v.Diff.CommitHash))
+					b.WriteString("\" type=\"button\" title=\"Copy commit message\" aria-label=\"Copy commit message\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Copy message</button>")
+				}
+				b.WriteString("\n      ")
+				if !(v.Diff.Hide.CopyID) {
+					b.WriteString("<button class=\"crumb-btn\" id=\"commit-copy-id\" data-action=\"copy-commit-id:")
+					b.WriteString(html.EscapeString(v.Diff.CommitHash))
+					b.WriteString("\" type=\"button\" title=\"Copy commit ID\" aria-label=\"Copy commit ID\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Copy ID</button>")
+				}
 			}
 			b.WriteString("\n      <span class=\"crumb-path diff-path\" id=\"diff-path\" title=\"")
 			b.WriteString(html.EscapeString(v.Diff.Path))
@@ -1794,98 +1809,136 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("<b>")
 			b.WriteString(html.EscapeString(v.Diff.NameShort))
-			b.WriteString("</b></span>\n      <span class=\"tabs-fill\"></span>\n      <span id=\"diff-status\" class=\"cstat ")
-			b.WriteString(html.EscapeString(v.Diff.StatusCls))
-			b.WriteString("\">")
-			b.WriteString(html.EscapeString(v.Diff.Status))
-			b.WriteString("</span>\n      <span id=\"diff-stats\" class=\"crumb-stats\"><b class=\"add\">+")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Add), 10))
-			b.WriteString("</b><b class=\"del\">−")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Del), 10))
-			b.WriteString("</b></span>\n      <div class=\"seg\">\n        <button class=\"seg-btn")
-			if !(v.Diff.Split) {
-				b.WriteString(" on")
+			b.WriteString("</b></span>\n      ")
+			if !(v.Diff.Hide.Tight) {
+				b.WriteString("<span class=\"tabs-fill\"></span>")
 			}
-			b.WriteString("\" id=\"seg-unified\" data-action=\"diff-unified\" type=\"button\" aria-pressed=\"")
-			if v.Diff.Split {
-				b.WriteString("false")
-			} else {
-				b.WriteString("true")
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Status) {
+				b.WriteString("<span id=\"diff-status\" class=\"cstat ")
+				b.WriteString(html.EscapeString(v.Diff.StatusCls))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(v.Diff.Status))
+				b.WriteString("</span>")
 			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Stats) {
+				b.WriteString("<span id=\"diff-stats\" class=\"crumb-stats\"><b class=\"add\">+")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Add), 10))
+				b.WriteString("</b><b class=\"del\">−")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Del), 10))
+				b.WriteString("</b></span>")
 			}
-			b.WriteString(">Unified</button>\n        <button class=\"seg-btn")
-			if v.Diff.Split {
-				b.WriteString(" on")
-			}
-			b.WriteString("\" id=\"seg-split\" data-action=\"diff-split\" type=\"button\" aria-pressed=\"")
-			if v.Diff.Split {
-				b.WriteString("true")
-			} else {
-				b.WriteString("false")
-			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Split</button>\n      </div>\n      <button class=\"crumb-btn")
-			if !(v.Diff.CanPrevChange) {
-				b.WriteString(" off")
-			}
-			b.WriteString("\" id=\"hunk-prev\" data-action=\"hunk-prev\" type=\"button\" title=\"Previous change\" aria-label=\"Previous change\"")
-			if !(v.Diff.CanPrevChange) {
-				b.WriteString(" disabled")
-			}
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
-			if !(v.Diff.CanNextChange) {
-				b.WriteString(" off")
-			}
-			b.WriteString("\" id=\"hunk-next\" data-action=\"hunk-next\" type=\"button\" title=\"Next change\" aria-label=\"Next change\"")
-			if !(v.Diff.CanNextChange) {
-				b.WriteString(" disabled")
-			}
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>\n      <button class=\"crumb-btn")
-			if v.Wrap {
-				b.WriteString(" on")
-			}
-			b.WriteString("\" id=\"diff-wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Wrap long diff lines (Z)\" aria-pressed=\"")
-			if v.Wrap {
-				b.WriteString("true")
-			} else {
-				b.WriteString("false")
-			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Wrap</button>\n      ")
-			if v.Diff.CanEdit {
-				b.WriteString("<button class=\"crumb-btn\" id=\"diff-edit\" data-action=\"diff-edit\" type=\"button\" title=\"Edit file (click a line or press Ctrl+S to save)\"")
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Seg) {
+				b.WriteString("<div class=\"seg")
+				if v.Diff.Hide.Tight {
+					b.WriteString(" flush")
+				}
+				b.WriteString("\" id=\"diff-seg\">\n        <button class=\"seg-btn")
+				if !(v.Diff.Split) {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"seg-unified\" data-action=\"diff-unified\" type=\"button\" aria-pressed=\"")
+				if v.Diff.Split {
+					b.WriteString("false")
+				} else {
+					b.WriteString("true")
+				}
+				b.WriteString("\"")
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
 				}
-				b.WriteString(">Edit</button>")
+				b.WriteString(">Unified</button>\n        <button class=\"seg-btn")
+				if v.Diff.Split {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"seg-split\" data-action=\"diff-split\" type=\"button\" aria-pressed=\"")
+				if v.Diff.Split {
+					b.WriteString("true")
+				} else {
+					b.WriteString("false")
+				}
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Split</button>\n      </div>")
 			}
-			b.WriteString("\n      <button class=\"crumb-btn\" id=\"crumb-refresh\" data-action=\"diff-refresh\" type=\"button\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Arrows) {
+				b.WriteString("<button class=\"crumb-btn")
+				if !(v.Diff.CanPrevChange) {
+					b.WriteString(" off")
+				}
+				b.WriteString("\" id=\"hunk-prev\" data-action=\"hunk-prev\" type=\"button\" title=\"Previous change\" aria-label=\"Previous change\"")
+				if !(v.Diff.CanPrevChange) {
+					b.WriteString(" disabled")
+				}
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 13V3M4 7l4-4 4 4\"/></svg></button>\n      <button class=\"crumb-btn")
+				if !(v.Diff.CanNextChange) {
+					b.WriteString(" off")
+				}
+				b.WriteString("\" id=\"hunk-next\" data-action=\"hunk-next\" type=\"button\" title=\"Next change\" aria-label=\"Next change\"")
+				if !(v.Diff.CanNextChange) {
+					b.WriteString(" disabled")
+				}
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString("><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3v10M4 9l4 4 4-4\"/></svg></button>")
 			}
-			b.WriteString(">Refresh</button>\n      <span class=\"crumb-meta\">")
-			if v.Diff.Hunks == 1 {
-				b.WriteString("1 hunk")
-			} else {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
-				b.WriteString(" hunks")
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Wrap) {
+				b.WriteString("<button class=\"crumb-btn")
+				if v.Wrap {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"diff-wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"Wrap long diff lines (Z)\" aria-pressed=\"")
+				if v.Wrap {
+					b.WriteString("true")
+				} else {
+					b.WriteString("false")
+				}
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Wrap</button>")
 			}
-			b.WriteString("</span>\n      ")
+			b.WriteString("\n      ")
+			if v.Diff.CanEdit {
+				if !(v.Diff.Hide.Edit) {
+					b.WriteString("<button class=\"crumb-btn\" id=\"diff-edit\" data-action=\"diff-edit\" type=\"button\" title=\"Edit file (click a line or press Ctrl+S to save)\"")
+					if v.Modal {
+						b.WriteString(" tabindex=\"-1\"")
+					}
+					b.WriteString(">Edit</button>")
+				}
+			}
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Refresh) {
+				b.WriteString("<button class=\"crumb-btn\" id=\"crumb-refresh\" data-action=\"diff-refresh\" type=\"button\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Refresh</button>")
+			}
+			b.WriteString("\n      ")
+			if !(v.Diff.Hide.Meta) {
+				b.WriteString("<span class=\"crumb-meta\" id=\"crumb-hunks\">")
+				if v.Diff.Hunks == 1 {
+					b.WriteString("1 hunk")
+				} else {
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.Hunks), 10))
+					b.WriteString(" hunks")
+				}
+				b.WriteString("</span>")
+			}
+			b.WriteString("\n      ")
 		} else {
 			b.WriteString("\n      <span class=\"crumb-path\">Source control</span>\n      <span class=\"tabs-fill\"></span>\n      <button class=\"crumb-btn\" id=\"empty-refresh\" data-action=\"diff-refresh\" type=\"button\"")
 			if v.Modal {
@@ -2941,15 +2994,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString(">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.4\"><rect x=\"1.6\" y=\"2.4\" width=\"12.8\" height=\"11.2\" rx=\"1.6\"/><path d=\"M8 2.4v11.2\"/></svg>\n    </button>\n  </div>\n\n  <div class=\"crumbs\" id=\"crumbs-2\">\n    ")
 		if v.Second.Active != "" {
-			b.WriteString("\n    <span class=\"cstat ")
-			b.WriteString(html.EscapeString(v.Second.StatusClass))
-			b.WriteString("\">")
-			b.WriteString(html.EscapeString(v.Second.Status))
-			b.WriteString("</span>\n    <span class=\"lang-pill lang-")
-			b.WriteString(html.EscapeString(v.Second.Lang))
-			b.WriteString("\">")
-			b.WriteString(html.EscapeString(v.Second.LangLabel))
-			b.WriteString("</span>\n    <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-2\" title=\"")
+			b.WriteString("\n    ")
+			if !(v.Second.Hide.Status) {
+				b.WriteString("<span class=\"cstat ")
+				b.WriteString(html.EscapeString(v.Second.StatusClass))
+				b.WriteString("\" id=\"crumb-status-2\">")
+				b.WriteString(html.EscapeString(v.Second.Status))
+				b.WriteString("</span>")
+			}
+			b.WriteString("\n    ")
+			if !(v.Second.Hide.Lang) {
+				b.WriteString("<span class=\"lang-pill lang-")
+				b.WriteString(html.EscapeString(v.Second.Lang))
+				b.WriteString("\" id=\"crumb-lang-2\">")
+				b.WriteString(html.EscapeString(v.Second.LangLabel))
+				b.WriteString("</span>")
+			}
+			b.WriteString("\n    <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-2\" title=\"")
 			b.WriteString(html.EscapeString(v.Second.Active))
 			b.WriteString("\">")
 			for i61 := range v.Second.Crumbs {
@@ -3011,32 +3072,36 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</div>\n    <span class=\"tabs-fill\"></span>\n    ")
 			if !(v.Second.Image.On) {
 				if v.Second.BlameNote != "" {
-					b.WriteString("<span class=\"crumb-meta blame-note\" title=\"")
-					b.WriteString(html.EscapeString(v.Second.BlameNote))
-					b.WriteString("\">")
-					b.WriteString(html.EscapeString(v.Second.BlameNote))
-					b.WriteString("</span>")
+					if !(v.Second.Hide.Note) {
+						b.WriteString("<span class=\"crumb-meta blame-note\" title=\"")
+						b.WriteString(html.EscapeString(v.Second.BlameNote))
+						b.WriteString("\">")
+						b.WriteString(html.EscapeString(v.Second.BlameNote))
+						b.WriteString("</span>")
+					}
 				}
 			}
 			b.WriteString("\n    ")
-			if v.Second.Image.On {
-				b.WriteString("<span class=\"crumb-meta\">")
-				b.WriteString(html.EscapeString(v.Second.Image.Format))
-				b.WriteString(" · ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.NaturalW), 10))
-				b.WriteString(" × ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.NaturalH), 10))
-				b.WriteString(" · ")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.Scale), 10))
-				b.WriteString("% · ")
-				b.WriteString(html.EscapeString(v.Second.ByteSize))
-				b.WriteString("</span>")
-			} else {
-				b.WriteString("<span class=\"crumb-meta\">")
-				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.LineCount), 10))
-				b.WriteString(" lines · ")
-				b.WriteString(html.EscapeString(v.Second.ByteSize))
-				b.WriteString("</span>")
+			if !(v.Second.Hide.Meta) {
+				if v.Second.Image.On {
+					b.WriteString("<span class=\"crumb-meta\" id=\"crumb-meta-2\">")
+					b.WriteString(html.EscapeString(v.Second.Image.Format))
+					b.WriteString(" · ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.NaturalW), 10))
+					b.WriteString(" × ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.NaturalH), 10))
+					b.WriteString(" · ")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.Image.Scale), 10))
+					b.WriteString("% · ")
+					b.WriteString(html.EscapeString(v.Second.ByteSize))
+					b.WriteString("</span>")
+				} else {
+					b.WriteString("<span class=\"crumb-meta\" id=\"crumb-meta-2\">")
+					b.Write(strconv.AppendInt(numBuf[:0], int64(v.Second.LineCount), 10))
+					b.WriteString(" lines · ")
+					b.WriteString(html.EscapeString(v.Second.ByteSize))
+					b.WriteString("</span>")
+				}
 			}
 			b.WriteString("\n    ")
 		} else {
@@ -3560,15 +3625,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Num), 10))
 			b.WriteString("\">\n    ")
 			if item82.Active != "" {
-				b.WriteString("\n    <span class=\"cstat ")
-				b.WriteString(html.EscapeString(item82.StatusClass))
-				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item82.Status))
-				b.WriteString("</span>\n    <span class=\"lang-pill lang-")
-				b.WriteString(html.EscapeString(item82.Lang))
-				b.WriteString("\">")
-				b.WriteString(html.EscapeString(item82.LangLabel))
-				b.WriteString("</span>\n    <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-")
+				b.WriteString("\n    ")
+				if !(item82.Hide.Status) {
+					b.WriteString("<span class=\"cstat ")
+					b.WriteString(html.EscapeString(item82.StatusClass))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item82.Status))
+					b.WriteString("</span>")
+				}
+				b.WriteString("\n    ")
+				if !(item82.Hide.Lang) {
+					b.WriteString("<span class=\"lang-pill lang-")
+					b.WriteString(html.EscapeString(item82.Lang))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(item82.LangLabel))
+					b.WriteString("</span>")
+				}
+				b.WriteString("\n    <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Num), 10))
 				b.WriteString("\" title=\"")
 				b.WriteString(html.EscapeString(item82.Active))
@@ -3638,32 +3711,36 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("</div>\n    <span class=\"tabs-fill\"></span>\n    ")
 				if !(item82.Image.On) {
 					if item82.BlameNote != "" {
-						b.WriteString("<span class=\"crumb-meta blame-note\" title=\"")
-						b.WriteString(html.EscapeString(item82.BlameNote))
-						b.WriteString("\">")
-						b.WriteString(html.EscapeString(item82.BlameNote))
-						b.WriteString("</span>")
+						if !(item82.Hide.Note) {
+							b.WriteString("<span class=\"crumb-meta blame-note\" title=\"")
+							b.WriteString(html.EscapeString(item82.BlameNote))
+							b.WriteString("\">")
+							b.WriteString(html.EscapeString(item82.BlameNote))
+							b.WriteString("</span>")
+						}
 					}
 				}
 				b.WriteString("\n    ")
-				if item82.Image.On {
-					b.WriteString("<span class=\"crumb-meta\">")
-					b.WriteString(html.EscapeString(item82.Image.Format))
-					b.WriteString(" · ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.NaturalW), 10))
-					b.WriteString(" × ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.NaturalH), 10))
-					b.WriteString(" · ")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.Scale), 10))
-					b.WriteString("% · ")
-					b.WriteString(html.EscapeString(item82.ByteSize))
-					b.WriteString("</span>")
-				} else {
-					b.WriteString("<span class=\"crumb-meta\">")
-					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.LineCount), 10))
-					b.WriteString(" lines · ")
-					b.WriteString(html.EscapeString(item82.ByteSize))
-					b.WriteString("</span>")
+				if !(item82.Hide.Meta) {
+					if item82.Image.On {
+						b.WriteString("<span class=\"crumb-meta\">")
+						b.WriteString(html.EscapeString(item82.Image.Format))
+						b.WriteString(" · ")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.NaturalW), 10))
+						b.WriteString(" × ")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.NaturalH), 10))
+						b.WriteString(" · ")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Image.Scale), 10))
+						b.WriteString("% · ")
+						b.WriteString(html.EscapeString(item82.ByteSize))
+						b.WriteString("</span>")
+					} else {
+						b.WriteString("<span class=\"crumb-meta\">")
+						b.Write(strconv.AppendInt(numBuf[:0], int64(item82.LineCount), 10))
+						b.WriteString(" lines · ")
+						b.WriteString(html.EscapeString(item82.ByteSize))
+						b.WriteString("</span>")
+					}
 				}
 				b.WriteString("\n    ")
 			} else {
@@ -7199,15 +7276,23 @@ func renderRenderAppBodySub_BottomPanelTabs(b *bytes.Buffer, v *View) {
 
 func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 	var numBuf [32]byte
-	b.WriteString("\n      <span class=\"cstat ")
-	b.WriteString(html.EscapeString(v.StatusClass))
-	b.WriteString("\">")
-	b.WriteString(html.EscapeString(v.Status))
-	b.WriteString("</span>\n      <span class=\"lang-pill lang-")
-	b.WriteString(html.EscapeString(v.Lang))
-	b.WriteString("\">")
-	b.WriteString(html.EscapeString(v.LangLabel))
-	b.WriteString("</span>\n      <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path\" title=\"")
+	b.WriteString("\n      ")
+	if !(v.CrumbHide.Status) {
+		b.WriteString("<span class=\"cstat ")
+		b.WriteString(html.EscapeString(v.StatusClass))
+		b.WriteString("\" id=\"crumb-status\">")
+		b.WriteString(html.EscapeString(v.Status))
+		b.WriteString("</span>")
+	}
+	b.WriteString("\n      ")
+	if !(v.CrumbHide.Lang) {
+		b.WriteString("<span class=\"lang-pill lang-")
+		b.WriteString(html.EscapeString(v.Lang))
+		b.WriteString("\" id=\"crumb-lang\">")
+		b.WriteString(html.EscapeString(v.LangLabel))
+		b.WriteString("</span>")
+	}
+	b.WriteString("\n      <div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path\" title=\"")
 	b.WriteString(html.EscapeString(v.Active))
 	b.WriteString("\">")
 	for i195 := range v.Crumbs {
@@ -7270,25 +7355,33 @@ func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 	if v.Editing {
 		b.WriteString("\n      <span class=\"tabs-fill\"></span>\n      ")
 		if v.EditDirty {
-			b.WriteString("<span class=\"edit-flag\" id=\"edit-flag\">Changes made</span>")
+			if !(v.CrumbHide.Flag) {
+				b.WriteString("<span class=\"edit-flag\" id=\"edit-flag\">Changes made</span>")
+			}
 		}
 		b.WriteString("\n      ")
 		if v.Previewable {
-			b.WriteString("<button class=\"crumb-btn\" id=\"preview-toggle\" data-action=\"preview-toggle\" type=\"button\" title=\"Markdown preview (M or Ctrl+Shift+V)\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
+			if !(v.CrumbHide.Preview) {
+				b.WriteString("<button class=\"crumb-btn\" id=\"preview-toggle\" data-action=\"preview-toggle\" type=\"button\" title=\"Markdown preview (M or Ctrl+Shift+V)\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">")
+				if v.Preview {
+					b.WriteString("Source")
+				} else {
+					b.WriteString("Preview")
+				}
+				b.WriteString("</button>")
 			}
-			b.WriteString(">")
-			if v.Preview {
-				b.WriteString("Source")
-			} else {
-				b.WriteString("Preview")
-			}
-			b.WriteString("</button>")
 		}
-		b.WriteString("\n      <button class=\"crumb-btn save-btn\" id=\"edit-save\" data-action=\"edit-save\" type=\"button\" title=\"Save (Ctrl+S)\">Save</button>\n      <button class=\"crumb-btn\" id=\"edit-toggle\" data-action=\"edit-toggle\" type=\"button\" title=\"Back to the source view (Esc)\">Done</button>\n      <span class=\"crumb-meta\">")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LineCount), 10))
-		b.WriteString(" lines · Ctrl+S saves</span>\n      ")
+		b.WriteString("\n      <button class=\"crumb-btn save-btn\" id=\"edit-save\" data-action=\"edit-save\" type=\"button\" title=\"Save (Ctrl+S)\">Save</button>\n      <button class=\"crumb-btn\" id=\"edit-toggle\" data-action=\"edit-toggle\" type=\"button\" title=\"Back to the source view (Esc)\">Done</button>\n      ")
+		if !(v.CrumbHide.Meta) {
+			b.WriteString("<span class=\"crumb-meta\" id=\"crumb-meta\">")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LineCount), 10))
+			b.WriteString(" lines · Ctrl+S saves</span>")
+		}
+		b.WriteString("\n      ")
 	} else if v.FindOpen {
 		b.WriteString("\n      <div class=\"findbar")
 		if v.ReplaceOpen {
@@ -7388,127 +7481,144 @@ func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 	} else {
 		b.WriteString("\n      <span class=\"tabs-fill\"></span>\n      ")
 		if v.Previewable {
-			b.WriteString("<button class=\"crumb-btn")
-			if v.Preview {
-				b.WriteString(" on")
+			if !(v.CrumbHide.Preview) {
+				b.WriteString("<button class=\"crumb-btn")
+				if v.Preview {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"preview-toggle\" data-action=\"preview-toggle\" type=\"button\" title=\"Markdown preview (M or Ctrl+Shift+V)\" aria-pressed=\"")
+				if v.Preview {
+					b.WriteString("true")
+				} else {
+					b.WriteString("false")
+				}
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">")
+				if v.Preview {
+					b.WriteString("Source")
+				} else {
+					b.WriteString("Preview")
+				}
+				b.WriteString("</button>")
 			}
-			b.WriteString("\" id=\"preview-toggle\" data-action=\"preview-toggle\" type=\"button\" title=\"Markdown preview (M or Ctrl+Shift+V)\" aria-pressed=\"")
-			if v.Preview {
-				b.WriteString("true")
-			} else {
-				b.WriteString("false")
-			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">")
-			if v.Preview {
-				b.WriteString("Source")
-			} else {
-				b.WriteString("Preview")
-			}
-			b.WriteString("</button>")
 		}
 		b.WriteString("\n      ")
 		if !(v.Image.On) {
-			b.WriteString("<button class=\"crumb-btn")
-			if v.WrapActive {
-				b.WriteString(" on")
+			if !(v.CrumbHide.Wrap) {
+				b.WriteString("<button class=\"crumb-btn")
+				if v.WrapActive {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"")
+				if v.WrapFile {
+					b.WriteString("Soft wrap for this file (Z)")
+				} else {
+					b.WriteString("Soft wrap (Z)")
+				}
+				b.WriteString("\" aria-label=\"Soft wrap ")
+				if v.WrapActive {
+					b.WriteString("on")
+				} else {
+					b.WriteString("off")
+				}
+				if v.WrapFile {
+					b.WriteString(", set for this file")
+				}
+				b.WriteString("\" aria-pressed=\"")
+				if v.WrapActive {
+					b.WriteString("true")
+				} else {
+					b.WriteString("false")
+				}
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Wrap")
+				if v.WrapFile {
+					b.WriteString(" ·")
+				}
+				b.WriteString("</button>")
 			}
-			b.WriteString("\" id=\"wrap-toggle\" data-action=\"wrap-toggle\" type=\"button\" title=\"")
-			if v.WrapFile {
-				b.WriteString("Soft wrap for this file (Z)")
-			} else {
-				b.WriteString("Soft wrap (Z)")
+			b.WriteString("\n      ")
+			if !(v.CrumbHide.Blame) {
+				b.WriteString("<button class=\"crumb-btn")
+				if v.BlameOn {
+					b.WriteString(" on")
+				}
+				b.WriteString("\" id=\"blame-toggle\" data-action=\"blame-toggle\" type=\"button\" title=\"Toggle blame (B)\" aria-label=\"Toggle blame ")
+				if v.BlameOn {
+					b.WriteString("on")
+				} else {
+					b.WriteString("off")
+				}
+				b.WriteString("\" aria-pressed=\"")
+				if v.BlameOn {
+					b.WriteString("true")
+				} else {
+					b.WriteString("false")
+				}
+				b.WriteString("\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Blame</button>")
 			}
-			b.WriteString("\" aria-label=\"Soft wrap ")
-			if v.WrapActive {
-				b.WriteString("on")
-			} else {
-				b.WriteString("off")
-			}
-			if v.WrapFile {
-				b.WriteString(", set for this file")
-			}
-			b.WriteString("\" aria-pressed=\"")
-			if v.WrapActive {
-				b.WriteString("true")
-			} else {
-				b.WriteString("false")
-			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Wrap")
-			if v.WrapFile {
-				b.WriteString(" ·")
-			}
-			b.WriteString("</button>\n      <button class=\"crumb-btn")
-			if v.BlameOn {
-				b.WriteString(" on")
-			}
-			b.WriteString("\" id=\"blame-toggle\" data-action=\"blame-toggle\" type=\"button\" title=\"Toggle blame (B)\" aria-label=\"Toggle blame ")
-			if v.BlameOn {
-				b.WriteString("on")
-			} else {
-				b.WriteString("off")
-			}
-			b.WriteString("\" aria-pressed=\"")
-			if v.BlameOn {
-				b.WriteString("true")
-			} else {
-				b.WriteString("false")
-			}
-			b.WriteString("\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Blame</button>\n      ")
+			b.WriteString("\n      ")
 			if v.BlameNote != "" {
-				b.WriteString("<span class=\"crumb-meta blame-note\" id=\"blame-note\" title=\"")
-				b.WriteString(html.EscapeString(v.BlameNote))
-				b.WriteString("\">")
-				b.WriteString(html.EscapeString(v.BlameNote))
+				if !(v.CrumbHide.Note) {
+					b.WriteString("<span class=\"crumb-meta blame-note\" id=\"blame-note\" title=\"")
+					b.WriteString(html.EscapeString(v.BlameNote))
+					b.WriteString("\">")
+					b.WriteString(html.EscapeString(v.BlameNote))
+					b.WriteString("</span>")
+				}
+			}
+		}
+		b.WriteString("\n      ")
+		if !(v.Split) {
+			if !(v.CrumbHide.CopyPath) {
+				b.WriteString("<button class=\"crumb-btn\" id=\"copy-path\" data-action=\"copy-path\" type=\"button\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Copy path</button>")
+			}
+		}
+		b.WriteString("\n      ")
+		if !(v.Split) {
+			if !(v.CrumbHide.CopyFile) {
+				b.WriteString("<button class=\"crumb-btn\" id=\"copy-file\" data-action=\"copy-file\" type=\"button\"")
+				if v.Modal {
+					b.WriteString(" tabindex=\"-1\"")
+				}
+				b.WriteString(">Copy file</button>")
+			}
+		}
+		b.WriteString("\n      ")
+		if !(v.CrumbHide.Meta) {
+			if v.Image.On {
+				b.WriteString("<span class=\"crumb-meta\" id=\"crumb-meta\">")
+				b.WriteString(html.EscapeString(v.Image.Format))
+				b.WriteString(" · ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.NaturalW), 10))
+				b.WriteString(" × ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.NaturalH), 10))
+				b.WriteString(" · ")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.Scale), 10))
+				b.WriteString("% · ")
+				b.WriteString(html.EscapeString(v.ByteSize))
+				b.WriteString("</span>")
+			} else {
+				b.WriteString("<span class=\"crumb-meta\" id=\"crumb-meta\">")
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.LineCount), 10))
+				b.WriteString(" lines · ")
+				b.WriteString(html.EscapeString(v.ByteSize))
 				b.WriteString("</span>")
 			}
-		}
-		b.WriteString("\n      ")
-		if !(v.Split) {
-			b.WriteString("<button class=\"crumb-btn\" id=\"copy-path\" data-action=\"copy-path\" type=\"button\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Copy path</button>")
-		}
-		b.WriteString("\n      ")
-		if !(v.Split) {
-			b.WriteString("<button class=\"crumb-btn\" id=\"copy-file\" data-action=\"copy-file\" type=\"button\"")
-			if v.Modal {
-				b.WriteString(" tabindex=\"-1\"")
-			}
-			b.WriteString(">Copy file</button>")
-		}
-		b.WriteString("\n      ")
-		if v.Image.On {
-			b.WriteString("<span class=\"crumb-meta\">")
-			b.WriteString(html.EscapeString(v.Image.Format))
-			b.WriteString(" · ")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.NaturalW), 10))
-			b.WriteString(" × ")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.NaturalH), 10))
-			b.WriteString(" · ")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Image.Scale), 10))
-			b.WriteString("% · ")
-			b.WriteString(html.EscapeString(v.ByteSize))
-			b.WriteString("</span>")
-		} else {
-			b.WriteString("<span class=\"crumb-meta\">")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LineCount), 10))
-			b.WriteString(" lines · ")
-			b.WriteString(html.EscapeString(v.ByteSize))
-			b.WriteString("</span>")
 		}
 		b.WriteString("\n      ")
 	}

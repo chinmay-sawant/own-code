@@ -297,17 +297,7 @@ func (a *App) buildView() View {
 		a.fillCode(&v)
 
 		if doc := a.groupDoc(0); doc != nil {
-			v.Crumbs = a.crumbsWithSymbols(doc, 0)
-			winW, _ := a.page.Size()
-			wide, narrow := fileCrumbRightWidePx, fileCrumbRightNarrowPx
-			if a.split {
-				wide, narrow = fileCrumbSplitRightWidePx, fileCrumbSplitRightNarrowPx
-				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPathSplit(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
-			} else {
-				v.ActiveNameShort, v.ActiveDirShort = clipFileCrumbPath(v.PaneWidth, winW, v.ActiveName, v.ActiveDir)
-			}
-
-			fitCrumbNames(v.Crumbs, a.crumbRowBudget(v.PaneWidth, winW, wide, narrow), v.ActiveNameShort)
+			a.fitFileBar(&v, doc)
 		}
 	}
 

@@ -382,8 +382,6 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 	d.Path = file.Path
 	d.Name = baseName(file.Path)
 	d.Dir = dirName(file.Path)
-	winW, _ := a.page.Size()
-	d.NameShort, d.DirShort = clipDiffPath(v.PaneWidth, winW, d.Name, d.Dir)
 	d.Lang = languageOf(file.Path)
 	d.Badge = languageInfo(languageOf(file.Path)).Badge
 	d.Status = file.Status
@@ -396,6 +394,12 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 	// by deleting it; renames stay on file-level discard so a hunk revert
 	// cannot silently undo the rename.
 	d.CanRevert = d.Source == "working" && !file.Binary && !file.Oversized && file.Status != "R"
+
+	bar := diffBar(a.rowWidth(v.PaneLeft, v.PaneWidth), a.barFont(), diffBarInput{
+		Name: d.Name, Dir: d.Dir, Commit: d.CommitShort, Subject: d.CommitSubject,
+		Add: d.Add, Del: d.Del, Hunks: d.Hunks, CanEdit: d.CanEdit,
+	})
+	d.NameShort, d.DirShort, d.SubjectShort, d.Hide = bar.Name, bar.Dir, bar.Subject, bar.Hide
 
 	doc := a.docs[file.Path]
 	if doc == nil && a.details {

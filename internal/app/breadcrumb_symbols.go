@@ -80,10 +80,11 @@ func (a *App) crumbsWithSymbols(doc *fileDoc, group int) []breadcrumbSegment {
 	return crumbs
 }
 
-// fitCrumbNames shortens directory segments, left first, so the whole row
-// fits in budget characters and the file name and symbols stay readable. The
-// engine paints an over-long row past its box, which hid the file name.
-func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
+// fitCrumbNames shortens directory segments, left first, then drops symbols
+// and directories whole, so the row fits in budget characters and ends with a
+// readable file name. The engine paints an over-long row past its box, which
+// hid the file name.
+func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) []breadcrumbSegment {
 	const gap = 3 // separator plus the row gaps around it
 
 	total := func() int {
@@ -127,12 +128,16 @@ func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
 
 		crumbs[i].Name = string(runes[:keep]) + "…"
 	}
-}
 
-// crumbRowBudget is the characters one pane's breadcrumb row can hold at the
-// current zoom, symbols and separators included.
-func (a *App) crumbRowBudget(paneWidth, windowWidth, rightWide, rightNarrow int) int {
-	unzoomed := int(float64(paneWidth) / a.uiZoom())
+	for len(crumbs) > protectedFrom && total() > budget {
+		crumbs = crumbs[:len(crumbs)-1]
+		crumbs[len(crumbs)-1].Last = true
+	}
 
-	return crumbBudget(unzoomed, windowWidth, rightWide, rightNarrow)
+	for nameAt > 0 && len(crumbs) > 0 && total() > budget {
+		crumbs = crumbs[1:]
+		nameAt--
+	}
+
+	return crumbs
 }

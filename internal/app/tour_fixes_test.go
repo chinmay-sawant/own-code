@@ -63,25 +63,22 @@ func TestBreadcrumbKeepsFoldersThatFit(t *testing.T) {
 	crumbs := func() []breadcrumbSegment {
 		return []breadcrumbSegment{{Name: "internal"}, {Name: "app"}, {Name: "terminal.go", Active: true}}
 	}
-	app := &App{}
+	budget := func(width int) int {
+		return fileBar(width, 1, fileBarInput{Name: "terminal.go", Dirs: []string{"internal", "app"}, Lang: "Go", Wrap: true, Blame: true, Copy: true}).Budget
+	}
 
 	wide := crumbs()
-	fitCrumbNames(wide, app.crumbRowBudget(1180, 1500, fileCrumbRightWidePx, fileCrumbRightNarrowPx), "terminal.go")
+	fitCrumbNames(wide, budget(1180), "terminal.go")
 
 	if wide[0].Name != "internal" {
 		t.Errorf("folder cut to %q in a wide pane", wide[0].Name)
 	}
 
 	narrow := crumbs()
-	fitCrumbNames(narrow, app.crumbRowBudget(500, 900, fileCrumbRightWidePx, fileCrumbRightNarrowPx), "terminal.go")
+	fitCrumbNames(narrow, budget(220), "terminal.go")
 
 	if narrow[0].Name == "internal" || narrow[2].Name != "terminal.go" {
 		t.Errorf("narrow pane = %q, want a cut folder and the whole file name", fmt.Sprint(narrow))
-	}
-
-	app.zoom = 2
-	if got, full := app.crumbRowBudget(1180, 1500, 400, 320), (&App{}).crumbRowBudget(1180, 1500, 400, 320); got >= full/2 {
-		t.Errorf("budget at 200%% = %d, at 100%% = %d", got, full)
 	}
 }
 

@@ -300,35 +300,6 @@ func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, righ
 }
 
 const (
-	fileCrumbRightWidePx   = 400
-	fileCrumbRightNarrowPx = 320
-
-	secondCrumbRightWidePx   = 190
-	secondCrumbRightNarrowPx = 120
-)
-
-// clipFileCrumbPath keeps the file-mode header on one line within paneWidth.
-func clipFileCrumbPath(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, fileCrumbRightWidePx, fileCrumbRightNarrowPx, false)
-}
-
-const (
-	fileCrumbSplitRightWidePx   = 295
-	fileCrumbSplitRightNarrowPx = 255
-)
-
-// clipFileCrumbPathSplit keeps the split-mode left-pane header inside its
-// narrower pane.
-func clipFileCrumbPathSplit(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, fileCrumbSplitRightWidePx, fileCrumbSplitRightNarrowPx, false)
-}
-
-// clipSecondCrumbPath keeps the second pane's header on one line.
-func clipSecondCrumbPath(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, secondCrumbRightWidePx, secondCrumbRightNarrowPx, false)
-}
-
-const (
 	cmdbarWidePx       = 430
 	cmdbarNarrowPx     = 300
 	cmdbarNarrowWindow = 1300

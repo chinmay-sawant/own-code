@@ -337,8 +337,8 @@ func (a *App) secondView() secondaryView {
 // buildGroupView builds one secondary/extra editor pane (group >= 1) using
 // either legacy horizontal secondGeometry (when hasRect is false) or exact
 // paneRect coordinates from computePaneLayout (when hasRect is true).
-func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, originY int) secondaryView {
-	s := secondaryView{
+func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, originY int) (s secondaryView) {
+	s = secondaryView{
 		Open:      true,
 		Group:     group,
 		Num:       group + 1,
@@ -370,11 +370,10 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 
 	s.Active = doc.Path
 	s.Crumbs = a.crumbsWithSymbols(doc, group)
+	// Deferred: the row's labels are filled in below, on every return path.
+	defer func() { a.fitGroupBar(&s, doc) }()
 	s.ActiveDir = dirName(doc.Path)
 	s.ActiveName = baseName(doc.Path)
-	winW, _ := a.page.Size()
-	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
-	fitCrumbNames(s.Crumbs, a.crumbRowBudget(s.Width, winW, secondCrumbRightWidePx, secondCrumbRightNarrowPx), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
 	s.Wrap = a.wrapForGroup(group)
 	s.Lang = doc.Lang

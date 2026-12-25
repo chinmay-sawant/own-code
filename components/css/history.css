@@ -438,8 +438,9 @@
   font-size: var(--fs-xs);
 }
 
+/* Go shortens the subject to fit (toolbar.go). */
 .crumb-subject {
-  max-width: 280px;
+  flex: 0 0 auto;
   overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-caption);
@@ -453,7 +454,6 @@
 
 @media (max-width: 1050px) {
   .hist-subject { font-size: var(--fs-md); }
-  .crumb-subject { max-width: 140px; }
 }
 
 @media (max-width: 900px) {
