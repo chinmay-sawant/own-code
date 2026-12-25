@@ -472,6 +472,12 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		}
 		markCurrentDiffChangeWithStarts(rows, visible, start, current, a.cachedChangeStarts(rows))
 		a.sliceUnwrappedDiffRows(visible)
+
+		for i := range visible {
+			visible[i].Left = joinBlankSegments(visible[i].Left)
+			visible[i].Right = joinBlankSegments(visible[i].Right)
+		}
+
 		d.Rows = visible
 	}
 }

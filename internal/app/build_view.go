@@ -491,6 +491,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateFolds(doc, v.Rows)
 		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
+		joinBlankRows(v.Rows)
 		v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 
 		return
@@ -518,6 +519,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
+	joinBlankRows(v.Rows)
 	v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
 }
 

@@ -470,6 +470,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		a.decorateFolds(doc, s.Rows)
 		a.decorateWhitespace(doc, s.Rows)
 		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
+		joinBlankRows(s.Rows)
 		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 		return s
@@ -496,6 +497,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	a.decorateFolds(doc, s.Rows)
 	a.decorateWhitespace(doc, s.Rows)
 	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
+	joinBlankRows(s.Rows)
 	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
 
 	return s
