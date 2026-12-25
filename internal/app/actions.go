@@ -1787,9 +1787,43 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	return nil
 }
 
+// plainCaretKey turns the window's combined name for a caret key, such as
+// "ctrl+shift+arrowup", into "arrowup" with the modifiers tracked in App, which
+// is what every handler compares with. "alt+arrowleft" keeps its prefix: the
+// handlers know that name. Combined names of other keys pass unchanged.
+func (a *App) plainCaretKey(key string) string {
+	i := strings.LastIndex(key, "+")
+	if i < 0 {
+		return key
+	}
+
+	switch key[i+1:] {
+	case "arrowleft", "arrowright", "arrowup", "arrowdown", "home", "end":
+	default:
+		return key
+	}
+
+	name := key[i+1:]
+
+	for mod := range strings.SplitSeq(key[:i], "+") {
+		switch mod {
+		case "ctrl":
+			a.ctrl = true
+		case "shift":
+			a.shift = true
+		case "alt":
+			name = "alt+" + name
+		}
+	}
+
+	return name
+}
+
 // onKeyDown maps the single-key shortcuts and tracks the modifiers that the
 // window sends as separate key events.
 func (a *App) onKeyDown(ctx context.Context, key string) error {
+	key = a.plainCaretKey(key)
+
 	switch key {
 	case "control", "controlleft", "controlright", "meta", "metaleft", "metaright":
 		a.ctrl = true
