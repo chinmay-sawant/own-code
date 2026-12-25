@@ -7,8 +7,8 @@ import (
 	"github.com/chinmay-sawant/ownframe"
 )
 
-// TestSettingsCardsShrunk checks the theme cards dropped 5% from 58px.
-func TestSettingsCardsShrunk(t *testing.T) {
+// TestSettingsCardsCompact checks the theme cards keep their grid height.
+func TestSettingsCardsCompact(t *testing.T) {
 	a := newTestApp(t)
 	ctx := context.Background()
 	a.page.SetSize(minWidth, minHeight)
@@ -20,8 +20,8 @@ func TestSettingsCardsShrunk(t *testing.T) {
 	if !ok {
 		t.Fatal("theme-midnight box is missing")
 	}
-	if theme.H != 55 {
-		t.Fatalf("theme card height = %.0f, want 55", theme.H)
+	if theme.H != 88 {
+		t.Fatalf("theme card height = %.0f, want 88", theme.H)
 	}
 }
 

@@ -9,7 +9,7 @@
       <button class="inline-card-step" id="inline-card-next" data-action="inline-card-next" type="button" title="Next change in this file" aria-label="Next change in this file"{{if not .InlineCard.HasNext}} disabled{{end}}>↓</button>
       <button class="inline-card-x" id="inline-card-close" data-action="inline-card-close" type="button" aria-label="Close line details" title="Close">×</button>
     </div>
-    <div class="inline-card-path">{{.InlineCard.Path}} · {{.InlineCard.Title}}</div>
+    <div class="inline-card-path">{{.InlineCard.Path}}</div>
   </header>
   {{if .InlineCard.OldText}}<div class="inline-card-line old"><span>old</span><code>{{.InlineCard.OldText}}</code></div>{{end}}
   {{if .InlineCard.NewText}}<div class="inline-card-line new"><span>new</span><code>{{.InlineCard.NewText}}</code></div>{{end}}

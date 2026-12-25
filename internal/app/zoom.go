@@ -347,11 +347,8 @@ func zoomFontTable() []zoomFont {
 		// Details panel.
 		{".settings-header", 14},
 		{".settings-title", 14},
-		{".settings-theme-text span", 11},
 		{".settings-sub", 12},
-		{".settings-key-text b", 11},
-		{".settings-key-text span", 10},
-		{".settings-key-fixed, .settings-capturing", 10}, {".settings-check", 14},
+		{".settings-key-fixed, .settings-capturing", 10}, {".settings-check", 13},
 		{".det-kicker", 9.5},
 		{".det-x", 14},
 		{".det-file b", 11},
@@ -378,7 +375,6 @@ func zoomFontTable() []zoomFont {
 		{".hsplit-grip", 7}, // fits the .hsplit height, histSplitH
 		// More specific than a sized selector above, which would win otherwise.
 		{".ficon.sm", 8},
-		{".btn.toggle .settings-check", 13},
 		{".drow.cmp-gap", 9.5},
 		// Status bar.
 		{".statusbar", 10},

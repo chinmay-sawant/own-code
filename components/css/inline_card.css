@@ -13,13 +13,8 @@
   box-shadow: 0 4px 12px rgba(1, 4, 9, 0.35);
 }
 
-.inline-card-head {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sp-1);
-  min-height: 18px;
-}
+/* Block, not a flex column: there the clipped path line lost its height. */
+.inline-card-head { display: block; }
 
 .inline-card-top {
   display: flex;
@@ -53,6 +48,7 @@
 .kind-Line { background: var(--panel-3); color: var(--muted); }
 .kind-Selection { background: var(--accent-soft); color: var(--accent); }
 .inline-card-path {
+  margin-top: 2px;
   overflow: hidden;
   color: var(--dim);
   font-family: var(--mono);

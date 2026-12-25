@@ -176,7 +176,7 @@ func TestGlassThemeUsesTranslucentBlurredSurfaces(t *testing.T) {
 			".settings-header {",
 			".settings-nav {",
 			".settings-content {",
-			".settings-key, .settings-perview, .settings-area {",
+			".settings-area {",
 			".settings-btn:not(.primary) {",
 		} {
 			start := strings.Index(css, selector)

@@ -1,6 +1,9 @@
 package app
 
-import "context"
+import (
+	"context"
+	"math"
+)
 
 // Settings content scroll. The engine scrolls the page as a whole and has
 // no input path that moves an inner overflow:auto box (see
@@ -18,6 +21,8 @@ const (
 	// edges; settingsRailW is the 1x rail width.
 	settingsRailPad = 4
 	settingsRailW   = 8
+	// settingsPadTop is the 1x top padding of .settings-content.
+	settingsPadTop = 20
 	// settingsViewportID is the clipped content box, settingsScrollID the
 	// translated inner whose height measures the full tab content.
 	settingsViewportID = "settings-viewport"
@@ -79,7 +84,9 @@ func (a *App) measureSettingsScrollMetrics() (changed, measured bool) {
 	if !ok {
 		return false, false
 	}
-	viewH, contentH := int(vp.H), int(inner.H)
+	// The inner box starts below the viewport's top padding, so that padding
+	// is part of what has to scroll past.
+	viewH, contentH := int(vp.H), int(math.Ceil(inner.H))+a.zx(settingsPadTop)
 	panel, ok := a.page.BoxByID("settings-panel")
 	if !ok {
 		return false, false

@@ -281,6 +281,7 @@ type View struct {
 	ScanMatch     int
 	SearchSkip    int
 	SettingsNote  string
+	SettingsFile  string
 	// SettingsScroll drives the settings edge rail (see settings_scroll.go).
 	// The rail shows only on overflow; ScrollTop is the negative pixel
 	// offset of the translated inner, TrackH/ThumbTop/ThumbH the rail
@@ -317,6 +318,10 @@ type keymapRow struct {
 	Fixed     bool
 	Capturing bool
 	Conflict  bool
+	// Keys is Chord split for the key chips; Head names the group on its
+	// first row.
+	Keys []string
+	Head string
 }
 
 // recentRootRow is one recently opened project root.

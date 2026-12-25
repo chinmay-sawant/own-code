@@ -95,6 +95,7 @@ func (a *App) buildView() View {
 		AppName:              appName,
 		AppVersion:           appVersion,
 		AppScope:             appScope,
+		SettingsFile:         a.settingsPath,
 		UseGitignore:         a.scanFilterAllowsGitignore(),
 		SearchIgnored:        a.scanFilterAllowsSearchIgnored(),
 		SettingsNote:         a.settingsNote,
@@ -156,8 +157,8 @@ func (a *App) buildView() View {
 		v.Themes = a.themeRows()
 		v.ThemeOS = a.themeOS
 		v.FPSOptions = fpsRows(a.EffectiveMaxFPS())
-		v.KeymapRows = a.keymapRows()
-		v.HelpRows = a.helpRows()
+		v.KeymapRows = groupKeymapRows(a.keymapRows())
+		v.HelpRows = groupKeymapRows(a.helpRows())
 		v.ScanText = a.scanDraftText()
 		v.SearchText = a.searchDraftText()
 		v.ScanBad = invalidGlobLines(v.ScanText)
