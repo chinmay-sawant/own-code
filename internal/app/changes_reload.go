@@ -49,93 +49,172 @@ func (a *App) setMode(_ context.Context, mode string) {
 // ReloadChanges reads live git when -root is set, or the bundled fixture.
 func (a *App) ReloadChanges(ctx context.Context, announce bool) {
 	if a.ws.Sample {
+		a.startupGit = nil
 		a.changes = sampleChangeSet()
 		a.useSampleHistory()
 		a.diffSource = "working"
-	} else {
-		next, err := loadLiveChanges(ctx, a.ws.Root)
-		if err != nil {
-			if announce {
-				a.showToast("error", "Git unavailable", err.Error())
-				a.refresh()
+		a.finishReload(ctx, announce)
 
-				return
-			}
+		return
+	}
 
-			a.changes = changeSet{
-				Branch:     "no git",
-				EmptyTitle: "Git unavailable",
-				Note:       "Git is unavailable at " + a.ws.Root + ". The explorer still reads the folder.",
-			}
-			a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + a.ws.Root + "."}
-			a.diffSource = "working"
-			a.commitOpen = ""
-			a.commitFile = ""
-			a.commitRows = nil
-			a.commitPreview = nil
-			a.statuses = statusMap(a.changes)
-			a.syncFileNav()
-			a.selectFirstDiff()
-			a.rebuildDiffRows()
+	a.startupGit = nil
+	a.applyGitSnapshot(ctx, readGit(ctx, a.ws.Root, a.historyRef), announce)
+}
+
+// gitSnapshot is what one reload reads from git. Reading it touches no app
+// state, so it may run off the UI goroutine.
+type gitSnapshot struct {
+	changes    changeSet
+	err        error
+	branches   []branchRow
+	head       string
+	branchErr  error
+	history    commitLog
+	historyErr error
+}
+
+func readGit(ctx context.Context, root, historyRef string) gitSnapshot {
+	var s gitSnapshot
+
+	s.changes, s.err = loadLiveChanges(ctx, root)
+	if s.err != nil {
+		return s
+	}
+
+	s.branches, s.head, s.branchErr = loadBranches(ctx, root)
+	if _, ok := branchByRef(s.branches, historyRef); !ok && s.branchErr == nil {
+		historyRef = "" // the branch is gone: read the history of HEAD
+	}
+
+	s.history, s.historyErr = loadCommitLog(ctx, root, historyRef)
+
+	return s
+}
+
+// StartReloadChanges is ReloadChanges for startup: git runs while the window
+// is being created, and the first tick applies the result before the first
+// frame is drawn. Only a window that ticks may use it. applied runs on the UI
+// goroutine once the changes are in; what must follow the read, like the file
+// watcher, goes there.
+func (a *App) StartReloadChanges(ctx context.Context, applied func()) {
+	if a.ws.Sample {
+		a.ReloadChanges(ctx, false)
+		applied()
+
+		return
+	}
+
+	a.startupApplied = applied
+
+	result := make(chan gitSnapshot, 1)
+	a.startupGit = result
+	root, ref := a.ws.Root, a.historyRef
+
+	go func() { result <- readGit(ctx, root, ref) }()
+}
+
+// joinStartupReload applies the startup read. It waits for git when the window
+// got there first, so no frame shows the workspace without its changes.
+func (a *App) joinStartupReload(ctx context.Context) {
+	if a.startupGit == nil {
+		return
+	}
+
+	snapshot := <-a.startupGit
+	a.startupGit = nil
+	a.applyGitSnapshot(ctx, snapshot, false)
+	a.startupApplied()
+}
+
+func (a *App) applyGitSnapshot(ctx context.Context, snapshot gitSnapshot, announce bool) {
+	next, err := snapshot.changes, snapshot.err
+	if err != nil {
+		if announce {
+			a.showToast("error", "Git unavailable", err.Error())
 			a.refresh()
 
 			return
 		}
 
-		a.changes = next
+		a.changes = changeSet{
+			Branch:     "no git",
+			EmptyTitle: "Git unavailable",
+			Note:       "Git is unavailable at " + a.ws.Root + ". The explorer still reads the folder.",
+		}
+		a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + a.ws.Root + "."}
+		a.diffSource = "working"
+		a.commitOpen = ""
+		a.commitFile = ""
+		a.commitRows = nil
+		a.commitPreview = nil
+		a.statuses = statusMap(a.changes)
+		a.syncFileNav()
+		a.selectFirstDiff()
+		a.rebuildDiffRows()
+		a.refresh()
 
-		branches, head, branchErr := loadBranches(ctx, a.ws.Root)
-		if branchErr == nil {
-			a.branches = branches
-			a.headBranch = head
+		return
+	}
 
-			if a.changes.Branch == "detached" && head != "" {
-				a.changes.Branch = head
-			}
+	a.changes = next
 
-			if a.historyRef != "" {
-				if _, ok := branchByRef(a.branches, a.historyRef); !ok {
-					a.historyRef = ""
-					a.historyLabel = head
-				}
-			}
+	branches, head := snapshot.branches, snapshot.head
+	if snapshot.branchErr == nil {
+		a.branches = branches
+		a.headBranch = head
+
+		if a.changes.Branch == "detached" && head != "" {
+			a.changes.Branch = head
 		}
 
-		history, historyErr := loadCommitLog(ctx, a.ws.Root, a.historyRef)
-		if historyErr != nil {
-			history = commitLog{
-				Branch:      next.Branch,
-				Ref:         a.historyRef,
-				Note:        "History unavailable: " + historyErr.Error(),
-				Unavailable: false,
-			}
-		} else if a.historyRef != "" {
-			a.branchLogs.Put(a.historyRef, history)
-		}
-
-		if history.Head != a.commits.Head {
-			a.commitDetails = map[string]*changedFile{}
-			a.commitKeys = nil
-			a.commitErrors = map[string]string{}
-		}
-
-		a.commits = history
-		a.historyLabel = history.Branch
-		a.historyScroll.Limit = len(history.Commits)
-		a.historyDone = len(history.Commits) < a.historyLimit || a.historyLimit >= maxHistoryCommits
-
-		if a.commitOpen != "" && a.findCommit(a.commitOpen) == nil {
-			a.commitOpen = ""
-			a.commitFile = ""
-			a.commitRows = nil
-			a.commitPreview = nil
-
-			if a.diffSource == "commit" {
-				a.diffSource = "working"
+		if a.historyRef != "" {
+			if _, ok := branchByRef(a.branches, a.historyRef); !ok {
+				a.historyRef = ""
+				a.historyLabel = head
 			}
 		}
 	}
 
+	history, historyErr := snapshot.history, snapshot.historyErr
+	if historyErr != nil {
+		history = commitLog{
+			Branch:      next.Branch,
+			Ref:         a.historyRef,
+			Note:        "History unavailable: " + historyErr.Error(),
+			Unavailable: false,
+		}
+	} else if a.historyRef != "" {
+		a.branchLogs.Put(a.historyRef, history)
+	}
+
+	if history.Head != a.commits.Head {
+		a.commitDetails = map[string]*changedFile{}
+		a.commitKeys = nil
+		a.commitErrors = map[string]string{}
+	}
+
+	a.commits = history
+	a.historyLabel = history.Branch
+	a.historyScroll.Limit = len(history.Commits)
+	a.historyDone = len(history.Commits) < a.historyLimit || a.historyLimit >= maxHistoryCommits
+
+	if a.commitOpen != "" && a.findCommit(a.commitOpen) == nil {
+		a.commitOpen = ""
+		a.commitFile = ""
+		a.commitRows = nil
+		a.commitPreview = nil
+
+		if a.diffSource == "commit" {
+			a.diffSource = "working"
+		}
+	}
+
+	a.finishReload(ctx, announce)
+}
+
+// finishReload rebuilds the views that hang off the change list.
+func (a *App) finishReload(ctx context.Context, announce bool) {
 	a.historyLimit = maxCommits
 	a.historyDone = false
 	a.historyScroll.SetOffset(0, len(a.commits.Commits), a.historyVisibleRows())

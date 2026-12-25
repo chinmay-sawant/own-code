@@ -691,6 +691,11 @@ type App struct {
 	lspm  *lspManager
 	debug *debugState
 
+	// startupGit carries the git read StartReloadChanges began; nil once the
+	// first tick has applied it.
+	startupGit     chan gitSnapshot
+	startupApplied func()
+
 	sessionPath  string
 	sessionLast  string
 	sessionReady bool
