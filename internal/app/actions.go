@@ -1838,6 +1838,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 		return nil
 	}
+	// The window follows an Enter press with a separate Submit.
+	switch key {
+	case "enter", "numpadenter", "ctrl+enter", "ctrl+numpadenter":
+		a.enterTaken = a.fieldOwnsKeys() || a.popup.open && a.popup.isList() && len(a.popup.matches) > 0
+	}
+
 	if a.notificationOpen && key == "escape" {
 		a.closeNotificationCenter()
 		return a.page.Redraw(ctx)

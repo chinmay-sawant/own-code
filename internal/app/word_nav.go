@@ -99,8 +99,23 @@ func moveEditWord(runes []rune, caret, dir int) int {
 	return wordRight(runes, caret)
 }
 
+// editTextEnd is the offset after the last character of the last line. The
+// buffer text ends with a newline that has no row after it.
+func editTextEnd(runes []rune) int {
+	n := len(runes)
+	if n > 0 && runes[n-1] == '\n' {
+		return n - 1
+	}
+
+	return n
+}
+
 // moveEditCaret computes the next caret offset for a navigation key.
 func moveEditCaret(runes []rune, caret int, key string, ctrl bool, moveVertical func([]rune, int, int) int) int {
+	return min(rawEditMove(runes, caret, key, ctrl, moveVertical), editTextEnd(runes))
+}
+
+func rawEditMove(runes []rune, caret int, key string, ctrl bool, moveVertical func([]rune, int, int) int) int {
 	caret = edit.ClampPos(caret, len(runes))
 
 	switch key {
@@ -129,8 +144,16 @@ func moveEditCaret(runes []rune, caret int, key string, ctrl bool, moveVertical 
 
 		return editMoveLine(runes, caret, 1)
 	case "home":
+		if ctrl {
+			return 0
+		}
+
 		return lineStart(runes, caret)
 	case "end":
+		if ctrl {
+			return editTextEnd(runes)
+		}
+
 		return lineEnd(runes, caret)
 	case "pageup":
 		return editMoveLines(runes, caret, -editPageLines)

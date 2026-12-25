@@ -278,10 +278,3 @@ func isGotoQuery(query string) bool {
 
 	return isGotoNum(strings.TrimSpace(parts[0]))
 }
-
-// gotoOverlayCapturesKeys reports whether keystrokes belong to the goto or
-// symbol palette input instead of the edit buffer. Both overlays open while
-// editing; the binder owns the field text, so buffer handlers stay out.
-func (a *App) gotoOverlayCapturesKeys() bool {
-	return a.paletteOpen && (a.paletteMode == paletteModeGoto || a.paletteMode == paletteModeSymbols)
-}

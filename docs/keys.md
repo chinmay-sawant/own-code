@@ -24,6 +24,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+Alt+D` `Ctrl+Alt+L`** | Add the next occurrence, or select all occurrences, of the selection or word under the caret |
 | *`Alt+Click` / `Alt+Shift+Drag` in edit mode* | Add/toggle a caret at the clicked position, or drag a rectangular column selection |
 | **`Tab` `Shift+Tab`** | Indent or outdent while editing (`Tab` also cycles snippet placeholders when active) |
+| **`Ctrl+Home` `Ctrl+End`** | Move the caret to the start or end of the file while editing (add `Shift` to select); scroll to the top or bottom otherwise |
 | **`Ctrl+Left` `Ctrl+Right`** | Move the caret by word while editing (add `Shift` to select) |
 | **`Ctrl+Backspace` `Ctrl+Delete`** | Delete the word before or after the caret |
 | **`Ctrl+F`** | Find in the active file (`Enter` next, `Shift+Enter` previous) |

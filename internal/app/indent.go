@@ -210,6 +210,14 @@ func indentForNewline(lang, curLine string) string {
 // language indent, in one undo point. It replaces the bare newline insert in
 // onSubmit.
 func (a *App) insertNewlineWithIndent(ctx context.Context) error {
+	// An Enter meant for a field, an overlay or a popup is not a newline, even
+	// when its key press has already closed that overlay.
+	if a.enterTaken || a.fieldOwnsKeys() {
+		a.enterTaken = false
+
+		return nil
+	}
+
 	if !a.editing || a.edit == nil {
 		return nil
 	}

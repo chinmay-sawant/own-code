@@ -606,6 +606,8 @@ type App struct {
 	ctrl       bool
 	shift      bool
 	alt        bool
+	// enterTaken marks an Enter press that was not for the edit buffer.
+	enterTaken bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine
 	// reports press-down and click-up with no press count, so two clicks on
 	// the same file or tab inside doubleClickWindow pin instead of
