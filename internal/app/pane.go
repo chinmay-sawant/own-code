@@ -344,6 +344,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		Num:       group + 1,
 		ActiveTab: a.groupActive(group),
 		Focused:   a.activeGroupIndex() == group,
+		Find:      a.findOpen && a.findGroup() == group,
 	}
 	if hasRect {
 		s.Left = originX + rect.X
@@ -461,6 +462,9 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 			}
 		}
 		s.Rows = cloneCodeRows(plan.Rows[start:end])
+		if s.Find {
+			a.markFindRows(s.Rows)
+		}
 		a.decoratePaneCodeRows(doc, s.Rows, group)
 		a.decorateDiagnostics(doc, s.Rows)
 		a.decorateBreakpoints(doc, s.Rows)
@@ -487,6 +491,9 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		s.Rows = append(s.Rows, row)
 	}
 
+	if s.Find {
+		a.markFindRows(s.Rows)
+	}
 	a.decoratePaneCodeRows(doc, s.Rows, group)
 	a.decorateDiagnostics(doc, s.Rows)
 	a.decorateBreakpoints(doc, s.Rows)

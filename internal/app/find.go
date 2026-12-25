@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -218,6 +219,19 @@ func (a *App) findCurrent() int {
 	return a.findIndex + 1
 }
 
+// findGroup is the editor pane the bar belongs to and searches. Unlike
+// activeGroup it also names the third and fourth grid panes.
+func (a *App) findGroup() int {
+	if a.mode != "explorer" {
+		return 0
+	}
+
+	return a.activeGroupIndex()
+}
+
+// findDoc is the document the bar searches.
+func (a *App) findDoc() *fileDoc { return a.groupDoc(a.findGroup()) }
+
 // reindexFind rebuilds the match list for the active document with the shared
 // matcher, so the find bar honors the case, regex, and whole-word toggles.
 // An invalid regex leaves no hits and records the inline error; the caller
@@ -226,8 +240,9 @@ func (a *App) reindexFind() {
 	a.findHits = nil
 	a.findIndex = 0
 	a.findError = ""
+	a.findPane = a.findGroup()
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 	if a.findDiff {
 		a.findKey = a.diffFindKeyNow()
 	} else if doc == nil || doc.Err != "" || doc.Binary {
@@ -293,7 +308,7 @@ func (a *App) openFind(ctx context.Context) error {
 
 		return nil
 	default:
-		if doc := a.activeDoc(); doc == nil || doc.Image != nil {
+		if doc := a.findDoc(); doc == nil || doc.Image != nil {
 			if doc != nil {
 				a.showToast("info", "Find", "Find searches text files. Open a source file first.")
 				a.refresh()
@@ -355,7 +370,7 @@ func (a *App) openReplace(ctx context.Context) error {
 		return nil
 	}
 
-	if doc := a.activeDoc(); doc == nil || doc.Image != nil {
+	if doc := a.findDoc(); doc == nil || doc.Image != nil {
 		if doc != nil {
 			a.showToast("info", "Replace", "Replace edits text files. Open a source file first.")
 			a.refresh()
@@ -656,6 +671,9 @@ func (a *App) replaceOne(ctx context.Context) error {
 		return nil
 	}
 
+	// Hits of another pane's file must never be applied to this one.
+	a.syncFind()
+
 	if a.findError != "" {
 		a.showToast("error", "Invalid pattern", a.findError)
 		a.refresh()
@@ -667,7 +685,7 @@ func (a *App) replaceOne(ctx context.Context) error {
 		return nil
 	}
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 	if doc == nil || doc.Err != "" || doc.Binary {
 		a.showToast("info", "Replace", "Open a text file before replacing.")
 		a.refresh()
@@ -700,22 +718,9 @@ func (a *App) replaceOne(ctx context.Context) error {
 	}
 
 	hit := a.findHits[min(a.findIndex, len(a.findHits)-1)]
-	lineRunes := []rune(doc.Lines[hit.Line])
-	matched := string(lineRunes[hit.Start:hit.End])
-	insert := m.expandReplacement(matched, a.replaceQuery)
-
-	next := make([]rune, 0, len(lineRunes)-(hit.End-hit.Start)+len([]rune(insert)))
-	next = append(next, lineRunes[:hit.Start]...)
-	next = append(next, []rune(insert)...)
-	next = append(next, lineRunes[hit.End:]...)
-
-	lines := append([]string(nil), doc.Lines...)
-	lines[hit.Line] = string(next)
-	refreshDocLines(doc, lines)
-	a.dirty[doc.Path] = true
-	a.adjustCapturedFindRanges(doc.Path, map[int]int{
-		hit.Line: utf8.RuneCountInString(insert) - (hit.End - hit.Start),
-	})
+	matched := string([]rune(doc.Lines[hit.Line])[hit.Start:hit.End])
+	insert := expandTabs(m.expandReplacement(matched, a.replaceQuery))
+	a.replaceInDoc(doc, []findHit{hit}, m)
 
 	a.reindexFind()
 	a.findAfter(hit, insert)
@@ -734,6 +739,8 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 		return nil
 	}
 
+	a.syncFind()
+
 	if a.findError != "" {
 		a.showToast("error", "Invalid pattern", a.findError)
 		a.refresh()
@@ -745,7 +752,7 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 		return nil
 	}
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 	if doc == nil || doc.Err != "" || doc.Binary {
 		a.showToast("info", "Replace", "Open a text file before replacing.")
 		a.refresh()
@@ -781,44 +788,57 @@ func (a *App) replaceAllInFile(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	byLine := map[int][]findHit{}
-	for _, hit := range a.findHits {
-		byLine[hit.Line] = append(byLine[hit.Line], hit)
-	}
-
-	lines := append([]string(nil), doc.Lines...)
-	count := 0
-	lineDeltas := map[int]int{}
-
-	for lineNo, hits := range byLine {
-		lineRunes := []rune(lines[lineNo])
-		out := lineRunes
-
-		for i := len(hits) - 1; i >= 0; i-- {
-			hit := hits[i]
-			matched := string(lineRunes[hit.Start:hit.End])
-			insert := []rune(m.expandReplacement(matched, a.replaceQuery))
-			lineDeltas[lineNo] += len(insert) - (hit.End - hit.Start)
-			next := make([]rune, 0, len(out)-(hit.End-hit.Start)+len(insert))
-			next = append(next, out[:hit.Start]...)
-			next = append(next, insert...)
-			next = append(next, out[hit.End:]...)
-			out = next
-			count++
-		}
-
-		lines[lineNo] = string(out)
-	}
-
-	refreshDocLines(doc, lines)
-	a.dirty[doc.Path] = true
-	a.adjustCapturedFindRanges(doc.Path, lineDeltas)
+	count := a.replaceInDoc(doc, a.findHits, m)
 
 	a.reindexFind()
 	a.showToast("success", "Replaced", pluralOccurrences(count)+" in "+doc.Path)
 	a.refresh()
 
 	return a.page.Redraw(ctx)
+}
+
+// replaceInDoc applies hits to a document that has no live buffer and reports
+// how many it changed. It edits the raw lines, so tabs survive the save.
+func (a *App) replaceInDoc(doc *fileDoc, hits []findHit, m *matcher) int {
+	lines := append([]string(nil), doc.Lines...)
+	tabs := maps.Clone(doc.Tabs)
+	deltas := map[int]int{}
+	count := 0
+
+	// Right to left, so earlier columns on the same line stay valid.
+	for i := len(hits) - 1; i >= 0; i-- {
+		hit := hits[i]
+		raw := collapseTabs(lines[hit.Line], tabs[hit.Line])
+		start, end := rawColumnAt(raw, hit.Start), rawColumnAt(raw, hit.End)
+		// A match inside the cells of one tab names no character in the file.
+		if start == end && hit.Start != hit.End {
+			continue
+		}
+
+		matched := string([]rune(doc.Lines[hit.Line])[hit.Start:hit.End])
+		insert := m.expandReplacement(matched, a.replaceQuery)
+		runes := []rune(raw)
+		next := string(runes[:start]) + insert + string(runes[end:])
+		lines[hit.Line] = expandTabs(next)
+
+		if starts := tabStartsOf(next); starts == nil {
+			delete(tabs, hit.Line)
+		} else {
+			if tabs == nil {
+				tabs = map[int][]int{}
+			}
+			tabs[hit.Line] = starts
+		}
+
+		deltas[hit.Line] += utf8.RuneCountInString(expandTabs(insert)) - (hit.End - hit.Start)
+		count++
+	}
+
+	refreshDocLines(doc, lines, tabs)
+	a.dirty[doc.Path] = true
+	a.adjustCapturedFindRanges(doc.Path, deltas)
+
+	return count
 }
 
 // clampFindIndex keeps the current hit on screen after a replace removed it.
@@ -985,10 +1005,10 @@ func sortBufferReps(reps []bufferRep, n int) []bufferRep {
 
 // refreshDocLines installs new display lines into a document without touching
 // disk, so the source view shows the replaced text and the file reads dirty.
-func refreshDocLines(doc *fileDoc, lines []string) {
+// The lines are tab-expanded and tabs says where the tabs were.
+func refreshDocLines(doc *fileDoc, lines []string, tabs map[int][]int) {
 	doc.Lines = lines
-	// The lines are already expanded, so tab positions are gone until reload.
-	doc.Tabs = nil
+	doc.Tabs = tabs
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 
@@ -1054,9 +1074,10 @@ func (a *App) markFindRows(rows []codeRow) {
 	}
 }
 
-// copyFindRows copies the visible rows before a find mark mutates them.
+// copyFindRows copies the first pane's visible rows before a find mark
+// mutates them.
 func (a *App) copyFindRows(rows []codeRow) []codeRow {
-	if !a.findOpen || len(a.findHits) == 0 || len(rows) == 0 {
+	if !a.findOpen || len(a.findHits) == 0 || len(rows) == 0 || a.findGroup() != 0 {
 		return rows
 	}
 

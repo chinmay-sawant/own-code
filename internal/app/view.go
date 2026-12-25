@@ -120,9 +120,11 @@ type View struct {
 	// Sticky pins the enclosing symbol chain above the code while it
 	// scrolls. Empty in diff, preview, and merge modes and in files with
 	// no symbols.
-	Sticky      []stickyRow
-	FindQuery   string
-	FindOpen    bool
+	Sticky    []stickyRow
+	FindQuery string
+	FindOpen  bool
+	// FindFirst puts a file's find bar in the first pane's header.
+	FindFirst   bool
 	FindCase    bool
 	FindCurrent int
 	FindTotal   int
@@ -453,6 +455,8 @@ type secondaryView struct {
 	EditText  string
 	EditDirty bool
 	CanEdit   bool
+	// Find puts the find bar in this pane's header.
+	Find bool
 }
 
 // imageView is one pane's fitted image document: On selects the viewer

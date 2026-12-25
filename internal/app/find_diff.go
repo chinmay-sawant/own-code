@@ -52,7 +52,15 @@ func (a *App) syncFind() {
 	}
 
 	if !a.findDiff {
-		if doc := a.activeDoc(); doc != nil && doc.Path != a.findPath {
+		doc, moved := a.findDoc(), a.findGroup() != a.findPane
+		// Focus went to a pane with nothing to hold the bar.
+		if moved && doc == nil {
+			a.resetFind()
+
+			return
+		}
+
+		if doc != nil && (moved || doc.Path != a.findPath) {
 			a.reindexFind()
 			a.findSeenY = -1
 			if len(a.findHits) > 0 {

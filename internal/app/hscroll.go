@@ -52,6 +52,15 @@ func (a *App) scrollXFor(group int) int {
 		return a.scrollXGrp[group]
 	}
 
+	// The third and fourth grid panes keep their own offset.
+	if a.split && a.mode == "explorer" && group >= 2 {
+		if g := a.group(group); g != nil && !a.wrapForGroup(group) {
+			return g.ScrollX
+		}
+
+		return 0
+	}
+
 	if a.wrapForGroup(group) {
 		return 0
 	}

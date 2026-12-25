@@ -22,8 +22,8 @@ type findMark struct {
 
 // findScrollY is the vertical offset of the group the bar searches.
 func (a *App) findScrollY() int {
-	if a.split && a.mode == "explorer" && a.activeGroup() != 0 {
-		return a.groupScrollY(a.activeGroup())
+	if a.split && a.findGroup() != 0 {
+		return a.groupScrollY(a.findGroup())
 	}
 
 	return a.scrollY
@@ -38,10 +38,10 @@ func (a *App) findWindow(total int) (int, int) {
 		return first, end - first
 	}
 
-	group := a.activeGroup()
-	reserve := len(a.stickyForGroup(group))
+	group := a.findGroup()
+	reserve := len(a.stickyForPane(group))
 	var first, end int
-	if a.split && a.splitAxis != splitAxisHorizontal {
+	if a.split && (a.splitAxis != splitAxisHorizontal || group >= 2) {
 		first, end, _ = a.windowSliceForGroupReserve(group, total, reserve)
 	} else {
 		first, end, _ = a.windowSliceReserve(group, total, reserve)
@@ -79,7 +79,7 @@ func (a *App) findTop() findPlace {
 		return findPlace{line, col}
 	}
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 	if doc == nil {
 		return findPlace{}
 	}
@@ -95,7 +95,7 @@ func (a *App) findTop() findPlace {
 		return findPlace{}
 	}
 
-	if plan := a.rowPlan(doc, a.activeGroup()); plan != nil {
+	if plan := a.rowPlan(doc, a.findGroup()); plan != nil {
 		first, _ := a.findWindow(len(plan.Rows))
 		// The wrapped view starts on a whole line.
 		return findPlace{line: plan.lineAt(first)}
@@ -166,7 +166,7 @@ func (a *App) hitRow(hit findHit) (int, int) {
 		return a.diffHitRow(hit), len(a.diffDisplayRows())
 	}
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 	if doc == nil || hit.Line >= len(doc.Lines) {
 		return 0, 0
 	}
@@ -181,7 +181,7 @@ func (a *App) hitRow(hit findHit) (int, int) {
 	}
 
 	doc.revealLine(hit.Line)
-	plan := a.rowPlan(doc, a.activeGroup())
+	plan := a.rowPlan(doc, a.findGroup())
 	if plan == nil {
 		return hit.Line, len(doc.Lines)
 	}
@@ -197,7 +197,7 @@ func (a *App) hitRow(hit findHit) (int, int) {
 // findColumns is the text width of an unwrapped cell holding a hit.
 func (a *App) findColumns() int {
 	if !a.findDiff {
-		return a.codeColsForGroup(a.activeGroup())
+		return a.codeColsForGroup(a.findGroup())
 	}
 
 	unified, split := a.diffColumns()
@@ -214,9 +214,9 @@ func (a *App) findUnwrapped() bool {
 		return !a.wrap
 	}
 
-	doc := a.activeDoc()
+	doc := a.findDoc()
 
-	return doc != nil && !a.findPreview(doc) && !a.wrapForGroup(a.activeGroup())
+	return doc != nil && !a.findPreview(doc) && !a.wrapForGroup(a.findGroup())
 }
 
 // sideShown reports that the columns of a hit are inside the cell.
@@ -225,7 +225,7 @@ func (a *App) sideShown(hit findHit) bool {
 		return true
 	}
 
-	x, cw := float64(a.scrollXFor(a.focusedScrollGroup())), a.cellW("editor")
+	x, cw := float64(a.scrollXFor(a.findGroup())), a.cellW("editor")
 
 	return float64(hit.Start)*cw >= x && float64(hit.End)*cw <= x+float64(a.findColumns())*cw
 }
@@ -259,8 +259,8 @@ func (a *App) revealHit() {
 }
 
 func (a *App) setFindScrollY(y int) {
-	group := a.activeGroup()
-	if !a.split || a.mode != "explorer" || group == 0 {
+	group := a.findGroup()
+	if !a.split || group == 0 {
 		a.setScrollY(y)
 
 		return
@@ -272,17 +272,22 @@ func (a *App) setFindScrollY(y int) {
 // showHitColumns scrolls sideways: back to the line start when the hit fits
 // there, otherwise with some text kept left of it.
 func (a *App) showHitColumns(hit findHit) {
-	cols, group := a.findColumns(), a.focusedScrollGroup()
+	cols, group := a.findColumns(), a.findGroup()
 	col := 0
 	if hit.End > cols {
 		col = max(0, hit.Start-max(0, min(cols/3, cols-(hit.End-hit.Start))))
 	}
 
 	x := min(int(float64(col)*a.cellW("editor")), a.maxLineWidthFor(group))
-	if a.split && a.mode == "explorer" {
-		a.scrollXGrp[group] = x
-	} else {
+	switch {
+	case !a.split || a.mode != "explorer":
 		a.scrollX = x
+	case group < 2:
+		a.scrollXGrp[group] = x
+	default:
+		if g := a.group(group); g != nil {
+			g.ScrollX = x
+		}
 	}
 }
 

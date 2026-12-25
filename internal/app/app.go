@@ -644,6 +644,7 @@ type App struct {
 	findDiff bool
 	findKey  diffFindKey
 	findPath string
+	findPane int
 	// findAnchor is where a changed query starts looking, findSeenY the
 	// offset the find bar last left the view at, findMark the diff match.
 	findAnchor findPlace

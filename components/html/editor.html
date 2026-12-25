@@ -51,7 +51,7 @@
     </button>
   </div>
 
-  <div class="crumbs" id="crumbs">
+  <div class="crumbs{{if .FindFirst}} finding{{end}}{{if .CrumbHide.Toggles}} tight{{end}}" id="crumbs">
     {{if eq .Mode "merge"}}
       <span class="cstat st-uu">UU</span>
       <span class="crumb-path diff-path merge-path" id="merge-path" title="{{.Merge.Path}}">{{if .Merge.DirShort}}<span class="diff-dir">{{.Merge.DirShort}}/</span>{{end}}<b>{{.Merge.NameShort}}</b></span>
@@ -331,14 +331,18 @@
     </button>
   </div>
 
-  <div class="crumbs" id="crumbs-2">
+  <div class="crumbs{{if .Second.Find}} finding{{end}}{{if .Second.Hide.Toggles}} tight{{end}}" id="crumbs-2">
     {{if .Second.Active}}
     {{if not .Second.Hide.Status}}<span class="cstat {{.Second.StatusClass}}" id="crumb-status-2">{{.Second.Status}}</span>{{end}}
     {{if not .Second.Hide.Lang}}<span class="lang-pill lang-{{.Second.Lang}}" id="crumb-lang-2">{{.Second.LangLabel}}</span>{{end}}
-    <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-2-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+    {{if not .Second.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-2-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
+    {{if .Second.Find}}
+    {{template "findbar" $}}
+    {{else}}
     <span class="tabs-fill"></span>
     {{if not .Second.Image.On}}{{if .Second.BlameNote}}{{if not .Second.Hide.Note}}<span class="crumb-meta blame-note" title="{{.Second.BlameNote}}">{{.Second.BlameNote}}</span>{{end}}{{end}}{{end}}
     {{if not .Second.Hide.Meta}}{{if .Second.Image.On}}<span class="crumb-meta" id="crumb-meta-2">{{.Second.Image.Format}} · {{.Second.Image.NaturalW}} × {{.Second.Image.NaturalH}} · {{.Second.Image.Scale}}% · {{.Second.ByteSize}}</span>{{else}}<span class="crumb-meta" id="crumb-meta-2">{{.Second.LineCount}} lines · {{.Second.ByteSize}}</span>{{end}}{{end}}
+    {{end}}
     {{else}}
     <span class="crumb-path">Second editor group</span>
     <span class="tabs-fill"></span>
@@ -432,14 +436,18 @@
     <button class="tab-tool" id="pane-focus-{{$pane.Num}}" data-action="focus-group:{{$pane.Group}}" type="button" title="Focus pane {{$pane.Num}}" aria-label="Focus pane {{$pane.Num}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>{{$pane.Num}}</button>
   </div>
 
-  <div class="crumbs" id="crumbs-{{$pane.Num}}">
+  <div class="crumbs{{if $pane.Find}} finding{{end}}{{if $pane.Hide.Toggles}} tight{{end}}" id="crumbs-{{$pane.Num}}">
     {{if $pane.Active}}
     {{if not $pane.Hide.Status}}<span class="cstat {{$pane.StatusClass}}">{{$pane.Status}}</span>{{end}}
     {{if not $pane.Hide.Lang}}<span class="lang-pill lang-{{$pane.Lang}}">{{$pane.LangLabel}}</span>{{end}}
-    <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-{{$pane.Num}}" title="{{$pane.Active}}">{{range $pane.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{$pane.Num}}-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{$pane.Num}}-{{.Index}}" data-action="crumb-open:{{$pane.Group}}:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+    {{if not $pane.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-{{$pane.Num}}" title="{{$pane.Active}}">{{range $pane.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{$pane.Num}}-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{$pane.Num}}-{{.Index}}" data-action="crumb-open:{{$pane.Group}}:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
+    {{if $pane.Find}}
+    {{template "findbar" $}}
+    {{else}}
     <span class="tabs-fill"></span>
     {{if not $pane.Image.On}}{{if $pane.BlameNote}}{{if not $pane.Hide.Note}}<span class="crumb-meta blame-note" title="{{$pane.BlameNote}}">{{$pane.BlameNote}}</span>{{end}}{{end}}{{end}}
     {{if not $pane.Hide.Meta}}{{if $pane.Image.On}}<span class="crumb-meta">{{$pane.Image.Format}} · {{$pane.Image.NaturalW}} × {{$pane.Image.NaturalH}} · {{$pane.Image.Scale}}% · {{$pane.ByteSize}}</span>{{else}}<span class="crumb-meta">{{$pane.LineCount}} lines · {{$pane.ByteSize}}</span>{{end}}{{end}}
+    {{end}}
     {{else}}
     <span class="crumb-path">Pane {{$pane.Num}}</span>
     <span class="tabs-fill"></span>
@@ -524,7 +532,7 @@
 {{define "code-crumbs"}}
       {{if not .CrumbHide.Status}}<span class="cstat {{.StatusClass}}" id="crumb-status">{{.Status}}</span>{{end}}
       {{if not .CrumbHide.Lang}}<span class="lang-pill lang-{{.Lang}}" id="crumb-lang">{{.LangLabel}}</span>{{end}}
-      <div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>
+      {{if not .CrumbHide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
       {{if .Editing}}
       <span class="tabs-fill"></span>
       {{if .EditDirty}}{{if not .CrumbHide.Flag}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}{{end}}
@@ -532,7 +540,7 @@
       <button class="crumb-btn save-btn" id="edit-save" data-action="edit-save" type="button" title="Save (Ctrl+S)">Save</button>
       <button class="crumb-btn" id="edit-toggle" data-action="edit-toggle" type="button" title="Back to the source view (Esc)">Done</button>
       {{if not .CrumbHide.Meta}}<span class="crumb-meta" id="crumb-meta">{{.LineCount}} lines · Ctrl+S saves</span>{{end}}
-      {{else if .FindOpen}}
+      {{else if .FindFirst}}
       {{template "findbar" .}}
       {{else}}
       <span class="tabs-fill"></span>

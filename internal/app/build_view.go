@@ -128,6 +128,7 @@ func (a *App) buildView() View {
 		ScrollX:              0,
 		FindQuery:            clampFieldLen(a.findQuery),
 		FindOpen:             a.findOpen,
+		FindFirst:            a.findOpen && a.findGroup() == 0,
 		FindCase:             a.findCase,
 		FindCurrent:          a.findCurrent(),
 		FindTotal:            len(a.findHits),

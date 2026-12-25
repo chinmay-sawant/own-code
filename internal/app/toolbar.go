@@ -29,7 +29,7 @@ const (
 type barHidden struct {
 	Status, Lang, Meta, Note, Flag, Preview, Wrap, Blame, CopyPath, CopyFile bool
 	Stats, Seg, Arrows, Edit, Refresh, Hash, Subject, CopyMessage, CopyID    bool
-	Dirs, Tight                                                              bool
+	Dirs, Tight, Path, Toggles                                               bool
 }
 
 // barItem is one entry of a row, listed in the order they give way.
@@ -178,6 +178,7 @@ type fileBarInput struct {
 	Lang, Note, Meta               string
 	Preview, Wrap, Blame, Copy     bool
 	Editing, Dirty, Find, ReadOnly bool
+	Replace                        bool
 }
 
 type fileBarFit struct {
@@ -187,12 +188,26 @@ type fileBarFit struct {
 	Hide   barHidden
 }
 
+// Under these pane widths the find bar, alone or with the replace row, takes
+// the whole header.
+const (
+	findPathW    = 420
+	findReplaceW = 700
+)
+
 // fileBar fits a file view's header. The order is the line count, blame note,
 // Copy file, Copy path, language, then the folders shorten; status, folders,
 // Preview, Blame, Wrap.
 func fileBar(width int, font float64, in fileBarInput) fileBarFit {
 	f := fileBarFit{Name: in.Name}
 	h := &f.Hide
+	if in.Find && (width < findPathW || in.Replace && width < findReplaceW) {
+		*h = barHidden{Status: true, Lang: true, Meta: true, Note: true, Path: true}
+		// Both fields need room: the toggles and arrows have keys.
+		h.Toggles = in.Replace && width < findPathW
+
+		return f
+	}
 	path, label := barPathPx*font, barLabelPx*font
 	button := func(s string) int { return textW(s, label) + 14 + barGap }
 	// crumbRunes counts segments as fitCrumbNames does, each with its separator.
@@ -325,8 +340,8 @@ func (a *App) fitFileBar(v *View, doc *fileDoc) {
 		in.Meta = fmt.Sprintf("%d lines · Ctrl+S saves", v.LineCount)
 		in.Editing, in.Dirty = true, v.EditDirty
 		in.Wrap, in.Blame, in.Copy, in.Note = false, false, false, ""
-	case v.FindOpen:
-		in.Find, in.Meta, in.Note = true, "", ""
+	case v.FindFirst:
+		in.Find, in.Replace, in.Meta, in.Note = true, v.ReplaceOpen, "", ""
 		in.Preview, in.Wrap, in.Blame, in.Copy = false, false, false, false
 	}
 
@@ -342,6 +357,10 @@ func (a *App) fitGroupBar(s *secondaryView, doc *fileDoc) {
 	in.Dirs, in.Symbols = crumbNames(s.Crumbs)
 	if !s.Image.On {
 		in.Note = s.BlameNote
+	}
+
+	if s.Find {
+		in.Find, in.Replace, in.Meta, in.Note = true, a.replaceOpen, "", ""
 	}
 
 	bar := fileBar(a.rowWidth(s.Left, s.Width), a.barFont(), in)
