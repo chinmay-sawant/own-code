@@ -37,11 +37,12 @@
 .opencode-panel-heading b { max-height: 2.4em; overflow: hidden; color: var(--text); font-size: var(--fs-lg); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; word-break: normal; white-space: normal; }
 .opencode-panel-heading span { overflow: hidden; color: var(--muted); font-size: var(--fs-caption); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .opencode-panel-main { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
-.opencode-session { width: 100%; min-height: 43px; display: flex; flex-direction: column; justify-content: center; gap: 3px; margin-bottom: 3px; padding: 5px 8px; overflow: hidden; border-radius: var(--radius-md); text-align: left; }
+.opencode-session { width: 100%; min-height: 43px; display: flex; flex-direction: column; justify-content: center; gap: 3px; margin-bottom: 3px; padding: 5px 8px 5px 6px; overflow: hidden; border-left: 2px solid transparent; border-radius: var(--radius-md); text-align: left; }
 .opencode-session b { overflow: hidden; color: var(--text); font-size: var(--fs-sub); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .opencode-session span { color: var(--muted); font-size: var(--fs-sm); }
 .opencode-session:hover, .opencode-session.active { background-color: var(--panel-3); }
-.opencode-session.active { box-shadow: inset 2px 0 var(--accent); }
+/* A border, not an inset shadow: the shadow is not clipped when the row scrolls out. */
+.opencode-session.active { border-left-color: var(--accent); }
 .opencode-session-empty { padding: var(--sp-4); color: var(--muted); font-size: var(--fs-md); line-height: 1.45; }
 .opencode-transcript { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 0;  background-color: var(--term-bg); }
 .opencode-transcript-empty { color: var(--muted); font-size: var(--fs-lg); }

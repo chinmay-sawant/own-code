@@ -425,6 +425,8 @@ type App struct {
 	hoverPath     string
 	commitTip     commitFloatView
 	inlineCard    inlineCard
+	cardDraft     string
+	cardNote      string
 
 	// cardDrag moves the inline card by its header. cardDx/cardDy accumulate
 	// the pointer delta and cardStartLeft/Top pin the drag origin so the card

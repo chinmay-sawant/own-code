@@ -409,6 +409,9 @@ func (a *App) currentSourceLine() int {
 func (a *App) showInlineCardAtCurrent() {
 	if line := a.currentSourceLine(); line > 0 {
 		a.showInlineCard(line)
+		if a.inlineCard.Show && a.openCode.panelOpen && a.agentDockWidth() > 0 {
+			a.attachLineCard(true)
+		}
 	}
 }
 
@@ -485,6 +488,6 @@ func (a *App) closeInlineCard() {
 		return
 	}
 
-	a.inlineCard = inlineCard{}
+	a.inlineCard, a.cardDraft, a.cardNote = inlineCard{}, "", ""
 	a.refresh()
 }

@@ -260,7 +260,7 @@ func zoomFloatsCSS(b *strings.Builder, px func(int) string) {
 		{".file-nav-current", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{120, 120, 18, 18}},
 		{".file-nav-dir", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{84, 84, 18, 18}},
 		// Inline card.
-		{".inline-card", []string{" width:", " !important; max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{inlineCardWidth, 220, 8, 10, 7, 8}},
+		{".inline-card", []string{" width:", " !important; max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{inlineCardWidth, 280, 8, 10, 7, 8}},
 		// Narrow editor areas; the shape classes come from placeFileNav.
 		{".file-nav.tight .file-nav-current", []string{" width:", " !important; flex-basis:", " !important;"}, []int{60, 60}},
 	})
@@ -427,6 +427,9 @@ func zoomBoxCSS(b *strings.Builder, px func(int) string) {
 		size(".popup-x, .inline-card-x, .conflict-mark", 18, 18),
 		height(".inline-card-kind", 15),
 		size(".inline-card-step", 20, 18),
+		height(".inline-card-attach", 20),
+		height(".inline-card-input", 26),
+		height(".inline-card-send", 26),
 		width(".inline-card-line span", 22),
 		size(".det-x", 22, 22),
 		height(".debug-btn, .debug-row, .debug-eval-input", 22),

@@ -870,14 +870,27 @@ func buildExactClickActions() map[string]clickActionSpec {
 			}
 			return nil
 		}},
-		"term-scroll-end":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.termScroll = 0; a.refresh(); return nil }},
-		"term-focus":           {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.focusTerminal(ctx); return nil }},
-		"term-new":             {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.startTerminalSession(ctx); return nil }},
-		"term-profiles":        {Handler: func(a *App, _ context.Context, box ownframe.Box) error { a.openTerminalProfiles(box); return nil }},
-		"term-copy":            {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.copyTerminal(ctx) }},
-		"term-clear":           {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.clearTerminal(ctx); return nil }},
-		"term-scroll-up":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.scrollTerminal(ctx, 3) }},
-		"term-scroll-down":     {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.scrollTerminal(ctx, -3) }},
+		"term-scroll-end":  {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.termScroll = 0; a.refresh(); return nil }},
+		"term-focus":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.focusTerminal(ctx); return nil }},
+		"term-new":         {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.startTerminalSession(ctx); return nil }},
+		"term-profiles":    {Handler: func(a *App, _ context.Context, box ownframe.Box) error { a.openTerminalProfiles(box); return nil }},
+		"term-copy":        {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.copyTerminal(ctx) }},
+		"term-clear":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.clearTerminal(ctx); return nil }},
+		"term-scroll-up":   {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.scrollTerminal(ctx, 3) }},
+		"term-scroll-down": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.scrollTerminal(ctx, -3) }},
+		"inline-card-attach": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			if !a.openCode.panelOpen || a.agentDockWidth() == 0 {
+				if err := a.openOpenCodePanel(ctx); err != nil {
+					return err
+				}
+			}
+			a.attachLineCard(false)
+			return nil
+		}},
+		"inline-card-send": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.askFromLineCard()
+			return a.page.Redraw(ctx)
+		}},
 		"inline-card-close":    {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeInlineCard(); return nil }},
 		"inline-card-prev":     {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.inlineCardStep(-1); return nil }},
 		"inline-card-next":     {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.inlineCardStep(1); return nil }},

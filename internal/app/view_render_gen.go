@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(131994)
+	b.Grow(132633)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -5048,7 +5048,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(v.InlineCard.Kind))
 		b.WriteString("\">")
 		b.WriteString(html.EscapeString(v.InlineCard.Kind))
-		b.WriteString("</span>\n      <span class=\"inline-card-fill\"></span>\n      <button class=\"inline-card-step\" id=\"inline-card-prev\" data-action=\"inline-card-prev\" type=\"button\" title=\"Previous change in this file\" aria-label=\"Previous change in this file\"")
+		b.WriteString("</span>\n      <span class=\"inline-card-fill\"></span>\n      <button class=\"inline-card-attach\" id=\"inline-card-attach\" data-action=\"inline-card-attach\" type=\"button\" title=\"Attach these lines to the chat\">+ Add to chat</button>\n      <button class=\"inline-card-step\" id=\"inline-card-prev\" data-action=\"inline-card-prev\" type=\"button\" title=\"Previous change in this file\" aria-label=\"Previous change in this file\"")
 		if !(v.InlineCard.HasPrev) {
 			b.WriteString(" disabled")
 		}
@@ -5092,7 +5092,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.InlineCard.Hint))
 			b.WriteString(" · click the edited line to edit</footer>")
 		}
-		b.WriteString("\n</div>\n")
+		b.WriteString("\n  ")
+		if v.CardNote != "" {
+			b.WriteString("<div class=\"inline-card-hint\">")
+			b.WriteString(html.EscapeString(v.CardNote))
+			b.WriteString("</div>")
+		}
+		b.WriteString("\n  <div class=\"inline-card-ask\" id=\"inline-card-ask\">\n    <input class=\"inline-card-input\" id=\"inline-card-input\" type=\"text\" data-bind=\"CardDraft\" value=\"")
+		b.WriteString(html.EscapeString(v.CardDraft))
+		b.WriteString("\" maxlength=\"2000\" aria-label=\"Ask about these lines\" placeholder=\"Ask about these lines\">\n    <button class=\"btn primary inline-card-send\" id=\"inline-card-send\" data-action=\"inline-card-send\" type=\"button\" title=\"Start a new chat about these lines\">Ask</button>\n  </div>\n</div>\n")
 	}
 	b.WriteString("\n")
 	if v.Search.Open {

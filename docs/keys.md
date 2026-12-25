@@ -51,7 +51,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+K`** | Pin or unpin the focused tab |
 | **`Ctrl+Shift+T`** | Reopen the last closed tab |
 | **`Alt+Left` `Alt+Right`** | Navigate back or forward in file history |
-| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line |
+| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line. With the chat open, the line (or selection) is attached to it; **Add to chat** on the card does the same and opens the chat. Typing a question in the card starts a new chat about those lines |
 | **`Ctrl+Shift+L`** | Open or close the OpenCode agent chat panel |
 | **`` Ctrl+` ``** | Toggle the integrated terminal panel (works even when the terminal has focus) |
 | **`Ctrl+=` `Ctrl+-` `Ctrl+0`** | Zoom in, zoom out, or reset layout zoom |

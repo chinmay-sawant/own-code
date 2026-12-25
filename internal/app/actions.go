@@ -137,7 +137,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 		// A press on the card body is the start of a header drag, not a
 		// dismiss: the X button and Escape still close it.
-		if box.ID == "inline-card" {
+		if strings.HasPrefix(box.ID, "inline-card") {
 			return nil
 		}
 
@@ -566,6 +566,8 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 
 		a.branchQuery = next
 		a.refresh()
+	case cardAskInput:
+		a.cardDraft = a.view.CardDraft
 	case "opencode-prompt":
 		a.onOpenCodePromptChange(a.view.OpenCodePrompt)
 	case "palette":
@@ -2245,6 +2247,11 @@ func (a *App) onSubmit(ctx context.Context) error {
 		case paletteModeSymbols:
 			return a.submitSymbol(ctx)
 		}
+	}
+
+	if a.inlineCard.Show && a.page.Form().FocusID() == cardAskInput {
+		a.askFromLineCard()
+		return a.page.Redraw(ctx)
 	}
 
 	if a.editing {

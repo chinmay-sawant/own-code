@@ -221,6 +221,8 @@ type View struct {
 	CommitDialog   commitDialogView
 	CommitTip      commitFloatView
 	InlineCard     inlineCard
+	CardNote       string
+	CardDraft      string
 	Popup          popupView
 	FileMenu       bool
 	ProjectOpen    bool

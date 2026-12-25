@@ -60,6 +60,7 @@ type openCodeChip struct {
 	Truncated          bool
 	Note               string // truncation reason
 	FromBuffer         bool   // text is the unsaved editor buffer, not the disk file
+	Auto               bool   // attached by Ctrl+I; the next one replaces it
 }
 
 type openCodeComposer struct {
@@ -643,6 +644,8 @@ func (a *App) openCodeChipStale(chip openCodeChip) string {
 		}
 	case openCodeChipProblems:
 		return a.openCodeProblemsStale(root, chip)
+	case openCodeChipLines:
+		return a.openCodeLinesStale(chip)
 	case openCodeChipSelection:
 		if !a.editing || a.edit == nil || a.editPath() != chip.Path {
 			return "the editor no longer shows that file"

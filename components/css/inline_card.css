@@ -3,7 +3,7 @@
 .inline-card {
   position: fixed;
   z-index: 50;
-  max-height: 220px;
+  max-height: 280px;
   overflow: hidden;
   padding: 8px 10px 7px;
   border: 1px solid var(--line);
@@ -83,6 +83,22 @@
   line-height: 1;
 }
 .inline-card-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.inline-card-attach {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 10px;
+  line-height: 1;
+  border: 1px solid var(--accent-strong);
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.inline-card-attach:hover { border-color: var(--accent); background-color: var(--accent); color: var(--bg); }
 .inline-card-step:disabled { color: var(--dim); border-color: var(--line-soft); }
 .inline-card-x:hover { background-color: var(--panel-3); color: var(--text); }
 
@@ -132,3 +148,19 @@
   color: var(--dim);
   font-size: var(--fs-2xs);
 }
+
+.inline-card-hint { margin-top: 4px; color: var(--dim); font-size: var(--fs-xs); }
+.inline-card-ask { display: flex; gap: 6px; margin-top: 6px; }
+.inline-card-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+.inline-card-input:focus { border-color: var(--accent); }
+.inline-card-send { height: 26px; }

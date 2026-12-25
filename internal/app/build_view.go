@@ -374,6 +374,12 @@ func (a *App) buildView() View {
 	}
 	v.CommitTip = a.commitTip
 	v.InlineCard = a.inlineCard
+	v.CardDraft, v.CardNote = a.cardDraft, a.cardNote
+	if v.InlineCard.Show {
+		// The input makes the card taller: keep it on the page.
+		tall := 190
+		v.InlineCard.Top = max(inlineCardGap, min(v.InlineCard.Top, a.viewportH-a.zx(tall)))
+	}
 	v.BottomPanelLeft, v.BottomPanelWidth = a.windowControlLeftPx(), a.editorWidth()
 	v.Terminal = a.terminalView()
 	v.SpaceHeight = a.contentHeight()
