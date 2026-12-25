@@ -32,7 +32,7 @@ func (r *hoverRig) pointAt(t *testing.T, line, col int) (int, int) {
 		t.Fatal("no code-body box")
 	}
 
-	cell := r.app.zf(codeCellW)
+	cell := r.app.cellW("editor")
 	x := box.X + float64(r.app.zx(editTextLeft)) + float64(col)*cell + cell/2
 	y := box.Y + float64(line*r.app.zx(rowH)+r.app.zx(rowH)/2)
 

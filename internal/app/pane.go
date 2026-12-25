@@ -8,7 +8,7 @@ import (
 const paneMinWidth = 220
 
 // codeClipSlack keeps the last glyph inside the row. The painted advance
-// matches a.zf(codeCellW); without this slack a full row still enters the right padding.
+// matches a.cellW("editor"); without this slack a full row still enters the right padding.
 const codeClipSlack = 8
 
 // Preview rows keep the source line-number gutter. .prow pads both sides,
@@ -156,19 +156,7 @@ func (a *App) paneGeometry() (int, int) {
 		return a.windowControlLeftPx(), total
 	}
 
-	left := int(float64(total) * a.splitRatio)
-	minW := a.zx(paneMinWidth)
-	if left < minW {
-		left = minW
-	}
-
-	if left > total-minW {
-		left = total - minW
-	}
-
-	if left < 1 {
-		left = total
-	}
+	left := splitSpan(total, a.splitRatio, a.zx(paneMinWidth))
 
 	return a.windowControlLeftPx(), left
 }
@@ -199,7 +187,7 @@ func (a *App) secondGeometry() (int, int) {
 // codeColsFor is the monospace cell count inside a pane width.
 func (a *App) codeColsFor(width int) int {
 	avail := width - a.zx(codeGutter-lnFullW+a.lnColumnW()) - a.zx(codePadRight) - a.zx(editorBorderPad) - a.zx(codeClipSlack)
-	cols := int(float64(avail) / a.zf(codeCellW))
+	cols := int(float64(avail) / a.cellW("editor"))
 	if cols < wrapMinCols {
 		cols = wrapMinCols
 	}
@@ -240,7 +228,7 @@ func (a *App) codeColsForGroup(group int) int {
 	// wrap budget shrinks while it shows and wrapped rows never slide under
 	// the annotations.
 	if doc := a.groupDoc(group); a.blameShows(doc) {
-		cols -= int(float64(a.zx(blameGutterW)) / a.zf(codeCellW))
+		cols -= int(float64(a.zx(blameGutterW)) / a.cellW("editor"))
 		if cols < wrapMinCols {
 			cols = wrapMinCols
 		}
@@ -337,13 +325,14 @@ func (a *App) secondView() secondaryView {
 // buildGroupView builds one secondary/extra editor pane (group >= 1) using
 // either legacy horizontal secondGeometry (when hasRect is false) or exact
 // paneRect coordinates from computePaneLayout (when hasRect is true).
-func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, originY int) secondaryView {
-	s := secondaryView{
+func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, originY int) (s secondaryView) {
+	s = secondaryView{
 		Open:      true,
 		Group:     group,
 		Num:       group + 1,
 		ActiveTab: a.groupActive(group),
 		Focused:   a.activeGroupIndex() == group,
+		Find:      a.findOpen && a.findGroup() == group,
 	}
 	if hasRect {
 		s.Left = originX + rect.X
@@ -370,11 +359,10 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 
 	s.Active = doc.Path
 	s.Crumbs = a.crumbsWithSymbols(doc, group)
+	// Deferred: the row's labels are filled in below, on every return path.
+	defer func() { a.fitGroupBar(&s, doc) }()
 	s.ActiveDir = dirName(doc.Path)
 	s.ActiveName = baseName(doc.Path)
-	winW, _ := a.page.Size()
-	s.ActiveNameShort, s.ActiveDirShort = clipSecondCrumbPath(s.Width, winW, s.ActiveName, s.ActiveDir)
-	fitCrumbNames(s.Crumbs, len([]rune(s.ActiveNameShort))+len([]rune(s.ActiveDirShort))+symbolCrumbRunes(s.Crumbs), s.ActiveNameShort)
 	s.BlameNote, s.BlameShow = a.blameStatus(doc)
 	s.Wrap = a.wrapForGroup(group)
 	s.Lang = doc.Lang
@@ -462,6 +450,9 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 			}
 		}
 		s.Rows = cloneCodeRows(plan.Rows[start:end])
+		if s.Find {
+			a.markFindRows(s.Rows)
+		}
 		a.decoratePaneCodeRows(doc, s.Rows, group)
 		a.decorateDiagnostics(doc, s.Rows)
 		a.decorateBreakpoints(doc, s.Rows)
@@ -470,7 +461,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		a.decorateFolds(doc, s.Rows)
 		a.decorateWhitespace(doc, s.Rows)
 		a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
-		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
+		s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc, group)
 
 		return s
 	}
@@ -488,6 +479,9 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		s.Rows = append(s.Rows, row)
 	}
 
+	if s.Find {
+		a.markFindRows(s.Rows)
+	}
 	a.decoratePaneCodeRows(doc, s.Rows, group)
 	a.decorateDiagnostics(doc, s.Rows)
 	a.decorateBreakpoints(doc, s.Rows)
@@ -496,7 +490,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	a.decorateFolds(doc, s.Rows)
 	a.decorateWhitespace(doc, s.Rows)
 	a.sliceUnwrappedCodeRowsFor(s.Rows, cols, group)
-	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc)
+	s.BlameInlineRows = a.inlineBlameRows(s.Rows, s.TrackTop, doc, group)
 
 	return s
 }
@@ -579,10 +573,10 @@ func (a *App) stickyForPane(group int) []stickyRow {
 			if visual >= len(plan.Rows) {
 				visual = len(plan.Rows) - 1
 			}
-			topLine = plan.Rows[visual].Line
+			topLine = scrolledOutLine(plan.Rows, visual)
 		}
-	} else if topLine >= len(doc.Lines) {
-		topLine = len(doc.Lines) - 1
+	} else {
+		topLine = min(topLine, len(doc.Lines)-1) - 1
 	}
 
 	return stickyChain(doc.Outline, topLine)

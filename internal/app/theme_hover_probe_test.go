@@ -51,21 +51,18 @@ func assertThemeRowLabelVisible(t *testing.T, a *App, id, phase string) {
 	if d == nil {
 		t.Fatalf("%s: nil display", phase)
 	}
-	var sawName, sawDesc bool
+	var sawName bool
 	for i := range d.Ops {
 		op := &d.Ops[i]
 		if op.W <= 0 || op.H <= 0 {
 			continue
 		}
-		switch op.Text {
-		case "Midnight":
+		if op.Text == "Midnight" {
 			sawName = true
-		case "The original Code Review dark theme":
-			sawDesc = true
 		}
 	}
-	if !sawName || !sawDesc {
-		t.Fatalf("%s: missing Midnight row text ops (name=%v desc=%v)", phase, sawName, sawDesc)
+	if !sawName {
+		t.Fatalf("%s: missing Midnight card name text op", phase)
 	}
 
 	box, ok := boxByID(a.page.Boxes(), id)

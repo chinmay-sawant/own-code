@@ -16,16 +16,18 @@ import (
 // error (including ownframe.ErrPatchRefused) falls back cleanly to a full
 // refresh.
 func (a *App) patchHoverPath(ctx context.Context, nextPath string) bool {
-	prevEmpty := a.hoverPath == ""
-	nextEmpty := nextPath == ""
+	prevEmpty := a.view.HoverPath == ""
+	var nextEmpty bool
 	a.hoverPath = nextPath
-	a.view.HoverPath = nextPath
+	// The path gets only the room the status bar has left for it.
+	text := clipPathHead(nextPath, a.view.StatusBar.PathRunes)
+	nextEmpty = text == ""
+	a.view.HoverPath = text
 
 	if a.page == nil {
 		return false
 	}
 
-	text := nextPath
 	edits := make([]ownframe.ElementEdit, 0, 2)
 	edits = append(edits, ownframe.ElementEdit{
 		ID:   "sb-hover-path",
@@ -347,8 +349,13 @@ func renderOpenCodeTranscriptHTML(v openCodePanelView) string {
 				b.WriteString(html.EscapeString(m.Note))
 				b.WriteString(`</span>`)
 			}
+			if m.Role == "assistant" {
+				id := html.EscapeString(m.ID)
+				b.WriteString(`<button class="opencode-mini opencode-copy" id="opencode-copy-` + id + `" data-action="opencode-panel-copy:` + id + `" type="button" title="Copy this reply">Copy</button>`)
+			}
 			b.WriteString(`</article>`)
 		}
+		b.WriteString(`<div class="opencode-copy-chat"><button class="btn" id="opencode-copy-chat" data-action="opencode-panel-copy-chat" type="button" title="Copy the whole chat as Markdown, to share it">Copy chat</button></div>`)
 	}
 	if len(v.Proposals) > 0 {
 		b.WriteString(`<section class="opencode-proposals" aria-label="Isolated proposal snapshot"><header><b>Isolated proposal snapshot</b><span>Read-only</span></header>`)

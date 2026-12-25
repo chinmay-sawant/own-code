@@ -50,17 +50,25 @@ func (a *App) searchViewState() searchView {
 	}
 
 	if len(a.searchHits) > 0 {
-		m := compileMatcher(a.searchQueryForScan(), a.workspaceSearchOpts())
+		replacement := a.searchReplacer()
 		counts := map[string]int{}
 		for _, hit := range a.searchHits {
 			counts[hit.Path]++
 		}
 
 		seen := map[string]bool{}
-		start, end := a.searchScroll.Rows(len(a.searchHits), searchWindowRows)
-		s.ScrollTop, s.ScrollHeight, s.Scroll = a.searchScroll.Thumb(
-			searchWindowRows*a.zx(searchRowHeight), len(a.searchHits), searchWindowRows, a.zx(paneThumbMin),
-		)
+		total, last := len(a.searchHits), a.searchMaxOffset(replacement)
+		start := max(0, min(a.searchScroll.Offset, last))
+		a.searchScroll.Offset = start
+		end := a.searchEnd(start, replacement)
+		if last > 0 {
+			// The thumb model wants a fixed window: total-last rows of it
+			// end exactly at the last offset.
+			s.TrackHeight = a.searchListRoom()
+			s.ScrollTop, s.ScrollHeight, s.Scroll = a.searchScroll.Thumb(
+				s.TrackHeight, total, total-last, a.zx(paneThumbMin),
+			)
+		}
 
 		for i := start; i < end; i++ {
 			hit := a.searchHits[i]
@@ -81,20 +89,15 @@ func (a *App) searchViewState() searchView {
 				row.GroupFirst = true
 				row.GroupCount = counts[hit.Path]
 			}
-			if m.valid && m.Err == "" && !m.empty && row.Checked {
-				row.Replacement = m.expandReplacement(hit.Match, a.searchReplace)
-			}
+			row.Replacement = replacement(hit)
 			s.Rows = append(s.Rows, row)
-
-			if row.Checked {
-				s.ReplaceTotal++
-			}
 		}
 
 		files := map[string]bool{}
 		for _, hit := range a.searchHits {
 			if a.fileChecked(hit.Path) {
 				files[hit.Path] = true
+				s.ReplaceTotal++
 			}
 		}
 		s.ReplaceFiles = len(files)
@@ -117,10 +120,7 @@ func countSearchFiles(hits []workspaceHit) int {
 
 // openWorkspaceSearch shows the workspace content search panel.
 func (a *App) openWorkspaceSearch(ctx context.Context) error {
-	if !a.searchOpen {
-		a.searchReturn = a.page.Form().FocusID()
-		a.searchOpen = true
-	}
+	a.showSearch()
 
 	a.refresh()
 
@@ -141,10 +141,7 @@ func (a *App) openWorkspaceSearch(ctx context.Context) error {
 // openWorkspaceReplace shows the workspace panel with the replace field
 // focused, for the Ctrl+Shift+H flow.
 func (a *App) openWorkspaceReplace(ctx context.Context) error {
-	if !a.searchOpen {
-		a.searchReturn = a.page.Form().FocusID()
-		a.searchOpen = true
-	}
+	a.showSearch()
 
 	a.refresh()
 
@@ -160,23 +157,7 @@ func (a *App) openWorkspaceReplace(ctx context.Context) error {
 // queries, hits, checks, and errors are cleared.
 func (a *App) closeWorkspaceSearch(ctx context.Context) error {
 	previous := a.searchReturn
-	a.retireReplaceScan()
-	a.cancelSearch()
-	a.searchOpen = false
-	a.searchQuery = ""
-	a.searchReplace = ""
-	a.searchHits = nil
-	a.searchIndex = 0
-	a.searchScroll = historyScroll{}
-	a.searchDrag = false
-	a.searchNote = ""
-	a.searchTruncated = false
-	a.searchBusy = false
-	a.searchTotal = 0
-	a.searchCapped = false
-	a.searchError = ""
-	a.replaceCheck = nil
-	a.searchReturn = ""
+	a.resetWorkspaceSearch()
 	a.refresh()
 
 	if err := a.page.Redraw(ctx); err != nil {
@@ -413,21 +394,44 @@ func (a *App) searchStep(delta int) {
 	}
 
 	a.searchIndex = (a.searchIndex + delta + len(a.searchHits)) % len(a.searchHits)
-	if a.searchIndex < a.searchScroll.Offset {
-		a.searchScroll.SetOffset(a.searchIndex, len(a.searchHits), searchWindowRows)
-	} else if a.searchIndex >= a.searchScroll.Offset+searchWindowRows {
-		a.searchScroll.SetOffset(a.searchIndex-searchWindowRows+1, len(a.searchHits), searchWindowRows)
+	replacement := a.searchReplacer()
+	from := min(a.searchScroll.Offset, a.searchIndex)
+	for a.searchEnd(from, replacement) <= a.searchIndex {
+		from++
 	}
+	a.searchScroll.Offset = from
 	a.refresh()
 }
 
 func (a *App) scrollSearchTo(offset int) {
-	a.searchScroll.SetOffset(offset, len(a.searchHits), searchWindowRows)
-	start, end := a.searchScroll.Rows(len(a.searchHits), searchWindowRows)
-	if end > start {
+	replacement := a.searchReplacer()
+	start := max(0, min(offset, a.searchMaxOffset(replacement)))
+	a.searchScroll.Offset = start
+	if end := a.searchEnd(start, replacement); end > start {
 		a.searchIndex = max(start, min(a.searchIndex, end-1))
 	}
 	a.refresh()
+}
+
+// resetWorkspaceSearch drops the panel's state without redrawing.
+func (a *App) resetWorkspaceSearch() {
+	a.retireReplaceScan()
+	a.cancelSearch()
+	a.searchOpen = false
+	a.searchQuery = ""
+	a.searchReplace = ""
+	a.searchHits = nil
+	a.searchIndex = 0
+	a.searchScroll = historyScroll{}
+	a.searchDrag = false
+	a.searchNote = ""
+	a.searchTruncated = false
+	a.searchBusy = false
+	a.searchTotal = 0
+	a.searchCapped = false
+	a.searchError = ""
+	a.replaceCheck = nil
+	a.searchReturn = ""
 }
 
 // openSearchHit opens one result at its source line as a preview tab.

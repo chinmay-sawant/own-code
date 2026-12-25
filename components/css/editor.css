@@ -131,7 +131,7 @@
    absolutely positioned at the tab's right edge and stays clear of the
    text through the tab-main right padding. */
 .tab-name { flex: 0 0 auto; overflow: hidden; font-family: var(--mono); font-size: 9.5px; line-height: 1.15; white-space: nowrap; }
-.tab-main .tab-dot, .tab-main .tab-status { position: relative; }
+.tab-main .tab-pin, .tab-main .tab-dot, .tab-main .tab-status { position: relative; }
 
 .tab-status {
   width: 16px;
@@ -238,6 +238,10 @@
 /* The file name shares the directory's text run, so a directory the engine
    paints wider than it measures cannot run into the name. */
 .file-dir b { flex: none; display: inline; overflow: visible; }
+/* Go drops whole items when the row is full (toolbar.go), so none of these
+   may be squeezed: the engine would cut them in half. */
+.crumbs .seg, .crumbs .cstat, .crumbs .lang-pill, .crumbs .crumb-stats { flex: 0 0 auto; }
+.crumbs .seg.flush { margin: 0 !important; }
 .crumb-stats { display: flex; gap: var(--sp-3); font-family: var(--mono); font-size: 9px; font-weight: 700; }
 /* A long path paints past its measured box, so the trailing controls carry
    the crumbs background and paint above the text. The buttons stay visible
@@ -340,6 +344,17 @@
   flex: 0 0 4px;
 }
 
+/* A split header that holds the find bar stays on one row, like a single
+   pane's: the path gives way instead of the bar wrapping under it. */
+.editor.split .crumbs.finding,
+#crumbs-2.finding {
+  flex: 0 0 var(--crumb-h);
+  height: var(--crumb-h);
+  flex-wrap: nowrap;
+}
+.editor.split .crumbs.finding .file-path,
+#crumbs-2.finding .file-path { flex: 0 1 auto; }
+
 .findbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; overflow: hidden; }
 .find-input {
   width: 190px;
@@ -373,7 +388,8 @@
   font-size: 9px;
 }
 .find-btn:hover, .find-btn.on { border-color: var(--accent-strong); background-color: var(--accent-soft); color: var(--accent); }
-.find-btn.text { width: auto; padding: 0 8px; font-size: 8.5px; }
+/* Important beats the zoom override's square button width. */
+.find-btn.text { width: auto !important; padding: 0 8px; font-size: 8.5px; }
 .find-btn.text:disabled { opacity: 0.45; cursor: default; }
 /* The crumbs bar is a fixed 30 px header: Go's scroll math bakes that height
    into editorBodyTop, row windowing, and hit testing, so the find bar must
@@ -388,7 +404,10 @@
   width: auto !important;
   min-width: 0 !important;
 }
-.replace-row { display: flex; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; flex-basis: auto; overflow: hidden; }
+.crumbs.tight #find-case, .crumbs.tight #find-regex, .crumbs.tight #find-word,
+.crumbs.tight #find-prev, .crumbs.tight #find-next { display: none; }
+/* Basis 0, as on the fields: a content basis squeezed the find field away. */
+.replace-row { display: flex; align-items: center; gap: 5px; flex: 2 1 0; min-width: 0; overflow: hidden; }
 .find-error { flex: 0 1 auto; min-width: 0; flex-basis: auto; color: var(--red); font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .minimap { position: absolute; top: 0; z-index: 30; overflow: hidden; background-color: var(--panel); border-left: 1px solid var(--line); }
@@ -513,7 +532,7 @@
   height: 6px;
   flex: 0 0 6px;
   display: inline-block;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background-color: var(--text);
 }
 
@@ -521,11 +540,12 @@
    orthogonal: the dot renders alongside either state. */
 .tab.preview-tab .preview-name { font-style: italic; }
 .tab-pin {
-  flex: 0 0 auto;
-  color: var(--accent);
-  font-size: 11px;
-  line-height: 1;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  color: var(--dim);
 }
+.tab.on .tab-pin { color: var(--muted); }
 
 .track { position: absolute; left: 0; right: 0; top: 0; }
 
@@ -922,10 +942,6 @@ button.blame:focus { outline: 0; }
   .brand-sub { display: none; }
   .cmdbar { flex-basis: 300px; }
   .quick { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 1120px) {
-  .crumb-meta, .diff-dir { display: none; }
 }
 
 /* Diff expander accordion rows */

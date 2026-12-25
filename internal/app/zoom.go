@@ -55,6 +55,26 @@ func (a *App) zf(v float64) float64 {
 	return v * a.uiZoom()
 }
 
+// codeFontPx is the editor, diff and terminal font at 100% (.cline, .drow and
+// .term-body), and monoAdvance the advance of that face per font pixel:
+// Liberation Mono moves 1229 units of 2048.
+const (
+	codeFontPx  = 12
+	monoAdvance = 1229.0 / 2048
+)
+
+// cellW is the painted width of one column in view, "editor" or "terminal".
+// zoomOverrideCSSWithFont rounds the font to a whole pixel, so scaling a cell
+// width by the zoom would drift off the text, further with every column.
+func (a *App) cellW(view string) float64 {
+	z := a.uiZoom()
+	if v, ok := a.zoomPerView[view]; ok && v > 0 && math.Abs(v-1) >= zoomEpsilon {
+		z = clampSettingsZoom(v) // a view override replaces the layout zoom
+	}
+
+	return max(1, math.Round(codeFontPx*z*a.baseFontSize()/defaultFontSize)) * monoAdvance
+}
+
 // zoomLabel renders the status bar chip, e.g. "110%".
 func (a *App) zoomLabel() string {
 	return fmt.Sprintf("%.0f%%", math.Round(a.uiZoom()*zoomPercent))
@@ -223,6 +243,13 @@ type zoomFont struct {
 	base float64
 }
 
+// zoomTypeScale mirrors the --fs-* tokens in components/css/base.css.
+var zoomTypeScale = []zoomFont{
+	{"fs-3xs", 7.5}, {"fs-2xs", 8}, {"fs-xs", 8.5}, {"fs-sm", 9},
+	{"fs-caption", 9.5}, {"fs-md", 10}, {"fs-sub", 10.5}, {"fs-lg", 11},
+	{"fs-base", 12}, {"fs-xl", 13}, {"fs-2xl", 14},
+}
+
 // zoomFontTable covers the fixed text the layout zoom rescales. Everything
 // else inherits the scaled body size.
 func zoomFontTable() []zoomFont {
@@ -237,7 +264,8 @@ func zoomFontTable() []zoomFont {
 		{".tab-name", 9.5},
 		{".crumb-path, .diff-path, .file-path", 9.5},
 		{".tname", 11},
-		{".hist-subject", 9.5},
+		{".hist-subject", 10},
+		{".side-history .hist-subject", 9.5},
 		{".hist-branch", 9},
 		{".history-current", 9.5},
 		{".history-current-count", 8.5},
@@ -269,7 +297,8 @@ func zoomFontTable() []zoomFont {
 		{".filter-x", 13},
 		{".tree-note", 7},
 		{".fstat, .cstat", 9},
-		{".tree-tag, .tree-more, .side-foot", 9.5},
+		{".tree-tag", 8.5},
+		{".tree-more, .side-foot", 9.5},
 		{".side-count", 9},
 		// Changes list.
 		{".changes-title", 9.5},
@@ -279,6 +308,11 @@ func zoomFontTable() []zoomFont {
 		{".change-num", 8.5},
 		{".sc-stats", 9},
 		{".changes-count", 8.5},
+		{".btn.sm, .commit-btn", 10},
+		{".side-btn", 12},
+		{".change-tool", 13},
+		{".changes-section-head", 9},
+		{".changes-selection", 9.5},
 		{".side-tag", 7.5},
 		// Editor window controls.
 		{".tab-x", 13},
@@ -289,7 +323,7 @@ func zoomFontTable() []zoomFont {
 		{".crumbs", 10},
 		{".lang-pill", 8.5},
 		{".edit-flag", 8},
-		{".find-input", 12},
+		{".find-input", 9.5},
 		{".find-count", 8.5},
 		{".edit-hint", 9},
 		{".expand-btn", 10},
@@ -324,6 +358,7 @@ func zoomFontTable() []zoomFont {
 		{".palette-text b", 10.5},
 		{".palette-text span", 9},
 		{".palette-go", 10},
+		{".palette-head", 8},
 		{".search-meta", 9},
 		{".search-loc", 8.5},
 		{".search-line, .search-text", 9},
@@ -332,11 +367,8 @@ func zoomFontTable() []zoomFont {
 		// Details panel.
 		{".settings-header", 14},
 		{".settings-title", 14},
-		{".settings-theme-text span", 11},
 		{".settings-sub", 12},
-		{".settings-key-text b", 11},
-		{".settings-key-text span", 10},
-		{".settings-key-fixed, .settings-capturing", 10}, {".settings-check", 14},
+		{".settings-key-fixed, .settings-capturing", 10}, {".settings-check", 13},
 		{".det-kicker", 9.5},
 		{".det-x", 14},
 		{".det-file b", 11},
@@ -349,6 +381,21 @@ func zoomFontTable() []zoomFont {
 		{".det-sub", 8.5},
 		{".ficon", 8.5},
 		{".ficon.lg", 11},
+		// Literal sizes in editor.css and terminal.css.
+		{".tab-status", 8},
+		{".tab-nav", 11},
+		{".crumb-segment", 9.5},
+		{".edit-area", 12},
+		{".crumb-stats, .welcome-note, .bp-mark, .fold-mark, .find-btn", 9},
+		{".find-btn.text, .find-error, .quick-text span", 8.5},
+		{".ctx-hint, .gutter-mark, .blame-inline, .quick-text b, .quick-go", 10},
+		{".empty-mark", 15},
+		{".drow.expand .dnum-expand", 11},
+		{".term-add", 16},
+		{".hsplit-grip", 7}, // fits the .hsplit height, histSplitH
+		// More specific than a sized selector above, which would win otherwise.
+		{".ficon.sm", 8},
+		{".drow.cmp-gap", 9.5},
 		// Status bar.
 		{".statusbar", 10},
 		{".scan-badge", 7.5},
@@ -360,8 +407,8 @@ func zoomFontTable() []zoomFont {
 		{".prow-h3 .ptext", 12},
 		{".prow-code .ptext, .prow-table .ptext, .prow-diagram .ptext", 11},
 		// Toast and bottom floats.
-		{".toast-text b", 11.5},
-		{".toast-text span", 10.5},
+		{".toast-text b", 12},
+		{".toast-text span", 11},
 		{".toast-x", 14},
 		{".file-nav-arrow", 17},
 		{".file-nav-change", 14},
@@ -370,12 +417,13 @@ func zoomFontTable() []zoomFont {
 		{".file-nav-dir", 9},
 		// Embedded terminal.
 		{".term-body", 12},
-		{".term-tab-name", 9.5},
-		{".term-foot", 8.5},
+		{".term-tab-name", 10.5},
+		{".term-foot", 9.5},
 		{".term-note", 9},
 		// Merge editor.
 		{".mrow", 12},
 		{".merge-head", 9.5},
+		{".merge-meta", 9.5},
 		{".merge-btn", 8.5},
 	}
 }
@@ -429,6 +477,11 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 		fmt.Fprintf(&b, " --side-w:%s !important;", px(sideWidth))
 		fmt.Fprintf(&b, " --activity-w:%s !important;", px(activityW))
 		fmt.Fprintf(&b, " --status-h:%s !important;", px(windowControlBottom))
+		// Every var(--fs-*) rule follows these, so only literal px sizes
+		// need an entry in zoomFontTable.
+		for _, f := range zoomTypeScale {
+			fmt.Fprintf(&b, " --%s:%dpx !important;", f.sel, max(1, int(math.Round(f.base*z*fontRatio))))
+		}
 		b.WriteString(" }")
 
 		// Core rows.
@@ -449,7 +502,7 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 
 		histH := px(histRowH)
 		fmt.Fprintf(&b, ".hist-row { height:%s !important; min-height:%s !important; max-height:%s !important; }", histH, histH, histH)
-		fmt.Fprintf(&b, ".change { min-height:%s !important; }", px(changeRowH))
+		fmt.Fprintf(&b, ".change-wrap { min-height:%s !important; }", px(changeRowH))
 		fmt.Fprintf(&b, ".orow { height:%s !important; }", px(treeRowH))
 		fmt.Fprintf(&b, ".edit-selection { height:%s !important; }", px(rowH))
 		fmt.Fprintf(&b, ".hsplit { height:%s !important; flex-basis:%s !important; }", px(histSplitH), px(histSplitH))
@@ -460,6 +513,11 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 			// layout measured and push each run into the next.
 			fmt.Fprintf(&b, "%s { font-size:%dpx !important; }", f.sel, max(1, int(math.Round(f.base*z*fontRatio))))
 		}
+
+		// The chat handle stays at least 6 px wide when zoomed out, and the
+		// panel pads by the same amount so nothing sits under it.
+		grip := max(openCodeDockGripW, int(math.Round(openCodeDockGripW*z)))
+		fmt.Fprintf(&b, ".opencode-dock-resize { width:%dpx !important; } .opencode-panel { padding-left:%dpx !important; }", grip, grip)
 
 		zoomWindowControlCSS(&b, px)
 		zoomTreeCSS(&b, px)
@@ -472,6 +530,7 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 		zoomDetailsCSS(&b, px)
 		zoomPreviewCSS(&b, px)
 		zoomActivityCSS(&b, px)
+		zoomBoxCSS(&b, px)
 	}
 
 	zoomPerViewCSS(&b, fontSize, perView)

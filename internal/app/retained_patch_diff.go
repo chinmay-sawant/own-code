@@ -62,23 +62,23 @@ func buildDiffPatches(prev, next View) []ownframe.ElementPatch {
 
 	// 5. #statusbar: addition/deletion counts and encoding/indent when changed.
 	var sbEdits []ownframe.ElementEdit
-	if prev.Diff.Add != next.Diff.Add {
+	if !next.StatusBar.Lines && prev.Diff.Add != next.Diff.Add {
 		t := strconv.Itoa(next.Diff.Add) + " additions"
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-diff-add", Text: &t})
 	}
-	if prev.Diff.Del != next.Diff.Del {
+	if !next.StatusBar.Lines && prev.Diff.Del != next.Diff.Del {
 		t := strconv.Itoa(next.Diff.Del) + " deletions"
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-diff-del", Text: &t})
 	}
-	if prev.Encoding != next.Encoding {
+	if !next.StatusBar.Encoding && prev.Encoding != next.Encoding {
 		t := next.Encoding
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-encoding", Text: &t})
 	}
-	if prev.EOL != next.EOL {
+	if !next.StatusBar.EOL && prev.EOL != next.EOL {
 		t := next.EOL
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-eol", Text: &t})
 	}
-	if prev.Indent != next.Indent {
+	if !next.StatusBar.Indent && prev.Indent != next.Indent {
 		t := next.Indent
 		sbEdits = append(sbEdits, ownframe.ElementEdit{ID: "sb-indent", Text: &t})
 	}
@@ -102,6 +102,10 @@ func canPatchDiffView(prev, next View) bool {
 		return false
 	}
 	if prev.Diff.Source != "working" || next.Diff.Source != "working" {
+		return false
+	}
+	// The find bar lives in #crumbs, which this patch would replace.
+	if prev.FindOpen || next.FindOpen {
 		return false
 	}
 	if prev.Modal || next.Modal || prev.Details || next.Details {
@@ -253,11 +257,11 @@ func renderDiffRowsHTML(v View) string {
 				b.WriteString(` cont`)
 			}
 			b.WriteString(`"><span class="dnum `)
-			b.WriteString(html.EscapeString(row.LeftKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.LeftKind, row.LeftNone)))
 			b.WriteString(`">`)
 			b.WriteString(html.EscapeString(row.LeftNo))
 			b.WriteString(`</span><span class="dcell `)
-			b.WriteString(html.EscapeString(row.LeftKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.LeftKind, row.LeftNone)))
 			b.WriteString(`">`)
 			if !row.LeftPad {
 				writeDiffLineText(&b, row.Left, v.Wrap, row.ScrollX)
@@ -276,11 +280,11 @@ func renderDiffRowsHTML(v View) string {
 				b.WriteString(`" type="button" title="Discard changes" aria-label="Discard changes">→</button></span>`)
 			}
 			b.WriteString(`<span class="dnum `)
-			b.WriteString(html.EscapeString(row.RightKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.RightKind, row.RightNone)))
 			b.WriteString(`">`)
 			b.WriteString(html.EscapeString(row.RightNo))
 			b.WriteString(`</span><span class="dcell `)
-			b.WriteString(html.EscapeString(row.RightKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.RightKind, row.RightNone)))
 			b.WriteString(`">`)
 			if !row.RightPad {
 				writeDiffLineText(&b, row.Right, v.Wrap, row.ScrollX)
@@ -407,13 +411,25 @@ func renderDiffCrumbsHTML(v View) string {
 	b.Grow(1024)
 
 	if d.CommitShort != "" {
-		b.WriteString(`<span class="crumb-commit mono" id="crumb-commit">`)
-		b.WriteString(html.EscapeString(d.CommitShort))
-		b.WriteString(`</span><span class="crumb-subject">`)
-		b.WriteString(html.EscapeString(d.CommitSubject))
-		b.WriteString(`</span><button class="crumb-btn" id="commit-copy-message" data-action="copy-commit-message:`)
+		if !d.Hide.Hash {
+			b.WriteString(`<span class="crumb-commit mono" id="crumb-commit">`)
+			b.WriteString(html.EscapeString(d.CommitShort))
+			b.WriteString(`</span>`)
+		}
+		if !d.Hide.Subject {
+			b.WriteString(`<span class="crumb-subject" id="crumb-subject" title="`)
+			b.WriteString(html.EscapeString(d.CommitSubject))
+			b.WriteString(`">`)
+			b.WriteString(html.EscapeString(d.SubjectShort))
+			b.WriteString(`</span>`)
+		}
+	}
+	if d.CommitShort != "" && !d.Hide.CopyMessage {
+		b.WriteString(`<button class="crumb-btn" id="commit-copy-message" data-action="copy-commit-message:`)
 		b.WriteString(html.EscapeString(d.CommitHash))
 		b.WriteString(`" type="button" title="Copy commit message" aria-label="Copy commit message">Copy message</button>`)
+	}
+	if d.CommitShort != "" && !d.Hide.CopyID {
 		b.WriteString(`<button class="crumb-btn" id="commit-copy-id" data-action="copy-commit-id:`)
 		b.WriteString(html.EscapeString(d.CommitHash))
 		b.WriteString(`" type="button" title="Copy commit ID" aria-label="Copy commit ID">Copy ID</button>`)
@@ -429,15 +445,61 @@ func renderDiffCrumbsHTML(v View) string {
 	}
 	b.WriteString(`<b>`)
 	b.WriteString(html.EscapeString(d.NameShort))
-	b.WriteString(`</b></span><span class="tabs-fill"></span><span id="diff-status" class="cstat `)
-	b.WriteString(html.EscapeString(d.StatusCls))
-	b.WriteString(`">`)
-	b.WriteString(html.EscapeString(d.Status))
-	b.WriteString(`</span><span id="diff-stats" class="crumb-stats"><b class="add">+`)
-	b.WriteString(strconv.Itoa(d.Add))
-	b.WriteString(`</b><b class="del">−`)
-	b.WriteString(strconv.Itoa(d.Del))
-	b.WriteString(`</b></span><div class="seg"><button class="seg-btn`)
+	b.WriteString(`</b></span>`)
+	if !d.Hide.Tight {
+		b.WriteString(`<span class="tabs-fill"></span>`)
+	}
+	if !d.Hide.Status {
+		b.WriteString(`<span id="diff-status" class="cstat `)
+		b.WriteString(html.EscapeString(d.StatusCls))
+		b.WriteString(`">`)
+		b.WriteString(html.EscapeString(d.Status))
+		b.WriteString(`</span>`)
+	}
+	if !d.Hide.Stats {
+		b.WriteString(`<span id="diff-stats" class="crumb-stats"><b class="add">+`)
+		b.WriteString(strconv.Itoa(d.Add))
+		b.WriteString(`</b><b class="del">−`)
+		b.WriteString(strconv.Itoa(d.Del))
+		b.WriteString(`</b></span>`)
+	}
+	if !d.Hide.Seg {
+		writeDiffSeg(&b, d)
+	}
+	if !d.Split {
+		b.WriteString(` on`)
+	}
+	if !d.Hide.Arrows {
+		writeDiffArrows(&b, d)
+	}
+
+	if !d.Hide.Wrap {
+		writeDiffWrap(&b, v)
+	}
+	if d.CanEdit && !d.Hide.Edit {
+		b.WriteString(`<button class="crumb-btn" id="diff-edit" data-action="diff-edit" type="button" title="Edit file (click a line or press Ctrl+S to save)">Edit</button>`)
+	}
+	if !d.Hide.Refresh {
+		b.WriteString(`<button class="crumb-btn" id="crumb-refresh" data-action="diff-refresh" type="button">Refresh</button>`)
+	}
+	if !d.Hide.Meta {
+		b.WriteString(`<span class="crumb-meta" id="crumb-hunks">`)
+		b.WriteString(strconv.Itoa(d.Hunks))
+		if d.Hunks == 1 {
+			b.WriteString(` hunk</span>`)
+		} else {
+			b.WriteString(` hunks</span>`)
+		}
+	}
+	return b.String()
+}
+
+func writeDiffSeg(b *strings.Builder, d diffView) {
+	b.WriteString(`<div class="seg`)
+	if d.Hide.Tight {
+		b.WriteString(` flush`)
+	}
+	b.WriteString(`" id="diff-seg"><button class="seg-btn`)
 	if !d.Split {
 		b.WriteString(` on`)
 	}
@@ -458,7 +520,9 @@ func renderDiffCrumbsHTML(v View) string {
 		b.WriteString(`false`)
 	}
 	b.WriteString(`">Split</button></div>`)
+}
 
+func writeDiffArrows(b *strings.Builder, d diffView) {
 	b.WriteString(`<button class="crumb-btn`)
 	if !d.CanPrevChange {
 		b.WriteString(` off`)
@@ -478,7 +542,9 @@ func renderDiffCrumbsHTML(v View) string {
 		b.WriteString(` disabled`)
 	}
 	b.WriteString(`><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>`)
+}
 
+func writeDiffWrap(b *strings.Builder, v View) {
 	b.WriteString(`<button class="crumb-btn`)
 	if v.Wrap {
 		b.WriteString(` on`)
@@ -490,18 +556,6 @@ func renderDiffCrumbsHTML(v View) string {
 		b.WriteString(`false`)
 	}
 	b.WriteString(`">Wrap</button>`)
-
-	if d.CanEdit {
-		b.WriteString(`<button class="crumb-btn" id="diff-edit" data-action="diff-edit" type="button" title="Edit file (click a line or press Ctrl+S to save)">Edit</button>`)
-	}
-	b.WriteString(`<button class="crumb-btn" id="crumb-refresh" data-action="diff-refresh" type="button">Refresh</button><span class="crumb-meta">`)
-	b.WriteString(strconv.Itoa(d.Hunks))
-	if d.Hunks == 1 {
-		b.WriteString(` hunk</span>`)
-	} else {
-		b.WriteString(` hunks</span>`)
-	}
-	return b.String()
 }
 
 // renderFileNavInnerHTML produces the exact inner HTML of #file-nav matching
@@ -575,4 +629,13 @@ func renderFileNavInnerHTML(fn fileNavView) string {
 	}
 	b.WriteString(`>›</button>`)
 	return b.String()
+}
+
+// splitSideClass mirrors the split cell class choice in editor.html.
+func splitSideClass(kind string, none bool) string {
+	if none {
+		return "filler"
+	}
+
+	return kind
 }

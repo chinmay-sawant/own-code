@@ -384,7 +384,10 @@ func (l groupLayout) computeRects(originX, originY, totalW, totalH int) ([]paneR
 
 func splitSpan(total int, ratio float64, minPane int) int {
 	span := int(float64(total) * ratio)
-	if minPane > 0 {
+	if minPane > 0 && total < 2*minPane {
+		// No room for both floors: share evenly rather than starve one pane.
+		span = total / 2
+	} else if minPane > 0 {
 		if span < minPane {
 			span = minPane
 		}

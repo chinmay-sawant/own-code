@@ -106,11 +106,16 @@ func zoomTreeCSS(b *strings.Builder, px func(int) string) {
 		{"#side-collapse svg", []string{" width:", " !important; height:", " !important;"}, []int{13, 13}},
 		{"#side-refresh svg", []string{" width:", " !important; height:", " !important;"}, []int{12, 12}},
 		// Changes list.
-		{".changes-head", []string{" height:", " !important; flex-basis:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{28, 28, 6, 10, 12}},
-		{".change", []string{" gap:", " !important; padding:", " ", " ", " ", " !important; border-left-width:", " !important;"}, []int{7, 4, 16, 4, 8, 2}},
+		{".changes-head", []string{" height:", " !important; flex-basis:", " !important; padding:0 ", " 0 ", " !important;"}, []int{28, 28, 10, 12}},
+		{".changes-head.has-tools", []string{" height:", " !important; flex-basis:", " !important; gap:", " !important;"}, []int{54, 54, 4}},
+		{".changes-head-row", []string{" height:", " !important; gap:", " !important;"}, []int{22, 6}},
+		{".changes-head .changes-tools-head", []string{" height:", " !important;"}, []int{22}},
+		{".changes-selection", []string{" height:", " !important; flex-basis:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{30, 30, 6, 10, 12}},
+		{".change-wrap", []string{" gap:", " !important; padding:", " ", " ", " ", " !important; border-left-width:", " !important;"}, []int{7, 4, 12, 4, 8, 2}},
+		{".change", []string{" gap:", " !important;"}, []int{7}},
 		{".change-name", []string{" line-height:", " !important; max-height:", " !important;"}, []int{13, 26}},
 		{".change-dir", []string{" line-height:", " !important; max-height:", " !important;"}, []int{11, 22}},
-		{".change-num", []string{" width:", " !important; flex-basis:", " !important; gap:", " !important;"}, []int{30, 30, 1}},
+		{".change-num", []string{" min-width:", " !important; gap:", " !important;"}, []int{30, 1}},
 		{".cstat", []string{" min-width:", " !important; height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{16, 16, 4, 4}},
 		{".sc-stats", []string{" gap:", " !important;"}, []int{7}},
 		{".changes-count, .side-tag", []string{" padding:0 ", " !important; border-radius:", " !important;"}, []int{4, 3}},
@@ -120,10 +125,12 @@ func zoomTreeCSS(b *strings.Builder, px func(int) string) {
 func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 	writeZoomRules(b, px, []zoomRule{
 		// Tabs and close controls.
+		{".tab-main", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{6, 25, 9}},
 		{".tab-x", []string{" width:", " !important; height:", " !important; top:", " !important; right:", " !important; border-radius:", " !important;"}, []int{21, 21, 8, 4, 4}},
 		{".tab-tool, .tab-nav", []string{" width:", " !important; height:", " !important; flex-basis:", " !important; border-radius:", " !important; margin-right:", " !important;"}, []int{26, 26, 26, 5, 3}},
 		{".tab-tool svg, .tab-nav svg", []string{" width:", " !important; height:", " !important;"}, []int{13, 13}},
-		{".tab-dot", []string{" width:", " !important; height:", " !important;"}, []int{6, 6}},
+		{".tab-pin", []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{10, 10, 10}},
+		{".tab-dot", []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{6, 6, 6}},
 		{".tab-status", []string{" width:", " !important; height:", " !important;"}, []int{16, 16}},
 		// Crumb bar and pills.
 		{".crumbs", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{8, 10, 13}},
@@ -141,11 +148,14 @@ func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 		{".gutter-mark", []string{" width:", " !important; flex-basis:", " !important;"}, []int{16, 16}},
 		{".ln", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important; line-height:var(--row-h) !important;"}, []int{44, 44, 10}},
 		{".ln.slim", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important;"}, []int{14, 14, 0}},
+		{".fold-mark", []string{" left:", " !important;"}, []int{50}},
 		{".fold-mark.slim", []string{" left:", " !important;"}, []int{16}},
+		{".bp-mark", []string{" left:", " !important;"}, []int{16}},
+		{".bp-mark.slim", []string{" left:", " !important;"}, []int{2}},
 		{".code-body.noln .edit-surface, .code-body.noln .edit-line-hit", []string{" left:", " !important;"}, []int{30}},
-		{".code-body.noln.blame .edit-surface, .code-body.noln.blame .edit-line-hit", []string{" left:", " !important;"}, []int{102}},
+		{".code-body.noln.blame-on .edit-surface, .code-body.noln.blame-on .edit-line-hit", []string{" left:", " !important;"}, []int{102}},
 		{".blame", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important;"}, []int{72, 72, 8}},
-		{".code-body.blame .edit-surface, .code-body.blame .edit-line-hit", []string{" left:", " !important;"}, []int{132}},
+		{".code-body.blame-on .edit-surface, .code-body.blame-on .edit-line-hit", []string{" left:", " !important;"}, []int{132}},
 		{".cline", []string{" padding-right:", " !important;"}, []int{22}},
 		{".srow", []string{" gap:", " !important; padding:0 ", " 0 0 !important;"}, []int{8, 22}},
 		{".edit-caret", []string{" top:", " !important; width:", " !important; height:", " !important;"}, []int{2, 2, 13}},
@@ -174,9 +184,12 @@ func zoomRailsCSS(b *strings.Builder, px func(int) string) {
 		{".list-scroll svg, .hist-scroll svg, .tree-scroll svg, .editor-scroll svg", []string{" width:", " !important;"}, []int{8}},
 		{".drawer-resize", []string{" width:", " !important;"}, []int{6}},
 		{".editor-scroll", []string{" width:", " !important;"}, []int{8}},
-		{".search-scroll-track", []string{" flex-basis:", " !important; width:", " !important; height:", " !important; border-radius:", " !important;"}, []int{8, 8, 352, 4}},
+		{".search-scroll-track", []string{" flex-basis:", " !important; width:", " !important; border-radius:", " !important;"}, []int{8, 8, 4}},
 		{".search-thumb", []string{" width:", " !important; border-radius:", " !important;"}, []int{8, 4}},
 		{".search-row", []string{" height:", " !important; min-height:", " !important; max-height:", " !important; padding:", " 0 !important;"}, []int{44, 44, 44, 5}},
+		{".search-row.with-replace", []string{" height:", " !important; min-height:", " !important; max-height:", " !important;"}, []int{searchReplaceRowPx, searchReplaceRowPx, searchReplaceRowPx}},
+		{".search-replace-line", []string{" height:", " !important; line-height:", " !important;"}, []int{14, 14}},
+		{".search-file", []string{" height:", " !important;"}, []int{searchFileHeadPx}},
 		{".search-loc", []string{" width:", " !important; flex-basis:", " !important;"}, []int{48, 48}},
 		{".search-line", []string{" height:", " !important; line-height:", " !important;"}, []int{14, 14}},
 		{".search-text", []string{" max-height:", " !important;"}, []int{34}},
@@ -191,10 +204,10 @@ func zoomHistoryCSS(b *strings.Builder, px func(int) string) {
 		{".branch-panel", []string{" padding:", " 0 !important;"}, []int{4}},
 		// Compact side-history rail: qualified rules beat the generic ones.
 		{".side-history .hist-head", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{4, 6, 10}},
-		{".side-history .hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{8, 6, 7}},
+		{".side-history .hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{8, 10, 7}},
 		{".side-history .hist-hash", []string{" width:", " !important; flex-basis:", " !important;"}, []int{42, 42}},
 		{".side-history .hist-meta", []string{" padding-left:", " !important;"}, []int{17}},
-		{".side-history .hist-file", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{5, 6, 17}},
+		{".side-history .hist-file", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{5, 10, 17}},
 		{".side-history .branch-filter", []string{" padding:0 ", " ", " ", " !important;"}, []int{10, 4, 12}},
 		{".hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{12, 10, 8}},
 		{".hist-dot", []string{" width:", " !important; height:", " !important; border-width:", " !important;"}, []int{7, 7, 1}},
@@ -241,18 +254,15 @@ func zoomDiffCSS(b *strings.Builder, px func(int) string) {
 func zoomFloatsCSS(b *strings.Builder, px func(int) string) {
 	writeZoomRules(b, px, []zoomRule{
 		// Bottom-center navigator.
-		{".file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important; height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{220, 440, 34, 6, 6, 999}},
+		{".file-nav", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{34, 6, 6, 999}},
 		{".file-nav-arrow", []string{" width:", " !important; height:", " !important; flex-basis:", " !important; border-radius:", " !important;"}, []int{26, 26, 26, 6}},
 		{".file-nav-change", []string{" width:", " !important; flex-basis:", " !important;"}, []int{20, 20}},
 		{".file-nav-current", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{120, 120, 18, 18}},
 		{".file-nav-dir", []string{" width:", " !important; flex-basis:", " !important; height:", " !important; line-height:", " !important;"}, []int{84, 84, 18, 18}},
 		// Inline card.
-		{".inline-card", []string{" max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{220, 8, 10, 7, 8}},
-		// Narrow windows keep the pill centered with scaled geometry.
-		{"@media (max-width: 900px) {.file-nav", []string{" left:calc(50% - ", ") !important; width:", " !important;}"}, []int{160, 320}},
-		{"@media (max-width: 900px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{88, 88}},
-		{"@media (max-width: 352px) {.file-nav", []string{" left:", " !important; width:calc(100vw - ", ") !important;}"}, []int{16, 32}},
-		{"@media (max-width: 352px) {.file-nav-current", []string{" width:", " !important; flex-basis:", " !important;}"}, []int{60, 60}},
+		{".inline-card", []string{" width:", " !important; max-height:", " !important; padding:", " ", " ", " !important; border-radius:", " !important;"}, []int{inlineCardWidth, 280, 8, 10, 7, 8}},
+		// Narrow editor areas; the shape classes come from placeFileNav.
+		{".file-nav.tight .file-nav-current", []string{" width:", " !important; flex-basis:", " !important;"}, []int{60, 60}},
 	})
 }
 
@@ -270,36 +280,53 @@ func zoomOverlayCSS(b *strings.Builder, px func(int) string) {
 	writeZoomRules(b, px, []zoomRule{
 		// Command palette.
 		{".palette", []string{" top:", " !important; width:", " !important; margin-left:-", " !important; border-radius:", " !important;"}, []int{70, 600, 300, 10}},
-		{"#palette-panel", []string{" left:calc(50% - ", ") !important;"}, []int{300}},
+		// margin-left undoes the .palette centering above, as palette.css does.
+		// A zoomed panel wider than the window shrinks to it.
+		{"#palette-panel, #search-panel", []string{" left:calc(50% - min(", ", calc(50vw - 8px))) !important; width:min(", ", calc(100vw - 16px)) !important; margin-left:0 !important;"}, []int{300, 600}},
 		{".palette-search", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important;"}, []int{44, 8, 12}},
 		{".palette-input", []string{" height:", " !important; padding:0 ", " !important; line-height:", " !important;"}, []int{30, 6, 28}},
 		{".palette-close", []string{" width:", " !important; height:", " !important; border-radius:", " !important;"}, []int{22, 22, 4}},
-		{".palette-row", []string{" height:", " !important; gap:", " !important; padding:0 ", " !important;"}, []int{38, 9, 11}},
-		{".palette-text", []string{" width:", " !important;"}, []int{510}},
+		{".palette-row", []string{" height:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{38, 9, 11, 8}},
+		{".palette-text", []string{" width:min(", ", calc(100vw - 100px)) !important;"}, []int{510}},
+		{".palette-head", []string{" height:", " !important; padding:", " ", " 0 !important; line-height:", " !important;"}, []int{22, 6, 11, 14}},
+		{".pal-track", []string{" flex-basis:", " !important; width:", " !important;"}, []int{8, 8}},
+		{".pal-thumb", []string{" width:", " !important;"}, []int{8}},
 		{".search-panel", []string{" top:", " !important;"}, []int{56}},
 		{".search-meta", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important;"}, []int{24, 24, 12}},
 		{".palette-foot", []string{" height:", " !important; padding:0 ", " !important;"}, []int{28, 12}},
+		{".palette-foot.replace-foot", []string{" height:", " !important;"}, []int{searchReplaceFtPx}},
 		{".palette-empty", []string{" padding:", " ", " !important;"}, []int{22, 12}},
 		// Browse panel is in zoomWindowControlCSS. Settings panel.
-		{".settings-panel", []string{" top:", " !important; left:calc(50% - ", ") !important; width:", " !important; border-radius:", " !important; max-width:calc(100vw - ", ") !important;"}, []int{50, 360, 720, 12, 40}},
+		{".settings-panel", []string{" top:", " !important; left:calc(50% - min(", ", calc(50vw - 16px))) !important; width:min(", ", calc(100vw - 32px)) !important; height:min(", ", calc(100vh - ", ")) !important; border-radius:12px !important;"}, []int{50, 430, 860, 640, 66}},
+		{".settings-content", []string{" padding:", " ", " 0 !important;"}, []int{20, 22}},
+		// 3px: the panel and header borders do not zoom.
+		{".settings-content", []string{" height:calc(min(", ", calc(100vh - ", ")) - ", " - 3px) !important;"}, []int{640, 66, 52}},
+		{".settings-scroll", []string{" padding-bottom:", " !important;"}, []int{22}},
+		{".settings-nav svg", []string{" width:", " !important; height:", " !important;"}, []int{14, 14}},
+		{".set-row", []string{" gap:", " !important; padding:", " ", " !important;"}, []int{12, 8, 6}},
+		{".settings-key, .settings-help-row", []string{" padding:", " ", " !important;"}, []int{4, 6}},
+		{".settings-key", []string{" min-height:", " !important;"}, []int{30}},
+		{".settings-help-row", []string{" min-height:", " !important;"}, []int{26}},
+		{".settings-theme", []string{" padding:", " !important; gap:", " !important; border-radius:", " !important;"}, []int{6, 6, 8}},
+		{".settings-themes", []string{" gap:", " !important;"}, []int{8}},
+		{".settings-preview", []string{" height:", " !important; padding:", " ", " !important;"}, []int{52, 8, 10}},
+		{".pv-line", []string{" height:", " !important;"}, []int{5}},
+		{".keymap-import-pick", []string{" width:", " !important;"}, []int{120}},
+		{"#keymap-import-file", []string{" width:", " !important; height:", " !important;"}, []int{120, 28}},
+		{".keymap-import-face", []string{" margin-top:-", " !important; height:", " !important;"}, []int{28, 28}},
 		{".settings-nav-active", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
 		{".settings-caption", []string{" margin:", " 0 ", " !important;"}, []int{0, 14}},
-		{".settings-theme", []string{" min-height:", " !important; padding:", " ", " !important; border-radius:", " !important; margin-bottom:", " !important;"}, []int{55, 8, 12, 8, 8}},
 		{".settings-header", []string{" height:", " !important; padding:0 ", " !important;"}, []int{52, 16}},
 		{".settings-nav", []string{" width:", " !important; flex-basis:", " !important; padding:", " ", " !important;"}, []int{192, 192, 12, 8}},
 		{".settings-nav-item, .settings-nav-active", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
 		{".btn.nav", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
-		{".settings-swatch", []string{" width:", " !important; height:", " !important; flex-basis:", " !important; border-radius:", " !important; margin-right:", " !important;"}, []int{28, 28, 28, 8, 12}},
 		{".settings-sub", []string{" margin:", " 0 ", " !important;"}, []int{20, 8}},
 		{".settings-btn", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{28, 12, 6}},
 		{".btn", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{28, 12, 6}},
 		{".btn.sm, .commit-btn", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{20, 10, 4}},
-		{".settings-step-value", []string{" min-width:", " !important;"}, []int{48}},
-		{".settings-key", []string{" gap:", " !important; padding:", " ", " !important; border-radius:", " !important; margin-bottom:", " !important;"}, []int{12, 9, 12, 8, 6}},
+		{".settings-step-value", []string{" width:", " !important; flex-basis:", " !important;"}, []int{76, 76}},
 		{".settings-conflict", []string{" gap:", " !important; padding:", " ", " !important; border-radius:", " !important; margin-bottom:", " !important;"}, []int{10, 8, 10, 8, 8}},
 		{".settings-area", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
-		{".settings-perview", []string{" gap:", " !important; margin-bottom:", " !important;"}, []int{12, 8}},
-		{".settings-content", []string{" padding:", " ", " ", " !important;"}, []int{20, 22, 22}},
 		{".settings-rail", []string{" width:", " !important;"}, []int{8}},
 		{".settings-thumb", []string{" left:", " !important; width:", " !important; min-height:", " !important; border-radius:", " !important;"}, []int{1, 6, 18, 3}},
 	})
@@ -324,6 +351,102 @@ func zoomDetailsCSS(b *strings.Builder, px func(int) string) {
 		{".sb-dot", []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{5, 5, 5}},
 		{".statusbar svg", []string{" width:", " !important; height:", " !important;"}, []int{10, 11}},
 		{".scan-badge", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{15, 5, 4}},
+	})
+}
+
+// zoomBoxCSS scales the remaining fixed boxes that hold text or an icon, so
+// they keep up with the scaled type. A ".x.y" rule follows the ".x" rule it
+// narrows, because both are !important.
+func zoomBoxCSS(b *strings.Builder, px func(int) string) {
+	size := func(sel string, w, h int) zoomRule {
+		return zoomRule{sel, []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{w, h, w}}
+	}
+	height := func(sel string, h int) zoomRule {
+		return zoomRule{sel, []string{" height:", " !important;"}, []int{h}}
+	}
+	minHeight := func(sel string, h int) zoomRule {
+		return zoomRule{sel, []string{" min-height:", " !important;"}, []int{h}}
+	}
+	width := func(sel string, w int) zoomRule {
+		return zoomRule{sel, []string{" width:", " !important; flex-basis:", " !important;"}, []int{w, w}}
+	}
+	writeZoomRules(b, px, []zoomRule{
+		// Terminal panel header and problems list.
+		height(".term-tab", 26),
+		size(".term-x", 18, 18),
+		size(".term-tool", 25, 25),
+		{".term-tool.term-text", []string{" width:auto !important; flex-basis:auto !important; padding:0 ", " !important;"}, []int{5}},
+		height(".term-new-group .term-tool", 23),
+		width(".term-new-group #term-profiles", 19),
+		size(".term-dot", 6, 6),
+		width(".pbmark", 16),
+		size(".problem-pager button", 54, 23),
+		// Tabs, diff rows and source control.
+		{".tab-status", []string{" flex-basis:", " !important;"}, []int{16}},
+		width(".bp-mark", 12),
+		width(".fold-mark", 10),
+		size(".line-revert", 16, 16),
+		height(".agent-hunk-btn", 18),
+		height(".changes-section-head", changesSectionH),
+		size(".change-tool", 20, 20),
+		height(".sc-summary", 34),
+		size(".sc-page-btn", 17, 17),
+		height(".sample-pill", 22),
+		height(".trow-input", 20),
+		height(".sec-head", sectionHeadH),
+		height(".sec-row, .sec-empty", sectionRowH),
+		{".sec-empty", []string{" line-height:", " !important;"}, []int{sectionRowH}},
+		size(".clean-mark", 32, 32),
+		// History rail.
+		size(".hsplit-grip", 34, histSplitH),
+		height(".crumb-commit", 16),
+		height(".hist-open", 20),
+		// Titlebar, notifications and dialogs.
+		size(".nav-btn", 26, 26),
+		size(".title-btn", 27, 27),
+		height(".branch-pill", 25),
+		height(".branch-count", 15),
+		size(".toast-x", 22, 22),
+		height(".sb-notifications span", 12),
+		{".notification-panel", []string{" width:", " !important;"}, []int{360}},
+		minHeight(".notification-head", 24),
+		minHeight(".notification-row", 34),
+		width(".notification-kind", 14),
+		height(".confirm-head", 44),
+		height(".confirm-foot", 28),
+		height(".button, .confirm-btn", 28),
+		{".confirm-panel", []string{" width:", " !important;"}, []int{600}},
+		{".confirm-panel.wide", []string{" width:", " !important;"}, []int{840}},
+		// Popup, inline card, details and debug.
+		height(".popup-head", popupHeadH),
+		{".popup-head", []string{" line-height:", " !important;"}, []int{popupHeadH}},
+		{".popup-empty", []string{" line-height:", " !important;"}, []int{popupRowH}},
+		{".popup-line", []string{" line-height:", " !important;"}, []int{popupLineH}},
+		height(".popup-row, .popup-empty", popupRowH),
+		minHeight(".popup-line", popupLineH),
+		size(".popup-x, .inline-card-x, .conflict-mark", 18, 18),
+		height(".inline-card-kind", 15),
+		size(".inline-card-step", 20, 18),
+		height(".inline-card-attach", 20),
+		height(".inline-card-input", 26),
+		height(".inline-card-send", 26),
+		width(".inline-card-line span", 22),
+		size(".det-x", 22, 22),
+		height(".debug-btn, .debug-row, .debug-eval-input", 22),
+		height(".debug-row-main", 20),
+		size(".debug-bp-dot", 16, 18),
+		// Merge editor and settings.
+		size(".merge-tab-mark", 14, 14),
+		width(".merge-side", 62),
+		width(".merge-no", 40),
+		height(".merge-btn", 20),
+		size(".settings-check", 16, 16),
+		height(".settings-input", 34),
+		// Chat panel controls with a fixed height.
+		height(".opencode-head #opencode-session-review", 24),
+		height(".opencode-model-btn", 30),
+		height(".opencode-model-item", 28),
+		width(".opencode-model-check", 14),
 	})
 }
 

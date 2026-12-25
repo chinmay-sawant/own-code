@@ -90,7 +90,7 @@ func TestUnwrappedCodeRowsFitViewport(t *testing.T) {
 		t.Fatal("wrap still on")
 	}
 	cols := app.codeColsForGroup(0)
-	cellW := app.zf(codeCellW)
+	cellW := app.cellW("editor")
 
 	for _, scrollX := range []int{0, 50} {
 		app.SetScrollX(scrollX)
@@ -170,7 +170,7 @@ func TestUnwrappedDiffRowsFitViewport(t *testing.T) {
 		app.toggleWrap()
 	}
 	unified, _ := app.diffColumns()
-	cellW := app.zf(diffCellW)
+	cellW := app.cellW("editor")
 	app.SetScrollX(50)
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatal(err)

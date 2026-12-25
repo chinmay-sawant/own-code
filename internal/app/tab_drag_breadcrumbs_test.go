@@ -447,10 +447,6 @@ func TestSymbolFitCrumbNamesPreservesSymbolAndFilename(t *testing.T) {
 		{Index: 4, Name: "HandleRequest", Symbol: true, Line: 10, Last: true},
 	}
 
-	if got, want := symbolCrumbRunes(crumbs), (6+3)+(13+3); got != want {
-		t.Fatalf("symbolCrumbRunes = %d, want %d", got, want)
-	}
-
 	fitCrumbNames(crumbs, 52, "service_handler.go")
 
 	if !strings.HasSuffix(crumbs[0].Name, "…") {

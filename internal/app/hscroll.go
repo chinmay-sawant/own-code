@@ -52,6 +52,15 @@ func (a *App) scrollXFor(group int) int {
 		return a.scrollXGrp[group]
 	}
 
+	// The third and fourth grid panes keep their own offset.
+	if a.split && a.mode == "explorer" && group >= 2 {
+		if g := a.group(group); g != nil && !a.wrapForGroup(group) {
+			return g.ScrollX
+		}
+
+		return 0
+	}
+
 	if a.wrapForGroup(group) {
 		return 0
 	}
@@ -155,7 +164,7 @@ func (a *App) maxLineWidthFor(group int) int {
 			}
 		}
 
-		return int(math.Ceil(float64(maxRunes) * a.zf(diffCellW)))
+		return int(math.Ceil(float64(maxRunes) * a.cellW("editor")))
 	}
 
 	doc := a.groupDoc(group)
@@ -171,7 +180,7 @@ func (a *App) maxLineWidthFor(group int) int {
 		}
 	}
 
-	return int(math.Ceil(float64(maxRunes) * a.zf(codeCellW)))
+	return int(math.Ceil(float64(maxRunes) * a.cellW("editor")))
 }
 
 // MaxLineWidth returns the maximum line width in pixels of the active document.

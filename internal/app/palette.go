@@ -19,7 +19,7 @@ const (
 type paletteView struct {
 	Open bool
 	Rows []paletteRow
-	// Command marks > command-mode rows so the footer counts commands,
+	// Command marks a > query so the footer counts commands,
 	// not files.
 	Command bool
 	// Mode is the overlay mode (files, symbols, recent, goto). Note scopes
@@ -28,6 +28,14 @@ type paletteView struct {
 	Mode string
 	Busy bool
 	Note string
+	// Count is the number of results. Rows holds only the visible window of
+	// them when Scroll is set, plus the command section headings.
+	Count        int
+	Scroll       bool
+	ScrollTop    int
+	ScrollHeight int
+	TrackHeight  int
+	ListHeight   int
 }
 
 // paletteRow is one file suggestion. Cmd names a `>` command-mode row
@@ -35,6 +43,8 @@ type paletteView struct {
 // Symbol and carry the definition Kind, the 0-based Line, and the 1-based
 // No the symbol-open:path:line action round-trips through.
 type paletteRow struct {
+	// Head marks a section heading, which is not selectable.
+	Head    string
 	Path    string
 	Name    string
 	Dir     string
@@ -300,6 +310,8 @@ func paletteRowOf(file *fileMeta) paletteRow {
 func (a *App) paletteView() paletteView {
 	out := paletteView{Open: a.paletteOpen, Mode: a.paletteMode, Busy: a.paletteBusy, Note: a.paletteNote}
 	if !a.paletteOpen {
+		a.palScroll, a.palScrollKey, a.palDrag = historyScroll{}, "", false
+
 		return out
 	}
 
@@ -318,20 +330,45 @@ func (a *App) paletteView() paletteView {
 
 	for i := range rows {
 		rows[i].Active = i == a.paletteIndex
-		if rows[i].Cmd != "" {
-			out.Command = true
-		}
 	}
 
-	out.Rows = rows
+	out.Command = a.paletteMode == paletteModeFiles && a.isPaletteCommandMode()
+
+	out.Count = len(rows)
+	a.windowPalette(&out, a.paletteItems(rows))
 
 	return out
 }
 
+// showPalette and showSearch are the only ways either overlay opens, so the
+// two are never on screen together. Callers refresh and set focus.
+func (a *App) showPalette(mode string) {
+	if a.searchOpen {
+		a.resetWorkspaceSearch()
+	}
+
+	a.paletteOpen = true
+	a.paletteMode = mode
+}
+
+func (a *App) showSearch() {
+	if a.searchOpen {
+		return
+	}
+
+	// Focus inside a palette that is about to go is nothing to return to.
+	a.searchReturn = a.page.Form().FocusID()
+	if a.paletteOpen {
+		a.resetPalette()
+		a.searchReturn = ""
+	}
+
+	a.searchOpen = true
+}
+
 // openPalette shows the overlay and focuses its input.
 func (a *App) openPalette(ctx context.Context) error {
-	a.paletteOpen = true
-	a.paletteMode = paletteModeFiles
+	a.showPalette(paletteModeFiles)
 	a.paletteQuery = ""
 	a.paletteIndex = 0
 	a.refresh()
@@ -350,8 +387,7 @@ func (a *App) openRecentPalette(ctx context.Context) error {
 		return nil
 	}
 
-	a.paletteOpen = true
-	a.paletteMode = paletteModeRecent
+	a.showPalette(paletteModeRecent)
 	a.paletteQuery = ""
 	a.paletteIndex = 0
 
@@ -375,15 +411,25 @@ func (a *App) openRecentPalette(ctx context.Context) error {
 
 // closePalette hides the overlay.
 func (a *App) closePalette(ctx context.Context) error {
+	a.resetPalette()
+	a.refresh()
+
+	// The window clears field focus before the app sees Escape, so the Focus
+	// below then changes nothing and repaints nothing.
+	if err := a.page.Redraw(ctx); err != nil {
+		return err
+	}
+
+	return a.page.Form().Focus(ctx, "")
+}
+
+func (a *App) resetPalette() {
 	a.paletteOpen = false
 	a.paletteMode = paletteModeFiles
 	a.paletteQuery = ""
 	a.symbolQuery = ""
 	a.symbolScope = ""
 	a.paletteIndex = 0
-	a.refresh()
-
-	return a.page.Form().Focus(ctx, "")
 }
 
 // movePalette moves the selected suggestion.

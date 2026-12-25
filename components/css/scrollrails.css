@@ -29,10 +29,10 @@
 }
 
 /* The 6 px hit target centers a 2 px divider on the drawer edge. Using
-   borders instead of a child hover selector keeps :hover on the fast patch path. */
-.drawer-resize {
-  position: fixed;
-  z-index: 27;
+   borders instead of a child hover selector keeps :hover on the fast patch path.
+   The chat dock's handle shares the look. */
+.drawer-resize,
+.opencode-dock-resize {
   width: 6px;
   box-sizing: border-box;
   display: block;
@@ -42,9 +42,18 @@
   border-right: 2px solid var(--panel-2);
   background-color: var(--line);
   cursor: ew-resize;
+  z-index: 27;
 }
 
-.drawer-resize:hover { background-color: var(--accent); }
+.drawer-resize { position: fixed; }
+
+/* The drawer drag focuses its handle; keep the divider instead of the global
+   button focus wash. Hover comes after, at the same weight, so it still wins. */
+button.drawer-resize:focus-visible,
+button.opencode-dock-resize:focus-visible { background-color: var(--line); }
+
+button.drawer-resize:hover,
+button.opencode-dock-resize:hover { background-color: var(--accent); }
 .drawer-grip { display: none; }
 
 .hist-graph {

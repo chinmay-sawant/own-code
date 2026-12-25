@@ -280,7 +280,7 @@ func TestHScrollHTMLTemplateStyling(t *testing.T) {
 
 	// Unwrapped rows paint only their visible window: the template offset
 	// carries the sub-column remainder, and the full scrollX stays in state.
-	cellW := app.zf(codeCellW)
+	cellW := app.cellW("editor")
 	col := int(float64(60) / cellW)
 	rem := 60 - int(float64(col)*cellW)
 	rendered := renderAppHTML(t, app)
@@ -337,7 +337,7 @@ func TestHScrollDiffRows(t *testing.T) {
 	}
 
 	rendered := renderAppHTML(t, app)
-	cellW := app.zf(diffCellW)
+	cellW := app.cellW("editor")
 	col := int(float64(40) / cellW)
 	rem := 40 - int(float64(col)*cellW)
 	if len(app.View().Diff.Rows) > 0 && !strings.Contains(rendered, "left: -"+strconv.Itoa(rem)+"px") {

@@ -423,6 +423,8 @@ func TestDiffScroll(t *testing.T) {
 		app.changes.Files = append(app.changes.Files, changedFile{Path: fmt.Sprintf("file-%02d.go", i), Status: "M"})
 	}
 
+	// The list now has a section heading, which takes a row's room.
+	visible = app.changeVisibleRows()
 	app.statuses = statusMap(app.changes)
 	app.selectFirstDiff()
 	app.changesScroll.SetOffset(0, len(app.changes.Files), visible)

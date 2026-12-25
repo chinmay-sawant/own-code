@@ -29,8 +29,9 @@ func TestIndentGuideRows(t *testing.T) {
 		}
 	}
 
-	if guides != 2 {
-		t.Fatalf("guides = %d, want 2", guides)
+	// One cell draws both levels.
+	if guides != 1 || rows[1].Segments[0].Class != "plain indent-guide ig4x2" {
+		t.Fatalf("guides = %d in %+v, want one cell for 2 levels", guides, rows[1].Segments)
 	}
 
 	if got := joinSegs(rows[1].Segments); got != "        y()" {

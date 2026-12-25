@@ -350,8 +350,7 @@ func (m *lspManager) supportsPrepareRename(ld *lspDoc) bool {
 func (a *App) openRenamePrompt(ctx context.Context, m *lspManager, t renameTarget) error {
 	m.ext.refs.target = t
 
-	a.paletteOpen = true
-	a.paletteMode = paletteModeSymbols
+	a.showPalette(paletteModeSymbols)
 	a.symbolScope = lspRenameScope
 	a.paletteIndex = 0
 	a.paletteQuery = t.word

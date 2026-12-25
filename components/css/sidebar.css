@@ -31,9 +31,12 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.side-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
+.side-tools { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
 .side-count { color: var(--dim); font-size: var(--fs-sm); }
 
 .side-btn {
@@ -307,6 +310,9 @@ no position:sticky is used inside this list. */
 .sec-body { overflow: hidden; padding-bottom: var(--sp-1); }
 .sec-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: 22px; padding: 0 10px 0 6px; color: var(--muted); font-size: var(--fs-lg); }
 .sec-row:hover { background-color: var(--panel-2); color: var(--text); }
+/* Rows are one line tall, so a long commit subject or symbol is cut at the
+   edge instead of wrapping into the row below. The title has it in full. */
+.sec-row .tname { overflow-wrap: normal; text-overflow: ellipsis; white-space: nowrap; }
 .sec-kind { flex: 0 0 auto; min-width: 34px; color: var(--dim); font-size: var(--fs-sm); }
 .sec-empty { height: 22px; padding: 0 12px; color: var(--dim); font-size: var(--fs-sub); line-height: 22px; }
 
@@ -330,11 +336,12 @@ no position:sticky is used inside this list. */
 .side-history { border-bottom: 0; border-top: 1px solid var(--line-soft); }
 .side-history .hist-head { gap: var(--sp-3); padding: 0 10px 0 10px; }
 .side-history .hist-hash { width: 42px; flex: 0 0 42px; }
-.side-history .hist-row { gap: var(--sp-4); padding: 0 6px 0 7px; }
+/* The right padding clears the 8px scroll thumb, which lies over the rail. */
+.side-history .hist-row { gap: var(--sp-4); padding: 0 10px 0 7px; }
 .side-history .hist-subject { font-size: var(--fs-caption); }
 .side-history .hist-when, .side-history .hist-stat { display: none; }
 .side-history .hist-meta { padding-left: 17px; }
-.side-history .hist-file { padding: 0 6px 0 17px; gap: 5px; }
+.side-history .hist-file { padding: 0 10px 0 17px; gap: 5px; }
 .side-history .hist-file-name { font-size: var(--fs-caption); }
 .side-history .hist-tip { left: 6px; right: 6px; bottom: 4px; }
 .branch-actions { display: flex; align-items: center; gap: var(--sp-2); padding: 0 10px 4px 12px; }
@@ -386,13 +393,18 @@ no position:sticky is used inside this list. */
   height: 28px;
   flex: 0 0 28px;
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-direction: column;
+  justify-content: center;
   padding: 0 12px 0 12px;
   border-bottom: 1px solid var(--line-soft);
 }
 
-.changes-title { color: var(--text); font-size: var(--fs-caption); font-weight: 650; }
+/* Title and totals on one row; the working-tree actions get a second one. */
+.changes-head.has-tools { height: 54px; flex-basis: 54px; gap: 4px; }
+.changes-head-row { display: flex; align-items: center; gap: var(--sp-3); height: 22px; }
+.changes-head-row .sc-stats, .changes-head-row .changes-count, .changes-head-row .side-tag { flex-shrink: 0; white-space: nowrap; }
+
+.changes-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-caption); font-weight: 650; }
 .changes-title:hover { color: var(--accent); }
 .changes-count { color: var(--dim); font-size: var(--fs-xs); }
 .side-tag { color: var(--amber); font-family: var(--mono); font-size: var(--fs-3xs); text-transform: uppercase; }
@@ -452,7 +464,7 @@ no position:sticky is used inside this list. */
 .change-tool.danger:hover { color: var(--red); }
 
 .changes-tools-head { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
-.changes-head .changes-tools-head { margin-left: 0; }
+.changes-head .changes-tools-head { margin-left: 0; height: 22px; }
 
 /* Commit button and commit dialog -------------------------------------------
    The header Commit button reads as a text action beside the icon tools.
@@ -500,10 +512,12 @@ no position:sticky is used inside this list. */
 .changes-section-title { flex: 0 0 auto; }
 
 .changes-selection {
+  height: 30px;
+  flex: 0 0 30px;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: 4px 10px 4px 12px;
+  padding: 0 10px 0 12px;
   border-bottom: 1px solid var(--line-soft);
   background-color: var(--panel-2);
   color: var(--muted);
@@ -604,7 +618,7 @@ no position:sticky is used inside this list. */
 .change-name { max-width: 100%; max-height: 26px; font-size: var(--fs-sub); line-height: 13px; color: var(--text); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .change-dir { max-width: 100%; max-height: 22px; font-size: var(--fs-sm); line-height: 11px; color: var(--dim); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .change.on .change-name { color: var(--text); }
-.change-num { width: 30px; flex: 0 0 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
+.change-num { min-width: 30px; flex: 0 0 auto; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
 .change .cstat { flex: 0 0 auto; }
 
 .clean {

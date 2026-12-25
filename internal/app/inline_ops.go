@@ -308,11 +308,7 @@ func (a *App) stampCardOffset() {
 
 // clampCardLeft keeps a dragged card inside the page width.
 func (a *App) clampCardLeft(left int) int {
-	width := a.inlineCard.Width
-	if width < 1 {
-		width = inlineCardWidth
-	}
-	maxLeft := a.pageWidth() - width
+	maxLeft := a.pageWidth() - a.zx(inlineCardWidth)
 	if maxLeft < 0 {
 		maxLeft = 0
 	}
@@ -413,6 +409,9 @@ func (a *App) currentSourceLine() int {
 func (a *App) showInlineCardAtCurrent() {
 	if line := a.currentSourceLine(); line > 0 {
 		a.showInlineCard(line)
+		if a.inlineCard.Show && a.openCode.panelOpen && a.agentDockWidth() > 0 {
+			a.attachLineCard(true)
+		}
 	}
 }
 
@@ -489,6 +488,6 @@ func (a *App) closeInlineCard() {
 		return
 	}
 
-	a.inlineCard = inlineCard{}
+	a.inlineCard, a.cardDraft, a.cardNote = inlineCard{}, "", ""
 	a.refresh()
 }

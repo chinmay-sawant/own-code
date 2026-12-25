@@ -100,7 +100,7 @@
       </button>
       {{if .SideSecs.TimelineOpen}}
       <div class="sec-body">
-        {{range .SideSecs.Timeline}}<button class="sec-row" data-action="timeline:{{.Hash}}" type="button" title="{{.Short}} · {{.Meta}}" aria-label="Commit {{.Short}}: {{.Subject}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="sec-kind mono">{{.Short}}</span><span class="tname">{{.Subject}}</span></button>{{end}}
+        {{range .SideSecs.Timeline}}<button class="sec-row" data-action="timeline:{{.Hash}}" type="button" title="{{.Subject}} · {{.Short}} · {{.Meta}}" aria-label="Commit {{.Short}}: {{.Subject}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="sec-kind mono">{{.Short}}</span><span class="tname">{{.Subject}}</span></button>{{end}}
         {{if .SideSecs.TimelineNote}}<div class="sec-empty">{{.SideSecs.TimelineNote}}</div>{{end}}
         {{if .SideSecs.TimelineMore}}<div class="sec-empty">+{{.SideSecs.TimelineMore}} older commits</div>{{end}}
       </div>
@@ -111,8 +111,10 @@
     <div class="side-foot">
       <span class="ws-mark"></span>
       <span class="ws-name" title="{{.Workspace}}">{{.WorkspaceLabel}}</span>
+      {{if not .SideNarrow}}
       <span class="side-sep">·</span>
       <span class="dim">{{.TreeCount}} files</span>
+      {{end}}
       {{if .ScanBudget}}<span class="scan-badge" title="{{.ScanBudget}}">limited</span>{{end}}
       {{if .TreeScroll}}
       <span class="tree-nav">
@@ -122,12 +124,14 @@
       {{end}}
     </div>
   {{else}}
-    <div class="changes-head">
+    <div class="changes-head{{if .Diff.Tools}} has-tools{{end}}">
+      <div class="changes-head-row">
       <button class="changes-title" id="history-working" data-action="history-working" type="button" title="{{if eq .Diff.Source "branch"}}{{.Diff.Note}} Click to show the working tree.{{else}}Show the working tree diff{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if eq .Diff.Source "commit"}}Commit {{.Diff.CommitShort}} ↩{{else if eq .Diff.Source "branch"}}{{if .Diff.BranchTitle}}{{.Diff.BranchTitle}}{{else}}Branch changes{{end}} ↩{{else}}Working tree{{end}}</button>
       <span class="changes-count mono">{{.Diff.Count}}</span>
       {{if .Diff.Sample}}<span class="side-tag">sample</span>{{end}}
-      <span class="sc-stats"><b class="add">+{{.Diff.TotalAdd}}</b><b class="del">−{{.Diff.TotalDel}}</b></span>
-      {{if and .Diff.HasChanges (eq .Diff.Source "working")}}
+      <span class="sc-stats" id="changes-stats"><b class="add">+{{.Diff.TotalAdd}}</b><b class="del">−{{.Diff.TotalDel}}</b></span>
+      </div>
+      {{if .Diff.Tools}}
       <span class="changes-tools-head">
         <button class="btn sm" id="changes-commit" data-action="commit-dialog" type="button" title="Commit staged changes" aria-label="Commit staged changes"{{if .Modal}} tabindex="-1"{{end}}>Commit</button>
         <button class="side-btn" id="changes-stage-all" data-action="stage-all" type="button" title="Stage all changes" aria-label="Stage all changes"{{if .Modal}} tabindex="-1"{{end}}>+</button>
@@ -188,7 +192,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         <span class="change-tools">
           <button class="change-tool" id="unstage-{{.Path}}" data-action="unstage-file:{{.Path}}" type="button" title="Unstage {{.Path}}" aria-label="Unstage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>−</button>
           <button class="change-tool danger" id="discard-staged-{{.Path}}" data-action="discard-file:{{.Path}}" type="button" title="Discard changes to {{.Path}}" aria-label="Discard changes to {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>↩</button>
@@ -215,7 +219,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         <span class="change-tools">
           <button class="change-tool" id="stage-{{.Path}}" data-action="stage-file:{{.Path}}" type="button" title="Stage {{.Path}}" aria-label="Stage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>+</button>
           <button class="change-tool danger" id="discard-{{.Path}}" data-action="discard-file:{{.Path}}" type="button" title="Discard changes to {{.Path}}" aria-label="Discard changes to {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>↩</button>
@@ -234,7 +238,7 @@
             <span class="change-dir">{{.Dir}}</span>
           </span>
         </button>
-        <span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>
+        {{if not $.SideNarrow}}<span class="change-num"><b class="add">+{{.Add}}</b><b class="del">−{{.Del}}</b></span>{{end}}
         {{if eq $.Diff.Source "working"}}
         <span class="change-tools">
           <button class="change-tool" id="stage-{{.Path}}" data-action="stage-file:{{.Path}}" type="button" title="Stage {{.Path}}" aria-label="Stage {{.Path}}"{{if $.Modal}} tabindex="-1"{{end}}>+</button>
@@ -343,5 +347,3 @@
   <span class="hist-thumb" id="history-thumb" style="top:{{.History.ScrollTop}}px;height:{{.History.ScrollHeight}}px"><svg width="8" height="{{.History.ScrollHeight}}" aria-hidden="true"><rect width="8" height="{{.History.ScrollHeight}}" fill="{{.ThumbColor}}"/></svg></span>
 </button>
 {{end}}
-
-<button class="drawer-resize" id="drawer-resize" type="button" title="Drag to resize the drawer (up to 30% wider)" aria-label="Resize the drawer" tabindex="-1" style="left:{{.DrawerResizeLeft}}px;top:{{.DrawerResizeTop}}px;height:{{.DrawerResizeH}}px"><span class="drawer-grip" aria-hidden="true"></span></button>

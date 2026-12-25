@@ -330,6 +330,10 @@ func (a *App) rankedCommandRows(query string) []paletteRow {
 		rows[i] = h.row
 	}
 
+	if query == "" {
+		groupPaletteRows(rows)
+	}
+
 	return rows
 }
 

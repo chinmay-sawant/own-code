@@ -112,6 +112,11 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if keepFocus {
 			return nil
 		}
+		// The diff bar stays beside its layout toggles; Enter keeps stepping.
+		if a.findOpen && a.findDiff && (box.ID == "seg-unified" || box.ID == "seg-split" || box.ID == "diff-wrap-toggle" ||
+			strings.HasPrefix(box.ID, "diff-expand-")) {
+			return a.page.Form().Focus(ctx, "find")
+		}
 		return a.page.Form().Focus(ctx, "")
 	}
 
@@ -132,7 +137,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 		// A press on the card body is the start of a header drag, not a
 		// dismiss: the X button and Escape still close it.
-		if box.ID == "inline-card" {
+		if strings.HasPrefix(box.ID, "inline-card") {
 			return nil
 		}
 
@@ -561,6 +566,8 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 
 		a.branchQuery = next
 		a.refresh()
+	case cardAskInput:
+		a.cardDraft = a.view.CardDraft
 	case "opencode-prompt":
 		a.onOpenCodePromptChange(a.view.OpenCodePrompt)
 	case "palette":
@@ -731,6 +738,18 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	}
 	if a.settingsOpen {
 		return true, a.settingsWheelAt(ctx, x, y, dy)
+	}
+	if a.paletteOpen && a.view.Palette.Scroll && dy != 0 {
+		sx, sy := a.page.Scroll().ScrollOffset()
+		px, py := x-float64(sx), y-float64(sy)
+		box, ok := findBoxID(a.page.Boxes(), "palette-panel")
+		if ok && px >= box.X && px <= box.X+box.W && py >= box.Y && py <= box.Y+box.H {
+			if rows := a.palScroll.WheelRows(-dy * treeWheelRows); rows != 0 {
+				a.scrollPaletteTo(a.palScroll.Offset + rows)
+			}
+
+			return true, a.page.Redraw(ctx)
+		}
 	}
 	if a.paletteOpen || a.branchOpen {
 		return false, nil
@@ -1208,6 +1227,13 @@ func (a *App) treeKeyDown(ctx context.Context, key string) (bool, error) {
 	return true, nil
 }
 
+// dialogOpen reports whether a dialog, menu or palette with a backdrop covers
+// the workspace.
+func (a *App) dialogOpen() bool {
+	return a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen ||
+		a.commitDialogOpen || a.fileMenu || a.browseOpen
+}
+
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.thumbDy = 0
@@ -1219,6 +1245,11 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		a.cardDy = 0
 		a.cardStartLeft = a.inlineCard.Left
 		a.cardStartTop = a.inlineCard.Top
+		return true, nil
+	}
+	// Both side handles come after the dialogs in the document, so they are
+	// hit through a backdrop. Take the press, but resize nothing behind it.
+	if (box.ID == openCodeDockGripID || box.ID == "drawer-resize") && a.dialogOpen() {
 		return true, nil
 	}
 	if box.ID == openCodeDockGripID && a.openCode.panelOpen {
@@ -1260,14 +1291,25 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		return true, nil
 	}
 	if box.ID == "search-thumb" && a.searchOpen && a.view.Search.Scroll {
-		track := searchWindowRows * a.zx(searchRowHeight)
+		track := a.view.Search.TrackHeight
 		thumb := a.view.Search.ScrollHeight
 		if track <= thumb {
 			return false, nil
 		}
 		a.searchDrag = true
 		a.searchDragAt = a.searchScroll.Offset
-		a.searchDragScale = float64(len(a.searchHits)-searchWindowRows) / float64(track-thumb)
+		a.searchDragScale = float64(a.searchMaxOffset(a.searchReplacer())) / float64(track-thumb)
+		return true, nil
+	}
+	if box.ID == "pal-thumb" && a.paletteOpen && a.view.Palette.Scroll {
+		track, thumb := a.view.Palette.TrackHeight, a.view.Palette.ScrollHeight
+		if track <= thumb {
+			return false, nil
+		}
+		items := a.paletteItems(a.paletteRows())
+		a.palDrag = true
+		a.palDragAt = a.palScroll.Offset
+		a.palDragScale = float64(a.paletteMaxOffset(items, a.paletteListRoom())) / float64(track-thumb)
 		return true, nil
 	}
 	if a.startTabDrag(box) {
@@ -1300,7 +1342,7 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		visible := a.changeVisibleRows()
 		track := a.changesTrackHeight()
 		thumb := a.view.Diff.ScrollHeight
-		total := len(a.sidebarChangeFiles())
+		total, _ := a.changeListShape()
 		if total <= visible || track <= thumb {
 			return false, nil
 		}
@@ -1451,7 +1493,9 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 	if a.openCode.dockDrag {
-		a.moveOpenCodeDockDrag(dx)
+		if !a.moveOpenCodeDockDrag(dx) {
+			return nil
+		}
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -1504,6 +1548,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))
 		return a.page.Redraw(ctx)
 	}
+	if a.palDrag {
+		a.scrollPaletteTo(a.palDragAt + int(travel*a.palDragScale+roundHalf))
+		return a.page.Redraw(ctx)
+	}
 	if a.dragSelect {
 		a.selX += dx
 		a.selY += dy
@@ -1533,7 +1581,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 	if a.changesDrag {
 		offset := a.changesDragAt + int(travel*a.changesScale+roundHalf)
-		total := len(a.sidebarChangeFiles())
+		total, _ := a.changeListShape()
 		visible := a.changeVisibleRows()
 		a.changesScroll.SetOffset(offset, total, visible)
 		a.refresh()
@@ -1674,6 +1722,7 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	if a.openCode.dockDrag {
 		a.openCode.dockDrag = false
 		a.persistOpenCodeDockWidth()
+		a.syncTerminalSize(ctx)
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -1708,6 +1757,7 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	}
 	a.searchDrag = false
 	a.searchDragScale = 0
+	a.palDrag = false
 	a.historyDrag = false
 	a.historyDy = 0
 	a.treeDrag = false
@@ -1744,9 +1794,43 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	return nil
 }
 
+// plainCaretKey turns the window's combined name for a caret key, such as
+// "ctrl+shift+arrowup", into "arrowup" with the modifiers tracked in App, which
+// is what every handler compares with. "alt+arrowleft" keeps its prefix: the
+// handlers know that name. Combined names of other keys pass unchanged.
+func (a *App) plainCaretKey(key string) string {
+	i := strings.LastIndex(key, "+")
+	if i < 0 {
+		return key
+	}
+
+	switch key[i+1:] {
+	case "arrowleft", "arrowright", "arrowup", "arrowdown", "home", "end":
+	default:
+		return key
+	}
+
+	name := key[i+1:]
+
+	for mod := range strings.SplitSeq(key[:i], "+") {
+		switch mod {
+		case "ctrl":
+			a.ctrl = true
+		case "shift":
+			a.shift = true
+		case "alt":
+			name = "alt+" + name
+		}
+	}
+
+	return name
+}
+
 // onKeyDown maps the single-key shortcuts and tracks the modifiers that the
 // window sends as separate key events.
 func (a *App) onKeyDown(ctx context.Context, key string) error {
+	key = a.plainCaretKey(key)
+
 	switch key {
 	case "control", "controlleft", "controlright", "meta", "metaleft", "metaright":
 		a.ctrl = true
@@ -1761,6 +1845,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 		return nil
 	}
+	// The window follows an Enter press with a separate Submit.
+	switch key {
+	case "enter", "numpadenter", "ctrl+enter", "ctrl+numpadenter":
+		a.enterTaken = a.fieldOwnsKeys() || a.popup.open && a.popup.isList() && len(a.popup.matches) > 0
+	}
+
 	if a.notificationOpen && key == "escape" {
 		a.closeNotificationCenter()
 		return a.page.Redraw(ctx)
@@ -2021,10 +2111,8 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		case "escape":
 			return a.closePalette(ctx)
 		case "enter":
-			if a.paletteMode == paletteModeRecent {
-				return a.submitRecentPalette(ctx)
-			}
-			return a.onSubmit(ctx)
+			// The window submits after every Enter; see action_table.go.
+			return nil
 		case "tab":
 			if a.paletteMode == paletteModeRecent && a.ctrl {
 				delta := 1
@@ -2159,6 +2247,11 @@ func (a *App) onSubmit(ctx context.Context) error {
 		case paletteModeSymbols:
 			return a.submitSymbol(ctx)
 		}
+	}
+
+	if a.inlineCard.Show && a.page.Form().FocusID() == cardAskInput {
+		a.askFromLineCard()
+		return a.page.Redraw(ctx)
 	}
 
 	if a.editing {

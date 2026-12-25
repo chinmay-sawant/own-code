@@ -669,6 +669,8 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 // tickWatch drains one background update and any finished patch, search,
 // or directory load.
 func (a *App) tickWatch(ctx context.Context) error {
+	a.joinStartupReload(ctx)
+
 	if err := a.applyPendingFocus(ctx); err != nil {
 		return err
 	}
@@ -969,7 +971,8 @@ func (a *App) applyWatchChanges(ctx context.Context, changes changeSet) {
 		a.invalidateBlame(path)
 	}
 
-	if a.findOpen {
+	// Diff hits follow the rebuilt rows in syncFind.
+	if a.findOpen && !a.findDiff {
 		a.reindexFind()
 	}
 

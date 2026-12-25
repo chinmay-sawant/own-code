@@ -1,8 +1,11 @@
 /* Right-docked chat (VS Code chat style). Width is Go-owned inline geometry;
    the explicit height makes the fixed dock fill the native viewport too. */
-.opencode-panel { position: fixed; top: var(--titlebar-h); right: 0; bottom: var(--status-h); height: calc(100vh - var(--titlebar-h) - var(--status-h)); z-index: 21; display: flex; flex-direction: column; overflow: hidden; border-left: 1px solid var(--line); background-color: var(--panel); box-shadow: none; }
-.opencode-dock-resize { position: absolute; top: 0; left: 0; bottom: 0; z-index: 6; width: 5px; padding: 0; border: 0; background-color: transparent; cursor: ew-resize; }
-.opencode-dock-resize:hover { background-color: var(--accent-soft); }
+.opencode-panel { position: fixed; top: var(--titlebar-h); right: 0; bottom: var(--status-h); height: calc(100vh - var(--titlebar-h) - var(--status-h)); z-index: 21; display: flex; flex-direction: column; overflow: hidden; padding-left: 6px; background-color: var(--panel); box-shadow: none; }
+/* Placement only; the look is shared with .drawer-resize (scrollrails.css).
+   The handle is the panel's left edge, and the padding keeps content off it.
+   Its shared z-index must stay above .opencode-panel's: the engine orders a
+   child by its own z-index, so a lower one paints under the panel. */
+.opencode-dock-resize { position: absolute; top: 0; left: 0; bottom: 0; }
 .opencode-dock-resize:focus, .opencode-dock-resize:focus-visible { outline: 0; }
 .opencode-head { flex: 0 0 auto; min-height: 42px; display: flex; align-items: center; gap: var(--sp-4); padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line-soft); background-color: var(--panel-2); }
 .opencode-head .term-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; padding: 0; }
@@ -34,11 +37,12 @@
 .opencode-panel-heading b { max-height: 2.4em; overflow: hidden; color: var(--text); font-size: var(--fs-lg); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; word-break: normal; white-space: normal; }
 .opencode-panel-heading span { overflow: hidden; color: var(--muted); font-size: var(--fs-caption); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .opencode-panel-main { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
-.opencode-session { width: 100%; min-height: 43px; display: flex; flex-direction: column; justify-content: center; gap: 3px; margin-bottom: 3px; padding: 5px 8px; overflow: hidden; border-radius: var(--radius-md); text-align: left; }
+.opencode-session { width: 100%; min-height: 43px; display: flex; flex-direction: column; justify-content: center; gap: 3px; margin-bottom: 3px; padding: 5px 8px 5px 6px; overflow: hidden; border-left: 2px solid transparent; border-radius: var(--radius-md); text-align: left; }
 .opencode-session b { overflow: hidden; color: var(--text); font-size: var(--fs-sub); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .opencode-session span { color: var(--muted); font-size: var(--fs-sm); }
 .opencode-session:hover, .opencode-session.active { background-color: var(--panel-3); }
-.opencode-session.active { box-shadow: inset 2px 0 var(--accent); }
+/* A border, not an inset shadow: the shadow is not clipped when the row scrolls out. */
+.opencode-session.active { border-left-color: var(--accent); }
 .opencode-session-empty { padding: var(--sp-4); color: var(--muted); font-size: var(--fs-md); line-height: 1.45; }
 .opencode-transcript { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 0;  background-color: var(--term-bg); }
 .opencode-transcript-empty { color: var(--muted); font-size: var(--fs-lg); }
@@ -132,3 +136,11 @@
 .opencode-mode-item:hover { background-color: var(--panel-3); }
 .opencode-mode-item.active { background-color: var(--accent-soft); }
 .opencode-mode-item.active b { color: var(--accent); }
+
+.opencode-message .md-table { width: 100%; margin: 0 0 8px; border-collapse: collapse; font-size: var(--fs-md); line-height: 1.45; }
+.opencode-message .md-table th, .opencode-message .md-table td { padding: 3px 5px; border: 1px solid var(--line); color: var(--text); text-align: left; vertical-align: top; }
+.opencode-message .md-table th { background-color: var(--panel-3); font-weight: 700; }
+.opencode-message .md-hr { height: 1px; margin: 8px 0; background-color: var(--line); }
+.opencode-message .md-li.nested { padding-left: 18px; }
+.opencode-copy { margin-top: 2px; }
+.opencode-copy-chat { display: flex; justify-content: flex-end; margin: 0 0 8px; }

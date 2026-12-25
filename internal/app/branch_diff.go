@@ -51,5 +51,9 @@ func loadBranchChanges(ctx context.Context, root, base, branch string) (changeSe
 	}
 	changes.Note = fmt.Sprintf("Committed changes in %s since its common ancestor with %s.",
 		branchLabel(branch), branchLabel(base))
+	if branchLabel(branch) == branchLabel(base) {
+		changes.Note = fmt.Sprintf("%s is the default branch. Pick another branch to compare it with %s.",
+			branchLabel(branch), branchLabel(base))
+	}
 	return changes, nil
 }

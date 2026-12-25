@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"syscall"
 
 	"github.com/creack/pty"
@@ -25,6 +26,8 @@ func (p *unixPTY) Resize(cols, rows int) error {
 }
 
 func startCommand(cmd *exec.Cmd, cols, rows int) (sessionIO, error) {
+	stopIgnoringInterrupts()
+
 	file, err := pty.StartWithSize(cmd, &pty.Winsize{
 		Cols: uint16(cols),
 		Rows: uint16(rows),
@@ -33,6 +36,18 @@ func startCommand(cmd *exec.Cmd, cols, rows int) (sessionIO, error) {
 		return nil, err
 	}
 	return &unixPTY{File: file}, nil
+}
+
+// stopIgnoringInterrupts keeps Ctrl+C working in the shell. A script that runs
+// own-code with "&" starts it with these signals ignored, and children inherit
+// that. A handled signal is reset to its default in a child, so handle them;
+// this process goes on doing nothing about them.
+func stopIgnoringInterrupts() {
+	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGQUIT} {
+		if signal.Ignored(sig) {
+			signal.Notify(make(chan os.Signal, 1), sig)
+		}
+	}
 }
 
 func defaultShell() string {

@@ -355,7 +355,10 @@ func (a *App) setFocusGroup(group int) {
 		a.finishEdit()
 		a.focusGroup = group
 		a.preview = false
-		a.resetFind()
+		// A file's find bar moves with the focus; syncFind reindexes it.
+		if a.findDiff {
+			a.resetFind()
+		}
 	}
 
 	if group < 2 {

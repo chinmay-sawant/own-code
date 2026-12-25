@@ -1,10 +1,17 @@
-.settings-panel { position: absolute; top: 50px; left: calc(50% - 360px); width: 720px; max-width: calc(100vw - 40px); border: 1px solid var(--line); border-radius: 12px; background-color: var(--panel); overflow: hidden; box-shadow: none; }
+/* One frame for every tab: only .settings-content scrolls. zoom_sections.go
+   repeats these sums with scaled sizes; 3px is the panel and header borders. */
+.settings-panel { position: absolute; top: 50px; left: calc(50% - min(430px, calc(50vw - 16px))); width: min(860px, calc(100vw - 32px)); height: min(640px, calc(100vh - 66px)); border: 1px solid var(--line); border-radius: 12px; background-color: var(--panel); overflow: hidden; box-shadow: none; }
 .settings-header { height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: var(--fs-2xl); }
 .settings-header b { font-weight: 700; letter-spacing: -0.01em; }
 .settings-body { display: flex; align-items: stretch; min-height: 0; }
 .settings-nav { width: 192px; flex: 0 0 192px; padding: 12px 8px; display: flex; flex-direction: column; gap: var(--sp-1); background-color: var(--panel-2); border-right: 1px solid var(--line-soft); }
 /* Nav item geometry lives in buttons.css (.btn.nav alias). */
-.settings-content { flex: 1; min-width: 0; position: relative; padding: 20px 22px 22px; max-height: calc(100vh - 150px); overflow: hidden; line-height: 1.5; }
+.settings-nav .btn.nav { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); }
+/* !important: the glass skins restyle button fills and edges with it. */
+.settings-nav .btn.nav.on { border-color: var(--accent) !important; background-color: var(--accent-soft) !important; }
+.settings-nav .btn.nav.on svg { stroke: var(--accent); }
+.settings-nav .btn.nav:focus-visible { border-color: var(--accent); }
+.settings-content { flex: 1; min-width: 0; position: relative; padding: 20px 22px 0; height: calc(min(640px, calc(100vh - 66px)) - 55px); overflow: hidden; line-height: 1.5; }
 /* Settings scroll: the engine has no input path that moves an inner
    overflow:auto box, so Go owns the offset like the browse dialog does.
    .settings-scroll carries the pixel offset as a relative top. The rail
@@ -12,54 +19,77 @@
    absolute rails do not paint, while window-level fixed rails do. It shows
    only on overflow, with an SVG rect for the thumb because the engine
    drops an empty thumb's background. */
-.settings-scroll { position: relative; padding-bottom: 14px; }
+.settings-scroll { position: relative; padding-bottom: 22px; }
 .settings-rail { position: fixed; z-index: 61; width: 8px; display: block; padding: 0; border: 0; background-color: transparent; color: var(--thumb); }
 .settings-thumb { position: absolute; left: 1px; width: 6px; min-height: 18px; display: block; border-radius: var(--radius-sm); background-color: var(--thumb); color: var(--thumb); }
 .settings-title { color: var(--text); font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; margin: 22px 0 6px; }
 .settings-title:first-child { margin-top: 0; }
 .settings-caption { color: var(--muted); font-size: var(--fs-base); line-height: 1.55; margin: 0 0 14px; }
 .settings-caption code { font-family: var(--mono); font-size: var(--fs-lg); color: var(--text); background-color: var(--panel-3); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 1px 5px; white-space: nowrap; }
-.settings-theme { width: 100%; min-height: 55px; padding: 8px 12px; display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-xl); margin-bottom: 8px; color: var(--text); background: transparent; text-align: left; cursor: pointer; }
-.settings-theme:hover { background-color: var(--panel-2); border-color: var(--muted); }
-.settings-theme.selected { background-color: var(--accent-soft); border-color: var(--accent); }
-.settings-theme-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-.settings-theme-text b { font-size: var(--fs-base); font-weight: 600; line-height: 1.3; }
-.settings-theme-text span { color: var(--muted); font-size: var(--fs-lg); line-height: 1.4; }
-.settings-theme:focus { outline: 0; }
-.settings-theme:focus-visible { outline: 0; background-color: var(--panel-2); border-color: var(--muted); }
-.settings-preview { width: 64px; height: 34px; flex: 0 0 64px; border-radius: var(--radius-xl); margin-right: 12px; border: 1px solid var(--line); padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; }
-.pv-line { display: block; height: 4px; border-radius: 2px; }
-.pv-a { width: 22px; }
-.pv-b { width: 34px; }
-.pv-c { width: 28px; }
-.pv-d { width: 40px; }
-.settings-theme .settings-check { width: 16px; flex: 0 0 16px; padding-top: 4px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); font-size: var(--fs-2xl); line-height: 1; }
-.settings-sub { color: var(--text); font-size: var(--fs-base); font-weight: 650; line-height: 1.4; margin: 20px 0 8px; display: flex; align-items: baseline; gap: var(--sp-4); white-space: nowrap; }
+.settings-desc { color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; margin: 6px 0 8px; }
+.settings-sub { color: var(--text); font-size: var(--fs-base); font-weight: 650; line-height: 1.4; margin: 20px 0 4px; display: flex; align-items: baseline; gap: var(--sp-4); white-space: nowrap; }
 .settings-count { flex: 0 0 auto; color: var(--muted); font-weight: 400; font-size: var(--fs-lg); }
-.settings-stepper { display: flex; align-items: center; gap: var(--sp-4); margin: 0 0 8px; flex-wrap: wrap; }
-.settings-step-value { min-width: 48px; text-align: center; color: var(--text); font-size: var(--fs-base); }
-/* .settings-btn geometry lives in buttons.css (.btn alias). */
-.settings-perview { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); color: var(--text); font-size: var(--fs-base); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); margin-bottom: 8px; background-color: var(--panel-2); flex-wrap: wrap; }
-.settings-perview > span:first-child, .settings-perview-label { flex: 0 0 auto; }
-.settings-perview .settings-stepper { margin-bottom: 0; flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-end; }
-.settings-perview .settings-step-value { flex: 0 0 auto; }
-.settings-perview .btn { flex: 0 0 auto; }
-.settings-key { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-xl); margin-bottom: 6px; color: var(--text); line-height: 1.4; }
-.settings-key.fixed { opacity: 0.85; }
-.settings-key.capturing, .settings-key.conflict { border-color: var(--amber); background-color: var(--amber-soft); }
-.settings-key-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-.settings-key-text span { color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
-.settings-key-text b { font-size: var(--fs-lg); line-height: 1.4; }
-.settings-key-btns, .settings-conflict-btns { display: flex; gap: var(--sp-3); align-items: center; flex-shrink: 0; }
+/* One setting per row: text on the left, control on the right, a thin line
+   between rows. A toggle row is itself the button. */
+.set-row { width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: 8px 6px; border: 0; border-bottom: 1px solid var(--line-soft); color: var(--text); background: transparent; text-align: left; line-height: 1.4; }
+.set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.set-text b { font-size: var(--fs-base); font-weight: 500; line-height: 1.4; }
+.set-text span { color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
+.set-ctl { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; }
+.set-toggle { cursor: pointer; }
+.set-toggle:hover { background-color: var(--panel-2); }
+.set-toggle:focus-visible { background-color: var(--panel-3); border-bottom-color: var(--accent); }
+.set-toggle:disabled { opacity: 0.55; cursor: not-allowed; }
+.settings-check { width: 16px; flex: 0 0 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xl); font-weight: 700; line-height: 1; }
+.set-toggle .settings-check { border: 1px solid var(--muted); border-radius: var(--radius-md); }
+.set-toggle .settings-check:not(:empty) { background-color: var(--accent); border-color: var(--accent); color: var(--bg); }
+.settings-stepper { display: flex; align-items: center; gap: var(--sp-3); }
+.settings-step-value { width: 76px; flex: 0 0 76px; text-align: center; color: var(--text); font-size: var(--fs-base); }
+.settings-seg { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-xl); background-color: var(--panel-2); }
+.settings-seg .btn { border-color: transparent; background-color: transparent; }
+.settings-seg .btn.primary { background-color: var(--accent); border-color: var(--accent); }
+.settings-seg .btn:focus-visible { border-color: var(--text); }
+/* A flex wrapper keeps the segmented control as narrow as its buttons. */
+.settings-mode { display: flex; }
+/* buttons.css gives a focused button the panel fill, which hides primary text. */
+.settings-scroll .btn.primary:focus-visible { background-color: var(--accent); border-color: var(--text); }
+.settings-themes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.settings-theme { min-width: 0; padding: 6px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-xl); color: var(--text); background: transparent; text-align: left; cursor: pointer; }
+.settings-theme:hover { background-color: var(--panel-2); border-color: var(--muted); }
+.settings-theme.slotted { border-color: var(--muted); }
+.settings-theme.selected { background-color: var(--accent-soft); border-color: var(--accent); }
+.settings-theme:focus { outline: 0; }
+.settings-theme:focus-visible { border-color: var(--text); background-color: var(--panel-3); }
+.settings-preview { width: 100%; box-sizing: border-box; height: 52px; border-radius: var(--radius-lg); border: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; }
+.pv-line { display: block; height: 5px; border-radius: 2px; }
+.pv-a { width: 34%; }
+.pv-b { width: 62%; }
+.pv-c { width: 48%; }
+.pv-d { width: 78%; }
+.settings-theme-text { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.settings-theme-text b { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings-slot { flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel-3); color: var(--muted); font-size: var(--fs-md); }
+.settings-theme .settings-check { color: var(--accent); }
+.set-keys { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.key { font-family: var(--mono); font-size: var(--fs-md); line-height: 1.5; color: var(--text); background-color: var(--panel-3); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 1px 6px; white-space: nowrap; }
+.settings-key, .settings-help-row { padding: 4px 6px; }
+.settings-key { min-height: 30px; }
+.settings-help-row { min-height: 26px; }
+.settings-key.capturing, .settings-key.conflict { border-bottom-color: var(--amber); background-color: var(--amber-soft); }
+.settings-key-btns, .settings-conflict-btns { display: flex; gap: var(--sp-2); align-items: center; flex-shrink: 0; }
+.settings-quiet { border-color: transparent; background-color: transparent; color: var(--muted); }
+.settings-quiet:hover { color: var(--text); }
+.settings-quiet:focus-visible { border-color: var(--accent); color: var(--text); }
 .settings-key-fixed, .settings-capturing { color: var(--muted); font-size: var(--fs-md); display: flex; gap: var(--sp-3); align-items: center; }
-.keymap-import { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-xl); margin: 10px 0; color: var(--text); }
-.keymap-import > span { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.keymap-import b { font-size: var(--fs-sub); }
-.keymap-import span span { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
-.keymap-import-pick { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; white-space: nowrap; }
-.keymap-import-pick > span { color: var(--accent) !important; font-size: var(--fs-sm) !important; }
-.keymap-import input { width: 44px; color: var(--muted); font-size: var(--fs-sm); }
-.settings-conflict { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--amber); border-radius: var(--radius-xl); margin-bottom: 8px; color: var(--text); background-color: var(--amber-soft); line-height: 1.5; }
+/* ownframe paints a file input as a span that reads "No file", with its own
+   border; only the id still matches it. It takes the button look with that
+   text in the fill colour, and the label is pulled over it. */
+.keymap-import-pick { display: block; width: 120px; }
+#keymap-import-file { display: block; box-sizing: border-box; width: 120px; min-width: 0; height: 28px; min-height: 0; margin: 0; padding: 0 6px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); color: var(--panel-2); cursor: pointer; }
+#keymap-import-file:hover { border-color: var(--muted); }
+#keymap-import-file:focus { outline: 0; border-color: var(--accent); }
+.keymap-import-face { margin-top: -28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: var(--fs-base); pointer-events: none; }
+.settings-conflict { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--amber); border-radius: var(--radius-xl); margin: 8px 0; color: var(--text); background-color: var(--amber-soft); line-height: 1.5; }
 .settings-area { width: 100%; display: block; box-sizing: border-box; background-color: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-base); line-height: 1.6; resize: vertical; margin: 0; }
 #excludes-scan { height: 95px; }
 #excludes-search { height: 76px; }
@@ -67,7 +97,7 @@
 .settings-area.is-invalid { border-color: var(--red); }
 .settings-field { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; color: var(--text); font-size: var(--fs-base); font-weight: 600; }
 .settings-field small { color: var(--muted); font-size: var(--fs-md); font-weight: 400; margin-left: 4px; }
-.settings-input { width: 100%; box-sizing: border-box; height: 34px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); color: var(--text); font: 12px var(--mono); }
+.settings-input { width: 100%; box-sizing: border-box; height: 34px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); color: var(--text); font-family: var(--mono); font-size: var(--fs-base); }
 select.settings-input { height: auto; min-height: 34px; }
 .settings-input::placeholder { color: var(--muted); opacity: 0.8; }
 .settings-input:focus { outline: 0; border-color: var(--accent); }
@@ -76,21 +106,12 @@ select.settings-input { height: auto; min-height: 34px; }
 .settings-opencode-dot.connected { background-color: var(--green); }
 .settings-invalid { color: var(--red); background-color: var(--red-bg); border: 1px solid var(--red); border-radius: var(--radius-lg); padding: 8px 10px; margin: 8px 0; font-size: var(--fs-lg); line-height: 1.5; }
 .settings-note { color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; margin-top: 12px; }
-.settings-toggles { display: flex; flex-direction: column; gap: var(--sp-1); margin: 14px 0 6px; }
-/* Toggle geometry lives in buttons.css (.btn.toggle alias); the -8px
-   margin aligns the checkbox with the text column in this layout. */
-.btn.toggle { margin-left: -8px; }
-.btn.toggle .settings-check { width: 16px; flex: 0 0 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--muted); border-radius: var(--radius-md); background-color: transparent; color: transparent; font-size: var(--fs-xl); font-weight: 700; line-height: 1; }
-.btn.toggle .settings-check:not(:empty) { background-color: var(--accent); border-color: var(--accent); color: var(--bg); }
-.btn.toggle:hover .settings-check:empty { border-color: var(--text); }
-.settings-foot { display: flex; align-items: center; gap: var(--sp-5); margin-top: 18px; padding-top: var(--sp-6); border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
-.settings-foot-note { margin: 0; color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; }
-.settings-help-list { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0 0 8px; }
-.settings-help-row { display: grid; grid-template-columns: 148px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0; background-color: var(--panel-2); color: var(--text); line-height: 1.5; }
-.settings-help-action code { font-family: var(--mono); font-size: var(--fs-lg); color: var(--text); background-color: var(--panel-3); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 1px 5px; white-space: nowrap; }
-.settings-help-label { color: var(--text); font-size: var(--fs-base); min-width: 0; }
-.settings-help-binding { position: relative; top: 2px; font-family: var(--mono); font-size: var(--fs-lg); color: var(--muted); text-align: right; white-space: nowrap; }
-.settings-about { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-xl); margin: 8px 0; color: var(--text); background-color: var(--panel-2); }
-.settings-about b { font-size: var(--fs-base); font-weight: 650; line-height: 1.4; }
-.settings-about span { color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; }
-@media (max-width: 760px) { .settings-panel { left: 20px; } .settings-nav { width: 132px; flex-basis: 132px; } }
+.settings-foot { display: flex; align-items: center; gap: var(--sp-5); margin-top: 14px; flex-wrap: wrap; }
+.settings-foot-note { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; }
+.settings-help-list { display: flex; flex-direction: column; }
+.settings-about { display: flex; flex-direction: column; gap: var(--sp-3); padding: 8px 6px 16px; border-bottom: 1px solid var(--line-soft); color: var(--text); }
+.settings-about b { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.4; }
+.settings-about span { color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
+.settings-about .settings-version { font-family: var(--mono); font-size: var(--fs-lg); }
+.set-text .settings-path { font-family: var(--mono); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .settings-nav { width: 132px; flex-basis: 132px; } }

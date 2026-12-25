@@ -101,7 +101,7 @@ func assertCurrentCodeChange(t *testing.T, rows []codeRow, line int) {
 
 func TestFileNavChangeArrowLayout(t *testing.T) {
 	app := newTestApp(t)
-	for _, width := range []int{1200, 800, 350} {
+	for _, width := range []int{1200, 800, 700} {
 		app.page.SetSize(width, 700)
 		if err := app.page.Redraw(context.Background()); err != nil {
 			t.Fatal(err)

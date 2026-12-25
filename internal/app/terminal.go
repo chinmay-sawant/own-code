@@ -14,7 +14,6 @@ import (
 
 const (
 	termRowH          = 16
-	termCellW         = 7.2 // monospace advance at the 12 px terminal face, matching diffCellW
 	termDefaultHeight = 270
 	termMinHeight     = 120
 
@@ -139,7 +138,7 @@ func (a *App) termVisibleRows() int {
 
 // termColsForWidth is the fixed-width cell count for the editor column.
 func (a *App) termColsForWidth() int {
-	return max(20, int(float64(a.editorWidth()-2*a.zx(termWidthPad/2))/a.zf(termCellW)))
+	return max(20, int(float64(a.editorWidth()-2*a.zx(termWidthPad/2))/a.cellW("terminal")))
 }
 
 // terminalMaxScroll is the largest bottom-relative scrollback offset.

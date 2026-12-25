@@ -189,8 +189,7 @@ func (a *App) openGotoPalette(ctx context.Context) error {
 	// A repeat chord keeps the typed query; a fresh open prefills ":".
 	fresh := !a.paletteOpen || a.paletteMode != paletteModeGoto
 
-	a.paletteOpen = true
-	a.paletteMode = paletteModeGoto
+	a.showPalette(paletteModeGoto)
 	a.paletteIndex = 0
 
 	if fresh {
@@ -278,11 +277,4 @@ func isGotoQuery(query string) bool {
 	parts := strings.SplitN(rest, ":", 2)
 
 	return isGotoNum(strings.TrimSpace(parts[0]))
-}
-
-// gotoOverlayCapturesKeys reports whether keystrokes belong to the goto or
-// symbol palette input instead of the edit buffer. Both overlays open while
-// editing; the binder owns the field text, so buffer handlers stay out.
-func (a *App) gotoOverlayCapturesKeys() bool {
-	return a.paletteOpen && (a.paletteMode == paletteModeGoto || a.paletteMode == paletteModeSymbols)
 }

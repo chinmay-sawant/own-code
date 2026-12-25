@@ -7,62 +7,6 @@ import (
 	"testing"
 )
 
-func TestClipFileCrumbPath(t *testing.T) {
-	name := "a_very_long_component_filename_for_wrap_check.tsx"
-	dir := "some/quite/long/nested/directory/structure/with_many_levels"
-
-	if got, want := len([]rune(name)), 49; got != want {
-		t.Fatalf("fixture name is %d runes, want %d", got, want)
-	}
-
-	short, dshort := clipFileCrumbPath(886, 1280, "probe.go", "backend")
-	if short != "probe.go" || dshort != "backend" {
-		t.Fatalf("short path clipped to %q %q", short, dshort)
-	}
-
-	short, dshort = clipFileCrumbPath(886, 1280, name, dir)
-	if short != name {
-		t.Fatalf("name clipped to %q, want full name", short)
-	}
-
-	if !strings.HasSuffix(dshort, "…") {
-		t.Fatalf("dir %q has no ellipsis", dshort)
-	}
-
-	// budget = (886 - 23 - 400) / 6 = 77; the 49-rune name fits, so the
-	// directory keeps 77 - 49 - 2 runes plus the ellipsis.
-	if got, want := len([]rune(dshort)), 77-49-2+1; got != want {
-		t.Fatalf("dir is %d runes, want %d", got, want)
-	}
-
-	if got, dshort := clipFileCrumbPath(406, 720, name, dir); dshort != "" || !strings.HasSuffix(got, "…") {
-		t.Fatalf("narrow clipped to %q %q, want clipped name and empty dir", got, dshort)
-	}
-
-	if got, dshort := clipFileCrumbPath(886, 1280, "", ""); got != "" || dshort != "" {
-		t.Fatalf("empty path = %q %q", got, dshort)
-	}
-}
-
-func TestClipSecondCrumbPath(t *testing.T) {
-	short, dshort := clipSecondCrumbPath(886, 1280, "probe.go", "backend")
-	if short != "probe.go" || dshort != "backend" {
-		t.Fatalf("short path clipped to %q %q", short, dshort)
-	}
-
-	// budget = (442 - 23 - 190) / 6 = 38; the 49-rune name alone exceeds
-	// it, so the name clips and the directory drops.
-	name := "a_very_long_component_filename_for_wrap_check.tsx"
-	short, dshort = clipSecondCrumbPath(442, 1280, name, "some/dir")
-	if dshort != "" || !strings.HasSuffix(short, "…") {
-		t.Fatalf("narrow second pane clipped to %q %q", short, dshort)
-	}
-
-	if got, want := len([]rune(short)), 38; got != want {
-		t.Fatalf("short is %d runes, want %d", got, want)
-	}
-}
-
 func TestClipTreeName(t *testing.T) {
 	if got := clipTreeName(drawerMaxW, treePad, false, false, "probe.go"); got != "probe.go" {
 		t.Fatalf("short name clipped to %q", got)
@@ -192,8 +136,9 @@ func TestFileCrumbPathStaysOnOneLine(t *testing.T) {
 				t.Fatalf("narrow DirShort = %q, want empty", view.ActiveDirShort)
 			}
 
-			if !strings.HasSuffix(view.ActiveNameShort, "…") {
-				t.Fatalf("narrow NameShort = %q, want ellipsis", view.ActiveNameShort)
+			// Copy path and Copy file give way, so the name has room.
+			if _, ok := boxByID(app.Page().Boxes(), "copy-file"); ok && view.ActiveNameShort == longName {
+				t.Fatal("narrow header holds the whole name and every button")
 			}
 
 			var nameY float64
@@ -202,7 +147,7 @@ func TestFileCrumbPathStaysOnOneLine(t *testing.T) {
 			for _, op := range display.Ops {
 				if op.Text == view.ActiveNameShort {
 					if foundName {
-						t.Fatalf("clipped name %q painted twice, want one line", view.ActiveNameShort)
+						t.Fatalf("name %q painted twice, want one line", view.ActiveNameShort)
 					}
 
 					nameY, foundName = op.Y*scale, true
@@ -210,7 +155,7 @@ func TestFileCrumbPathStaysOnOneLine(t *testing.T) {
 			}
 
 			if !foundName {
-				t.Fatalf("clipped name %q not painted in the header", view.ActiveNameShort)
+				t.Fatalf("name %q not painted in the header", view.ActiveNameShort)
 			}
 
 			_ = nameY

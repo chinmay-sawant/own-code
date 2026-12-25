@@ -99,6 +99,8 @@ func TestOverlayFindQueryPatchParityAndStats(t *testing.T) {
 	a := newTestApp(t)
 	defer a.Close()
 	a.openFile("backend/probe.go")
+	// Typing scrolls to a match below, which redraws; start on it.
+	a.scrollToSourceLine(45)
 	ctx := context.Background()
 
 	if err := a.openFind(ctx); err != nil {
@@ -220,6 +222,8 @@ func TestOverlayFindToggleMatchKeysPatchParityAndGenCount(t *testing.T) {
 			a := newTestApp(t)
 			defer a.Close()
 			a.openFile("backend/probe.go")
+			// Typing scrolls to a match below, which redraws; start on it.
+			a.scrollToSourceLine(45)
 			ctx := context.Background()
 
 			if replaceOpen {

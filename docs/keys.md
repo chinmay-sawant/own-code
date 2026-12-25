@@ -24,10 +24,11 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+Alt+D` `Ctrl+Alt+L`** | Add the next occurrence, or select all occurrences, of the selection or word under the caret |
 | *`Alt+Click` / `Alt+Shift+Drag` in edit mode* | Add/toggle a caret at the clicked position, or drag a rectangular column selection |
 | **`Tab` `Shift+Tab`** | Indent or outdent while editing (`Tab` also cycles snippet placeholders when active) |
+| **`Ctrl+Home` `Ctrl+End`** | Move the caret to the start or end of the file while editing (add `Shift` to select); scroll to the top or bottom otherwise |
 | **`Ctrl+Left` `Ctrl+Right`** | Move the caret by word while editing (add `Shift` to select) |
 | **`Ctrl+Backspace` `Ctrl+Delete`** | Delete the word before or after the caret |
-| **`Ctrl+F`** | Find in the active file (`Enter` next, `Shift+Enter` previous) |
-| **`Ctrl+H`** | Find and replace in the active file (`Enter` replaces next, `Ctrl+Enter` replaces all) |
+| **`Ctrl+F`** | Find in the active file, or in the diff shown in Source Control (`Enter` next, `Shift+Enter` previous) |
+| **`Ctrl+H`** | Find and replace in the active file, not in a diff (`Enter` replaces next, `Ctrl+Enter` replaces all) |
 | **`Ctrl+Shift+F`** | Search workspace contents |
 | **`Ctrl+Shift+H`** | Search and replace across the workspace (per-file checkboxes, `Space` toggles file, `Ctrl+Enter` confirms) |
 | **`Alt+C` / `Alt+R` / `Alt+W` / `Alt+L`** | Match case, regular expression, whole word, or find in selection (`Alt+L` in the file find bar) |
@@ -50,7 +51,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+K`** | Pin or unpin the focused tab |
 | **`Ctrl+Shift+T`** | Reopen the last closed tab |
 | **`Alt+Left` `Alt+Right`** | Navigate back or forward in file history |
-| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line |
+| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line. With the chat open, the line (or selection) is attached to it; **Add to chat** on the card does the same and opens the chat. Typing a question in the card starts a new chat about those lines |
 | **`Ctrl+Shift+L`** | Open or close the OpenCode agent chat panel |
 | **`` Ctrl+` ``** | Toggle the integrated terminal panel (works even when the terminal has focus) |
 | **`Ctrl+=` `Ctrl+-` `Ctrl+0`** | Zoom in, zoom out, or reset layout zoom |
@@ -73,4 +74,4 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`N` `P`** | Next or previous hunk in Source Control, or next/previous conflict in Merge view |
 | **`Esc`** | Close Details, Problems, inline line card, the toast, search, menus/overlays, or leave the edit buffer |
 
-`F12` and `Ctrl+Shift+I` belong to the window and toggle the developer dock. `Tab` moves through id bearing controls. While the palette, content search, or branch picker is open, background controls get `tabindex="-1"`, so Tab stays inside the overlay.
+`F12` and `Ctrl+Shift+I` belong to the window and toggle the developer dock. `Tab` moves through id bearing controls, except while the editor or the terminal has the keys. While the palette, content search, or branch picker is open, background controls get `tabindex="-1"`, so Tab stays inside the overlay.

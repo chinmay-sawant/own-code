@@ -1,0 +1,155 @@
+:root,
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #0e111a;
+  --panel: #0c0e14;
+  --panel-2: #10131b;
+  --panel-3: #151924;
+  --line: #262d3a;
+  --text: #d7dce8;
+  --muted: #a0aabc;
+  --accent: #7aa2f7;
+  --keyword: #c792ea;
+  --function: #82aaff;
+  --string: #c3e88d;
+}
+
+[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --panel: #21222c;
+  --panel-2: #282a36;
+  --panel-3: #343746;
+  --line: #454858;
+  --text: #f8f8f2;
+  --muted: #c1c5d4;
+  --accent: #bd93f9;
+  --keyword: #ff79c6;
+  --function: #50fa7b;
+  --string: #f1fa8c;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f3f3f3;
+  --panel-2: #eaeaea;
+  --panel-3: #dedede;
+  --line: #c5c5c5;
+  --text: #242424;
+  --muted: #505050;
+  --accent: #005fb8;
+  --keyword: #af00db;
+  --function: #795e26;
+  --string: #a31515;
+}
+
+[data-theme="solarized"] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --panel: #eee8d5;
+  --panel-2: #f5efdd;
+  --panel-3: #e5dec9;
+  --line: #c8c0ab;
+  --text: #344f56;
+  --muted: #526b70;
+  --accent: #006da3;
+  --keyword: #6c3fa3;
+  --function: #006da3;
+  --string: #557b00;
+}
+
+[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #242933;
+  --panel: #2e3440;
+  --panel-2: #343c4a;
+  --panel-3: #3b4555;
+  --line: #4c566a;
+  --text: #eceff4;
+  --muted: #c0c9d8;
+  --accent: #88c0d0;
+  --keyword: #b48ead;
+  --function: #88c0d0;
+  --string: #a3be8c;
+}
+
+[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #101010;
+  --panel-2: #171717;
+  --panel-3: #252525;
+  --line: #858585;
+  --text: #ffffff;
+  --muted: #eeeeee;
+  --accent: #75caff;
+  --keyword: #ff9dff;
+  --function: #75caff;
+  --string: #a5f79a;
+}
+
+[data-theme="glass"] {
+  color-scheme: dark;
+  --bg: #0b111b;
+  --panel: #101824;
+  --panel-2: #172230;
+  --panel-3: #202d3d;
+  --line: rgba(230,241,255,0.16);
+  --text: #eff4fb;
+  --muted: #b7c3d3;
+  --accent: #76baff;
+  --keyword: #c4a2ff;
+  --function: #70d5a6;
+  --string: #f0a57b;
+}
+
+[data-theme="glass-light"] {
+  color-scheme: light;
+  --bg: #f2f5f9;
+  --panel: #ffffff;
+  --panel-2: #eef2f7;
+  --panel-3: #e5ebf3;
+  --line: rgba(31,55,86,0.14);
+  --text: #1c2737;
+  --muted: #536276;
+  --accent: #0a84ff;
+  --keyword: #a34479;
+  --function: #167346;
+  --string: #96501e;
+}
+
+[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #241b14;
+  --panel: #1e1712;
+  --panel-2: #2b231c;
+  --panel-3: #342b23;
+  --line: #463a2e;
+  --text: #ecdfc9;
+  --muted: #b3a48d;
+  --accent: #fe8019;
+  --keyword: #fe8019;
+  --function: #8fb9de;
+  --string: #b8bb26;
+}
+
+[data-theme="ember-light"] {
+  color-scheme: light;
+  --bg: #f8efdd;
+  --panel: #eee2cd;
+  --panel-2: #e5d8c1;
+  --panel-3: #d9cbb2;
+  --line: #c4b49c;
+  --text: #3a2f23;
+  --muted: #66594a;
+  --accent: #af3a03;
+  --keyword: #af3a03;
+  --function: #356a78;
+  --string: #5f5f06;
+}
+
+/* Where an app colour is under 4.5:1 as page text or as a button fill. */
+[data-theme="glass-light"] { --accent: #0066c8; }
+[data-theme="nord"] { --keyword: #c7a4c1; }
+[data-theme="ember-light"] { --keyword: #963202; }

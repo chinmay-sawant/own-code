@@ -80,10 +80,11 @@ func (a *App) crumbsWithSymbols(doc *fileDoc, group int) []breadcrumbSegment {
 	return crumbs
 }
 
-// fitCrumbNames shortens directory segments, left first, so the whole row
-// fits in budget characters and the file name and symbols stay readable. The
-// engine paints an over-long row past its box, which hid the file name.
-func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
+// fitCrumbNames shortens directory segments, left first, then drops symbols
+// and directories whole, so the row fits in budget characters and ends with a
+// readable file name. The engine paints an over-long row past its box, which
+// hid the file name.
+func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) []breadcrumbSegment {
 	const gap = 3 // separator plus the row gaps around it
 
 	total := func() int {
@@ -127,18 +128,16 @@ func fitCrumbNames(crumbs []breadcrumbSegment, budget int, nameShort string) {
 
 		crumbs[i].Name = string(runes[:keep]) + "…"
 	}
-}
 
-// symbolCrumbRunes is the width the symbol segments take, so they are added
-// to the path budget instead of eating into the file name's share.
-func symbolCrumbRunes(crumbs []breadcrumbSegment) int {
-	n := 0
-
-	for _, c := range crumbs {
-		if c.Symbol {
-			n += len([]rune(c.Name)) + 3
-		}
+	for len(crumbs) > protectedFrom && total() > budget {
+		crumbs = crumbs[:len(crumbs)-1]
+		crumbs[len(crumbs)-1].Last = true
 	}
 
-	return n
+	for nameAt > 0 && len(crumbs) > 0 && total() > budget {
+		crumbs = crumbs[1:]
+		nameAt--
+	}
+
+	return crumbs
 }

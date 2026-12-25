@@ -1224,12 +1224,29 @@ func (a *App) zoomPerViewLabel(view string) string {
 	return "—"
 }
 
+// keymapLabels names actions as the Keyboard tab does.
+func keymapLabels(actions []string) []string {
+	names := make([]string, len(actions))
+
+	for i, action := range actions {
+		names[i] = action
+
+		for _, e := range keymapCatalog() {
+			if e.Action == action {
+				names[i] = e.Label
+			}
+		}
+	}
+
+	return names
+}
+
 // keymapPendingMessage describes the parked keymap conflict for the banner.
 func (a *App) keymapPendingMessage() string {
 	if a.keymapPendingAction == "" || len(a.keymapPendingOthers) == 0 {
 		return ""
 	}
-	return a.keymapPendingChord + " is already used by " + strings.Join(a.keymapPendingOthers, ", ") + " — Swap, Replace, or Cancel."
+	return a.keymapPendingChord + " is already used by " + strings.Join(keymapLabels(a.keymapPendingOthers), ", ") + " — Swap, Replace, or Cancel."
 }
 
 // keymapRows builds the Settings → Keyboard rows: label, live chord,
@@ -1279,7 +1296,7 @@ func (a *App) keymapRows() []keymapRow {
 // the app is without duplicating longer docs.
 const (
 	appName    = "own-code"
-	appVersion = "v0.0.1"
+	appVersion = "v0.0.2"
 	appScope   = "Desktop app for reading code and reviewing diffs."
 )
 
@@ -1450,13 +1467,13 @@ func (a *App) processKeymapCapture(chord string) {
 	}
 	norm, ok := normalizeChord(chord)
 	if !ok {
-		a.settingsNote = "That chord was empty — press keys or Esc to cancel."
+		a.settingsNote = "No keys were pressed. Press the new keys, or Esc to cancel."
 		a.refresh()
 		return
 	}
 	if isReservedChord(norm) {
-		a.settingsNote = norm + " is window-owned (developer dock) and cannot be rebound."
-		a.showToast("info", "Reserved shortcut", norm+" opens the developer dock and stays fixed.")
+		a.settingsNote = norm + " opens the developer tools and cannot be changed."
+		a.showToast("info", "Reserved shortcut", norm+" opens the developer tools and stays fixed.")
 		a.refresh()
 		return
 	}
@@ -1484,16 +1501,16 @@ func (a *App) processKeymapCapture(chord string) {
 		a.confirmKind = "keymap-risky"
 		a.confirmTitle = "Rebind to " + norm + "?"
 		if isSingleLetterChord(norm) {
-			a.confirmMsg = "Single-letter shortcuts only fire when not editing with the terminal blurred. Apply anyway?"
+			a.confirmMsg = "Single-letter shortcuts only work when you are not typing in the editor or terminal. Apply anyway?"
 		} else {
-			a.confirmMsg = "The terminal or editor owns " + norm + " while focused, so the shortcut will not fire there. Apply anyway?"
+			a.confirmMsg = "The terminal or editor already uses " + norm + ", so the shortcut will not work while you are in it. Apply anyway?"
 		}
 		a.refresh()
 		return
 	}
 	a.applyKeymapChord(action, norm)
 	a.settingsNote = ""
-	a.showToast("success", "Shortcut updated", action+" is now "+norm+".")
+	a.showToast("success", "Shortcut updated", keymapLabels([]string{action})[0]+" is now "+norm+".")
 	a.refresh()
 }
 
@@ -1505,7 +1522,7 @@ func (a *App) applyKeymapPending() {
 		return
 	}
 	a.applyKeymapChord(action, chord)
-	a.showToast("success", "Shortcut updated", action+" is now "+chord+".")
+	a.showToast("success", "Shortcut updated", keymapLabels([]string{action})[0]+" is now "+chord+".")
 }
 
 // swapKeymapPending exchanges the pending chord with the conflicting action.
@@ -1523,7 +1540,7 @@ func (a *App) swapKeymapPending() {
 	for _, other := range others {
 		a.applyKeymapChord(other, oldLive)
 	}
-	a.showToast("success", "Shortcuts swapped", action+" is now "+chord+".")
+	a.showToast("success", "Shortcuts swapped", keymapLabels([]string{action})[0]+" is now "+chord+".")
 }
 
 // replaceKeymapPending steals the pending chord and resets the displaced
@@ -1544,7 +1561,7 @@ func (a *App) replaceKeymapPending() {
 		}
 	}
 	a.applyKeymapChord(action, chord)
-	a.showToast("success", "Shortcut updated", action+" is now "+chord+".")
+	a.showToast("success", "Shortcut updated", keymapLabels([]string{action})[0]+" is now "+chord+".")
 }
 
 // cancelKeymapPending drops a parked conflict or capture.

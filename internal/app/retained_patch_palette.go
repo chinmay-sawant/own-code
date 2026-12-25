@@ -30,9 +30,19 @@ func renderPaletteFootHTML(v *View) string {
 	return b.String()
 }
 
+// renderPaletteThumbHTML is the markup inside #pal-track, generated from
+// {{define "palette-thumb"}} in palette.html.
+func renderPaletteThumbHTML(v *View) string {
+	var b bytes.Buffer
+	b.Grow(384)
+	renderRenderAppBodySub_PaletteThumb(&b, v)
+
+	return b.String()
+}
+
 // canPatchPaletteList reports that next differs from prev only in palette
-// results/selection/query while keeping the same row count (so #palette-list
-// height and #palette-foot position do not shift).
+// results/selection/query/scroll position while #palette-list keeps its
+// height: the same row count, or a scrolling list with its fixed height.
 func canPatchPaletteList(prev, next *View) bool {
 	if !prev.Palette.Open || !next.Palette.Open {
 		return false
@@ -40,7 +50,7 @@ func canPatchPaletteList(prev, next *View) bool {
 	if prev.Palette.Mode != next.Palette.Mode {
 		return false
 	}
-	if len(prev.Palette.Rows) != len(next.Palette.Rows) {
+	if len(prev.Palette.Rows) != len(next.Palette.Rows) && (!prev.Palette.Scroll || !next.Palette.Scroll) {
 		return false
 	}
 
@@ -49,6 +59,8 @@ func canPatchPaletteList(prev, next *View) bool {
 	b.Palette.Rows = nil
 	a.PaletteQuery = ""
 	b.PaletteQuery = ""
+	a.Palette.ScrollTop = 0
+	b.Palette.ScrollTop = 0
 
 	return reflect.DeepEqual(a, b)
 }
@@ -73,6 +85,14 @@ func (a *App) patchPaletteList(ctx context.Context, prev, next *View) bool {
 		patches = append(patches, ownframe.ElementPatch{
 			ID:    "palette-foot",
 			Edits: []ownframe.ElementEdit{{InnerHTML: &nextFoot}},
+		})
+	}
+
+	if prev.Palette.ScrollTop != next.Palette.ScrollTop {
+		thumbHTML := renderPaletteThumbHTML(next)
+		patches = append(patches, ownframe.ElementPatch{
+			ID:    "pal-track",
+			Edits: []ownframe.ElementEdit{{InnerHTML: &thumbHTML}},
 		})
 	}
 

@@ -27,6 +27,10 @@ type View struct {
 	ScanBudget     string
 	WatchNote      string
 	HoverPath      string
+	StatusBar      statusHidden
+	// SideNarrow drops the footer file count, which the header also shows, and
+	// the change rows' line counts, which the diff header also shows.
+	SideNarrow bool
 
 	Tree         []treeRow
 	StickyTree   []treeRow
@@ -75,6 +79,8 @@ type View struct {
 	ActiveDirShort  string
 	ActiveNameShort string
 	Crumbs          []breadcrumbSegment
+	// CrumbHide is what the file header leaves out at this width.
+	CrumbHide       barHidden
 	CmdText         string
 	CmdTitle        string
 	NavBack         bool
@@ -82,6 +88,7 @@ type View struct {
 	NavBackTitle    string
 	NavForwardTitle string
 	TitleBar        bool
+	TitleFit        titleHidden
 	TitleBarMax     bool
 	Lang            string
 	LangLabel       string
@@ -118,9 +125,11 @@ type View struct {
 	// Sticky pins the enclosing symbol chain above the code while it
 	// scrolls. Empty in diff, preview, and merge modes and in files with
 	// no symbols.
-	Sticky      []stickyRow
-	FindQuery   string
-	FindOpen    bool
+	Sticky    []stickyRow
+	FindQuery string
+	FindOpen  bool
+	// FindFirst puts a file's find bar in the first pane's header.
+	FindFirst   bool
 	FindCase    bool
 	FindCurrent int
 	FindTotal   int
@@ -212,6 +221,8 @@ type View struct {
 	CommitDialog   commitDialogView
 	CommitTip      commitFloatView
 	InlineCard     inlineCard
+	CardNote       string
+	CardDraft      string
 	Popup          popupView
 	FileMenu       bool
 	ProjectOpen    bool
@@ -281,6 +292,7 @@ type View struct {
 	ScanMatch     int
 	SearchSkip    int
 	SettingsNote  string
+	SettingsFile  string
 	// SettingsScroll drives the settings edge rail (see settings_scroll.go).
 	// The rail shows only on overflow; ScrollTop is the negative pixel
 	// offset of the translated inner, TrackH/ThumbTop/ThumbH the rail
@@ -317,6 +329,10 @@ type keymapRow struct {
 	Fixed     bool
 	Capturing bool
 	Conflict  bool
+	// Keys is Chord split for the key chips; Head names the group on its
+	// first row.
+	Keys []string
+	Head string
 }
 
 // recentRootRow is one recently opened project root.
@@ -359,6 +375,11 @@ type fileNavView struct {
 	Multiple      bool
 	CanPrevChange bool
 	CanNextChange bool
+	// Geometry from placeFileNav; Shape is the extra classes of a narrow pill.
+	Shape  string
+	Left   int
+	Bottom int
+	Width  int
 }
 
 // splitDividerView describes one rendered split divider handle.
@@ -399,6 +420,7 @@ type secondaryView struct {
 	ActiveDirShort  string
 	ActiveNameShort string
 	Crumbs          []breadcrumbSegment
+	Hide            barHidden
 	Lang            string
 	LangLabel       string
 	Badge           string
@@ -440,6 +462,8 @@ type secondaryView struct {
 	EditText  string
 	EditDirty bool
 	CanEdit   bool
+	// Find puts the find bar in this pane's header.
+	Find bool
 }
 
 // imageView is one pane's fitted image document: On selects the viewer
@@ -470,6 +494,7 @@ type searchView struct {
 	ProgressTotal int
 	Scroll        bool
 	ScrollTop     int
+	TrackHeight   int
 	ScrollHeight  int
 	Rows          []searchRow
 	// Replace is the workspace replacement text; Regex and WholeWord are
@@ -477,7 +502,8 @@ type searchView struct {
 	// message. TotalAll counts every match the last pass saw (past the
 	// preview caps) and Capped reports the count itself hit the ceiling.
 	// CanReplace gates the Replace All button; ReplaceFiles and
-	// ReplaceTotal count the checked files and their preview hits.
+	// ReplaceTotal count the checked files and every listed match in them, on
+	// screen or not; the label adds "+" when the list is truncated.
 	// Skipped summarizes the apply eligibility report; CanUndoReplace and
 	// UndoNote drive the explicit workspace-undo button.
 	Replace              string
@@ -673,6 +699,10 @@ type recentRow struct {
 
 // diffView is the Source Control panel and the diff header.
 type diffView struct {
+	// FindNarrow gives the find bar the whole header on a narrow pane.
+	FindNarrow bool
+	// Tools shows the header row with Commit and the stage/discard actions.
+	Tools    bool
 	Files    []diffFileRow
 	Staged   []diffFileRow
 	Unstaged []diffFileRow
@@ -691,6 +721,9 @@ type diffView struct {
 	Dir           string
 	NameShort     string
 	DirShort      string
+	SubjectShort  string
+	// Hide is what the header leaves out at this width.
+	Hide          barHidden
 	Lang          string
 	Badge         string
 	Add           int
@@ -853,6 +886,7 @@ type mergeView struct {
 	Dir         string
 	NameShort   string
 	DirShort    string
+	NoteShort   string
 	// Index is 1-based and only meaningful when Total is greater than zero.
 	Index      int
 	Total      int
@@ -860,12 +894,16 @@ type mergeView struct {
 	Dirty      bool
 	CanStage   bool
 	HasMarkers bool
-	// Narrow shortens the header controls in the split-width editor.
-	Narrow     bool
-	BaseSource string
-	Note       string
-	TrackTop   int
-	Rows       []mergeRow
+	// Hide is what the header leaves out; the rest pick short button labels
+	// in the rows.
+	Hide           mergeHidden
+	ShortActions   bool
+	HideRowCompare bool
+	ShortFooter    bool
+	BaseSource     string
+	Note           string
+	TrackTop       int
+	Rows           []mergeRow
 }
 
 // mergeRow is one fixed-height row in the merge editor: a conflict header,

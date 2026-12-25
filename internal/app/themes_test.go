@@ -161,28 +161,22 @@ func TestTermPaletteCoversCatalog(t *testing.T) {
 func TestGlassThemeUsesTranslucentBlurredSurfaces(t *testing.T) {
 	for _, id := range []string{"glass", "glass-light"} {
 		css := glassCSS(id)
-		for selector, filter := range map[string]string{
-			".sidebar, .tabstrip {":   "backdrop-filter:blur(16px)",
-			".titlebar, .statusbar {": "backdrop-filter:blur(12px)",
-		} {
+		// Docked chrome has nothing moving behind it, so it takes no blur.
+		for _, selector := range []string{".sidebar, .tabstrip {", ".titlebar, .statusbar {"} {
 			start := strings.Index(css, selector)
 			if start < 0 {
 				t.Fatalf("theme %s is missing structural surface %s", id, selector)
 			}
-			end := strings.Index(css[start:], "}")
-			rule := css[start:]
-			if end >= 0 {
-				rule = rule[:end]
-			}
-			if !strings.Contains(rule, filter) || !strings.Contains(rule, "refract(") {
-				t.Fatalf("theme %s must blur structural surface %s", id, selector)
+			rule, _, _ := strings.Cut(css[start:], "}")
+			if strings.Contains(rule, "backdrop-filter:blur(") {
+				t.Fatalf("theme %s must not blur docked surface %s", id, selector)
 			}
 		}
 		for _, selector := range []string{
 			".settings-header {",
 			".settings-nav {",
 			".settings-content {",
-			".settings-key, .settings-perview, .settings-area {",
+			".settings-area {",
 			".settings-btn:not(.primary) {",
 		} {
 			start := strings.Index(css, selector)

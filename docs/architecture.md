@@ -49,7 +49,7 @@ HTML (`buildHTML`), registers handlers, and calls `openInitial` and `refresh`.
    `actions.go`; the keymap catalog is in `settings.go`.
 2. **State change.** A handler mutates `App` fields (tabs, scroll offsets,
    edit buffer, selection, mode) and then ends in `refresh()`.
-3. **View.** `refresh()` (`app.go`) calls `buildView()`, which flattens state
+3. **View.** `refresh()` (`app.go`) calls `buildView()` (`build_view.go`), which flattens state
    into the `View` struct (`view.go`). Every field is a plain value or a
    prebuilt row, so one `page.SetData(&a.view)` publishes one frame. It also
    calls `persistSession()` so layout state is saved as you go.

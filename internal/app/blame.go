@@ -22,6 +22,10 @@ const (
 	// shows (the 60 px mark+number gutter plus the blame column).
 	blameGutterW  = 72
 	blameEditLeft = 132
+	// blameInlineFontPx is the .blame-inline font at 100%. With less than
+	// blameInlineMinCols of room the text moves to the next line of the run.
+	blameInlineFontPx  = 10
+	blameInlineMinCols = 12
 	// blameQueue/blameReady mirror the commit patch worker: clicks never
 	// block on git and a full queue drops the newest request.
 	blameQueue = 64
@@ -690,7 +694,10 @@ func (a *App) blameLinesFor(path string) []blameLine {
 }
 
 // decorateBlame adds gutter blame to the first visual row and inline blame
-// to the final visual row of each source line.
+// to the final visual row of each source line. The gutter hash is printed only
+// where a run of lines from one commit starts, counting from the top of rows,
+// so the first visible line always names its commit. The title, click target
+// and inline text stay on every line; inlineBlameRows picks the one that shows.
 func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 	_ = group
 
@@ -709,22 +716,31 @@ func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 		return
 	}
 
+	run := ""
+
 	for i := range rows {
 		row := &rows[i]
 
 		line := row.Line + 1
 		if line < 1 || line > len(lines) {
+			run = ""
+
 			continue
 		}
 
 		entry := lines[line-1]
 		if entry.Hash == "" && !entry.Uncommitted {
+			run = ""
+
 			continue
 		}
 
 		row.BlameTitle = blameTitleBody(entry, a.blameBody(entry.Hash))
 		if row.No > 0 {
-			row.Blame = blameDisplay(entry)
+			if key := blameDisplay(entry) + entry.Hash; key != run {
+				row.Blame = blameDisplay(entry)
+				run = key
+			}
 			if !entry.Uncommitted {
 				row.BlameHash = entry.Hash
 			}
@@ -738,7 +754,10 @@ func (a *App) decorateBlame(doc *fileDoc, rows []codeRow, group int) {
 	}
 }
 
-func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blameInlineRow {
+// inlineBlameRows places the text after the source lines. Blame text shows once
+// per run of one commit, on the first row of the run with room for it (blank
+// lines and lines that leave the pane cannot carry it), clipped to the pane.
+func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc, group int) []blameInlineRow {
 	blame := a.blameShows(doc)
 	if len(rows) == 0 || (!blame && !a.inlayShows(doc)) {
 		return nil
@@ -751,15 +770,42 @@ func (a *App) inlineBlameRows(rows []codeRow, trackTop int, doc *fileDoc) []blam
 
 	rowHeight := a.zx(rowH)
 	inline := make([]blameInlineRow, 0)
+	// One column of the 10 px .blame-inline face, and the pane edge it may
+	// reach, short of the scrollbar.
+	charW := math.Max(1, math.Round(blameInlineFontPx*a.uiZoom()*a.baseFontSize()/defaultFontSize)) * monoAdvance
+	right := a.groupEditorWidth(group) - a.minimapReserveWidth(group) - a.zx(14)
+	// Every line of a run has the same title, which names the commit.
+	run, shown := "", false
+
 	for i, row := range rows {
-		if row.BlameInline == "" {
+		if blame && row.BlameTitle != run {
+			run, shown = row.BlameTitle, false
+		}
+
+		if row.BlameInline == "" || shown {
 			continue
 		}
 
+		text := row.BlameInline
+		x := left + int(math.Ceil(float64(codeRowRuneCount(row))*a.cellW("editor"))) - row.ScrollX + a.zx(12)
+
+		if blame {
+			room := int(float64(right-x) / charW)
+			if room < blameInlineMinCols {
+				continue
+			}
+
+			if runes := []rune(text); len(runes) > room {
+				text = string(runes[:room-1]) + "…"
+			}
+
+			shown = true
+		}
+
 		inline = append(inline, blameInlineRow{
-			Text:  row.BlameInline,
+			Text:  text,
 			Title: row.BlameTitle,
-			Left:  left + int(math.Ceil(float64(codeRowRuneCount(row))*a.zf(codeCellW))) - row.ScrollX + a.zx(12),
+			Left:  x,
 			Top:   trackTop + i*rowHeight,
 			Hint:  !blame,
 		})

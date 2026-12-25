@@ -53,6 +53,12 @@ func (r *editRecord) resolve(cur string) {
 	r.open, r.before = false, ""
 }
 
+// fieldOwnsKeys reports whether a text field or a modal overlay has the
+// keyboard. Nothing typed then may change the edit buffer or its selection.
+func (a *App) fieldOwnsKeys() bool {
+	return a.paletteOpen || a.searchOpen || a.confirmOpen || a.commitDialogOpen || a.textFieldHasFocus()
+}
+
 // onType inserts printable text at the edit caret.
 func (a *App) onType(ctx context.Context, text string) error {
 	if a.settingsOpen || a.menuOpen || text == "" {
@@ -71,9 +77,7 @@ func (a *App) onType(ctx context.Context, text string) error {
 		return nil
 	}
 
-	// The goto and symbol overlays open while editing; the binder owns
-	// their field text, so typed characters must not reach the buffer.
-	if a.gotoOverlayCapturesKeys() {
+	if a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -129,7 +133,7 @@ func (a *App) onBackspace(ctx context.Context) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
+	if a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -178,7 +182,7 @@ func (a *App) onDeleteWord(ctx context.Context) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
+	if a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -241,7 +245,7 @@ func (a *App) onCut(ctx context.Context) (string, bool, error) {
 		return "", false, nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
+	if a.fieldOwnsKeys() {
 		return "", false, nil
 	}
 
@@ -291,7 +295,7 @@ func (a *App) onPaste(ctx context.Context, text string) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
+	if a.editing && a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -322,7 +326,7 @@ func (a *App) onSelectAll(ctx context.Context) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
+	if a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -344,12 +348,12 @@ func (a *App) onUndo(ctx context.Context) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
-		return nil
+	if a.composerFocused() {
+		return a.stepOpenCodeComposer(ctx, true)
 	}
 
-	if !a.editing && a.composerFocused() {
-		return a.stepOpenCodeComposer(ctx, true)
+	if a.editing && a.fieldOwnsKeys() {
+		return nil
 	}
 
 	if a.editing {
@@ -383,12 +387,12 @@ func (a *App) onRedo(ctx context.Context) error {
 		return nil
 	}
 
-	if a.gotoOverlayCapturesKeys() {
-		return nil
+	if a.composerFocused() {
+		return a.stepOpenCodeComposer(ctx, false)
 	}
 
-	if !a.editing && a.composerFocused() {
-		return a.stepOpenCodeComposer(ctx, false)
+	if a.editing && a.fieldOwnsKeys() {
+		return nil
 	}
 
 	if a.editing {
@@ -423,11 +427,30 @@ func isWordKey(key string) bool {
 	return key == "arrowleft" || key == "arrowright" || key == "delete"
 }
 
+// keepsBuffer reports whether editKey's Ctrl chord on key (save, find,
+// replace, go to line, symbols, quick open) leaves the text as it is.
+func keepsBuffer(key string) bool {
+	switch key {
+	case "s", "f", "g", "h", "o", "p":
+		return true
+	default:
+		return false
+	}
+}
+
 // editKey handles caret movement and edit-only keys. Printable text arrives in
 // onType, so an untouched key returns nil.
 func (a *App) editKey(ctx context.Context, key string) error {
 	if a.settingsOpen || !a.editing || a.edit == nil {
 		return nil
+	}
+
+	// A field keeps its keys. Only chords that leave the buffer alone still
+	// reach the editor.
+	if a.fieldOwnsKeys() && (!a.ctrl || !keepsBuffer(key)) {
+		_, err := a.dispatchOverlayAndFocusKeys(ctx, key)
+
+		return err
 	}
 
 	// Line operations (move, duplicate, delete, join) honor rebinding.
@@ -450,6 +473,12 @@ func (a *App) editKey(ctx context.Context, key string) error {
 		}
 
 		switch key {
+		case "home", "end":
+			// Ctrl+Home and Ctrl+End go on to the caret move below.
+		case "a":
+			// The window's own Ctrl+A highlights the page and never asks
+			// the app, so the buffer is selected from the key.
+			return a.onSelectAll(ctx)
 		case "s":
 			a.saveEdit()
 
@@ -663,7 +692,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 			focus = a.page.Form().FocusID()
 		}
 
-		if a.gotoOverlayCapturesKeys() || a.terminalOwnsKeys() || (focus != "" && focus != "editor" && focus != "edit-surface") {
+		if a.fieldOwnsKeys() || a.terminalOwnsKeys() || (focus != "" && focus != "editor" && focus != "edit-surface") {
 			return nil
 		}
 
@@ -675,7 +704,7 @@ func (a *App) editKey(ctx context.Context, key string) error {
 	case "escape":
 		// An open goto/symbol overlay closes first; next an active multi-cursor
 		// collapses back to the primary cursor; otherwise Esc leaves edit mode.
-		if a.gotoOverlayCapturesKeys() {
+		if a.fieldOwnsKeys() {
 			return a.closePalette(ctx)
 		}
 
@@ -947,17 +976,34 @@ func (a *App) ensureEditCaretVisible() {
 		row = caretVisualRow(plan.Rows, line, col)
 	}
 
-	top := a.scrollY / a.zx(rowH)
-	visible := a.bodyHeight() / a.zx(rowH)
-	if visible < 1 {
-		visible = 1
+	// The file pill and the pinned headers cover part of the body. The
+	// headers can change with the scroll position, so check twice.
+	for range 2 {
+		top := a.scrollY / a.zx(rowH)
+		visible := max((a.editorClearHeight()-a.stickyTopPx(0))/a.zx(rowH), 1)
+
+		switch {
+		case row < top:
+			a.scrollTo(row * a.zx(rowH))
+		case row >= top+visible:
+			a.scrollTo((row - visible + 1) * a.zx(rowH))
+		}
 	}
 
+	if a.wrapForGroup(0) {
+		return
+	}
+
+	// Without wrap the caret can also be off to either side.
+	cell := a.cellW("editor")
+	left, x := a.scrollXFor(0), int(float64(col)*cell)
+	width := int(float64(a.codeColsForGroup(0)-1) * cell)
+
 	switch {
-	case row < top:
-		a.scrollTo(row * a.zx(rowH))
-	case row >= top+visible:
-		a.scrollTo((row - visible + 1) * a.zx(rowH))
+	case x < left:
+		a.setScrollXFor(0, x)
+	case x > left+width:
+		a.setScrollXFor(0, x-width)
 	}
 }
 
@@ -1039,7 +1085,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 
 		if row.Line == caretLine && row.Start == caretStart && caretCol >= row.Start && caretCol <= row.Start+length {
 			row.Caret = true
-			row.CaretLeft = int(float64(caretCol-row.Start) * a.zf(codeCellW))
+			row.CaretLeft = int(float64(caretCol-row.Start) * a.cellW("editor"))
 			if !a.wrapForGroup(0) && a.scrollX > 0 {
 				row.CaretLeft -= a.scrollX
 			}
@@ -1047,7 +1093,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 
 		for _, ex := range extras {
 			if row.Line == ex.line && row.Start == ex.rowStart && ex.col >= row.Start && ex.col <= row.Start+length {
-				left := int(float64(ex.col-row.Start) * a.zf(codeCellW))
+				left := int(float64(ex.col-row.Start) * a.cellW("editor"))
 				if !a.wrapForGroup(0) && a.scrollX > 0 {
 					left -= a.scrollX
 				}
@@ -1099,7 +1145,7 @@ func (a *App) decorateEditRows(rows []codeRow) {
 				continue
 			}
 
-			left, width := selectionSpan(from, to, row.Start, newline, a.zf(codeCellW))
+			left, width := selectionSpan(from, to, row.Start, newline, a.cellW("editor"))
 			if !a.wrapForGroup(0) {
 				left -= a.scrollX
 			}
@@ -1515,7 +1561,7 @@ func (a *App) addCursorBelow(ctx context.Context) error {
 }
 
 func (a *App) addCursorDirection(ctx context.Context, delta int) error {
-	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -1539,7 +1585,7 @@ func (a *App) addCursorDirection(ctx context.Context, delta int) error {
 // addNextOccurrence selects the word under the primary caret or adds the next
 // wrapping match of the primary selection.
 func (a *App) addNextOccurrence(ctx context.Context) error {
-	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.fieldOwnsKeys() {
 		return nil
 	}
 
@@ -1560,7 +1606,7 @@ func (a *App) addNextOccurrence(ctx context.Context) error {
 // selectAllOccurrences selects every match of the primary selection or word
 // under the primary caret.
 func (a *App) selectAllOccurrences(ctx context.Context) error {
-	if a.settingsOpen || !a.editing || a.edit == nil || a.gotoOverlayCapturesKeys() {
+	if a.settingsOpen || !a.editing || a.edit == nil || a.fieldOwnsKeys() {
 		return nil
 	}
 

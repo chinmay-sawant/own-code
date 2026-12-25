@@ -204,7 +204,7 @@ func (a *App) diffDisplayColForRow(row *diffRow, codeBody ownframe.Box, x float6
 			start = row.EditStart
 		}
 		textLeft := codeBody.X + float64(a.zx(diffUnifiedText))
-		return max(0, int((x-textLeft+float64(scrollX))/a.zf(diffCellW)+roundHalf)+start)
+		return max(0, int((x-textLeft+float64(scrollX))/a.cellW("editor")+roundHalf)+start)
 	}
 
 	w := codeBody.W
@@ -228,7 +228,7 @@ func (a *App) diffDisplayColForRow(row *diffRow, codeBody ownframe.Box, x float6
 			start = row.EditStartL
 		}
 		textLeft := codeBody.X + float64(a.zx(diffSplitLeftText))
-		return max(0, int((x-textLeft+float64(scrollX))/a.zf(diffCellW)+roundHalf)+start)
+		return max(0, int((x-textLeft+float64(scrollX))/a.cellW("editor")+roundHalf)+start)
 	}
 
 	start := 0
@@ -236,7 +236,7 @@ func (a *App) diffDisplayColForRow(row *diffRow, codeBody ownframe.Box, x float6
 		start = row.EditStart
 	}
 	textLeft := codeBody.X + w/halfDivisor + float64(a.zx(diffSplitRightText))
-	return max(0, int((x-textLeft+float64(scrollX))/a.zf(diffCellW)+roundHalf)+start)
+	return max(0, int((x-textLeft+float64(scrollX))/a.cellW("editor")+roundHalf)+start)
 }
 
 // saveDirtyActive writes the active dirty file when the editor has no live

@@ -160,6 +160,11 @@ type diffRow struct {
 	RightKind string
 	LeftPad   bool
 	RightPad  bool
+	// LeftNone and RightNone mean the change has no line on that side at all.
+	// Unlike the Pad flags they stay false on a side that merely wrapped to
+	// fewer visual rows, which keeps its red or green fill.
+	LeftNone  bool
+	RightNone bool
 	Cont      bool
 	LeftCont  bool
 	RightCont bool
@@ -243,6 +248,16 @@ func clipDiffPath(paneWidth, windowWidth int, name, dir string) (string, string)
 	return clipCrumbPath(paneWidth, windowWidth, name, dir, crumbsRightWidePx, crumbsRightNarrowPx, true)
 }
 
+// crumbBudget is how many characters fit left of the header's buttons.
+func crumbBudget(paneWidth, windowWidth, rightWide, rightNarrow int) int {
+	right := rightWide
+	if windowWidth <= crumbsNarrowPx {
+		right = rightNarrow
+	}
+
+	return int(float64(paneWidth-crumbsPadPx-right) / crumbsMonoPx)
+}
+
 // clipCrumbPath keeps a directory/name pair on one line within paneWidth and
 // marks the cut with an ellipsis.
 func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, rightNarrow int, hideNarrowDir bool) (string, string) {
@@ -250,12 +265,7 @@ func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, righ
 		dir = ""
 	}
 
-	right := rightWide
-	if windowWidth <= crumbsNarrowPx {
-		right = rightNarrow
-	}
-
-	budget := int(float64(paneWidth-crumbsPadPx-right) / crumbsMonoPx)
+	budget := crumbBudget(paneWidth, windowWidth, rightWide, rightNarrow)
 
 	nr := []rune(name)
 	dr := []rune(dir)
@@ -287,35 +297,6 @@ func clipCrumbPath(paneWidth, windowWidth int, name, dir string, rightWide, righ
 	}
 
 	return string(nr[:take]) + "…", ""
-}
-
-const (
-	fileCrumbRightWidePx   = 400
-	fileCrumbRightNarrowPx = 320
-
-	secondCrumbRightWidePx   = 190
-	secondCrumbRightNarrowPx = 120
-)
-
-// clipFileCrumbPath keeps the file-mode header on one line within paneWidth.
-func clipFileCrumbPath(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, fileCrumbRightWidePx, fileCrumbRightNarrowPx, false)
-}
-
-const (
-	fileCrumbSplitRightWidePx   = 295
-	fileCrumbSplitRightNarrowPx = 255
-)
-
-// clipFileCrumbPathSplit keeps the split-mode left-pane header inside its
-// narrower pane.
-func clipFileCrumbPathSplit(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, fileCrumbSplitRightWidePx, fileCrumbSplitRightNarrowPx, false)
-}
-
-// clipSecondCrumbPath keeps the second pane's header on one line.
-func clipSecondCrumbPath(paneWidth, windowWidth int, name, dir string) (string, string) {
-	return clipCrumbPath(paneWidth, windowWidth, name, dir, secondCrumbRightWidePx, secondCrumbRightNarrowPx, false)
 }
 
 const (
@@ -606,7 +587,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 					row.LeftNo = lineNo(line.OldNo)
 					row.Left = diffSegments(line, lang)
 				} else {
-					row.LeftPad = true
+					row.LeftPad, row.LeftNone = true, true
 				}
 
 				if adds+k < i {
@@ -615,7 +596,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 					row.Right = diffSegments(line, lang)
 					row.EditLine = line.NewNo
 				} else {
-					row.RightPad = true
+					row.RightPad, row.RightNone = true, true
 				}
 
 				rows = append(rows, row)

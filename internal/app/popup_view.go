@@ -55,7 +55,7 @@ func (a *App) popupView() popupView {
 		winW, winH = a.page.Size()
 	}
 
-	box := p.box(winW, winH)
+	box := p.box(winW, winH, a.zx)
 	label := strings.TrimSpace(p.spec.Label)
 
 	if label == "" {

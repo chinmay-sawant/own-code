@@ -62,6 +62,7 @@ type openCodeRuntime struct {
 	dockDragStart              int
 	dockDragDx                 float64
 	pendingPrompt              string
+	heldDraft                  string // composer text to restore after a card question
 	panelStatus                string
 	sessions                   []opencode.Session
 	selectedSessionID          string

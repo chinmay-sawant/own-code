@@ -103,6 +103,11 @@
 .palette-close:hover { background-color: var(--panel-3); color: var(--text); }
 
 .palette-list { padding: 5px 0; }
+.palette-results { display: flex; align-items: flex-start; }
+.palette-results .palette-list { flex: 1; min-width: 0; overflow: hidden; }
+.pal-track { flex: 0 0 8px; width: 8px; margin: 5px 2px 5px 0; background-color: var(--panel-2); }
+.pal-thumb { display: block; width: 8px; padding: 0; background-color: var(--thumb); color: var(--thumb); cursor: pointer; }
+.palette-head { height: 22px; padding: 6px 11px 0; overflow: hidden; color: var(--dim); font-size: var(--fs-2xs); font-weight: 700; line-height: 14px; white-space: nowrap; }
 
 .palette-row {
   width: 100%;
@@ -110,15 +115,17 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 11px;
+  padding: 0 11px 0 8px;
+  border-left: 3px solid transparent;
   overflow: hidden;
   color: var(--muted);
 }
 
-.palette-row:hover, .palette-row.on { background-color: var(--accent-soft); }
+/* Hover is a quiet wash. The keyboard selection, the row Enter runs, adds the
+   accent bar and tint, and comes last so it wins on a hovered row. */
+.palette-row:hover { background-color: var(--panel-3); }
+.palette-row.on { border-left-color: var(--accent); background-color: var(--accent-soft); }
 .palette-row.on .palette-text b { color: var(--text); }
-#palette-panel .palette-row:hover, #palette-panel .palette-row.on,
-#search-panel .palette-row:hover, #search-panel .palette-row.on { background-color: var(--panel-3); }
 
 .palette-text { flex: 1; min-width: 0; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
 .palette-text b { min-width: 0; color: var(--text); font-size: var(--fs-sub); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -168,7 +175,7 @@
 .replace-search { padding-right: calc(12px + var(--search-tools-w)); }
 .search-error { padding: 4px 12px; color: var(--red); font-size: var(--fs-sm); }
 .search-skipped { padding: 2px 12px; color: var(--dim); font-size: var(--fs-xs); }
-.search-file { display: flex; align-items: center; gap: 7px; padding: 3px 11px 0; color: var(--text); font-size: var(--fs-caption); font-weight: 600; }
+.search-file { height: 18px; display: flex; align-items: center; gap: 7px; padding: 3px 11px 0; color: var(--text); font-size: var(--fs-caption); font-weight: 600; }
 .search-file-path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-file-count { color: var(--dim); font-size: var(--fs-xs); font-weight: 400; }
 .search-check { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--muted); font-size: var(--fs-lg); }

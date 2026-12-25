@@ -23,8 +23,11 @@ const (
 	// commitTipCell is the measured advance of the 10px hover font, in pixels.
 	commitTipCell = 4.45
 	// historySubjectCols is how many runes fit the subject next to the graph
-	// and the hash, in the 9.5px sidebar font, clear of the scrollbar.
-	historySubjectCols = 33
+	// and the hash at the narrowest drawer, clear of the scrollbar. A wider
+	// drawer fits one more per historySubjectRunePx.
+	historySubjectCols    = 29
+	historySubjectRunePx  = 5
+	historySubjectMinCols = 8
 )
 
 // commitTipCols is the rune budget of one hover line. cardWidth includes the
@@ -50,13 +53,13 @@ func commitTipCols(cardWidth int, cell float64, pad int) int {
 // historySubjectLines wraps a commit subject onto the two lines the rail
 // row can show. Breaks stay on word boundaries. A longer subject ends the
 // second line with an ellipsis after a whole word.
-func historySubjectLines(subject string) []string {
+func historySubjectLines(subject string, cols int) []string {
 	words := strings.Fields(strings.TrimSpace(subject))
 	if len(words) == 0 {
 		return nil
 	}
 
-	first, rest := packWords(words, historySubjectCols)
+	first, rest := packWords(words, cols)
 	if first == "" {
 		return nil
 	}
@@ -64,7 +67,7 @@ func historySubjectLines(subject string) []string {
 		return []string{first}
 	}
 
-	second, leftover := packWords(rest, historySubjectCols-1)
+	second, leftover := packWords(rest, cols-1)
 	if second == "" {
 		return []string{first}
 	}

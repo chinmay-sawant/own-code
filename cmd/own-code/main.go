@@ -88,7 +88,23 @@ func main() {
 	})
 
 	ctx := context.Background()
-	a.ReloadChanges(ctx, false)
+	if *webMode {
+		a.ReloadChanges(ctx, false)
+	} else {
+		// Git runs while the window is created; the first tick applies it
+		// before anything is drawn. The watcher starts after that, so it
+		// neither sees the read's own index refresh nor starts from an empty
+		// change list.
+		a.StartReloadChanges(ctx, func() {
+			if err := a.StartWatcher(ctx); err != nil {
+				if appErr := app.AppErrorAt(err); appErr != nil {
+					log.Printf("own-code: watcher degraded (%s): %v", appErr.UserMessage(), err)
+				} else {
+					log.Printf("own-code: watcher unavailable: %v", err)
+				}
+			}
+		})
+	}
 	a.OpenChatPanelOnStart(ctx)
 	// The dock stays hidden by default. A restored session that remembers an
 	// open dock must not reopen it unless the launch passed -dev=true;
@@ -115,13 +131,6 @@ func main() {
 	// native frame and hides the in-page controls.
 	a.SetWindowControl(*windowControl)
 
-	if err := a.StartWatcher(ctx); err != nil {
-		if appErr := app.AppErrorAt(err); appErr != nil {
-			log.Printf("own-code: watcher degraded (%s): %v", appErr.UserMessage(), err)
-		} else {
-			log.Printf("own-code: watcher unavailable: %v", err)
-		}
-	}
 	options := ownframe.WindowOptions{
 		CustomHeader: a.WindowControl(),
 		PlacementID:  "own-code",

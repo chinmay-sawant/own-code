@@ -299,6 +299,12 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 	}
 	a.openCode.retryText = ""
 	a.clearOpenCodeComposer()
+	if held := a.openCode.heldDraft; held != "" {
+		a.openCode.heldDraft, a.openCode.composer.text = "", held
+		if a.page != nil {
+			a.page.Form().SetFormValue("opencode-prompt", held)
+		}
+	}
 	a.openCode.panelStatus = "Sending to OpenCode Console…"
 	a.refresh()
 	params := openCodeTurnParams{

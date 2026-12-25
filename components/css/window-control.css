@@ -299,6 +299,7 @@
 .file-alert-x { width: auto; flex: 0 0 auto; min-height: 24px; height: 24px; line-height: 24px; font-size: var(--fs-md); }
 
 .brand {
+  flex: 0 0 auto;
   height: 28px;
   display: flex;
   align-items: center;
@@ -310,7 +311,7 @@
 
 .brand:hover { background-color: var(--panel-3); }
 .brand-mark { color: var(--accent); display: inline-flex; }
-.brand-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
+.brand-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; white-space: nowrap; }
 
 .brand-sub {
   color: var(--dim);
@@ -669,6 +670,5 @@ button.sb-item:hover { background-color: var(--panel-3); color: var(--text); }
 .notification-empty { padding: 14px 4px; color: var(--muted); font-size: var(--fs-sm); }
 
 @media (max-width: 800px) {
-  .sb-extra { display: none; }
   .sb-item { padding: 0 6px; }
 }
