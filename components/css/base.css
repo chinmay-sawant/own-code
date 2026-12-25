@@ -1,7 +1,7 @@
 :root {
   /* Shared spacing, padding, typography, and radius tokens. Use these instead
      of raw pixel values so the scale stays consistent; see
-     docs/ui-rendering-and-debugging.md. */
+     documentation/ui-rendering-and-debugging.md. */
   --sp-1: 2px;
   --sp-2: 4px;
   --sp-3: 6px;

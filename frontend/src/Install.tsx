@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { CopyCommand } from "./CopyCommand";
 
-// The commands are copied from docs/install.md.
+// The commands are copied from documentation/install.md.
 const UNIX = "curl -fsSL https://raw.githubusercontent.com/chinmay-sawant/own-code/master/install.sh | sh";
 const WINDOWS =
   'curl -fSL -o "%TEMP%\\own-code-install.bat" https://raw.githubusercontent.com/chinmay-sawant/own-code/master/install.bat && "%TEMP%\\own-code-install.bat"';

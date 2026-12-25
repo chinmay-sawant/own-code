@@ -11,7 +11,7 @@ import (
 
 const animationLimitMS = 260
 
-// TestAnimationBudget enforces docs/animation-budget.md on the stylesheets.
+// TestAnimationBudget enforces documentation/animation-budget.md on the stylesheets.
 func TestAnimationBudget(t *testing.T) {
 	files, err := filepath.Glob("../../components/css/*.css")
 	if err != nil || len(files) == 0 {
