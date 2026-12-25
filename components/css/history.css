@@ -197,14 +197,16 @@
   font-size: var(--fs-md);
 }
 
+/* Go breaks the subject into the two lines; a line that still does not fit
+   (narrow drawer, wide letters) ends in an ellipsis before the scroll thumb. */
 .hist-line {
   display: block;
   max-width: 100%;
   max-height: 26px;
   overflow: hidden;
   line-height: 13px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .hist-row:hover .hist-subject { color: var(--text); }
@@ -450,8 +452,6 @@
 }
 
 @media (max-width: 1050px) {
-  .hist-kicker { display: none; }
-  #history-working { display: none; }
   .hist-subject { font-size: var(--fs-md); }
   .crumb-subject { max-width: 140px; }
 }

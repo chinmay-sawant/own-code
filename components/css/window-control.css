@@ -310,7 +310,7 @@
 
 .brand:hover { background-color: var(--panel-3); }
 .brand-mark { color: var(--accent); display: inline-flex; }
-.brand-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
+.brand-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; white-space: nowrap; }
 
 .brand-sub {
   color: var(--dim);

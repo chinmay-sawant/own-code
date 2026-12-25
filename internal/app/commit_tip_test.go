@@ -161,7 +161,7 @@ func TestHistorySubjectKeepsWordsOnTwoLines(t *testing.T) {
 	t.Parallel()
 
 	subject := "Fix the history subject wrapping so a long commit message uses the full row width"
-	lines := historySubjectLines(subject)
+	lines := historySubjectLines(subject, historySubjectCols)
 	if len(lines) != 2 {
 		t.Fatalf("lines = %#v, want two", lines)
 	}

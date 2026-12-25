@@ -228,8 +228,9 @@ func (p *popupState) size() (int, int) {
 }
 
 // box resolves the popup placement in a winW x winH window.
-func (p *popupState) box(winW, winH int) popupBox {
+func (p *popupState) box(winW, winH int, zx func(int) int) popupBox {
 	w, h := p.size()
+	w, h = zx(w), zx(h)
 
 	return popupLayout(p.spec.AnchorX, p.spec.AnchorTop, p.spec.AnchorBottom, w, h, winW, winH)
 }

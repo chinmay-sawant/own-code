@@ -111,7 +111,8 @@ func zoomTreeCSS(b *strings.Builder, px func(int) string) {
 		{".changes-head-row", []string{" height:", " !important; gap:", " !important;"}, []int{22, 6}},
 		{".changes-head .changes-tools-head", []string{" height:", " !important;"}, []int{22}},
 		{".changes-selection", []string{" height:", " !important; flex-basis:", " !important; gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{30, 30, 6, 10, 12}},
-		{".change", []string{" gap:", " !important; padding:", " ", " ", " ", " !important; border-left-width:", " !important;"}, []int{7, 4, 16, 4, 8, 2}},
+		{".change-wrap", []string{" gap:", " !important; padding:", " ", " ", " ", " !important; border-left-width:", " !important;"}, []int{7, 4, 12, 4, 8, 2}},
+		{".change", []string{" gap:", " !important;"}, []int{7}},
 		{".change-name", []string{" line-height:", " !important; max-height:", " !important;"}, []int{13, 26}},
 		{".change-dir", []string{" line-height:", " !important; max-height:", " !important;"}, []int{11, 22}},
 		{".change-num", []string{" min-width:", " !important; gap:", " !important;"}, []int{30, 1}},
@@ -197,10 +198,10 @@ func zoomHistoryCSS(b *strings.Builder, px func(int) string) {
 		{".branch-panel", []string{" padding:", " 0 !important;"}, []int{4}},
 		// Compact side-history rail: qualified rules beat the generic ones.
 		{".side-history .hist-head", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{4, 6, 10}},
-		{".side-history .hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{8, 6, 7}},
+		{".side-history .hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{8, 10, 7}},
 		{".side-history .hist-hash", []string{" width:", " !important; flex-basis:", " !important;"}, []int{42, 42}},
 		{".side-history .hist-meta", []string{" padding-left:", " !important;"}, []int{17}},
-		{".side-history .hist-file", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{5, 6, 17}},
+		{".side-history .hist-file", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{5, 10, 17}},
 		{".side-history .branch-filter", []string{" padding:0 ", " ", " ", " !important;"}, []int{10, 4, 12}},
 		{".hist-row", []string{" gap:", " !important; padding:0 ", " 0 ", " !important;"}, []int{12, 10, 8}},
 		{".hist-dot", []string{" width:", " !important; height:", " !important; border-width:", " !important;"}, []int{7, 7, 1}},
@@ -334,6 +335,100 @@ func zoomDetailsCSS(b *strings.Builder, px func(int) string) {
 		{".sb-dot", []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{5, 5, 5}},
 		{".statusbar svg", []string{" width:", " !important; height:", " !important;"}, []int{10, 11}},
 		{".scan-badge", []string{" height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{15, 5, 4}},
+	})
+}
+
+// zoomBoxCSS scales the remaining fixed boxes that hold text or an icon, so
+// they keep up with the scaled type. A ".x.y" rule follows the ".x" rule it
+// narrows, because both are !important.
+func zoomBoxCSS(b *strings.Builder, px func(int) string) {
+	size := func(sel string, w, h int) zoomRule {
+		return zoomRule{sel, []string{" width:", " !important; height:", " !important; flex-basis:", " !important;"}, []int{w, h, w}}
+	}
+	height := func(sel string, h int) zoomRule {
+		return zoomRule{sel, []string{" height:", " !important;"}, []int{h}}
+	}
+	minHeight := func(sel string, h int) zoomRule {
+		return zoomRule{sel, []string{" min-height:", " !important;"}, []int{h}}
+	}
+	width := func(sel string, w int) zoomRule {
+		return zoomRule{sel, []string{" width:", " !important; flex-basis:", " !important;"}, []int{w, w}}
+	}
+	writeZoomRules(b, px, []zoomRule{
+		// Terminal panel header and problems list.
+		height(".term-tab", 26),
+		size(".term-x", 18, 18),
+		size(".term-tool", 25, 25),
+		{".term-tool.term-text", []string{" width:auto !important; flex-basis:auto !important; padding:0 ", " !important;"}, []int{5}},
+		height(".term-new-group .term-tool", 23),
+		width(".term-new-group #term-profiles", 19),
+		size(".term-dot", 6, 6),
+		width(".pbmark", 16),
+		size(".problem-pager button", 54, 23),
+		// Tabs, diff rows and source control.
+		{".tab-status", []string{" flex-basis:", " !important;"}, []int{16}},
+		width(".bp-mark", 12),
+		width(".fold-mark", 10),
+		size(".line-revert", 16, 16),
+		height(".agent-hunk-btn", 18),
+		height(".changes-section-head", 24),
+		size(".change-tool", 20, 20),
+		height(".sc-summary", 34),
+		size(".sc-page-btn", 17, 17),
+		height(".sample-pill", 22),
+		height(".trow-input", 20),
+		height(".sec-head", sectionHeadH),
+		height(".sec-row, .sec-empty", sectionRowH),
+		{".sec-empty", []string{" line-height:", " !important;"}, []int{sectionRowH}},
+		size(".clean-mark", 32, 32),
+		// History rail.
+		size(".hsplit-grip", 34, histSplitH),
+		height(".crumb-commit", 16),
+		height(".hist-open", 20),
+		// Titlebar, notifications and dialogs.
+		size(".nav-btn", 26, 26),
+		size(".title-btn", 27, 27),
+		height(".branch-pill", 25),
+		height(".branch-count", 15),
+		size(".toast-x", 22, 22),
+		height(".sb-notifications span", 12),
+		{".notification-panel", []string{" width:", " !important;"}, []int{360}},
+		minHeight(".notification-head", 24),
+		minHeight(".notification-row", 34),
+		width(".notification-kind", 14),
+		height(".confirm-head", 44),
+		height(".confirm-foot", 28),
+		height(".button, .confirm-btn", 28),
+		{".confirm-panel", []string{" width:", " !important;"}, []int{600}},
+		{".confirm-panel.wide", []string{" width:", " !important;"}, []int{840}},
+		// Popup, inline card, details and debug.
+		height(".popup-head", popupHeadH),
+		{".popup-head", []string{" line-height:", " !important;"}, []int{popupHeadH}},
+		{".popup-empty", []string{" line-height:", " !important;"}, []int{popupRowH}},
+		{".popup-line", []string{" line-height:", " !important;"}, []int{popupLineH}},
+		height(".popup-row, .popup-empty", popupRowH),
+		minHeight(".popup-line", popupLineH),
+		size(".popup-x, .inline-card-x, .conflict-mark", 18, 18),
+		height(".inline-card-kind", 15),
+		size(".inline-card-step", 20, 18),
+		width(".inline-card-line span", 22),
+		size(".det-x", 22, 22),
+		height(".debug-btn, .debug-row, .debug-eval-input", 22),
+		height(".debug-row-main", 20),
+		size(".debug-bp-dot", 16, 18),
+		// Merge editor and settings.
+		size(".merge-tab-mark", 14, 14),
+		width(".merge-side", 62),
+		width(".merge-no", 40),
+		height(".merge-btn", 20),
+		width(".settings-theme .settings-check", 16),
+		size(".btn.toggle .settings-check", 16, 16),
+		height(".settings-input", 34),
+		// Chat panel controls with a fixed height.
+		height(".opencode-head #opencode-session-review", 24),
+		height(".opencode-model-btn", 30),
+		height(".opencode-model-item", 28),
+		width(".opencode-model-check", 14),
 	})
 }
 

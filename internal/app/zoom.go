@@ -223,6 +223,13 @@ type zoomFont struct {
 	base float64
 }
 
+// zoomTypeScale mirrors the --fs-* tokens in components/css/base.css.
+var zoomTypeScale = []zoomFont{
+	{"fs-3xs", 7.5}, {"fs-2xs", 8}, {"fs-xs", 8.5}, {"fs-sm", 9},
+	{"fs-caption", 9.5}, {"fs-md", 10}, {"fs-sub", 10.5}, {"fs-lg", 11},
+	{"fs-base", 12}, {"fs-xl", 13}, {"fs-2xl", 14},
+}
+
 // zoomFontTable covers the fixed text the layout zoom rescales. Everything
 // else inherits the scaled body size.
 func zoomFontTable() []zoomFont {
@@ -237,7 +244,8 @@ func zoomFontTable() []zoomFont {
 		{".tab-name", 9.5},
 		{".crumb-path, .diff-path, .file-path", 9.5},
 		{".tname", 11},
-		{".hist-subject", 9.5},
+		{".hist-subject", 10},
+		{".side-history .hist-subject", 9.5},
 		{".hist-branch", 9},
 		{".history-current", 9.5},
 		{".history-current-count", 8.5},
@@ -269,7 +277,8 @@ func zoomFontTable() []zoomFont {
 		{".filter-x", 13},
 		{".tree-note", 7},
 		{".fstat, .cstat", 9},
-		{".tree-tag, .tree-more, .side-foot", 9.5},
+		{".tree-tag", 8.5},
+		{".tree-more, .side-foot", 9.5},
 		{".side-count", 9},
 		// Changes list.
 		{".changes-title", 9.5},
@@ -294,7 +303,7 @@ func zoomFontTable() []zoomFont {
 		{".crumbs", 10},
 		{".lang-pill", 8.5},
 		{".edit-flag", 8},
-		{".find-input", 12},
+		{".find-input", 9.5},
 		{".find-count", 8.5},
 		{".edit-hint", 9},
 		{".expand-btn", 10},
@@ -355,6 +364,22 @@ func zoomFontTable() []zoomFont {
 		{".det-sub", 8.5},
 		{".ficon", 8.5},
 		{".ficon.lg", 11},
+		// Literal sizes in editor.css and terminal.css.
+		{".tab-status", 8},
+		{".tab-nav", 11},
+		{".crumb-segment", 9.5},
+		{".edit-area", 12},
+		{".crumb-stats, .welcome-note, .bp-mark, .fold-mark, .find-btn", 9},
+		{".find-btn.text, .find-error, .quick-text span", 8.5},
+		{".ctx-hint, .gutter-mark, .blame-inline, .quick-text b, .quick-go", 10},
+		{".empty-mark", 15},
+		{".drow.expand .dnum-expand", 11},
+		{".term-add", 16},
+		{".hsplit-grip", 7}, // fits the .hsplit height, histSplitH
+		// More specific than a sized selector above, which would win otherwise.
+		{".ficon.sm", 8},
+		{".btn.toggle .settings-check", 13},
+		{".drow.cmp-gap", 9.5},
 		// Status bar.
 		{".statusbar", 10},
 		{".scan-badge", 7.5},
@@ -366,8 +391,8 @@ func zoomFontTable() []zoomFont {
 		{".prow-h3 .ptext", 12},
 		{".prow-code .ptext, .prow-table .ptext, .prow-diagram .ptext", 11},
 		// Toast and bottom floats.
-		{".toast-text b", 11.5},
-		{".toast-text span", 10.5},
+		{".toast-text b", 12},
+		{".toast-text span", 11},
 		{".toast-x", 14},
 		{".file-nav-arrow", 17},
 		{".file-nav-change", 14},
@@ -376,8 +401,8 @@ func zoomFontTable() []zoomFont {
 		{".file-nav-dir", 9},
 		// Embedded terminal.
 		{".term-body", 12},
-		{".term-tab-name", 9.5},
-		{".term-foot", 8.5},
+		{".term-tab-name", 10.5},
+		{".term-foot", 9.5},
 		{".term-note", 9},
 		// Merge editor.
 		{".mrow", 12},
@@ -435,6 +460,11 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 		fmt.Fprintf(&b, " --side-w:%s !important;", px(sideWidth))
 		fmt.Fprintf(&b, " --activity-w:%s !important;", px(activityW))
 		fmt.Fprintf(&b, " --status-h:%s !important;", px(windowControlBottom))
+		// Every var(--fs-*) rule follows these, so only literal px sizes
+		// need an entry in zoomFontTable.
+		for _, f := range zoomTypeScale {
+			fmt.Fprintf(&b, " --%s:%dpx !important;", f.sel, max(1, int(math.Round(f.base*z*fontRatio))))
+		}
 		b.WriteString(" }")
 
 		// Core rows.
@@ -455,7 +485,7 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 
 		histH := px(histRowH)
 		fmt.Fprintf(&b, ".hist-row { height:%s !important; min-height:%s !important; max-height:%s !important; }", histH, histH, histH)
-		fmt.Fprintf(&b, ".change { min-height:%s !important; }", px(changeRowH))
+		fmt.Fprintf(&b, ".change-wrap { min-height:%s !important; }", px(changeRowH))
 		fmt.Fprintf(&b, ".orow { height:%s !important; }", px(treeRowH))
 		fmt.Fprintf(&b, ".edit-selection { height:%s !important; }", px(rowH))
 		fmt.Fprintf(&b, ".hsplit { height:%s !important; flex-basis:%s !important; }", px(histSplitH), px(histSplitH))
@@ -483,6 +513,7 @@ func zoomOverrideCSSWithFont(z, fontSize float64, perView map[string]float64) st
 		zoomDetailsCSS(&b, px)
 		zoomPreviewCSS(&b, px)
 		zoomActivityCSS(&b, px)
+		zoomBoxCSS(&b, px)
 	}
 
 	zoomPerViewCSS(&b, fontSize, perView)
