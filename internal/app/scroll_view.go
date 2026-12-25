@@ -99,7 +99,7 @@ func (a *App) sameRowScroll(offsetY, viewH, cols int) bool {
 
 // revealChangeIndex scrolls the changed-file list so one row is visible.
 func (a *App) revealChangeIndex(index int) {
-	total := len(a.sidebarChangeFiles())
+	total, _ := a.changeListShape()
 	visible := a.changeVisibleRows()
 	start, end := a.changesScroll.Rows(total, visible)
 
@@ -124,7 +124,8 @@ func (a *App) revealChangePath(path string) {
 
 // scrollChanges moves the changed-file list by rows.
 func (a *App) scrollChanges(rows int) {
-	a.changesScroll.ScrollBy(rows, len(a.sidebarChangeFiles()), a.changeVisibleRows())
+	total, _ := a.changeListShape()
+	a.changesScroll.ScrollBy(rows, total, a.changeVisibleRows())
 	a.refresh()
 }
 

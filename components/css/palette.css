@@ -175,7 +175,7 @@
 .replace-search { padding-right: calc(12px + var(--search-tools-w)); }
 .search-error { padding: 4px 12px; color: var(--red); font-size: var(--fs-sm); }
 .search-skipped { padding: 2px 12px; color: var(--dim); font-size: var(--fs-xs); }
-.search-file { display: flex; align-items: center; gap: 7px; padding: 3px 11px 0; color: var(--text); font-size: var(--fs-caption); font-weight: 600; }
+.search-file { height: 18px; display: flex; align-items: center; gap: 7px; padding: 3px 11px 0; color: var(--text); font-size: var(--fs-caption); font-weight: 600; }
 .search-file-path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-file-count { color: var(--dim); font-size: var(--fs-xs); font-weight: 400; }
 .search-check { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--muted); font-size: var(--fs-lg); }

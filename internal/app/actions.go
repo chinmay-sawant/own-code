@@ -1284,14 +1284,14 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		return true, nil
 	}
 	if box.ID == "search-thumb" && a.searchOpen && a.view.Search.Scroll {
-		track := searchWindowRows * a.zx(searchRowHeight)
+		track := a.view.Search.TrackHeight
 		thumb := a.view.Search.ScrollHeight
 		if track <= thumb {
 			return false, nil
 		}
 		a.searchDrag = true
 		a.searchDragAt = a.searchScroll.Offset
-		a.searchDragScale = float64(len(a.searchHits)-searchWindowRows) / float64(track-thumb)
+		a.searchDragScale = float64(a.searchMaxOffset(a.searchReplacer())) / float64(track-thumb)
 		return true, nil
 	}
 	if box.ID == "pal-thumb" && a.paletteOpen && a.view.Palette.Scroll {
@@ -1335,7 +1335,7 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		visible := a.changeVisibleRows()
 		track := a.changesTrackHeight()
 		thumb := a.view.Diff.ScrollHeight
-		total := len(a.sidebarChangeFiles())
+		total, _ := a.changeListShape()
 		if total <= visible || track <= thumb {
 			return false, nil
 		}
@@ -1574,7 +1574,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 	if a.changesDrag {
 		offset := a.changesDragAt + int(travel*a.changesScale+roundHalf)
-		total := len(a.sidebarChangeFiles())
+		total, _ := a.changeListShape()
 		visible := a.changeVisibleRows()
 		a.changesScroll.SetOffset(offset, total, visible)
 		a.refresh()

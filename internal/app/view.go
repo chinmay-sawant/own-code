@@ -475,6 +475,7 @@ type searchView struct {
 	ProgressTotal int
 	Scroll        bool
 	ScrollTop     int
+	TrackHeight   int
 	ScrollHeight  int
 	Rows          []searchRow
 	// Replace is the workspace replacement text; Regex and WholeWord are
@@ -482,7 +483,8 @@ type searchView struct {
 	// message. TotalAll counts every match the last pass saw (past the
 	// preview caps) and Capped reports the count itself hit the ceiling.
 	// CanReplace gates the Replace All button; ReplaceFiles and
-	// ReplaceTotal count the checked files and their preview hits.
+	// ReplaceTotal count the checked files and every listed match in them, on
+	// screen or not; the label adds "+" when the list is truncated.
 	// Skipped summarizes the apply eligibility report; CanUndoReplace and
 	// UndoNote drive the explicit workspace-undo button.
 	Replace              string

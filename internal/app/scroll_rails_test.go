@@ -106,7 +106,7 @@ func TestPaneScrollThumbsPaint(t *testing.T) {
 		}
 		x := op.X * scale
 		right := (op.X + op.W) * scale
-		if x < thumb.X && (strings.HasPrefix(op.Text, "Fix the history") || strings.HasPrefix(op.Text, "so a long")) {
+		if x < thumb.X && (strings.HasPrefix(op.Text, "Fix the history") || strings.HasPrefix(op.Text, "wrapping so")) {
 			subjectLines++
 			if right > thumb.X-1 {
 				t.Fatalf("subject %q ends at %.1f, thumb starts at %.1f", op.Text, right, thumb.X)

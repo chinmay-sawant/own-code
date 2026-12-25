@@ -26,7 +26,9 @@ func (a *App) historyHeight() int {
 	}
 
 	stack := a.drawerStackHeight()
-	maxH := stack - a.zx(changesMinH)
+	// changesMinH is room for rows; the headings and conflicts come on top.
+	_, pinned := a.changeListShape()
+	maxH := stack - a.zx(changesMinH) - pinned
 
 	h := 0
 	if !a.historyManual {
@@ -44,19 +46,38 @@ func (a *App) historyHeight() int {
 	}
 
 	if maxH < a.zx(histMinH) {
-		return stack / halfDivisor
-	}
-
-	if h > maxH {
+		h = stack / halfDivisor
+	} else if h > maxH {
 		h = maxH
 	}
 
-	return h
+	// A short window: the rail gives way before the changed-file list loses
+	// its headings and last row.
+	return max(0, min(h, stack-pinned-a.zx(changeListPad)-a.zx(changeRowH)))
+}
+
+// changesFootPx is the Source Control footer, which the template draws only
+// when the diff has a note.
+func (a *App) changesFootPx() int {
+	note := a.changes.Note
+	switch a.diffSource {
+	case "commit":
+		note = ""
+	case "branch":
+		note = a.branchChanges.Note
+	case "agent":
+		note = a.agentChanges.Note
+	}
+	if note == "" {
+		return 0
+	}
+
+	return a.zx(treeFootH)
 }
 
 // historyPaneTop is the page y of the history rail's top edge.
 func (a *App) historyPaneTop() int {
-	return a.viewportH - a.zx(windowControlBottom) - a.zx(treeFootH) - a.historyHeight()
+	return a.viewportH - a.zx(windowControlBottom) - a.changesFootPx() - a.historyHeight()
 }
 
 // historyVisibleRows is how many 42 px commit rows fit in the rail.
@@ -118,7 +139,7 @@ func (a *App) changesHeadHeight() int {
 // drawerStackHeight is the Source Control space between the side header and
 // footer, after the changes header and divider.
 func (a *App) drawerStackHeight() int {
-	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.zx(treeFootH) - a.zx(a.changesHeadHeight()) - a.zx(histSplitH)
+	h := a.viewportH - a.zx(windowControlTop) - a.zx(windowControlBottom) - a.zx(treeHeadH) - a.changesFootPx() - a.zx(a.changesHeadHeight()) - a.zx(histSplitH)
 	if h < 1 {
 		h = 1
 	}
@@ -126,11 +147,36 @@ func (a *App) drawerStackHeight() int {
 	return h
 }
 
+// changeListShape mirrors fillDiff: rows is how many the list windows, and
+// pinned is the height its section headings and conflict rows always take.
+func (a *App) changeListShape() (rows, pinned int) {
+	switch a.diffSource {
+	case "branch", "commit", "agent":
+		return len(a.sidebarChangeFiles()), 0
+	}
+
+	c := a.changes
+	staged, unstaged := len(c.Staged), len(c.Unstaged)
+	if staged+unstaged == 0 {
+		unstaged = len(c.Files)
+	}
+	for _, n := range []int{staged, unstaged} {
+		if n > 0 {
+			pinned += a.zx(changesSectionH)
+		}
+	}
+	if a.diffSource == "working" && len(c.Conflicts) > 0 {
+		pinned += a.zx(changesSectionH) + len(c.Conflicts)*a.zx(changeRowH)
+	}
+
+	return staged + unstaged, pinned
+}
+
 // changeVisibleRows is how many 38 px change rows fit above History.
 func (a *App) changeVisibleRows() int {
-	stack := a.drawerStackHeight()
-	body := stack - a.historyHeight()
-	rows := (body - a.zx(changeListPad)) / a.zx(changeRowH)
+	_, pinned := a.changeListShape()
+	body := a.drawerStackHeight() - a.historyHeight()
+	rows := (body - pinned - a.zx(changeListPad)) / a.zx(changeRowH)
 	if rows < 1 {
 		rows = 1
 	}

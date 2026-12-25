@@ -89,6 +89,7 @@ const (
 	historyTipGap        = 2
 	historyTipFlipH      = 96
 	changeRowH           = 38
+	changesSectionH      = 24
 	changeListPad        = 6
 	historyPad           = 8
 	historyTipBody       = 280

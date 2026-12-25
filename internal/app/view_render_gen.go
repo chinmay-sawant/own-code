@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128813)
+	b.Grow(128831)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -4925,7 +4925,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n    </div>\n    ")
 		if v.Search.Scroll {
-			b.WriteString("<div class=\"search-scroll-track\" id=\"search-scroll-track\"><button class=\"search-thumb\" id=\"search-thumb\" type=\"button\" tabindex=\"-1\" title=\"Drag to scroll search results\" aria-label=\"Scroll search results\" style=\"margin-top:")
+			b.WriteString("<div class=\"search-scroll-track\" id=\"search-scroll-track\" style=\"height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.TrackHeight), 10))
+			b.WriteString("px\"><button class=\"search-thumb\" id=\"search-thumb\" type=\"button\" tabindex=\"-1\" title=\"Drag to scroll search results\" aria-label=\"Scroll search results\" style=\"margin-top:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ScrollTop), 10))
 			b.WriteString("px;height:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ScrollHeight), 10))
@@ -4941,7 +4943,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ReplaceFiles), 10))
 		b.WriteString(" files · ")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ReplaceTotal), 10))
-		b.WriteString(" previewed</span>\n      <span class=\"replace-actions\">\n        ")
+		if v.Search.Truncated {
+			b.WriteString("+")
+		}
+		b.WriteString(" matches</span>\n      <span class=\"replace-actions\">\n        ")
 		if v.Search.CanUndoReplace {
 			b.WriteString("<button class=\"replace-btn\" id=\"replace-undo\" data-action=\"replace-undo\" type=\"button\" title=\"Restore every file from the last replace\" aria-label=\"Undo last workspace replace\">Undo replace</button>")
 		} else if v.Search.UndoNote != "" {
@@ -4981,6 +4986,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ReplaceFiles), 10))
 			b.WriteString(" files, ")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.ReplaceTotal), 10))
+			if v.Search.Truncated {
+				b.WriteString("+")
+			}
 			b.WriteString(")")
 		}
 		b.WriteString("</button>\n      </span>\n    </div>\n  </div>\n</div>\n")

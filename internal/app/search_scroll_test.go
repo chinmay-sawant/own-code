@@ -21,7 +21,7 @@ func TestWorkspaceSearchScroll(t *testing.T) {
 	if err := app.Page().Redraw(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !app.View().Search.Scroll || len(app.View().Search.Rows) != searchWindowRows {
+	if !app.View().Search.Scroll || len(app.View().Search.Rows) != searchWindowRows-1 { // the file heading takes the eighth
 		t.Fatalf("search view = %+v", app.View().Search)
 	}
 	if os.Getenv("OWNFRAME_CODE_VIEW_SCREENSHOT") == "1" {
@@ -61,5 +61,25 @@ func TestWorkspaceSearchScroll(t *testing.T) {
 	app.openSearchHit(0)
 	if app.searchOpen || app.View().Active != "README.md" {
 		t.Fatalf("result did not open: search=%v active=%s", app.searchOpen, app.View().Active)
+	}
+}
+
+// TestReplaceAllCountsEveryListedMatch keeps the Replace All label honest: it
+// counts all listed matches in checked files, not just the rows on screen.
+func TestReplaceAllCountsEveryListedMatch(t *testing.T) {
+	app := newTestApp(t)
+	app.searchOpen = true
+	app.searchQuery = "x"
+	for i := range 30 {
+		path := "a.go"
+		if i >= 20 {
+			path = "b.go"
+		}
+		app.searchHits = append(app.searchHits, workspaceHit{Path: path, Line: i + 1, Match: "x"})
+	}
+	app.refresh()
+
+	if s := app.View().Search; len(s.Rows) >= 30 || s.ReplaceTotal != 30 || s.ReplaceFiles != 2 {
+		t.Fatalf("rows %d, total %d, files %d; want fewer than 30 rows, 30, 2", len(s.Rows), s.ReplaceTotal, s.ReplaceFiles)
 	}
 }
