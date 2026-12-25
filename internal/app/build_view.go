@@ -494,7 +494,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateFolds(doc, v.Rows)
 		a.decorateWhitespace(doc, v.Rows)
 		a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
-		v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
+		v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc, 0)
 
 		return
 	}
@@ -521,7 +521,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateWhitespace(doc, v.Rows)
 
 	a.sliceUnwrappedCodeRowsFor(v.Rows, cols, 0)
-	v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc)
+	v.BlameInlineRows = a.inlineBlameRows(v.Rows, v.TrackTop, doc, 0)
 }
 
 // sliceUnwrappedCodeRowsFor is sliceUnwrappedCodeRows for one editor group,

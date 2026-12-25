@@ -186,6 +186,7 @@ func TestBlameToggleOnKeyAndPalette(t *testing.T) {
 	}
 
 	found := false
+	lastHash := ""
 	for _, row := range app.View().Rows {
 		if row.No == 0 {
 			if row.Blame != "" {
@@ -194,13 +195,15 @@ func TestBlameToggleOnKeyAndPalette(t *testing.T) {
 
 			continue
 		}
-		if row.Blame == "" {
-			t.Fatalf("first visual row missing blame: %+v", row)
+		// The gutter names a commit where its run starts.
+		if row.Blame == "" && (!found || row.BlameHash != lastHash) {
+			t.Fatalf("first line of a run missing blame: %+v", row)
 		}
+		lastHash = row.BlameHash
 		if row.BlameHash != "" && app.findCommit(row.BlameHash) == nil {
 			t.Fatalf("blame hash %q is not in history", row.BlameHash)
 		}
-		if row.BlameTitle == "" || !strings.Contains(row.BlameTitle, row.Blame) && row.Blame != "Not committed" {
+		if row.BlameTitle == "" || row.Blame != "Not committed" && !strings.Contains(row.BlameTitle, row.Blame) {
 			t.Fatalf("row title = %q for %q", row.BlameTitle, row.Blame)
 		}
 		found = true
@@ -422,7 +425,8 @@ func TestBlameWrappedContinuation(t *testing.T) {
 	if rows[1].Blame != "" || rows[1].BlameHash != "" {
 		t.Fatalf("continuation row carries blame: %+v", rows[1])
 	}
-	if rows[2].Blame != "eeeeeee" {
+	// Line 2 is the same commit, so only the click target and title stay.
+	if rows[2].Blame != "" || rows[2].BlameHash != hash || rows[2].BlameTitle == "" {
 		t.Fatalf("second line = %+v", rows[2])
 	}
 }

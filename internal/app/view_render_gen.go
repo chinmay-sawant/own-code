@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(130855)
+	b.Grow(130882)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -2567,7 +2567,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(html.EscapeString(item40.Blame))
 				b.WriteString("</span>")
 			} else if v.BlameShow {
-				b.WriteString("<span class=\"blame\"></span>")
+				b.WriteString("<span class=\"blame\"")
+				if item40.BlameTitle != "" {
+					b.WriteString(" title=\"")
+					b.WriteString(html.EscapeString(item40.BlameTitle))
+					b.WriteString("\"")
+				}
+				b.WriteString("></span>")
 			}
 			b.WriteString("\n          <span class=\"cline\">")
 			if item40.Selection {
@@ -3241,7 +3247,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString(html.EscapeString(item68.Blame))
 					b.WriteString("</span>")
 				} else if v.Second.BlameShow {
-					b.WriteString("<span class=\"blame\"></span>")
+					b.WriteString("<span class=\"blame\"")
+					if item68.BlameTitle != "" {
+						b.WriteString(" title=\"")
+						b.WriteString(html.EscapeString(item68.BlameTitle))
+						b.WriteString("\"")
+					}
+					b.WriteString("></span>")
 				}
 				b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\"")
 				if !(v.Second.Wrap) {
@@ -3880,7 +3892,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(html.EscapeString(item92.Blame))
 						b.WriteString("</span>")
 					} else if item82.BlameShow {
-						b.WriteString("<span class=\"blame\"></span>")
+						b.WriteString("<span class=\"blame\"")
+						if item92.BlameTitle != "" {
+							b.WriteString(" title=\"")
+							b.WriteString(html.EscapeString(item92.BlameTitle))
+							b.WriteString("\"")
+						}
+						b.WriteString("></span>")
 					}
 					b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\"")
 					if !(item82.Wrap) {
@@ -7667,7 +7685,13 @@ func renderRenderAppBodySub_CodeRows(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(item200.Blame))
 			b.WriteString("</span>")
 		} else if v.BlameShow {
-			b.WriteString("<span class=\"blame\"></span>")
+			b.WriteString("<span class=\"blame\"")
+			if item200.BlameTitle != "" {
+				b.WriteString(" title=\"")
+				b.WriteString(html.EscapeString(item200.BlameTitle))
+				b.WriteString("\"")
+			}
+			b.WriteString("></span>")
 		}
 		b.WriteString("\n          <span class=\"cline\"><span class=\"clinetext\" id=\"clinetext-")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(item200.Line), 10))
