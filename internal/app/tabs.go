@@ -14,6 +14,7 @@ const (
 	tabGapPx       = 6  // .tab-main gap between children
 	tabStatusPx    = 16 // .tab-status, always rendered
 	tabDotPx       = 6  // .tab-dot, only on dirty tabs
+	tabPinPx       = 10 // .tab-pin, only on pinned tabs
 	tabBorderPx    = 1  // .tab border-right
 	tabMonoPx      = 6.0
 	tabNavPx       = 26 // .tab-nav scroll arrow width
@@ -25,14 +26,18 @@ const (
 	diffTabEstimatePx = 140
 )
 
-// tabWidthPx estimates one tab's strip width for a filename and its dirty
-// mark. Children are the badge, the name, the status, and the dot on dirty
+// tabWidthPx estimates one tab's strip width for a tab row. Children are the
+// badge, the name, the status, the pin on pinned tabs, and the dot on dirty
 // tabs; the absolutely positioned close button lives in the right padding.
-func (a *App) tabWidthPx(name string, dirty bool) int {
+func (a *App) tabWidthPx(row tabRow) int {
 	width := a.zx(tabPadLeftPx) + a.zx(tabIconPx) + a.zx(tabGapPx) +
-		int(float64(len([]rune(name)))*a.zf(tabMonoPx)) +
+		int(float64(len([]rune(row.Name)))*a.zf(tabMonoPx)) +
 		a.zx(tabGapPx) + a.zx(tabStatusPx) + a.zx(tabPadRightPx) + a.zx(tabBorderPx)
-	if dirty {
+	if row.Pinned {
+		width += a.zx(tabPinPx) + a.zx(tabGapPx)
+	}
+
+	if row.Dirty {
 		width += a.zx(tabDotPx) + a.zx(tabGapPx)
 	}
 
@@ -67,7 +72,7 @@ func (a *App) tabWindowEnd(rows []tabRow, start, budget int, reserveNext bool) i
 	end := start
 
 	for end < len(rows) {
-		width := a.tabWidthPx(rows[end].Name, rows[end].Dirty)
+		width := a.tabWidthPx(rows[end])
 		if end > start && avail < width {
 			break
 		}

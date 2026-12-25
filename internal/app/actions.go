@@ -732,6 +732,18 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	if a.settingsOpen {
 		return true, a.settingsWheelAt(ctx, x, y, dy)
 	}
+	if a.paletteOpen && a.view.Palette.Scroll && dy != 0 {
+		sx, sy := a.page.Scroll().ScrollOffset()
+		px, py := x-float64(sx), y-float64(sy)
+		box, ok := findBoxID(a.page.Boxes(), "palette-panel")
+		if ok && px >= box.X && px <= box.X+box.W && py >= box.Y && py <= box.Y+box.H {
+			if rows := a.palScroll.WheelRows(-dy * treeWheelRows); rows != 0 {
+				a.scrollPaletteTo(a.palScroll.Offset + rows)
+			}
+
+			return true, a.page.Redraw(ctx)
+		}
+	}
 	if a.paletteOpen || a.branchOpen {
 		return false, nil
 	}
@@ -1270,6 +1282,17 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		a.searchDragScale = float64(len(a.searchHits)-searchWindowRows) / float64(track-thumb)
 		return true, nil
 	}
+	if box.ID == "pal-thumb" && a.paletteOpen && a.view.Palette.Scroll {
+		track, thumb := a.view.Palette.TrackHeight, a.view.Palette.ScrollHeight
+		if track <= thumb {
+			return false, nil
+		}
+		items := a.paletteItems(a.paletteRows())
+		a.palDrag = true
+		a.palDragAt = a.palScroll.Offset
+		a.palDragScale = float64(a.paletteMaxOffset(items, a.paletteListRoom())) / float64(track-thumb)
+		return true, nil
+	}
 	if a.startTabDrag(box) {
 		return true, nil
 	}
@@ -1504,6 +1527,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		a.scrollSearchTo(a.searchDragAt + int(travel*a.searchDragScale+roundHalf))
 		return a.page.Redraw(ctx)
 	}
+	if a.palDrag {
+		a.scrollPaletteTo(a.palDragAt + int(travel*a.palDragScale+roundHalf))
+		return a.page.Redraw(ctx)
+	}
 	if a.dragSelect {
 		a.selX += dx
 		a.selY += dy
@@ -1708,6 +1735,7 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	}
 	a.searchDrag = false
 	a.searchDragScale = 0
+	a.palDrag = false
 	a.historyDrag = false
 	a.historyDy = 0
 	a.treeDrag = false

@@ -673,6 +673,8 @@ type recentRow struct {
 
 // diffView is the Source Control panel and the diff header.
 type diffView struct {
+	// Tools shows the header row with Commit and the stage/discard actions.
+	Tools    bool
 	Files    []diffFileRow
 	Staged   []diffFileRow
 	Unstaged []diffFileRow

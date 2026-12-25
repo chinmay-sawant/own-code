@@ -27,7 +27,7 @@
       {{range $t := .Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
         <button class="tab-main" id="tab-{{$t.Index}}" data-action="tab:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Enter or Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
-          {{if $t.Pinned}}<span class="tab-pin" aria-hidden="true">•</span>{{end}}
+          {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab-dot-{{$t.Index}}"></span>{{end}}
@@ -143,11 +143,11 @@
           <div class="drow meta{{if .Cont}} cont{{end}}"><span class="dmeta">{{.Hunk}}</span></div>
           {{else if eq .Kind "split"}}
           <div class="drow split{{if .Current}} current{{end}}{{if or .LeftCont .RightCont}} cont{{end}}">
-            <span class="dnum {{.LeftKind}}">{{.LeftNo}}</span>
-            <span class="dcell {{.LeftKind}}">{{if not .LeftPad}}<span class="dlinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Left}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span>{{end}}</span>
+            <span class="dnum {{if .LeftNone}}filler{{else}}{{.LeftKind}}{{end}}">{{.LeftNo}}</span>
+            <span class="dcell {{if .LeftNone}}filler{{else}}{{.LeftKind}}{{end}}">{{if not .LeftPad}}<span class="dlinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Left}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span>{{end}}</span>
             {{if and $.Diff.CanRevert .HasRevert (or (eq .LeftKind "del") (eq .RightKind "add")) (or (not .LeftPad) (not .RightPad)) (not .LeftCont) (not .RightCont)}}<span class="dmid"><button class="line-revert divider" id="revert-line-{{.RevertHunk}}-{{.LeftNo}}-{{.RightNo}}" data-action="revert-hunk:{{.RevertHunk}}" type="button" title="Discard changes" aria-label="Discard changes"{{if $.Modal}} tabindex="-1"{{end}}>→</button></span>{{end}}
-            <span class="dnum {{.RightKind}}">{{.RightNo}}</span>
-            <span class="dcell {{.RightKind}}">{{if not .RightPad}}<span class="dlinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Right}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span>{{end}}</span>
+            <span class="dnum {{if .RightNone}}filler{{else}}{{.RightKind}}{{end}}">{{.RightNo}}</span>
+            <span class="dcell {{if .RightNone}}filler{{else}}{{.RightKind}}{{end}}">{{if not .RightPad}}<span class="dlinetext"{{if not $.Wrap}} style="left: -{{.ScrollX}}px"{{end}}>{{range .Right}}{{if eq .Class "plain"}}{{.Text}}{{else}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}{{end}}</span>{{end}}</span>
           </div>
           {{else if eq .Kind "expand"}}
           <div class="drow expand" id="diff-expand-row-{{.Expand.Index}}">
@@ -295,7 +295,7 @@
       {{range $t := .Second.Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
         <button class="tab-main" id="tab2-{{$t.Index}}" data-action="tab2:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
-          {{if $t.Pinned}}<span class="tab-pin" aria-hidden="true">•</span>{{end}}
+          {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab2-dot-{{$t.Index}}"></span>{{end}}
@@ -397,7 +397,7 @@
       {{range $t := $pane.Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
         <button class="tab-main" id="tab-{{$pane.Num}}-{{$t.Index}}" data-action="tab-{{$pane.Num}}:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
-          {{if $t.Pinned}}<span class="tab-pin" aria-hidden="true">•</span>{{end}}
+          {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab-{{$pane.Num}}-dot-{{$t.Index}}"></span>{{end}}

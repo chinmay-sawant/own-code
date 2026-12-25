@@ -103,6 +103,11 @@
 .palette-close:hover { background-color: var(--panel-3); color: var(--text); }
 
 .palette-list { padding: 5px 0; }
+.palette-results { display: flex; align-items: flex-start; }
+.palette-results .palette-list { flex: 1; min-width: 0; overflow: hidden; }
+.pal-track { flex: 0 0 8px; width: 8px; margin: 5px 2px 5px 0; background-color: var(--panel-2); }
+.pal-thumb { display: block; width: 8px; padding: 0; background-color: var(--thumb); color: var(--thumb); cursor: pointer; }
+.palette-head { height: 22px; padding: 6px 11px 0; overflow: hidden; color: var(--dim); font-size: var(--fs-2xs); font-weight: 700; line-height: 14px; white-space: nowrap; }
 
 .palette-row {
   width: 100%;

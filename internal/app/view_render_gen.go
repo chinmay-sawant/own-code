@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(128049)
+	b.Grow(128778)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -720,7 +720,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\n    </div>\n  ")
 	} else {
-		b.WriteString("\n    <div class=\"changes-head\">\n      <button class=\"changes-title\" id=\"history-working\" data-action=\"history-working\" type=\"button\" title=\"")
+		b.WriteString("\n    <div class=\"changes-head")
+		if v.Diff.Tools {
+			b.WriteString(" has-tools")
+		}
+		b.WriteString("\">\n      <div class=\"changes-head-row\">\n      <button class=\"changes-title\" id=\"history-working\" data-action=\"history-working\" type=\"button\" title=\"")
 		if v.Diff.Source == "branch" {
 			b.WriteString(html.EscapeString(v.Diff.Note))
 			b.WriteString(" Click to show the working tree.")
@@ -752,12 +756,12 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if v.Diff.Sample {
 			b.WriteString("<span class=\"side-tag\">sample</span>")
 		}
-		b.WriteString("\n      <span class=\"sc-stats\"><b class=\"add\">+")
+		b.WriteString("\n      <span class=\"sc-stats\" id=\"changes-stats\"><b class=\"add\">+")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.TotalAdd), 10))
 		b.WriteString("</b><b class=\"del\">−")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Diff.TotalDel), 10))
-		b.WriteString("</b></span>\n      ")
-		if (v.Diff.HasChanges) && (v.Diff.Source == "working") {
+		b.WriteString("</b></span>\n      </div>\n      ")
+		if v.Diff.Tools {
 			b.WriteString("\n      <span class=\"changes-tools-head\">\n        <button class=\"btn sm\" id=\"changes-commit\" data-action=\"commit-dialog\" type=\"button\" title=\"Commit staged changes\" aria-label=\"Commit staged changes\"")
 			if v.Modal {
 				b.WriteString(" tabindex=\"-1\"")
@@ -1566,7 +1570,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString(">\n          ")
 		if item26.Pinned {
-			b.WriteString("<span class=\"tab-pin\" aria-hidden=\"true\">•</span>")
+			b.WriteString("<svg class=\"tab-pin\" width=\"10\" height=\"10\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5\"/></svg>")
 		}
 		b.WriteString("\n          <span class=\"ficon sm lang-")
 		b.WriteString(html.EscapeString(item26.Lang))
@@ -2144,11 +2148,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(" cont")
 					}
 					b.WriteString("\">\n            <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item30.LeftKind))
+					if item30.LeftNone {
+						b.WriteString("filler")
+					} else {
+						b.WriteString(html.EscapeString(item30.LeftKind))
+					}
 					b.WriteString("\">")
 					b.WriteString(html.EscapeString(item30.LeftNo))
 					b.WriteString("</span>\n            <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item30.LeftKind))
+					if item30.LeftNone {
+						b.WriteString("filler")
+					} else {
+						b.WriteString(html.EscapeString(item30.LeftKind))
+					}
 					b.WriteString("\">")
 					if !(item30.LeftPad) {
 						b.WriteString("<span class=\"dlinetext\"")
@@ -2190,11 +2202,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString(">→</button></span>")
 					}
 					b.WriteString("\n            <span class=\"dnum ")
-					b.WriteString(html.EscapeString(item30.RightKind))
+					if item30.RightNone {
+						b.WriteString("filler")
+					} else {
+						b.WriteString(html.EscapeString(item30.RightKind))
+					}
 					b.WriteString("\">")
 					b.WriteString(html.EscapeString(item30.RightNo))
 					b.WriteString("</span>\n            <span class=\"dcell ")
-					b.WriteString(html.EscapeString(item30.RightKind))
+					if item30.RightNone {
+						b.WriteString("filler")
+					} else {
+						b.WriteString(html.EscapeString(item30.RightKind))
+					}
 					b.WriteString("\">")
 					if !(item30.RightPad) {
 						b.WriteString("<span class=\"dlinetext\"")
@@ -2861,7 +2881,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString(">\n          ")
 			if item60.Pinned {
-				b.WriteString("<span class=\"tab-pin\" aria-hidden=\"true\">•</span>")
+				b.WriteString("<svg class=\"tab-pin\" width=\"10\" height=\"10\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5\"/></svg>")
 			}
 			b.WriteString("\n          <span class=\"ficon sm lang-")
 			b.WriteString(html.EscapeString(item60.Lang))
@@ -3456,7 +3476,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				}
 				b.WriteString(">\n          ")
 				if item84.Pinned {
-					b.WriteString("<span class=\"tab-pin\" aria-hidden=\"true\">•</span>")
+					b.WriteString("<svg class=\"tab-pin\" width=\"10\" height=\"10\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5\"/></svg>")
 				}
 				b.WriteString("\n          <span class=\"ficon sm lang-")
 				b.WriteString(html.EscapeString(item84.Lang))
@@ -5001,7 +5021,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("maxlength=\"255\"")
 		}
-		b.WriteString(">\n      <button class=\"palette-close\" id=\"palette-close\" data-action=\"palette-close\" type=\"button\" title=\"Close search\" aria-label=\"Close search\">×</button>\n    </div>\n    <div class=\"palette-list\" id=\"palette-list\" role=\"group\" aria-label=\"")
+		b.WriteString(">\n      <button class=\"palette-close\" id=\"palette-close\" data-action=\"palette-close\" type=\"button\" title=\"Close search\" aria-label=\"Close search\">×</button>\n    </div>\n    <div class=\"palette-results\">\n    <div class=\"palette-list\"")
+		if v.Palette.Scroll {
+			b.WriteString(" style=\"height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ListHeight), 10))
+			b.WriteString("px\"")
+		}
+		b.WriteString(" id=\"palette-list\" role=\"group\" aria-label=\"")
 		if v.Palette.Mode == "symbols" {
 			b.WriteString("Symbol results")
 		} else if v.Palette.Mode == "goto" {
@@ -5013,10 +5039,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		}
 		b.WriteString("\">")
 		renderRenderAppBodySub_PaletteList(b, v)
-		b.WriteString("</div>\n    <div class=\"palette-foot\" id=\"palette-foot\">")
+		b.WriteString("</div>\n    ")
+		if v.Palette.Scroll {
+			b.WriteString("<div class=\"pal-track\" id=\"pal-track\" style=\"height:")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.TrackHeight), 10))
+			b.WriteString("px\">")
+			renderRenderAppBodySub_PaletteThumb(b, v)
+			b.WriteString("</div>")
+		}
+		b.WriteString("\n    </div>\n    <div class=\"palette-foot\" id=\"palette-foot\">")
 		renderRenderAppBodySub_PaletteFoot(b, v)
 		b.WriteString("</div>\n  </div>\n</div>\n")
 	}
+	b.WriteString("\n")
 	b.WriteString("\n")
 	b.WriteString("\n")
 	b.WriteString("\n")
@@ -7661,33 +7696,33 @@ func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {
 	var numBuf [32]byte
 	b.WriteString("<span>")
 	if v.Palette.Mode == "symbols" {
-		if len(v.Palette.Rows) == 1 {
+		if v.Palette.Count == 1 {
 			b.WriteString("1 symbol")
 		} else {
-			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 			b.WriteString(" symbols")
 		}
 	} else if v.Palette.Mode == "goto" {
 		b.WriteString(":42 jumps to line 42 · :42:7 adds column 7")
 	} else if v.Palette.Mode == "recent" {
-		if len(v.Palette.Rows) == 1 {
+		if v.Palette.Count == 1 {
 			b.WriteString("1 recent file")
 		} else {
-			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 			b.WriteString(" recent files")
 		}
 	} else {
 		if v.Palette.Command {
-			if len(v.Palette.Rows) == 1 {
+			if v.Palette.Count == 1 {
 				b.WriteString("1 command")
 			} else {
-				b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+				b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 				b.WriteString(" commands")
 			}
-		} else if len(v.Palette.Rows) == 1 {
+		} else if v.Palette.Count == 1 {
 			b.WriteString("1 file")
 		} else {
-			b.Write(strconv.AppendInt(numBuf[:0], int64(len(v.Palette.Rows)), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.Count), 10))
 			b.WriteString(" files")
 		}
 		b.WriteString(" · single-click opens preview · type &gt; for tab commands")
@@ -7711,7 +7746,11 @@ func renderRenderAppBodySub_PaletteList(b *bytes.Buffer, v *View) {
 			item202 := &v.Palette.Rows[i201]
 			_ = item202
 			b.WriteString("\n      ")
-			if item202.Cmd != "" {
+			if item202.Head != "" {
+				b.WriteString("\n      <div class=\"palette-head\">")
+				b.WriteString(html.EscapeString(item202.Head))
+				b.WriteString("</div>\n      ")
+			} else if item202.Cmd != "" {
 				b.WriteString("\n      <button class=\"palette-row palette-cmd")
 				if item202.Active {
 					b.WriteString(" on")
@@ -7833,4 +7872,19 @@ func renderRenderAppBodySub_PaletteList(b *bytes.Buffer, v *View) {
 		b.WriteString("</div>\n      ")
 	}
 	b.WriteString("\n")
+}
+
+func renderRenderAppBodySub_PaletteThumb(b *bytes.Buffer, v *View) {
+	var numBuf [32]byte
+	b.WriteString("<button class=\"pal-thumb\" id=\"pal-thumb\" type=\"button\" tabindex=\"-1\" title=\"Drag to scroll results\" aria-label=\"Scroll results\" style=\"margin-top:")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ScrollTop), 10))
+	b.WriteString("px;height:")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ScrollHeight), 10))
+	b.WriteString("px\"><svg width=\"8\" height=\"")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ScrollHeight), 10))
+	b.WriteString("\" aria-hidden=\"true\"><rect width=\"8\" height=\"")
+	b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ScrollHeight), 10))
+	b.WriteString("\" fill=\"")
+	b.WriteString(html.EscapeString(v.ThumbColor))
+	b.WriteString("\"/></svg></button>")
 }

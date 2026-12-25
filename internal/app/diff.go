@@ -160,6 +160,11 @@ type diffRow struct {
 	RightKind string
 	LeftPad   bool
 	RightPad  bool
+	// LeftNone and RightNone mean the change has no line on that side at all.
+	// Unlike the Pad flags they stay false on a side that merely wrapped to
+	// fewer visual rows, which keeps its red or green fill.
+	LeftNone  bool
+	RightNone bool
 	Cont      bool
 	LeftCont  bool
 	RightCont bool
@@ -606,7 +611,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 					row.LeftNo = lineNo(line.OldNo)
 					row.Left = diffSegments(line, lang)
 				} else {
-					row.LeftPad = true
+					row.LeftPad, row.LeftNone = true, true
 				}
 
 				if adds+k < i {
@@ -615,7 +620,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 					row.Right = diffSegments(line, lang)
 					row.EditLine = line.NewNo
 				} else {
-					row.RightPad = true
+					row.RightPad, row.RightNone = true, true
 				}
 
 				rows = append(rows, row)

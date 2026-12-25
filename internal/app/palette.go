@@ -28,6 +28,14 @@ type paletteView struct {
 	Mode string
 	Busy bool
 	Note string
+	// Count is the number of results. Rows holds only the visible window of
+	// them when Scroll is set, plus the command section headings.
+	Count        int
+	Scroll       bool
+	ScrollTop    int
+	ScrollHeight int
+	TrackHeight  int
+	ListHeight   int
 }
 
 // paletteRow is one file suggestion. Cmd names a `>` command-mode row
@@ -35,6 +43,8 @@ type paletteView struct {
 // Symbol and carry the definition Kind, the 0-based Line, and the 1-based
 // No the symbol-open:path:line action round-trips through.
 type paletteRow struct {
+	// Head marks a section heading, which is not selectable.
+	Head    string
 	Path    string
 	Name    string
 	Dir     string
@@ -300,6 +310,8 @@ func paletteRowOf(file *fileMeta) paletteRow {
 func (a *App) paletteView() paletteView {
 	out := paletteView{Open: a.paletteOpen, Mode: a.paletteMode, Busy: a.paletteBusy, Note: a.paletteNote}
 	if !a.paletteOpen {
+		a.palScroll, a.palScrollKey, a.palDrag = historyScroll{}, "", false
+
 		return out
 	}
 
@@ -323,7 +335,8 @@ func (a *App) paletteView() paletteView {
 		}
 	}
 
-	out.Rows = rows
+	out.Count = len(rows)
+	a.windowPalette(&out, a.paletteItems(rows))
 
 	return out
 }

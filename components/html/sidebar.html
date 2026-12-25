@@ -122,12 +122,14 @@
       {{end}}
     </div>
   {{else}}
-    <div class="changes-head">
+    <div class="changes-head{{if .Diff.Tools}} has-tools{{end}}">
+      <div class="changes-head-row">
       <button class="changes-title" id="history-working" data-action="history-working" type="button" title="{{if eq .Diff.Source "branch"}}{{.Diff.Note}} Click to show the working tree.{{else}}Show the working tree diff{{end}}"{{if .Modal}} tabindex="-1"{{end}}>{{if eq .Diff.Source "commit"}}Commit {{.Diff.CommitShort}} ↩{{else if eq .Diff.Source "branch"}}{{if .Diff.BranchTitle}}{{.Diff.BranchTitle}}{{else}}Branch changes{{end}} ↩{{else}}Working tree{{end}}</button>
       <span class="changes-count mono">{{.Diff.Count}}</span>
       {{if .Diff.Sample}}<span class="side-tag">sample</span>{{end}}
-      <span class="sc-stats"><b class="add">+{{.Diff.TotalAdd}}</b><b class="del">−{{.Diff.TotalDel}}</b></span>
-      {{if and .Diff.HasChanges (eq .Diff.Source "working")}}
+      <span class="sc-stats" id="changes-stats"><b class="add">+{{.Diff.TotalAdd}}</b><b class="del">−{{.Diff.TotalDel}}</b></span>
+      </div>
+      {{if .Diff.Tools}}
       <span class="changes-tools-head">
         <button class="btn sm" id="changes-commit" data-action="commit-dialog" type="button" title="Commit staged changes" aria-label="Commit staged changes"{{if .Modal}} tabindex="-1"{{end}}>Commit</button>
         <button class="side-btn" id="changes-stage-all" data-action="stage-all" type="button" title="Stage all changes" aria-label="Stage all changes"{{if .Modal}} tabindex="-1"{{end}}>+</button>

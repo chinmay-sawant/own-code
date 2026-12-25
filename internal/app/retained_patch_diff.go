@@ -253,11 +253,11 @@ func renderDiffRowsHTML(v View) string {
 				b.WriteString(` cont`)
 			}
 			b.WriteString(`"><span class="dnum `)
-			b.WriteString(html.EscapeString(row.LeftKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.LeftKind, row.LeftNone)))
 			b.WriteString(`">`)
 			b.WriteString(html.EscapeString(row.LeftNo))
 			b.WriteString(`</span><span class="dcell `)
-			b.WriteString(html.EscapeString(row.LeftKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.LeftKind, row.LeftNone)))
 			b.WriteString(`">`)
 			if !row.LeftPad {
 				writeDiffLineText(&b, row.Left, v.Wrap, row.ScrollX)
@@ -276,11 +276,11 @@ func renderDiffRowsHTML(v View) string {
 				b.WriteString(`" type="button" title="Discard changes" aria-label="Discard changes">→</button></span>`)
 			}
 			b.WriteString(`<span class="dnum `)
-			b.WriteString(html.EscapeString(row.RightKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.RightKind, row.RightNone)))
 			b.WriteString(`">`)
 			b.WriteString(html.EscapeString(row.RightNo))
 			b.WriteString(`</span><span class="dcell `)
-			b.WriteString(html.EscapeString(row.RightKind))
+			b.WriteString(html.EscapeString(splitSideClass(row.RightKind, row.RightNone)))
 			b.WriteString(`">`)
 			if !row.RightPad {
 				writeDiffLineText(&b, row.Right, v.Wrap, row.ScrollX)
@@ -575,4 +575,13 @@ func renderFileNavInnerHTML(fn fileNavView) string {
 	}
 	b.WriteString(`>›</button>`)
 	return b.String()
+}
+
+// splitSideClass mirrors the split cell class choice in editor.html.
+func splitSideClass(kind string, none bool) string {
+	if none {
+		return "filler"
+	}
+
+	return kind
 }

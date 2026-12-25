@@ -127,6 +127,8 @@ cells, leaving the divider and number gutters available to this button. */
 .drow.split.current .dcell.del { background-color: var(--red-active); }
 .drow.split .dnum.add { background-color: var(--green-gutter); color: var(--green); }
 .drow.split .dnum.del { background-color: var(--red-gutter); color: var(--red); }
+/* The side of an unpaired row that has no line: neutral, never red or green. */
+.drow.split .dnum.filler, .drow.split .dcell.filler { background-color: var(--panel-3); }
 
 .em-a { background-color: var(--green-word); border-radius: 2px; }
 .em-d { background-color: var(--red-word); border-radius: 2px; }
