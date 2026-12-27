@@ -37,7 +37,7 @@ export default function App() {
           own-code
         </a>
         <nav aria-label="Project">
-          <a href={`${REPO}/tree/master/docs`}>Docs</a>
+          <a href={`${REPO}/tree/master/documentation`}>Docs</a>
           <a href={REPO}>GitHub</a>
         </nav>
       </header>

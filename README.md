@@ -18,4 +18,4 @@ A quick tour: explorer, editor, Source Control diff, and history.
 - [Development and tests](documentation/development.md), [architecture](documentation/architecture.md), [UI rendering and debugging](documentation/ui-rendering-and-debugging.md)
 - [Changelog](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
 
-Made with ownframe22
+Made with ownframe.
