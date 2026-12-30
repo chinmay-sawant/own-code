@@ -39,6 +39,13 @@ func (a *App) editTextLeftPx() int {
 
 // onPress records the selection anchor for a drag inside the edit view.
 func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool, error) {
+	if a.editorPressHandled {
+		// The window replays a stationary claimed gesture as a tap on release.
+		// The next physical mouse-down goes through onDragStart first.
+		a.editorPressHandled = false
+		a.editorPressClaimed = false
+		return true, nil
+	}
 	if a.captureTabDragPress(box, x, y) {
 		return true, nil
 	}
@@ -115,6 +122,7 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 		return false, nil
 	}
 
+	a.editorPressHandled = a.editorPressClaimed
 	a.selX, a.selY = x, y
 	text := a.edit.Text()
 	sel := edit.SelectionFromPoints(text, line, col, line, col)

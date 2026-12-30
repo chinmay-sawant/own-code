@@ -22,7 +22,34 @@ const (
 	// (https://opencode.ai/docs/console/api/models); the route is
 	// /inference/google/v1beta/models/<model>:generateContent.
 	ProtocolGenerateContent = "generate-content"
+	// CLI-backed inference protocols. Each routes through a local subscription
+	// CLI subprocess instead of an HTTP endpoint.
+	ProtocolCLICodex       = "cli-codex"
+	ProtocolCLIClaude      = "cli-claude"
+	ProtocolCLIAntigravity = "cli-antigravity"
 )
+
+// Backend IDs registered in ProviderRegistry and preferred model defaults.
+const (
+	BackendOpenCode      = "opencode"
+	BackendCodex         = "codex"
+	BackendClaude        = "claude"
+	BackendAntigravity   = "antigravity"
+	DefaultDeepSeekModel = "deepseek-v4-flash"
+)
+
+// AuthKind describes how a backend authenticates.
+const (
+	AuthKindAPIKey = "api_key"
+	AuthKindCLI    = "cli"
+)
+
+// AuthStatus reports installation and sign-in state for a CLI backend.
+type AuthStatus struct {
+	Installed bool
+	SignedIn  bool
+	Detail    string
+}
 
 // Role identifies the author of a Message.
 type Role string

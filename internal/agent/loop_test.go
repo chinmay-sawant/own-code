@@ -440,6 +440,39 @@ func TestMaxStepsTerminal(t *testing.T) {
 	}
 }
 
+func TestDefault1000AndUnlimitedSteps(t *testing.T) {
+	for _, tcCase := range []struct {
+		name     string
+		maxSteps int
+		wantCap  int
+	}{
+		{name: "default_1000", maxSteps: 0, wantCap: DefaultMaxSteps},
+		{name: "unlimited", maxSteps: UnlimitedSteps, wantCap: UnlimitedSteps},
+	} {
+		t.Run(tcCase.name, func(t *testing.T) {
+			e := newEnv(t, func(c *Config) { c.MaxSteps = tcCase.maxSteps })
+			if e.run.cfg.MaxSteps != tcCase.wantCap {
+				t.Fatalf("cfg.MaxSteps = %d, want %d", e.run.cfg.MaxSteps, tcCase.wantCap)
+			}
+			const toolSteps = 20
+			script := make([]Result, 0, toolSteps+1)
+			for i := 0; i < toolSteps; i++ {
+				script = append(script, toolStep(tc("echo", `{"msg":"step"}`)))
+			}
+			script = append(script, Result{Status: StatusCompleted, Text: "all done after 20 tool steps"})
+			e.prov.script["s1"] = script
+
+			out := e.do(t, "s1", "t1")
+			if out.Status != agentstore.TurnCompleted || out.Reason != "final" {
+				t.Fatalf("outcome = %+v, want completed/final", out)
+			}
+			if out.Steps != toolSteps+1 || out.ToolCalls != toolSteps {
+				t.Fatalf("steps=%d toolCalls=%d, want %d/%d", out.Steps, out.ToolCalls, toolSteps+1, toolSteps)
+			}
+		})
+	}
+}
+
 func TestProviderFailure(t *testing.T) {
 	e := newEnv(t, nil)
 	e.prov.script["s1"] = []Result{{Status: StatusFailed, Text: "part"}}

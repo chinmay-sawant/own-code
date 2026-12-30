@@ -11,20 +11,11 @@ import (
 // as one multi-click.
 const pressPointSlop = 1
 
-// pressDebounce merges duplicate deliveries of one physical press.
-const pressDebounce = 40 * time.Millisecond
-
 // pressCount returns 1, 2 or 3 for a press at offset: consecutive presses on
 // the same spot inside doubleClickWindow count up, then wrap to 1.
 func (a *App) pressCount(offset int) int {
 	now := time.Now()
 	near := offset-a.pressOffset <= pressPointSlop && a.pressOffset-offset <= pressPointSlop
-
-	// The engine can deliver one physical press to onPress twice (drag claim
-	// then press). Presses this close are the same click, not a double-click.
-	if a.pressCountN > 0 && near && now.Sub(a.pressAt) < pressDebounce {
-		return a.pressCountN
-	}
 
 	if a.pressCountN > 0 && near && now.Sub(a.pressAt) < doubleClickWindow {
 		a.pressCountN++

@@ -11,9 +11,9 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 )
 
-// DefaultProviderID is the backend registered by NewProviderRegistry. It is
-// also the value stored in a session's agent column.
-const DefaultProviderID = "opencode"
+// DefaultProviderID is the default backend registered by NewProviderRegistry.
+// It is also the value stored in a session's agent column.
+const DefaultProviderID = BackendOpenCode
 
 // ProviderDescriptor describes one inference backend. Models carry the
 // catalog's own provider IDs (for example "anthropic") inside a backend; the
@@ -22,6 +22,8 @@ const DefaultProviderID = "opencode"
 type ProviderDescriptor struct {
 	ID          string
 	DisplayName string
+	AuthKind    string
+	CheckAuth   func(ctx context.Context) AuthStatus
 	// LoadCatalog returns the models the credential can use. Callers pass the
 	// result through FilterEligible before offering it for selection.
 	LoadCatalog func(ctx context.Context, apiKey string) ([]opencode.ConsoleModel, error)
@@ -47,11 +49,14 @@ type ProviderRegistry struct {
 	items map[string]ProviderDescriptor
 }
 
-// NewProviderRegistry returns a registry with the OpenCode Console backend, the
-// only provider today.
+// NewProviderRegistry returns a registry with OpenCode Console and the
+// supported local CLI backends (Codex, Claude Code, Antigravity).
 func NewProviderRegistry() *ProviderRegistry {
 	r := &ProviderRegistry{items: map[string]ProviderDescriptor{}}
 	_ = r.Register(OpenCodeConsoleDescriptor())
+	_ = r.Register(CodexDescriptor())
+	_ = r.Register(ClaudeCodeDescriptor())
+	_ = r.Register(AntigravityDescriptor())
 	return r
 }
 
@@ -92,11 +97,22 @@ func (r *ProviderRegistry) List() []ProviderDescriptor {
 // Default is the backend used when a session names none.
 func (r *ProviderRegistry) Default() (ProviderDescriptor, bool) { return r.Get(DefaultProviderID) }
 
+// DescriptorForModel returns the registered backend responsible for m.
+func (r *ProviderRegistry) DescriptorForModel(m opencode.ConsoleModel) (ProviderDescriptor, bool) {
+	return r.Get(BackendIDForModel(m))
+}
+
+// DescriptorForTarget returns the registered backend responsible for t.
+func (r *ProviderRegistry) DescriptorForTarget(t ModelTarget) (ProviderDescriptor, bool) {
+	return r.Get(BackendIDForProtocol(t.Protocol))
+}
+
 // OpenCodeConsoleDescriptor is the OpenCode Console backend.
 func OpenCodeConsoleDescriptor() ProviderDescriptor {
 	return ProviderDescriptor{
 		ID:          DefaultProviderID,
 		DisplayName: "OpenCode Console",
+		AuthKind:    AuthKindAPIKey,
 		LoadCatalog: func(ctx context.Context, apiKey string) ([]opencode.ConsoleModel, error) {
 			client, err := opencode.NewConsoleClient(apiKey)
 			if err != nil {
@@ -106,6 +122,57 @@ func OpenCodeConsoleDescriptor() ProviderDescriptor {
 		},
 		NewRequestProvider: func(apiKey string) (Provider, error) {
 			return NewClient(apiKey, Options{})
+		},
+		Resolve: ResolveModel,
+	}
+}
+
+// CodexDescriptor is the local OpenAI Codex CLI backend.
+func CodexDescriptor() ProviderDescriptor {
+	return ProviderDescriptor{
+		ID:          BackendCodex,
+		DisplayName: "OpenAI Codex",
+		AuthKind:    AuthKindCLI,
+		CheckAuth:   CheckCodexAuth,
+		LoadCatalog: func(ctx context.Context, _ string) ([]opencode.ConsoleModel, error) {
+			return LoadCodexCatalog(ctx)
+		},
+		NewRequestProvider: func(_ string) (Provider, error) {
+			return NewCLIProvider(BackendCodex)
+		},
+		Resolve: ResolveModel,
+	}
+}
+
+// ClaudeCodeDescriptor is the local Claude Code CLI backend.
+func ClaudeCodeDescriptor() ProviderDescriptor {
+	return ProviderDescriptor{
+		ID:          BackendClaude,
+		DisplayName: "Claude Code",
+		AuthKind:    AuthKindCLI,
+		CheckAuth:   CheckClaudeAuth,
+		LoadCatalog: func(ctx context.Context, _ string) ([]opencode.ConsoleModel, error) {
+			return LoadClaudeCatalog(ctx)
+		},
+		NewRequestProvider: func(_ string) (Provider, error) {
+			return NewCLIProvider(BackendClaude)
+		},
+		Resolve: ResolveModel,
+	}
+}
+
+// AntigravityDescriptor is the local Antigravity CLI backend.
+func AntigravityDescriptor() ProviderDescriptor {
+	return ProviderDescriptor{
+		ID:          BackendAntigravity,
+		DisplayName: "Antigravity",
+		AuthKind:    AuthKindCLI,
+		CheckAuth:   CheckAntigravityAuth,
+		LoadCatalog: func(ctx context.Context, _ string) ([]opencode.ConsoleModel, error) {
+			return LoadAntigravityCatalog(ctx)
+		},
+		NewRequestProvider: func(_ string) (Provider, error) {
+			return NewCLIProvider(BackendAntigravity)
 		},
 		Resolve: ResolveModel,
 	}

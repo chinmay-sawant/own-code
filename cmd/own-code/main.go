@@ -135,6 +135,7 @@ func main() {
 		CustomHeader: a.WindowControl(),
 		PlacementID:  "own-code",
 		MaxFPS:       a.WindowMaxFPSValue(),
+		NoAudio:      true,
 		Perf:         *perf,
 	}
 	if *dev && *perf {

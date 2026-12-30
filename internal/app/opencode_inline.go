@@ -335,7 +335,7 @@ func (a *App) sendOpenCodeInline(in *openCodeInline) error {
 	pid, mid := a.openCodeSelectedModel()
 	var target agent.ModelTarget
 	found := false
-	for _, m := range agent.FilterEligible(a.openCode.consoleModels) {
+	for _, m := range agent.FilterEligible(a.allOpenCodeModels()) {
 		if m.ProviderID == pid && m.ID == mid {
 			t, err := agent.ResolveModel(m)
 			if err != nil {
@@ -346,7 +346,7 @@ func (a *App) sendOpenCodeInline(in *openCodeInline) error {
 		}
 	}
 	if !found {
-		return fail("Choose an available Console model first.")
+		return fail("Choose an available model first.")
 	}
 	raw := make([]byte, 9)
 	if _, err := rand.Read(raw); err != nil {
@@ -364,13 +364,13 @@ func (a *App) sendOpenCodeInline(in *openCodeInline) error {
 			{Role: agent.RoleUser, Content: inlinePromptText(in.snap, in.instruction, in.removed)},
 		},
 	}
-	go executeOpenCodeInline(rctx, in.id, req, a.openCode.testProvider, a.openCodeBackend(), a.openCode.results, a.openCode.lifeCtx)
+	go executeOpenCodeInline(rctx, in.id, req, a.openCode.testProvider, a.openCodeBackendRegistry(), a.ws.Root, a.openCode.results, a.openCode.lifeCtx)
 	return nil
 }
 
 // executeOpenCodeInline is the single no-tools request path. It never
 // advertises or executes tools and reports only through the results channel.
-func executeOpenCodeInline(ctx context.Context, id string, req agent.Request, provider agent.Provider, backend agent.ProviderDescriptor, results chan<- openCodeReply, life context.Context) {
+func executeOpenCodeInline(ctx context.Context, id string, req agent.Request, provider agent.Provider, registry *agent.ProviderRegistry, directory string, results chan<- openCodeReply, life context.Context) {
 	send := func(ev openCodeInlineEvent) {
 		ev.id = id
 		select {
@@ -379,19 +379,14 @@ func executeOpenCodeInline(ctx context.Context, id string, req agent.Request, pr
 		}
 	}
 	if provider == nil {
-		key, err := loadOpenCodeKeyForDir("")
+		client, cleanup, err := buildProviderForTarget(registry, directory, req.Model)
 		if err != nil {
-			send(openCodeInlineEvent{kind: "error", text: "Could not read the OpenCode Console API key."})
-			return
-		}
-		client, err := backend.NewRequestProvider(key)
-		if err != nil {
-			send(openCodeInlineEvent{kind: "error", text: "The OpenCode Console API key is invalid."})
+			send(openCodeInlineEvent{kind: "error", text: "Could not connect to the selected provider."})
 			return
 		}
 		provider = client
-		if f, ok := client.(interface{ Forget() }); ok {
-			defer f.Forget()
+		if cleanup != nil {
+			defer cleanup()
 		}
 	}
 	res, err := provider.Stream(ctx, req, func(e agent.Event) {

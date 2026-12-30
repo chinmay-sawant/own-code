@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/agent"
+	"github.com/chinmay-sawant/own-code/internal/subagent"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
@@ -65,82 +67,90 @@ func (a *App) buildView() View {
 	winW, _ := a.page.Size()
 	workspace := baseName(a.ws.Root)
 	opencodeSettings := a.openCodeSettingsView()
+	subagentMaxConc := opencodeSettings.SubagentMaxConcurrent
+	if subagentMaxConc <= 0 {
+		subagentMaxConc = subagent.DefaultMaxConcurrent
+	}
 	v := View{
-		Mode:                 a.mode,
-		Filter:               clipFilterDisplay(clampFieldLen(a.filter)),
-		Details:              a.detailsPx() > 0,
-		DevOn:                a.devOn,
-		MenuOpen:             a.menuOpen,
-		MenuX:                a.menuX,
-		MenuY:                a.menuY,
-		MenuRows:             append([]menuViewRow(nil), a.menuItems...),
-		Modal:                a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen || a.commitDialogOpen || a.fileMenu || a.browseOpen || a.termFocus || a.popupTrapsFocus(),
-		SettingsOpen:         a.settingsOpen,
-		FileMenu:             a.fileMenu,
-		ProjectOpen:          a.projectOpen,
-		ProjectQuery:         clampFieldLen(a.projectQuery),
-		RecentOpen:           a.recentOpen,
-		BrowseOpen:           a.browseOpen,
-		IsWSL:                isWSL(),
-		IsWindows:            runtime.GOOS == "windows",
-		HasWSL:               wsl.Available(),
-		Alert:                a.fileAlert,
-		ThumbColor:           thumbColorFor(a.theme),
-		PanelColor:           panelColorFor(a.theme),
-		AutoSave:             validAutoSave(a.autoSave),
-		AutoSaveDelay:        clampAutoSaveDelay(firstNonZero(a.autoSaveDelayMs, autoSaveDefaultDelay)),
-		MaxFPS:               a.EffectiveMaxFPS(),
-		FPSLabel:             FPSLabel(a.EffectiveMaxFPS()),
-		SettingsTab:          a.settingsTabName(),
-		FontLabel:            a.fontLabel(),
-		AppName:              appName,
-		AppVersion:           appVersion,
-		AppScope:             appScope,
-		SettingsFile:         a.settingsPath,
-		UseGitignore:         a.scanFilterAllowsGitignore(),
-		SearchIgnored:        a.scanFilterAllowsSearchIgnored(),
-		SettingsNote:         a.settingsNote,
-		OpenCodePanel:        a.openCodePanelView(),
-		OpenCodePrompt:       a.openCode.composer.text,
-		OpenCodeConnected:    a.openCode.connected,
-		OpenCodeStatus:       a.openCode.status,
-		OpenCodeAutopilot:    !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
-		OpenCodePanelOnStart: !openCodeSettingsValue(a.settings.OpenCode).PanelStartHidden,
-		Workspace:            workspace,
-		WorkspaceLabel:       clipRunes(workspace, 20),
-		GitRoot:              a.ws.Root,
-		Branch:               a.changes.Branch,
-		NoGit:                a.changes.Branch == "no git",
-		Changed:              len(a.changes.Files) + len(a.changes.Conflicts),
-		DevNote:              a.changes.Note,
-		ScanBudget:           a.ws.ScanBudget(),
-		WatchNote:            a.watchNote,
-		FilterNote:           a.filterNote(),
-		DirLoadNote:          a.dirLoadNote,
-		HoverPath:            a.hoverPath,
-		Dirty:                a.dirtyCount(),
-		Toast:                a.toast,
-		Notifications:        a.notificationCenterView(),
-		LSP:                  a.lspViewData(),
-		Wrap:                 a.wrapFirstPane(),
-		WrapActive:           a.wrapNow(),
-		WrapFile:             a.hasWrapOverride(a.activeWrapPath()),
-		ScrollX:              0,
-		FindQuery:            clampFieldLen(a.findQuery),
-		FindOpen:             a.findOpen,
-		FindFirst:            a.findOpen && a.findGroup() == 0,
-		FindCase:             a.findCase,
-		FindCurrent:          a.findCurrent(),
-		FindTotal:            len(a.findHits),
-		ReplaceOpen:          a.replaceOpen,
-		ReplaceQuery:         clampFieldLen(a.replaceQuery),
-		ReplaceRegex:         a.replaceRegex,
-		ReplaceWholeWord:     a.replaceWholeWord,
-		FindError:            a.findError,
-		BranchQuery:          clampFieldLen(a.branchQuery),
-		Split:                a.split && a.mode == "explorer",
-		FocusGroup:           a.focusGroup,
-		FocusedPane:          0,
+		Mode:                          a.mode,
+		Filter:                        clipFilterDisplay(clampFieldLen(a.filter)),
+		Details:                       a.detailsPx() > 0,
+		DevOn:                         a.devOn,
+		MenuOpen:                      a.menuOpen,
+		MenuX:                         a.menuX,
+		MenuY:                         a.menuY,
+		MenuRows:                      append([]menuViewRow(nil), a.menuItems...),
+		Modal:                         a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen || a.commitDialogOpen || a.fileMenu || a.browseOpen || a.termFocus || a.popupTrapsFocus(),
+		SettingsOpen:                  a.settingsOpen,
+		FileMenu:                      a.fileMenu,
+		ProjectOpen:                   a.projectOpen,
+		ProjectQuery:                  clampFieldLen(a.projectQuery),
+		RecentOpen:                    a.recentOpen,
+		BrowseOpen:                    a.browseOpen,
+		IsWSL:                         isWSL(),
+		IsWindows:                     runtime.GOOS == "windows",
+		HasWSL:                        wsl.Available(),
+		Alert:                         a.fileAlert,
+		ThumbColor:                    thumbColorFor(a.theme),
+		PanelColor:                    panelColorFor(a.theme),
+		AutoSave:                      validAutoSave(a.autoSave),
+		AutoSaveDelay:                 clampAutoSaveDelay(firstNonZero(a.autoSaveDelayMs, autoSaveDefaultDelay)),
+		MaxFPS:                        a.EffectiveMaxFPS(),
+		FPSLabel:                      FPSLabel(a.EffectiveMaxFPS()),
+		SettingsTab:                   a.settingsTabName(),
+		FontLabel:                     a.fontLabel(),
+		AppName:                       appName,
+		AppVersion:                    appVersion,
+		AppScope:                      appScope,
+		SettingsFile:                  a.settingsPath,
+		UseGitignore:                  a.scanFilterAllowsGitignore(),
+		SearchIgnored:                 a.scanFilterAllowsSearchIgnored(),
+		SettingsNote:                  a.settingsNote,
+		OpenCodePanel:                 a.openCodePanelView(),
+		OpenCodePrompt:                a.openCode.composer.text,
+		OpenCodeConnected:             a.anyOpenCodeConnected(),
+		OpenCodeStatus:                a.openCode.status,
+		OpenCodeAutopilot:             !opencodeSettings.ManualApprovals,
+		OpenCodePanelOnStart:          !opencodeSettings.PanelStartHidden,
+		OpenCodeSubagentsOn:           !opencodeSettings.SubagentsDisabled,
+		OpenCodeSubagentMaxConcurrent: subagentMaxConc,
+		OpenCodeMaxStepsLabel:         formatStepLimitLabel(opencodeSettings.MaxSteps, agent.DefaultMaxSteps),
+		OpenCodeSubagentStepsLabel:    formatStepLimitLabel(opencodeSettings.SubagentMaxSteps, subagent.DefaultMaxSteps),
+		Workspace:                     workspace,
+		WorkspaceLabel:                clipRunes(workspace, 20),
+		GitRoot:                       a.ws.Root,
+		Branch:                        a.changes.Branch,
+		NoGit:                         a.changes.Branch == "no git",
+		Changed:                       len(a.changes.Files) + len(a.changes.Conflicts),
+		DevNote:                       a.changes.Note,
+		ScanBudget:                    a.ws.ScanBudget(),
+		WatchNote:                     a.watchNote,
+		FilterNote:                    a.filterNote(),
+		DirLoadNote:                   a.dirLoadNote,
+		HoverPath:                     a.hoverPath,
+		Dirty:                         a.dirtyCount(),
+		Toast:                         a.toast,
+		Notifications:                 a.notificationCenterView(),
+		LSP:                           a.lspViewData(),
+		Wrap:                          a.wrapFirstPane(),
+		WrapActive:                    a.wrapNow(),
+		WrapFile:                      a.hasWrapOverride(a.activeWrapPath()),
+		ScrollX:                       0,
+		FindQuery:                     clampFieldLen(a.findQuery),
+		FindOpen:                      a.findOpen,
+		FindFirst:                     a.findOpen && a.findGroup() == 0,
+		FindCase:                      a.findCase,
+		FindCurrent:                   a.findCurrent(),
+		FindTotal:                     len(a.findHits),
+		ReplaceOpen:                   a.replaceOpen,
+		ReplaceQuery:                  clampFieldLen(a.replaceQuery),
+		ReplaceRegex:                  a.replaceRegex,
+		ReplaceWholeWord:              a.replaceWholeWord,
+		FindError:                     a.findError,
+		BranchQuery:                   clampFieldLen(a.branchQuery),
+		Split:                         a.split && a.mode == "explorer",
+		FocusGroup:                    a.focusGroup,
+		FocusedPane:                   0,
 	}
 	if a.fileMenu || a.projectOpen || a.recentOpen {
 		v.RecentFlyX = a.recentFlyoutX()
@@ -168,7 +178,10 @@ func (a *App) buildView() View {
 		v.ScanMatch = a.scanExcludeMatchCount()
 		v.SearchSkip = a.searchExcludeSkipCount()
 		v.OpenCodeModelSelection = openCodeModelSelection(opencodeSettings.ProviderID, opencodeSettings.ModelID)
-		v.OpenCodeModels = openCodeModelRows(a.openCode.consoleModels)
+		v.OpenCodeSubagentSelection = openCodeModelSelection(opencodeSettings.SubagentProviderID, opencodeSettings.SubagentModelID)
+		v.OpenCodeExploreSelection = openCodeModelSelection(opencodeSettings.ExploreProviderID, opencodeSettings.ExploreModelID)
+		v.OpenCodeModels = openCodeModelRows(a.allOpenCodeModels())
+		v.OpenCodeProviders = a.openCodeProviderRows()
 	}
 	if v.OpenCodeStatus == "" {
 		v.OpenCodeStatus = openCodeSetupStatus()
@@ -376,8 +389,12 @@ func (a *App) buildView() View {
 	v.InlineCard = a.inlineCard
 	v.CardDraft, v.CardNote = a.cardDraft, a.cardNote
 	if v.InlineCard.Show {
-		// The input makes the card taller: keep it on the page.
-		tall := 190
+		a.fillInlineCardModels(&v.InlineCard)
+		// Keep the card (with model bar + ask input + optional picker) on the page.
+		tall := 230
+		if v.InlineCard.ModelMenu != "" {
+			tall = 380
+		}
 		v.InlineCard.Top = max(inlineCardGap, min(v.InlineCard.Top, a.viewportH-a.zx(tall)))
 	}
 	v.BottomPanelLeft, v.BottomPanelWidth = a.windowControlLeftPx(), a.editorWidth()

@@ -1236,6 +1236,8 @@ func (a *App) dialogOpen() bool {
 
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
+	a.editorPressClaimed = false
+	a.editorPressHandled = false
 	a.thumbDy = 0
 	// The inline card roams by its header in every direction. Buttons inside
 	// carry their own ids, so they never reach this branch.
@@ -1319,6 +1321,7 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		return true, nil
 	}
 	if a.onDragClaim(box) {
+		a.editorPressClaimed = true
 		return true, nil
 	}
 

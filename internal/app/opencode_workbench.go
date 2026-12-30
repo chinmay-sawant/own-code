@@ -50,6 +50,9 @@ type openCodeRuntime struct {
 	expandedTools map[string]bool // tool rows the user expanded, by row ID
 	// Docked chat chrome (see opencode_model_menu.go).
 	registry                   *agent.ProviderRegistry
+	backends                   map[string]*openCodeBackendState
+	modelMenuTarget            string // "" / "parent" / "subagent"
+	inlineModelMenu            string // "" / "parent" / "subagent"
 	modelMenuOpen, historyOpen bool
 	modelScroll, historyScroll openCodeTranscriptScroll
 	modelMenuX, modelMenuY     int
@@ -82,13 +85,14 @@ type openCodeRuntime struct {
 	agentHunkNotes map[string]string
 	// runs holds one run context per local session, keyed by session ID.
 	// Cancellation and event routing never cross sessions.
-	runs            map[string]*openCodeRun
-	lastStreamPaint time.Time
-	streamDirty     bool
-	retryText       string
-	recoveryNote    string
-	testProvider    agent.Provider
-	inline          *openCodeInline
+	runs                 map[string]*openCodeRun
+	lastStreamPaint      time.Time
+	streamDirty          bool
+	retryText            string
+	recoveryNote         string
+	testProvider         agent.Provider
+	testSubagentProvider agent.Provider
+	inline               *openCodeInline
 	// scroll is the transcript scroll model (follow only while at the end).
 	scroll openCodeTranscriptScroll
 	// allSessions are the stored rows from every workspace, used for session
@@ -106,6 +110,7 @@ type openCodePendingSwitch struct {
 }
 
 type openCodeReply struct {
+	providerUpdate    *openCodeProviderReply
 	run               *openCodeRunEvent
 	inline            *openCodeInlineEvent
 	token             uint64
@@ -211,6 +216,14 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 	for {
 		select {
 		case reply := <-a.openCode.results:
+			if reply.providerUpdate != nil {
+				a.applyProviderUpdate(reply.providerUpdate)
+				changed = true
+				deltaOnly = false
+				panelOnly = false
+				a.refresh()
+				continue
+			}
 			if reply.inline != nil {
 				if a.handleOpenCodeInlineEvent(reply.inline) {
 					changed = true
@@ -249,6 +262,9 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 				a.openCode.consoleClient = reply.consoleClient
 				a.openCode.consoleModels = append([]opencode.ConsoleModel(nil), reply.consoleModels...)
 				a.openCode.connected = reply.consoleClient != nil
+				if reply.operation == openCodeOperationCheck {
+					a.maybeAutoSelectDefaultModel()
+				}
 				a.openCode.status = reply.safeStatus
 				if a.openCode.status == "" {
 					if a.openCode.connected {

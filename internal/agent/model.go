@@ -9,10 +9,45 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 )
 
+// IsCLIProtocol reports whether protocol is served by a local CLI backend.
+func IsCLIProtocol(protocol string) bool {
+	switch protocol {
+	case ProtocolCLICodex, ProtocolCLIClaude, ProtocolCLIAntigravity:
+		return true
+	default:
+		return false
+	}
+}
+
+// BackendIDForProtocol maps an inference protocol to its registered backend ID.
+func BackendIDForProtocol(protocol string) string {
+	switch protocol {
+	case ProtocolCLICodex:
+		return BackendCodex
+	case ProtocolCLIClaude:
+		return BackendClaude
+	case ProtocolCLIAntigravity:
+		return BackendAntigravity
+	default:
+		return BackendOpenCode
+	}
+}
+
+// BackendIDForModel inspects m.APIs and returns the CLI backend ID if any CLI
+// protocol is advertised, or BackendOpenCode otherwise.
+func BackendIDForModel(m opencode.ConsoleModel) string {
+	for _, protocol := range []string{ProtocolCLICodex, ProtocolCLIClaude, ProtocolCLIAntigravity} {
+		if _, ok := m.APIs[protocol]; ok {
+			return BackendIDForProtocol(protocol)
+		}
+	}
+	return BackendOpenCode
+}
+
 // ResolveModel returns the routing for a catalog model, failing closed when
 // the model is not a chat model with explicit tool support and a supported
 // protocol with a base_url. Preference order: chat-completions, responses,
-// messages (Anthropic).
+// messages (Anthropic), generate-content (Gemini), and CLI protocols.
 func ResolveModel(m opencode.ConsoleModel) (ModelTarget, error) {
 	if strings.TrimSpace(m.ID) == "" || strings.TrimSpace(m.ProviderID) == "" {
 		return ModelTarget{}, errors.New("model is missing provider or model ID")
@@ -23,7 +58,16 @@ func ResolveModel(m opencode.ConsoleModel) (ModelTarget, error) {
 	if !m.ToolsKnown || !m.ToolsSupported {
 		return ModelTarget{}, errors.New("model does not advertise tool support")
 	}
-	for _, protocol := range []string{ProtocolChatCompletions, ProtocolResponses, ProtocolMessages, ProtocolGenerateContent} {
+	protocols := []string{
+		ProtocolChatCompletions,
+		ProtocolResponses,
+		ProtocolMessages,
+		ProtocolGenerateContent,
+		ProtocolCLICodex,
+		ProtocolCLIClaude,
+		ProtocolCLIAntigravity,
+	}
+	for _, protocol := range protocols {
 		api, ok := m.APIs[protocol]
 		if !ok || strings.TrimSpace(api.BaseURL) == "" {
 			continue
@@ -37,7 +81,7 @@ func ResolveModel(m opencode.ConsoleModel) (ModelTarget, error) {
 		}
 		return target, nil
 	}
-	return ModelTarget{}, errors.New("model advertises no supported protocol (chat-completions, responses, messages, or generate-content) with a base_url")
+	return ModelTarget{}, errors.New("model advertises no supported protocol (chat-completions, responses, messages, generate-content, or cli) with a base_url")
 }
 
 // Eligible reports whether the model may be selected for agent runs.
@@ -54,11 +98,37 @@ func (t ModelTarget) Validate() error {
 	if !t.ToolsSupported {
 		return errors.New("model does not advertise tool support")
 	}
+	if IsCLIProtocol(t.Protocol) {
+		return t.validateCLIEndpoint()
+	}
 	if t.Protocol != ProtocolChatCompletions && t.Protocol != ProtocolResponses && t.Protocol != ProtocolMessages && t.Protocol != ProtocolGenerateContent {
 		return fmt.Errorf("unsupported inference protocol %q", t.Protocol)
 	}
 	_, err := t.endpoint()
 	return err
+}
+
+func (t ModelTarget) validateCLIEndpoint() error {
+	base := strings.TrimSpace(t.BaseURL)
+	if base == "" {
+		return errors.New("model base_url is required")
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.User != nil {
+		return errors.New("model base_url is invalid")
+	}
+	if u.Scheme != "cli" {
+		return errors.New("CLI model base_url must use cli:// scheme")
+	}
+	host := strings.TrimSpace(u.Host)
+	if host == "" {
+		return errors.New("CLI model base_url must specify a backend host")
+	}
+	expected := BackendIDForProtocol(t.Protocol)
+	if host != expected {
+		return fmt.Errorf("CLI model base_url host %q does not match backend %q", host, expected)
+	}
+	return nil
 }
 
 // endpoint builds the request URL. https is required except for loopback hosts.
@@ -109,4 +179,34 @@ func FilterEligible(models []opencode.ConsoleModel) []opencode.ConsoleModel {
 		}
 	}
 	return out
+}
+
+// PreferredDeepSeekModel searches FilterEligible(models) for the highest-priority
+// DeepSeek model:
+//  1. Exact case-insensitive ID match in priority order:
+//     deepseek-v4-flash, deepseek-v4, deepseek-chat, deepseek-reasoner
+//  2. First eligible model whose ID or Name contains "deepseek" (case-insensitive)
+//  3. Zero value and false if none match.
+func PreferredDeepSeekModel(models []opencode.ConsoleModel) (opencode.ConsoleModel, bool) {
+	eligible := FilterEligible(models)
+	preferredIDs := []string{
+		DefaultDeepSeekModel,
+		"deepseek-v4",
+		"deepseek-chat",
+		"deepseek-reasoner",
+	}
+	for _, want := range preferredIDs {
+		for _, m := range eligible {
+			if strings.EqualFold(strings.TrimSpace(m.ID), want) {
+				return m, true
+			}
+		}
+	}
+	for _, m := range eligible {
+		if strings.Contains(strings.ToLower(m.ID), "deepseek") ||
+			strings.Contains(strings.ToLower(m.Name), "deepseek") {
+			return m, true
+		}
+	}
+	return opencode.ConsoleModel{}, false
 }

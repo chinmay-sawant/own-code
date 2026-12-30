@@ -27,12 +27,12 @@ func (a *App) openCodeRequestNotice() string {
 	if a.ws == nil || a.ws.Sample {
 		return ""
 	}
-	if !a.openCode.connected {
-		return "Offline: showing cached history. A new request needs a Console credential and a selected model."
+	if !a.anyOpenCodeConnected() {
+		return "Offline: showing cached history. A new request needs a connected provider and a selected model."
 	}
 	st := openCodeSettingsValue(a.settings.OpenCode)
 	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(st.ProviderID, st.ModelID)); !ok {
-		return "A new request needs an available Console model. Choose one from the model menu."
+		return "A new request needs an available model. Choose one from the model menu."
 	}
 	return ""
 }
@@ -41,8 +41,8 @@ func (a *App) openCodeRequestNotice() string {
 // current key and catalog. History stays readable either way; only new
 // requests are gated. The session's own model wins over the default.
 func (a *App) openCodeSessionContinue(sessionID string) string {
-	if !a.openCode.connected {
-		return "Cannot continue: no API key connected. History stays readable."
+	if !a.anyOpenCodeConnected() {
+		return "Cannot continue: no API key or CLI provider connected. History stays readable."
 	}
 	providerID, modelID := a.openCodeSessionModel(sessionID)
 	if providerID == "" || modelID == "" {
