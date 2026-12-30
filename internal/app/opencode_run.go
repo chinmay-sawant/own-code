@@ -241,6 +241,8 @@ type openCodeTurnParams struct {
 	subagentClient agent.Provider
 	// subagentCfg configures parent-to-subagent orchestration for this turn.
 	subagentCfg openCodeSubagentTurnConfig
+	// maxSteps overrides the parent runner's step cap (0 = default 1000, -1 = unlimited).
+	maxSteps int
 	// backend builds the default request provider and resolves routing.
 	backend agent.ProviderDescriptor
 	// registry resolves backends across OpenCode Console and local CLI providers.
@@ -343,6 +345,7 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
 		autopilot:      !st.ManualApprovals,
+		maxSteps:       st.MaxSteps,
 		client:         a.openCode.testProvider,
 		subagentClient: a.openCode.testSubagentProvider,
 		subagentCfg: openCodeSubagentTurnConfig{
@@ -537,6 +540,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		Approver:    approver,
 		BindContext: agentbridge.BindContext,
 		System:      systemPrompt,
+		MaxSteps:    p.maxSteps,
 	})
 	if err != nil {
 		finish("The agent runner could not be created.")

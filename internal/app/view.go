@@ -259,6 +259,8 @@ type View struct {
 	OpenCodeExploreSelection      string
 	OpenCodeSubagentsOn           bool
 	OpenCodeSubagentMaxConcurrent int
+	OpenCodeMaxStepsLabel         string
+	OpenCodeSubagentStepsLabel    string
 	OpenCodeProviders             []openCodeProviderRow
 	OpenCodeAutopilot             bool
 	OpenCodePanelOnStart          bool

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/subagent"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
@@ -113,6 +114,8 @@ func (a *App) buildView() View {
 		OpenCodePanelOnStart:          !opencodeSettings.PanelStartHidden,
 		OpenCodeSubagentsOn:           !opencodeSettings.SubagentsDisabled,
 		OpenCodeSubagentMaxConcurrent: subagentMaxConc,
+		OpenCodeMaxStepsLabel:         formatStepLimitLabel(opencodeSettings.MaxSteps, agent.DefaultMaxSteps),
+		OpenCodeSubagentStepsLabel:    formatStepLimitLabel(opencodeSettings.SubagentMaxSteps, subagent.DefaultMaxSteps),
 		Workspace:                     workspace,
 		WorkspaceLabel:                clipRunes(workspace, 20),
 		GitRoot:                       a.ws.Root,

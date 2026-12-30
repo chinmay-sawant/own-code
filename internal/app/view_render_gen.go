@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(140026)
+	b.Grow(141584)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -5885,7 +5885,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			}
 			b.WriteString("\n        </select></label>\n        <div class=\"settings-foot\"><button class=\"btn\" id=\"opencode-explore-save\" data-action=\"opencode-explore-save\" type=\"button\">Save explore model</button><span class=\"settings-foot-note\">Optional fast model for read-only explore subagents.</span></div>\n        <div class=\"set-row\"><span class=\"set-text\"><b>Max concurrent subagents</b><span>Parallel subagents allowed per turn (1 to 8).</span></span><div class=\"set-ctl\"><div class=\"settings-stepper\" role=\"group\" aria-label=\"Max concurrent subagents\"><button class=\"btn\" id=\"opencode-subagent-conc-dec\" data-action=\"opencode-subagent-conc-dec\" type=\"button\" aria-label=\"Decrease max concurrent subagents\">−</button><span class=\"settings-step-value\">")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.OpenCodeSubagentMaxConcurrent), 10))
-			b.WriteString("</span><button class=\"btn\" id=\"opencode-subagent-conc-inc\" data-action=\"opencode-subagent-conc-inc\" type=\"button\" aria-label=\"Increase max concurrent subagents\">+</button></div></div></div>\n        <div class=\"settings-sub\">Chat sidebar</div>\n<button class=\"set-row set-toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
+			b.WriteString("</span><button class=\"btn\" id=\"opencode-subagent-conc-inc\" data-action=\"opencode-subagent-conc-inc\" type=\"button\" aria-label=\"Increase max concurrent subagents\">+</button></div></div></div>\n        <div class=\"set-row\"><span class=\"set-text\"><b>Parent max steps</b><span>Max tool steps per parent turn (default 1000, up to Unlimited).</span></span><div class=\"set-ctl\"><div class=\"settings-stepper\" role=\"group\" aria-label=\"Parent max steps\"><button class=\"btn\" id=\"opencode-max-steps-dec\" data-action=\"opencode-max-steps-dec\" type=\"button\" aria-label=\"Decrease parent max steps\">−</button><span class=\"settings-step-value\" id=\"opencode-max-steps-val\">")
+			b.WriteString(html.EscapeString(v.OpenCodeMaxStepsLabel))
+			b.WriteString("</span><button class=\"btn\" id=\"opencode-max-steps-inc\" data-action=\"opencode-max-steps-inc\" type=\"button\" aria-label=\"Increase parent max steps\">+</button><button class=\"btn\" id=\"opencode-max-steps-reset\" data-action=\"opencode-max-steps-reset\" type=\"button\">Reset</button></div></div></div>\n        <div class=\"set-row\"><span class=\"set-text\"><b>Subagent max steps</b><span>Max tool steps per spawned subagent (default 1000, up to Unlimited).</span></span><div class=\"set-ctl\"><div class=\"settings-stepper\" role=\"group\" aria-label=\"Subagent max steps\"><button class=\"btn\" id=\"opencode-subagent-steps-dec\" data-action=\"opencode-subagent-steps-dec\" type=\"button\" aria-label=\"Decrease subagent max steps\">−</button><span class=\"settings-step-value\" id=\"opencode-subagent-steps-val\">")
+			b.WriteString(html.EscapeString(v.OpenCodeSubagentStepsLabel))
+			b.WriteString("</span><button class=\"btn\" id=\"opencode-subagent-steps-inc\" data-action=\"opencode-subagent-steps-inc\" type=\"button\" aria-label=\"Increase subagent max steps\">+</button><button class=\"btn\" id=\"opencode-subagent-steps-reset\" data-action=\"opencode-subagent-steps-reset\" type=\"button\">Reset</button></div></div></div>\n        <div class=\"settings-sub\">Chat sidebar</div>\n<button class=\"set-row set-toggle\" id=\"opencode-panel-start\" data-action=\"opencode-panel-start-toggle\" type=\"button\" aria-pressed=\"")
 			if v.OpenCodePanelOnStart {
 				b.WriteString("true")
 			} else {

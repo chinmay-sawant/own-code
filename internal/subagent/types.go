@@ -102,8 +102,9 @@ func (s JobStatus) IsTerminal() bool {
 	return s == StatusCompleted || s == StatusFailed || s == StatusCanceled
 }
 
-// Config defaults and bounds. DefaultMaxSteps = 0 and DefaultTimeout = 0 mean
-// no step limit and no wall-clock timeout cap unless explicitly configured.
+// Config defaults and bounds. DefaultMaxSteps is 1000; set MaxSteps to
+// UnlimitedSteps (-1) for no step cap. DefaultTimeout = 0 means no wall-clock
+// timeout cap unless explicitly configured > 0.
 const (
 	DefaultMaxConcurrent = 4
 	MinMaxConcurrent     = 1
@@ -113,7 +114,8 @@ const (
 	MinMaxQueued     = 1
 	MaxMaxQueued     = 64
 
-	DefaultMaxSteps = 0
+	DefaultMaxSteps = 1000
+	UnlimitedSteps  = -1
 	MinMaxSteps     = 1
 
 	DefaultTimeout = 0

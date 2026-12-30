@@ -854,51 +854,66 @@ func TestStepLimitPartialSummary(t *testing.T) {
 	}
 }
 
-func TestUnlimitedSubagentStepsByDefault(t *testing.T) {
-	const toolSteps = 25
-	mgr, err := NewManager(Config{
-		Enabled: true,
-		Catalog: testCatalog(),
-		BuildProvider: func(ctx context.Context, _ agent.ModelTarget) (agent.Provider, func(), error) {
-			return &fakeProvider{
-				handler: func(ctx context.Context, step int, _ agent.Request, _ func(agent.Event)) (agent.Result, error) {
-					if step < toolSteps {
-						return agent.Result{
-							Status: agent.StatusCompleted,
-							ToolCalls: []agent.ToolCall{
-								{ID: fmt.Sprintf("call-%d", step), Name: "list_files", Arguments: json.RawMessage(`{}`)},
-							},
-						}, nil
-					}
-					return agent.Result{
-						Status: agent.StatusCompleted,
-						Text:   "completed after 25 tool steps",
-					}, nil
+func TestDefault1000AndUnlimitedSubagentSteps(t *testing.T) {
+	for _, tcCase := range []struct {
+		name     string
+		maxSteps int
+		wantCap  int
+	}{
+		{name: "default_1000", maxSteps: 0, wantCap: DefaultMaxSteps},
+		{name: "unlimited", maxSteps: UnlimitedSteps, wantCap: UnlimitedSteps},
+	} {
+		t.Run(tcCase.name, func(t *testing.T) {
+			const toolSteps = 25
+			mgr, err := NewManager(Config{
+				Enabled:  true,
+				MaxSteps: tcCase.maxSteps,
+				Catalog:  testCatalog(),
+				BuildProvider: func(ctx context.Context, _ agent.ModelTarget) (agent.Provider, func(), error) {
+					return &fakeProvider{
+						handler: func(ctx context.Context, step int, _ agent.Request, _ func(agent.Event)) (agent.Result, error) {
+							if step < toolSteps {
+								return agent.Result{
+									Status: agent.StatusCompleted,
+									ToolCalls: []agent.ToolCall{
+										{ID: fmt.Sprintf("call-%d", step), Name: "list_files", Arguments: json.RawMessage(`{}`)},
+									},
+								}, nil
+							}
+							return agent.Result{
+								Status: agent.StatusCompleted,
+								Text:   "completed after 25 tool steps",
+							}, nil
+						},
+					}, nil, nil
 				},
-			}, nil, nil
-		},
-		BuildTools: func(RoleSpec) (agent.ToolRegistry, error) {
-			return fullMockRegistry(nil), nil
-		},
-	})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	defer mgr.Close()
+				BuildTools: func(RoleSpec) (agent.ToolRegistry, error) {
+					return fullMockRegistry(nil), nil
+				},
+			})
+			if err != nil {
+				t.Fatalf("NewManager: %v", err)
+			}
+			defer mgr.Close()
+			if mgr.cfg.MaxSteps != tcCase.wantCap {
+				t.Fatalf("mgr.cfg.MaxSteps = %d, want %d", mgr.cfg.MaxSteps, tcCase.wantCap)
+			}
 
-	snap, err := mgr.Spawn(context.Background(), SpawnSpec{
-		Name:   "deep-scan",
-		Role:   string(RoleExplore),
-		Prompt: "scan everything without hitting an artificial step cap",
-	})
-	if err != nil {
-		t.Fatalf("Spawn: %v", err)
-	}
-	if snap.Status != StatusCompleted || snap.Steps != toolSteps+1 || snap.ToolCalls != toolSteps {
-		t.Fatalf("snap = %+v, want completed with %d steps / %d tool calls", snap, toolSteps+1, toolSteps)
-	}
-	if snap.Summary != "completed after 25 tool steps" {
-		t.Fatalf("summary = %q", snap.Summary)
+			snap, err := mgr.Spawn(context.Background(), SpawnSpec{
+				Name:   "deep-scan",
+				Role:   string(RoleExplore),
+				Prompt: "scan everything without hitting a low step cap",
+			})
+			if err != nil {
+				t.Fatalf("Spawn: %v", err)
+			}
+			if snap.Status != StatusCompleted || snap.Steps != toolSteps+1 || snap.ToolCalls != toolSteps {
+				t.Fatalf("snap = %+v, want completed with %d steps / %d tool calls", snap, toolSteps+1, toolSteps)
+			}
+			if snap.Summary != "completed after 25 tool steps" {
+				t.Fatalf("summary = %q", snap.Summary)
+			}
+		})
 	}
 }
 

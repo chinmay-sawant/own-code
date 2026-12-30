@@ -90,8 +90,10 @@ func normalizeConfig(cfg Config) Config {
 	if cfg.MaxQueued > MaxMaxQueued {
 		cfg.MaxQueued = MaxMaxQueued
 	}
-	if cfg.MaxSteps < 0 {
-		cfg.MaxSteps = 0
+	if cfg.MaxSteps == 0 {
+		cfg.MaxSteps = DefaultMaxSteps
+	} else if cfg.MaxSteps < 0 {
+		cfg.MaxSteps = UnlimitedSteps
 	}
 	if cfg.Timeout < 0 {
 		cfg.Timeout = 0
@@ -645,7 +647,7 @@ func (m *Manager) runChild(ctx context.Context, job *jobState) (summary string, 
 	}
 
 	var lastText string
-	for step := 0; m.cfg.MaxSteps == 0 || step < m.cfg.MaxSteps; step++ {
+	for step := 0; m.cfg.MaxSteps == UnlimitedSteps || step < m.cfg.MaxSteps; step++ {
 		if ctx.Err() != nil {
 			return lastText, steps, toolCalls, ctx.Err()
 		}

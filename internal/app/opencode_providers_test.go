@@ -169,6 +169,42 @@ func TestOpenCodeSubagentSettingsActionsAndSanitize(t *testing.T) {
 	if got := a.openCodeSettingsView().SubagentMaxConcurrent; got != subagent.DefaultMaxConcurrent {
 		t.Fatalf("conc after dec = %d, want %d", got, subagent.DefaultMaxConcurrent)
 	}
+
+	// Parent & subagent step limit steppers (default 1000, step up to Unlimited, step down, reset).
+	if err := a.opencodeAction(ctx, "opencode-max-steps-inc"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.openCodeSettingsView().MaxSteps; got != 2000 {
+		t.Fatalf("parent maxSteps after inc = %d, want 2000", got)
+	}
+	if err := a.opencodeAction(ctx, "opencode-max-steps-inc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.opencodeAction(ctx, "opencode-max-steps-inc"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.openCodeSettingsView().MaxSteps; got != agent.UnlimitedSteps {
+		t.Fatalf("parent maxSteps at top = %d, want Unlimited (%d)", got, agent.UnlimitedSteps)
+	}
+	if err := a.opencodeAction(ctx, "opencode-max-steps-reset"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.openCodeSettingsView().MaxSteps; got != 0 {
+		t.Fatalf("parent maxSteps after reset = %d, want 0 (default 1000)", got)
+	}
+
+	if err := a.opencodeAction(ctx, "opencode-subagent-steps-dec"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.openCodeSettingsView().SubagentMaxSteps; got != 500 {
+		t.Fatalf("subagent maxSteps after dec = %d, want 500", got)
+	}
+	if err := a.opencodeAction(ctx, "opencode-subagent-steps-reset"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.openCodeSettingsView().SubagentMaxSteps; got != 0 {
+		t.Fatalf("subagent maxSteps after reset = %d, want 0", got)
+	}
 }
 
 func TestOpenCodeExecuteTurnWithSubagentTool(t *testing.T) {
@@ -474,6 +510,14 @@ func TestSettingsAIProvidersAndSubagentControlsRender(t *testing.T) {
 		"opencode-explore-save",
 		"opencode-subagent-conc-dec",
 		"opencode-subagent-conc-inc",
+		"opencode-max-steps-dec",
+		"opencode-max-steps-val",
+		"opencode-max-steps-inc",
+		"opencode-max-steps-reset",
+		"opencode-subagent-steps-dec",
+		"opencode-subagent-steps-val",
+		"opencode-subagent-steps-inc",
+		"opencode-subagent-steps-reset",
 	} {
 		if _, ok := boxByID(a.page.Boxes(), id); !ok {
 			t.Errorf("Settings AI tab control %q is missing", id)
@@ -548,7 +592,7 @@ func TestScreenshotMultiProviderAndSubagentUI(t *testing.T) {
 	writeShot(t, a, "multi-provider-settings-top")
 
 	a.updateSettingsScrollMetrics()
-	a.settingsScrollOffset = 460
+	a.settingsScrollOffset = 680
 	a.refresh()
 	if err := a.Page().Redraw(ctx); err != nil {
 		t.Fatal(err)

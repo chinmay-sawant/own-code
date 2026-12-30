@@ -25,6 +25,8 @@ type opencodeSettings struct {
 	// PanelStartHidden keeps the chat sidebar closed at launch. The default is
 	// to open it, so a zero value means "open at startup".
 	PanelStartHidden bool `json:"panelStartHidden,omitempty"`
+	// MaxSteps caps steps per parent turn (0 = default 1000, -1 = unlimited).
+	MaxSteps int `json:"maxSteps,omitempty"`
 	// Subagent orchestration settings.
 	SubagentsDisabled     bool   `json:"subagentsDisabled,omitempty"`
 	SubagentProviderID    string `json:"subagentProviderId,omitempty"`
@@ -32,7 +34,56 @@ type opencodeSettings struct {
 	ExploreProviderID     string `json:"exploreProviderId,omitempty"`
 	ExploreModelID        string `json:"exploreModelId,omitempty"`
 	SubagentMaxConcurrent int    `json:"subagentMaxConcurrent,omitempty"`
-	SubagentMaxSteps      int    `json:"subagentMaxSteps,omitempty"`
+	// SubagentMaxSteps caps steps per subagent (0 = default 1000, -1 = unlimited).
+	SubagentMaxSteps int `json:"subagentMaxSteps,omitempty"`
+}
+
+// stepLimitPresets are the stepper values offered in Settings (ending with
+// Unlimited = -1). Users may still put any positive integer in settings.json.
+var stepLimitPresets = []int{50, 100, 200, 300, 500, 1000, 2000, 5000, agent.UnlimitedSteps}
+
+func sanitizeStepLimit(v int) int {
+	if v < agent.UnlimitedSteps {
+		return agent.UnlimitedSteps
+	}
+	return v
+}
+
+func formatStepLimitLabel(v, def int) string {
+	if v < 0 {
+		return "Unlimited"
+	}
+	if v == 0 {
+		v = def
+	}
+	return strconv.Itoa(v)
+}
+
+func stepLimitAdjust(cur, def, dir int) int {
+	if cur == 0 {
+		cur = def
+	}
+	if cur < 0 {
+		if dir < 0 {
+			return stepLimitPresets[len(stepLimitPresets)-2]
+		}
+		return agent.UnlimitedSteps
+	}
+	if dir > 0 {
+		for _, p := range stepLimitPresets {
+			if p < 0 || p > cur {
+				return p
+			}
+		}
+		return agent.UnlimitedSteps
+	}
+	for i := len(stepLimitPresets) - 1; i >= 0; i-- {
+		p := stepLimitPresets[i]
+		if p > 0 && p < cur {
+			return p
+		}
+	}
+	return stepLimitPresets[0]
 }
 
 func defaultOpenCodeSettings() opencodeSettings { return opencodeSettings{} }
@@ -67,9 +118,8 @@ func (s *opencodeSettings) sanitize() *opencodeSettings {
 			out.SubagentMaxConcurrent = subagent.MaxMaxConcurrent
 		}
 	}
-	if out.SubagentMaxSteps < 0 {
-		out.SubagentMaxSteps = 0
-	}
+	out.MaxSteps = sanitizeStepLimit(out.MaxSteps)
+	out.SubagentMaxSteps = sanitizeStepLimit(out.SubagentMaxSteps)
 	return &out
 }
 
@@ -206,6 +256,32 @@ func (a *App) opencodeAction(ctx context.Context, action string) error {
 			cur = min(subagent.MaxMaxConcurrent, cur+1)
 		}
 		settings.SubagentMaxConcurrent = cur
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-max-steps-dec", action == "opencode-max-steps-inc", action == "opencode-max-steps-reset":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		switch action {
+		case "opencode-max-steps-reset":
+			settings.MaxSteps = 0
+		case "opencode-max-steps-dec":
+			settings.MaxSteps = stepLimitAdjust(settings.MaxSteps, agent.DefaultMaxSteps, -1)
+		case "opencode-max-steps-inc":
+			settings.MaxSteps = stepLimitAdjust(settings.MaxSteps, agent.DefaultMaxSteps, 1)
+		}
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-subagent-steps-dec", action == "opencode-subagent-steps-inc", action == "opencode-subagent-steps-reset":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		switch action {
+		case "opencode-subagent-steps-reset":
+			settings.SubagentMaxSteps = 0
+		case "opencode-subagent-steps-dec":
+			settings.SubagentMaxSteps = stepLimitAdjust(settings.SubagentMaxSteps, subagent.DefaultMaxSteps, -1)
+		case "opencode-subagent-steps-inc":
+			settings.SubagentMaxSteps = stepLimitAdjust(settings.SubagentMaxSteps, subagent.DefaultMaxSteps, 1)
+		}
 		a.settings.OpenCode = &settings
 		a.persistSettings()
 		return a.redrawSettings(ctx)
