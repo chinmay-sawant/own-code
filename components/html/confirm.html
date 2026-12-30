@@ -36,6 +36,15 @@
         <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
         <button class="btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
+        {{else if .Confirm.Recovery}}
+        {{if .Confirm.Compare}}
+        <button class="btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>
+        {{else}}
+        <button class="btn" id="external-compare" data-action="external-compare" type="button">Compare</button>
+        {{end}}
+        <button class="btn" id="confirm-ok" data-action="confirm-ok" type="button">Recover as Copy</button>
+        <button class="btn danger" id="external-reload" data-action="external-reload" type="button">Discard</button>
+        <button class="btn primary" id="external-keep" data-action="external-keep" type="button">Keep Mine</button>
         {{else if and (eq .Confirm.Kind "external-change") .Confirm.Compare}}
         <button class="btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>
         <button class="btn danger" id="external-reload" data-action="external-reload" type="button">Reload</button>
@@ -57,7 +66,7 @@
       {{else}}
       <span class="confirm-hint">{{if .Confirm.OkHint}}{{.Confirm.OkHint}}{{else}}Enter discard · Esc cancel{{end}}</span>
       {{end}}
-      {{if gt .Confirm.Count 0}}<span class="confirm-count">{{.Confirm.Count}} files</span>{{end}}
+      {{if gt .Confirm.Count 0}}<span class="confirm-count">{{.Confirm.Count}} {{if eq .Confirm.Count 1}}file{{else}}files{{end}}</span>{{end}}
     </div>
   </div>
 </div>

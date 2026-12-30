@@ -1,6 +1,6 @@
 //go:build windows
 
-package agentstore
+package filelock
 
 import (
 	"errors"
@@ -10,12 +10,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-type profileLock struct{ file *os.File }
+type Lock struct{ file *os.File }
 
-func acquireProfileLock(path string) (*profileLock, error) {
+func Acquire(path string) (*Lock, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return nil, fmt.Errorf("agent store: open profile lock: %w", err)
+		return nil, fmt.Errorf("open file lock: %w", err)
 	}
 	overlapped := new(windows.Overlapped)
 	err = windows.LockFileEx(windows.Handle(file.Fd()),
@@ -23,14 +23,14 @@ func acquireProfileLock(path string) (*profileLock, error) {
 	if err != nil {
 		_ = file.Close()
 		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
-			return nil, ErrProfileOwned
+			return nil, ErrBusy
 		}
-		return nil, fmt.Errorf("agent store: lock profile: %w", err)
+		return nil, fmt.Errorf("lock file: %w", err)
 	}
-	return &profileLock{file: file}, nil
+	return &Lock{file: file}, nil
 }
 
-func (l *profileLock) Close() error {
+func (l *Lock) Close() error {
 	if l == nil || l.file == nil {
 		return nil
 	}

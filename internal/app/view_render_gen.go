@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(141584)
+	b.Grow(142196)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -6287,6 +6287,14 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <span class=\"confirm-actions\">\n        ")
 		if (v.Confirm.Kind == "unsaved-close-one") || (v.Confirm.Kind == "unsaved-close-many") {
 			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn danger\" id=\"confirm-dont-save\" data-action=\"confirm-dont-save\" type=\"button\">Don't Save</button>\n        <button class=\"btn primary\" id=\"confirm-save\" data-action=\"confirm-save\" type=\"button\">Save</button>\n        ")
+		} else if v.Confirm.Recovery {
+			b.WriteString("\n        ")
+			if v.Confirm.Compare {
+				b.WriteString("\n        <button class=\"btn\" id=\"external-compare-back\" data-action=\"external-compare-back\" type=\"button\">Back</button>\n        ")
+			} else {
+				b.WriteString("\n        <button class=\"btn\" id=\"external-compare\" data-action=\"external-compare\" type=\"button\">Compare</button>\n        ")
+			}
+			b.WriteString("\n        <button class=\"btn\" id=\"confirm-ok\" data-action=\"confirm-ok\" type=\"button\">Recover as Copy</button>\n        <button class=\"btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Discard</button>\n        <button class=\"btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
 		} else if (v.Confirm.Kind == "external-change") && (v.Confirm.Compare) {
 			b.WriteString("\n        <button class=\"btn\" id=\"external-compare-back\" data-action=\"external-compare-back\" type=\"button\">Back</button>\n        <button class=\"btn danger\" id=\"external-reload\" data-action=\"external-reload\" type=\"button\">Reload</button>\n        <button class=\"btn primary\" id=\"external-keep\" data-action=\"external-keep\" type=\"button\">Keep Mine</button>\n        ")
 		} else if v.Confirm.Kind == "external-change" {
@@ -6316,7 +6324,13 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		if v.Confirm.Count > 0 {
 			b.WriteString("<span class=\"confirm-count\">")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Confirm.Count), 10))
-			b.WriteString(" files</span>")
+			b.WriteString(" ")
+			if v.Confirm.Count == 1 {
+				b.WriteString("file")
+			} else {
+				b.WriteString("files")
+			}
+			b.WriteString("</span>")
 		}
 		b.WriteString("\n    </div>\n  </div>\n</div>\n")
 	}

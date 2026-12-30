@@ -692,6 +692,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.receiveReplaceApply(ctx)
 	a.receiveOpenCode(ctx)
 	a.receiveHistoryLoad(ctx)
+	a.pollDrafts(time.Now())
 	a.pollAutoSave(ctx)
 	a.pollExternalChanges(ctx)
 	a.pollToast()
@@ -843,6 +844,16 @@ func (a *App) installRescan(next *workspace, delta workspaceDelta) {
 		return
 	}
 
+	// A rescan cannot discard an unsaved buffer, even after external deletion.
+	for path := range a.dirty {
+		if meta := a.ws.ByPath[path]; meta != nil {
+			if cur := next.ByPath[path]; cur == nil {
+				next.ByPath[path] = meta
+			} else {
+				cur.Encoding, cur.EOL = meta.Encoding, meta.EOL
+			}
+		}
+	}
 	a.ws = next
 	a.scanLimit = next.Limit
 	// A rescan retires in-flight directory loads; stale replies drop.
@@ -857,9 +868,8 @@ func (a *App) installRescan(next *workspace, delta workspaceDelta) {
 	a.active2 = clampSessionIndex(a.active2, len(a.tabs2))
 
 	for path := range a.docs {
-		if next.ByPath[path] == nil {
+		if next.ByPath[path] == nil && !a.isDirty(path) {
 			delete(a.docs, path)
-			delete(a.dirty, path)
 
 			continue
 		}

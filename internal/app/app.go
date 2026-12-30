@@ -727,6 +727,7 @@ type App struct {
 	startupGit     chan gitSnapshot
 	startupApplied func()
 
+	recovery     recoveryState
 	sessionPath  string
 	sessionLast  string
 	sessionReady bool

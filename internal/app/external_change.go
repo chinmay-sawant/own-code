@@ -74,7 +74,7 @@ func probeDisk(target string, base diskBaseline) diskProbe {
 		return diskProbe{cur: base}
 	}
 
-	raw, err := remote.ReadFileCapped(target, maxFileBytes+1)
+	raw, err := remote.ReadFileCapped(target, maxDraftBytes+1)
 	if err != nil {
 		return diskProbe{failed: true}
 	}
@@ -133,7 +133,7 @@ func (a *App) noteDiskBaseline(path string, raw []byte) {
 	}
 
 	if raw == nil {
-		if raw, err = remote.ReadFileCapped(target, maxFileBytes+1); err != nil {
+		if raw, err = remote.ReadFileCapped(target, maxDraftBytes+1); err != nil {
 			return
 		}
 	}
@@ -185,6 +185,11 @@ func (a *App) rebaseDisk(path string, written []byte) {
 // Keep Mine answer performs the save. Called on the UI thread: one stat on
 // the normal path, plus a read only when the stamp moved.
 func (a *App) externalBlocksSave(path string) bool {
+	if a.recovered(path) && !a.safeRecoveryTarget(path) {
+		a.showToast("error", "Cannot verify recovered file", "The draft is preserved. Check the original path before saving.")
+		a.refresh()
+		return true
+	}
 	base, ok := a.diskBase[path]
 	if !ok {
 		return false
@@ -199,6 +204,10 @@ func (a *App) externalBlocksSave(path string) bool {
 
 	switch {
 	case probe.failed:
+		if a.recovered(path) {
+			a.openExternalPrompt(path, probe, false)
+			return true
+		}
 		return false
 	case probe.changed:
 		if a.confirmOpen {
@@ -231,6 +240,15 @@ func (a *App) openExternalPrompt(path string, probe diskProbe, saveAfter bool) {
 	a.confirmTitle = "File changed on disk"
 	a.confirmPaths = []string{path}
 	a.confirmMsg = a.externalMessage(path, probe)
+	if a.recovered(path) {
+		a.confirmTitle = "Recovered unsaved edits"
+		a.confirmMsg = "The original changed or is unavailable. Compare the versions, save a private copy, or discard the recovered text."
+		if saveAfter {
+			a.confirmMsg += " Keep Mine writes your edits to disk."
+		} else {
+			a.confirmMsg += " Keep Mine keeps your edits unsaved."
+		}
+	}
 	a.refresh()
 }
 
@@ -265,7 +283,7 @@ func (a *App) unsavedText(path string) (string, bool) {
 	}
 
 	if doc := a.docs[path]; doc != nil && doc.Err == "" {
-		return strings.Join(doc.Lines, "\n") + "\n", true
+		return docRawEditText(doc), true
 	}
 
 	return "", false

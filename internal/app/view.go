@@ -995,14 +995,15 @@ type notificationRow struct {
 // Kind names the dialog: discard kinds plus unsaved-close-one/many, whose
 // Save/Don't Save/Cancel arms the template paints instead.
 type confirmView struct {
-	Show    bool
-	Kind    string
-	Title   string
-	Message string
-	Files   []string
-	Count   int
-	OkLabel string
-	OkHint  string
+	Recovery bool
+	Show     bool
+	Kind     string
+	Title    string
+	Message  string
+	Files    []string
+	Count    int
+	OkLabel  string
+	OkHint   string
 	// Compare is true while the changed-on-disk prompt shows its side-by-side
 	// comparison; CompareRows is the visible window of it.
 	Compare     bool

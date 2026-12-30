@@ -12,6 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/chinmay-sawant/own-code/internal/filelock"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -37,7 +39,7 @@ var ErrArchived = errors.New("agent store: session is archived")
 // from an old OpenCode Server backend; such sessions are read-only history.
 var ErrLegacySession = errors.New("agent store: legacy server-backed session is read-only history")
 
-var ErrProfileOwned = errors.New("agent store: profile is already open in another process")
+var ErrProfileOwned = filelock.ErrBusy
 
 type SessionStatus string
 
@@ -120,7 +122,7 @@ type Checkpoint struct {
 type Store struct {
 	db          *sql.DB
 	path        string
-	profileLock *profileLock
+	profileLock *filelock.Lock
 }
 
 // DataDir is where the chat database lives: the user's data home, like
@@ -160,7 +162,7 @@ func OpenDataDir(ctx context.Context, legacyConfigDir string) (*Store, error) {
 			_ = os.WriteFile(dbPath, raw, 0o600)
 		}
 	}
-	lock, err := acquireProfileLock(filepath.Join(dir, "runtime.lock"))
+	lock, err := filelock.Acquire(filepath.Join(dir, "runtime.lock"))
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +188,7 @@ func OpenUserConfig(ctx context.Context, configDir string) (*Store, error) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("agent store: restrict profile directory: %w", err)
 	}
-	lock, err := acquireProfileLock(filepath.Join(dir, "runtime.lock"))
+	lock, err := filelock.Acquire(filepath.Join(dir, "runtime.lock"))
 	if err != nil {
 		return nil, err
 	}

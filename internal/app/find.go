@@ -835,7 +835,7 @@ func (a *App) replaceInDoc(doc *fileDoc, hits []findHit, m *matcher) int {
 	}
 
 	refreshDocLines(doc, lines, tabs)
-	a.dirty[doc.Path] = true
+	a.setDirty(doc.Path, true)
 	a.adjustCapturedFindRanges(doc.Path, deltas)
 
 	return count
@@ -919,7 +919,7 @@ func (a *App) applyEditRanges(reps []bufferRep) bool {
 	}
 
 	a.edit.SetText(string(out))
-	a.dirty[a.edit.Path] = a.edit.Dirty
+	a.setDirty(a.edit.Path, a.edit.Dirty)
 
 	if keepSel {
 		mapped := make([]edit.TextSelection, len(prevCS.Selections))

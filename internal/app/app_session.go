@@ -41,6 +41,7 @@ func (a *App) EnableSession() {
 	}
 
 	a.sessionPath = path
+	defer a.enableRecovery()
 
 	state, err := loadSession(path)
 	if err != nil {

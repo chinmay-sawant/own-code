@@ -40,7 +40,7 @@ func (a *App) savePath(path string) bool {
 	if a.edit != nil && a.edit.Path == path {
 		data := a.edit.Save()
 
-		if err := a.ws.writeFile(path, data); err != nil {
+		if err := a.writeEditorFile(path, data); err != nil {
 			a.showToast("error", "Save failed", err.Error())
 			a.refresh()
 
@@ -66,7 +66,7 @@ func (a *App) savePath(path string) bool {
 	}
 
 	data := []byte(docRawEditText(doc))
-	if err := a.ws.writeFile(path, data); err != nil {
+	if err := a.writeEditorFile(path, data); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
 
@@ -87,6 +87,9 @@ func (a *App) savePath(path string) bool {
 // savePathSilent is savePath without toasts, for autosave. Failures stay
 // silent so a debounce does not spam the status card every second.
 func (a *App) savePathSilent(path string) bool {
+	if a.recovered(path) || a.externalBlocksSave(path) {
+		return false
+	}
 	if path == "" {
 		return false
 	}
@@ -98,10 +101,11 @@ func (a *App) savePathSilent(path string) bool {
 	if a.edit != nil && a.edit.Path == path {
 		data := a.edit.Save()
 
-		if err := a.ws.writeFile(path, data); err != nil {
+		if err := a.writeEditorFile(path, data); err != nil {
 			return false
 		}
 
+		a.rebaseDisk(path, data)
 		a.edit.MarkSaved()
 		a.setDirty(path, false)
 		a.docs[path] = a.ws.openDoc(path)
@@ -119,10 +123,11 @@ func (a *App) savePathSilent(path string) bool {
 	}
 
 	data := []byte(docRawEditText(doc))
-	if err := a.ws.writeFile(path, data); err != nil {
+	if err := a.writeEditorFile(path, data); err != nil {
 		return false
 	}
 
+	a.rebaseDisk(path, data)
 	a.setDirty(path, false)
 	a.docs[path] = a.ws.openDoc(path)
 	a.invalidateSymbols(path)
@@ -283,8 +288,6 @@ func (a *App) confirmUnsavedDontSave(ctx context.Context) error {
 	for _, ref := range pending {
 		if a.isDirty(ref.Path) {
 			a.discardDirty(ref.Path)
-		} else {
-			delete(a.dirty, ref.Path)
 		}
 	}
 

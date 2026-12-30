@@ -491,7 +491,7 @@ func (a *App) insertInlineEditText(ctx context.Context, at int, insert string) e
 	ins := []rune(insert)
 	out := append(append(append([]rune(nil), runes[:at]...), ins...), runes[at:]...)
 	a.edit.SetText(string(out))
-	a.dirty[a.edit.Path] = a.edit.Dirty
+	a.setDirty(a.edit.Path, a.edit.Dirty)
 	a.editCaret = at + len(ins)
 	a.editAnchor = a.editCaret
 	line, _ := a.editDisplayLineCol()

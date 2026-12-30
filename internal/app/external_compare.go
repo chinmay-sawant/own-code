@@ -375,7 +375,8 @@ func (a *App) openExternalCompare() {
 	}
 
 	mine, _ := a.unsavedText(a.extPath)
-	rows, differs := buildCompareRows(string(a.extRaw), mine)
+	disk, _, _, _ := decodeText(a.extRaw)
+	rows, differs := buildCompareRows(disk, mine)
 	styleCompareRows(rows, languageOf(a.extPath))
 
 	a.extCompare = extCompareState{open: true, rows: rows, differs: differs}

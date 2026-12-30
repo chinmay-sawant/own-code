@@ -402,7 +402,7 @@ func (a *App) closeTabIn(group, index int) {
 	// map never leaks. Dialog arms save or discard before closing, so a
 	// direct close only ever drops a clean entry here.
 	if !a.pathOpenInTabs(closedPath) {
-		delete(a.dirty, closedPath)
+		a.setDirty(closedPath, false)
 	}
 
 	// Preview stays on across tabs; fillCode gates it to Markdown.

@@ -37,7 +37,13 @@ func (a *App) toggleEdit() {
 	}
 
 	diskRaw, diskErr := a.ws.readFile(doc.Path)
-	raw, err := diskRaw, diskErr
+	diskText, _, _, decoded := decodeText(diskRaw)
+	if diskErr == nil && !decoded && !a.isDirty(doc.Path) {
+		a.showToast("error", "Cannot edit", "The file on disk is binary.")
+		a.refresh()
+		return
+	}
+	raw, err := []byte(diskText), diskErr
 	wasDirty := a.isDirty(doc.Path)
 	if wasDirty && doc.Err == "" {
 		raw = []byte(docRawEditText(doc))
@@ -54,7 +60,7 @@ func (a *App) toggleEdit() {
 	a.edit = edit.NewBuffer(doc.Path, raw)
 	if wasDirty {
 		if diskErr == nil {
-			a.edit.Original = edit.NewBuffer(doc.Path, diskRaw).Original
+			a.edit.Original = edit.NewBuffer(doc.Path, []byte(diskText)).Original
 			a.edit.Dirty = a.edit.Text() != a.edit.Original
 		} else {
 			a.edit.Original = ""
@@ -76,6 +82,10 @@ func (a *App) toggleEdit() {
 	a.editCaret = 0
 	a.editAnchor = 0
 	a.restoreUndo()
+	if p := a.recovery.files[doc.Path]; p != nil && p.recovered {
+		a.setCursorSet(p.selection)
+		a.edit.Dirty = true
+	}
 	a.preview = false
 	a.findOpen = false
 	a.replaceOpen = false
@@ -155,6 +165,9 @@ func (a *App) finishEdit() {
 
 	path := a.editPath()
 	a.commitEditBuffer()
+	if p := a.recovery.files[path]; p != nil {
+		p.selection = a.cursorSet()
+	}
 	a.parkUndo()
 	a.editing = false
 	a.edit = nil
@@ -181,8 +194,14 @@ func (a *App) commitEditBuffer() {
 		return
 	}
 
-	text := a.edit.Text()
-	editLines := a.edit.LinesSlice()
+	foldBuffer(doc, a.edit)
+	a.setDirty(doc.Path, a.edit.Dirty)
+	a.lspTouch(doc.Path)
+}
+
+func foldBuffer(doc *fileDoc, buffer *edit.Buffer) {
+	text := buffer.Text()
+	editLines := buffer.LinesSlice()
 	lines := make([]string, len(editLines))
 
 	for i, line := range editLines {
@@ -198,8 +217,6 @@ func (a *App) commitEditBuffer() {
 	doc.Preview = nil
 	doc.PreviewLine = nil
 	doc.Wrap = nil
-	a.setDirty(doc.Path, a.edit.Dirty)
-	a.lspTouch(doc.Path)
 }
 
 // commitEditLine updates doc incrementally for a single-line edit at line
@@ -386,7 +403,7 @@ func (a *App) saveEdit() {
 	a.formatEditForSave(path)
 	data := a.edit.Save()
 
-	if err := a.ws.writeFile(path, data); err != nil {
+	if err := a.writeEditorFile(path, data); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
 

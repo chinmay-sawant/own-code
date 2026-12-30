@@ -171,6 +171,20 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 		return nil
 	}
 
+	sessionsEnabled := a.sessionPath != ""
+	if !a.stopRecovery() {
+		return nil
+	}
+	a.cancelAutoSave()
+	a.edit, a.editing = nil, false
+	a.editUndo, a.editRedo = nil, nil
+	a.undoPark = undoPark{}
+	a.diskBase, a.extPrompted = nil, nil
+	if a.extTimer != nil {
+		a.extTimer.Stop()
+	}
+	a.extResults, a.extBusy = nil, false
+	a.closeConfirm()
 	// OpenCode work is scoped to a workspace. Retire pending network replies
 	// and clear the previous workspace's session state before publishing ws.
 	a.cancelOpenCodeOperation()
@@ -290,6 +304,9 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.paletteBusy = false
 	a.paletteNote = ""
 	a.startDirLoader()
+	if sessionsEnabled {
+		a.enableRecovery()
+	}
 	a.refresh()
 
 	if err := a.StartWatcher(ctx); err != nil {

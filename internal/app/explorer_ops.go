@@ -434,6 +434,15 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 		}
 
 		if a.isDirty(old) {
+			// Move the same slot so a rename cannot create a gap in draft coverage.
+			if p := a.recovery.files[old]; p != nil {
+				a.recovery.files[next] = p
+				delete(a.recovery.files, old)
+			}
+			if base, ok := a.diskBase[old]; ok {
+				a.diskBase[next] = base
+				delete(a.diskBase, old)
+			}
 			a.setDirty(next, true)
 			a.setDirty(old, false)
 		}
@@ -489,7 +498,7 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 		}
 
 		delete(a.docs, path)
-		delete(a.dirty, path)
+		a.setDirty(path, false)
 	}
 
 	// Docs can outlive their tabs, so sweep any remaining document for a

@@ -1915,6 +1915,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
+	if a.confirmOpen && a.confirmKind == confirmKindExternal && a.recovered(a.extPath) && !a.ctrl && !a.shift {
+		switch key {
+		case "c":
+			a.openExternalCompare()
+			return a.page.Redraw(ctx)
+		case "p":
+			return a.recoverCopy(ctx)
+		}
+	}
 	if a.confirmOpen && a.confirmKind == confirmKindExternal && !a.ctrl && !a.shift && key == "r" {
 		if err := a.externalReload(ctx); err != nil {
 			return err

@@ -549,6 +549,9 @@ func (a *App) confirmOK(ctx context.Context) error {
 		return nil
 	}
 
+	if a.confirmKind == confirmKindExternal && a.recovered(a.extPath) {
+		return a.recoverCopy(ctx)
+	}
 	if a.confirmKind == confirmKindReplaceAll {
 		a.closeConfirm()
 
@@ -683,20 +686,28 @@ func (a *App) confirmViewState() confirmView {
 		}
 	}
 
+	recovery := a.confirmKind == confirmKindExternal && a.recovered(a.extPath)
+	if recovery {
+		hint = "C compare · P copy · R discard · Enter keep · Esc back"
+	}
 	files := append([]string(nil), a.confirmPaths...)
+	if recovery && len(files) == 1 {
+		files[0] = clipPathHead(files[0], 66)
+	}
 	if len(files) > limit {
 		files = files[:limit]
 	}
 
 	return confirmView{
-		Show:    true,
-		Kind:    a.confirmKind,
-		Title:   a.confirmTitle,
-		Message: a.confirmMsg,
-		Files:   files,
-		Count:   len(a.confirmPaths),
-		OkLabel: label,
-		OkHint:  hint,
+		Show:     true,
+		Recovery: recovery,
+		Kind:     a.confirmKind,
+		Title:    a.confirmTitle,
+		Message:  a.confirmMsg,
+		Files:    files,
+		Count:    len(a.confirmPaths),
+		OkLabel:  label,
+		OkHint:   hint,
 
 		Compare:     compare,
 		CompareRows: compareRows,

@@ -1,25 +1,25 @@
 # own-code v0.0.5 — Master phase-wise checklist
 
-Created 2026-12-31 · Planning only · [Previous plan](../v0.0.4/00-master-checklist.md)
+Created 2026-12-31 · Phase 1 in progress · [Previous plan](../v0.0.4/00-master-checklist.md)
 
 Start with crash recovery. The first acceptance test is a real process interruption with two dirty tabs, one externally modified file and zero unintended disk writes. The final scenario combines all seven features across three repositories.
 
 ## Progress
 
-The detailed files own their checklist rows. This table rolls up those rows. Cross-phase checks below are counted separately. No implementation or validation is claimed.
+The detailed files own their checklist rows. This table rolls up those rows. Cross-phase checks below are counted separately. See each phase for test evidence and remaining verification.
 
 | Phase | Checklist | Priority | Verified | Partial | Open |
 |---|---|---|---:|---:|---:|
-| 1 | [Crash recovery](01-crash-recovery.md) | Critical | 0 | 0 | 19 |
+| 1 | [Crash recovery](01-crash-recovery.md) | Critical | 16 | 3 | 0 |
 | 2 | [Local file history](02-local-file-history.md) | High | 0 | 0 | 18 |
 | 3 | [Persistent undo and redo](03-persistent-undo.md) | High | 0 | 0 | 15 |
 | 4 | [Large-file consistency](04-large-file-consistency.md) | High | 0 | 0 | 17 |
 | 5 | [Multi-root workspaces](05-multi-root-workspaces.md) | High | 0 | 0 | 17 |
 | 6 | [Integrated test explorer](06-test-explorer.md) | High | 0 | 0 | 19 |
 | 7 | [Code coverage visualization](07-coverage.md) | Medium | 0 | 0 | 18 |
-| | **Feature total** | | **0** | **0** | **123** |
+| | **Feature total** | | **16** | **3** | **104** |
 | | Cross-phase checks | | 0 | 0 | 10 |
-| | **Overall** | | **0** | **0** | **133** |
+| | **Overall** | | **16** | **3** | **114** |
 
 ## Sequence and decisions
 
@@ -76,3 +76,4 @@ git diff --check
 
 | Date | Revision | Phase IDs | Environment and command | Result and artifacts | Remaining gaps |
 |---|---|---|---|---|---|
+| 2026-12-31 | Working tree on a3760c9 | 1.01–1.19 | Linux Xvfb, two focused batches in phase 1 | 16 recovery and 67 related top-level tests passed. Peak measured job RSS 1,011 and 703 MiB. | Full suite interrupted by machine crash. See partial rows for remaining checks. |

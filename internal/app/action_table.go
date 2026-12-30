@@ -1065,14 +1065,7 @@ func buildExactClickActions() map[string]clickActionSpec {
 			return nil
 		}},
 		"confirm-ok": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
-			if a.confirmKind == confirmKindReplaceAll {
-				a.closeConfirm()
-				return a.startReplaceApply(ctx)
-			}
-			if unsavedKind(a.confirmKind) {
-				return a.confirmUnsavedSave(ctx)
-			}
-			return a.confirmDiscard(ctx)
+			return a.confirmOK(ctx)
 		}},
 		"confirm-save":          {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmUnsavedSave(ctx) }},
 		"confirm-dont-save":     {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmUnsavedDontSave(ctx) }},

@@ -33,6 +33,7 @@ func (a *App) Close() {
 		return
 	}
 
+	a.stopRecovery()
 	a.closeOpenCodeRuntime()
 	a.cancelAllActivityTasks()
 	a.stopDirLoader()
