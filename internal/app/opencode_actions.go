@@ -157,7 +157,7 @@ func (a *App) runOpenCodeAction(ctx context.Context, cmd string) error {
 	a.openCode.historyOpen, a.openCode.modelMenuOpen = false, false
 	switch cmd {
 	case paletteCmdOCStartTask:
-		if a.openCode.selectedSessionID == "" && a.openCode.connected && a.ws != nil && !a.ws.Sample {
+		if a.openCode.selectedSessionID == "" && a.anyOpenCodeConnected() && a.ws != nil && !a.ws.Sample {
 			return a.startOpenCodeDraft(ctx)
 		}
 		a.openCode.panelStatus = firstNonEmpty(a.openCodeActionNotice(), "Describe the task, then press Send.")

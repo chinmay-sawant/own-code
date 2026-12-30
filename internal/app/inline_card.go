@@ -37,24 +37,30 @@ const (
 // single-line cards keep OldText and NewText. OffX and OffY are the user's
 // drag offset from the anchored position, kept across scrolls.
 type inlineCard struct {
-	Show      bool
-	Line      int
-	EndLine   int
-	Left      int
-	Top       int
-	Width     int
-	Title     string
-	Path      string
-	Kind      string
-	OldText   string
-	NewText   string
-	Snippet   string
-	MoreLines int
-	OffX      int
-	OffY      int
-	Hint      string
-	HasPrev   bool
-	HasNext   bool
+	Show            bool
+	Line            int
+	EndLine         int
+	Left            int
+	Top             int
+	Width           int
+	Title           string
+	Path            string
+	Kind            string
+	OldText         string
+	NewText         string
+	Snippet         string
+	MoreLines       int
+	OffX            int
+	OffY            int
+	Hint            string
+	HasPrev         bool
+	HasNext         bool
+	ParentLabel     string
+	SubagentLabel   string
+	SubagentEnabled bool
+	SubagentAuto    bool
+	ModelMenu       string // "", "parent", "subagent"
+	ModelGroups     []openCodeModelGroupRow
 }
 
 // inlineCardFor builds the card for one line. rowTop is the row's top

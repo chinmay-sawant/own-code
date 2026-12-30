@@ -489,5 +489,6 @@ func (a *App) closeInlineCard() {
 	}
 
 	a.inlineCard, a.cardDraft, a.cardNote = inlineCard{}, "", ""
+	a.openCode.inlineModelMenu = ""
 	a.refresh()
 }

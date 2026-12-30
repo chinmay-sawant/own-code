@@ -9,6 +9,7 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 	"github.com/chinmay-sawant/own-code/internal/secretstore"
+	"github.com/chinmay-sawant/own-code/internal/subagent"
 )
 
 // opencodeSettings contains selected non-secret provider/model identifiers.
@@ -24,6 +25,14 @@ type opencodeSettings struct {
 	// PanelStartHidden keeps the chat sidebar closed at launch. The default is
 	// to open it, so a zero value means "open at startup".
 	PanelStartHidden bool `json:"panelStartHidden,omitempty"`
+	// Subagent orchestration settings.
+	SubagentsDisabled     bool   `json:"subagentsDisabled,omitempty"`
+	SubagentProviderID    string `json:"subagentProviderId,omitempty"`
+	SubagentModelID       string `json:"subagentModelId,omitempty"`
+	ExploreProviderID     string `json:"exploreProviderId,omitempty"`
+	ExploreModelID        string `json:"exploreModelId,omitempty"`
+	SubagentMaxConcurrent int    `json:"subagentMaxConcurrent,omitempty"`
+	SubagentMaxSteps      int    `json:"subagentMaxSteps,omitempty"`
 }
 
 func defaultOpenCodeSettings() opencodeSettings { return opencodeSettings{} }
@@ -33,16 +42,39 @@ func (s *opencodeSettings) sanitize() *opencodeSettings {
 		return nil
 	}
 	out := *s
-	out.ProviderID = strings.TrimSpace(out.ProviderID)
-	out.ModelID = strings.TrimSpace(out.ModelID)
-	if len(out.ProviderID) > maxFieldLen {
-		out.ProviderID = ""
+	trimField := func(v string) string {
+		v = strings.TrimSpace(v)
+		if len(v) > maxFieldLen {
+			return ""
+		}
+		return v
 	}
-	if len(out.ModelID) > maxFieldLen {
-		out.ModelID = ""
-	}
+	out.ProviderID = trimField(out.ProviderID)
+	out.ModelID = trimField(out.ModelID)
+	out.SubagentProviderID = trimField(out.SubagentProviderID)
+	out.SubagentModelID = trimField(out.SubagentModelID)
+	out.ExploreProviderID = trimField(out.ExploreProviderID)
+	out.ExploreModelID = trimField(out.ExploreModelID)
 	if out.DockWidth < openCodeDockMin || out.DockWidth > openCodeDockSavedMax {
 		out.DockWidth = 0
+	}
+	if out.SubagentMaxConcurrent < 0 {
+		out.SubagentMaxConcurrent = 0
+	} else if out.SubagentMaxConcurrent > 0 {
+		if out.SubagentMaxConcurrent < subagent.MinMaxConcurrent {
+			out.SubagentMaxConcurrent = subagent.MinMaxConcurrent
+		} else if out.SubagentMaxConcurrent > subagent.MaxMaxConcurrent {
+			out.SubagentMaxConcurrent = subagent.MaxMaxConcurrent
+		}
+	}
+	if out.SubagentMaxSteps < 0 {
+		out.SubagentMaxSteps = 0
+	} else if out.SubagentMaxSteps > 0 {
+		if out.SubagentMaxSteps < subagent.MinMaxSteps {
+			out.SubagentMaxSteps = subagent.MinMaxSteps
+		} else if out.SubagentMaxSteps > subagent.MaxMaxSteps {
+			out.SubagentMaxSteps = subagent.MaxMaxSteps
+		}
 	}
 	return &out
 }
@@ -70,7 +102,7 @@ func (a *App) findOpenCodeModel(selection string) (providerID, modelID string, o
 	if !found || providerID == "" || modelID == "" {
 		return "", "", false
 	}
-	for _, model := range agent.FilterEligible(a.openCode.consoleModels) {
+	for _, model := range agent.FilterEligible(a.allOpenCodeModels()) {
 		if model.ProviderID == providerID && model.ID == modelID {
 			return providerID, modelID, true
 		}
@@ -109,24 +141,97 @@ func (a *App) clearOpenCodeCredentialInputs() {
 // native form state until the catalog request succeeds and are never copied to
 // View or settings.json.
 func (a *App) opencodeAction(ctx context.Context, action string) error {
-	switch action {
-	case "opencode-panel-start-toggle":
+	switch {
+	case action == "opencode-providers-detect":
+		a.detectCLIProviders()
+		a.settingsNote = "Checking installed CLI providers…"
+		return a.redrawSettings(ctx)
+	case strings.HasPrefix(action, "opencode-provider-connect:"):
+		id := strings.TrimPrefix(action, "opencode-provider-connect:")
+		a.connectCLIProvider(id)
+		return a.redrawSettings(ctx)
+	case action == "opencode-subagents-toggle":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		settings.SubagentsDisabled = !settings.SubagentsDisabled
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-subagent-save":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		sel := strings.TrimSpace(a.view.OpenCodeSubagentSelection)
+		if sel == "" {
+			settings.SubagentProviderID = ""
+			settings.SubagentModelID = ""
+			a.settings.OpenCode = &settings
+			a.settingsNote = "Subagent model reset to Auto (DeepSeek default)."
+			a.persistSettings()
+			return a.redrawSettings(ctx)
+		}
+		providerID, modelID, ok := a.findOpenCodeModel(sel)
+		if !ok {
+			a.settingsNote = "Choose a model from a connected provider first."
+			return a.redrawSettings(ctx)
+		}
+		settings.SubagentProviderID = providerID
+		settings.SubagentModelID = modelID
+		a.settings.OpenCode = &settings
+		a.settingsNote = "Subagent model saved."
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-explore-save":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		sel := strings.TrimSpace(a.view.OpenCodeExploreSelection)
+		if sel == "" {
+			settings.ExploreProviderID = ""
+			settings.ExploreModelID = ""
+			a.settings.OpenCode = &settings
+			a.settingsNote = "Explore subagent model reset to default."
+			a.persistSettings()
+			return a.redrawSettings(ctx)
+		}
+		providerID, modelID, ok := a.findOpenCodeModel(sel)
+		if !ok {
+			a.settingsNote = "Choose a model from a connected provider first."
+			return a.redrawSettings(ctx)
+		}
+		settings.ExploreProviderID = providerID
+		settings.ExploreModelID = modelID
+		a.settings.OpenCode = &settings
+		a.settingsNote = "Explore subagent model saved."
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-subagent-conc-dec", action == "opencode-subagent-conc-inc":
+		settings := openCodeSettingsValue(a.settings.OpenCode)
+		cur := settings.SubagentMaxConcurrent
+		if cur <= 0 {
+			cur = subagent.DefaultMaxConcurrent
+		}
+		if action == "opencode-subagent-conc-dec" {
+			cur = max(subagent.MinMaxConcurrent, cur-1)
+		} else {
+			cur = min(subagent.MaxMaxConcurrent, cur+1)
+		}
+		settings.SubagentMaxConcurrent = cur
+		a.settings.OpenCode = &settings
+		a.persistSettings()
+		return a.redrawSettings(ctx)
+	case action == "opencode-panel-start-toggle":
 		settings := openCodeSettingsValue(a.settings.OpenCode)
 		settings.PanelStartHidden = !settings.PanelStartHidden
 		a.settings.OpenCode = &settings
 		a.persistSettings()
 		return a.redrawSettings(ctx)
-	case "opencode-autopilot-toggle":
+	case action == "opencode-autopilot-toggle":
 		settings := openCodeSettingsValue(a.settings.OpenCode)
 		settings.ManualApprovals = !settings.ManualApprovals
 		a.settings.OpenCode = &settings
 		a.persistSettings()
 		return a.redrawSettings(ctx)
-	case "opencode-model-save":
+	case action == "opencode-model-save":
 		settings := openCodeSettingsValue(a.settings.OpenCode)
 		providerID, modelID, ok := a.findOpenCodeModel(a.view.OpenCodeModelSelection)
 		if !ok {
-			a.settingsNote = "Choose a chat model from the connected OpenCode Console catalog first."
+			a.settingsNote = "Choose a chat model from a connected provider catalog first."
 			return a.redrawSettings(ctx)
 		}
 		settings.ProviderID = providerID
@@ -135,7 +240,7 @@ func (a *App) opencodeAction(ctx context.Context, action string) error {
 		a.settingsNote = "OpenCode model saved."
 		a.persistSettings()
 		return a.redrawSettings(ctx)
-	case "opencode-connect":
+	case action == "opencode-connect":
 		key := strings.TrimSpace(a.opencodeCredentialInput("opencode-api-key"))
 		a.clearOpenCodeCredentialInputs()
 		provided := key != ""
@@ -156,7 +261,7 @@ func (a *App) opencodeAction(ctx context.Context, action string) error {
 			return a.redrawSettings(ctx)
 		}
 		return a.redrawSettings(ctx)
-	case "opencode-key-clear":
+	case action == "opencode-key-clear":
 		if err := a.deleteOpenCodeKey(); err != nil {
 			a.openCode.status = "Could not clear the saved OpenCode Console API key."
 			return a.redrawSettings(ctx)
@@ -170,10 +275,14 @@ func (a *App) opencodeAction(ctx context.Context, action string) error {
 }
 
 // AutoConnectOpenCode checks for a persisted Console API key (.env, user
-// secret store, or process environment) and connects in the background so the
-// user does not have to re-enter the key on every launch.
+// secret store, or process environment) and probes installed CLI backends in
+// the background so the user does not have to re-connect on every launch.
 func (a *App) AutoConnectOpenCode() {
-	if a == nil || a.openCode.connected || a.openCode.operation != openCodeOperationNone {
+	if a == nil {
+		return
+	}
+	a.detectCLIProviders()
+	if a.openCode.connected || a.openCode.operation != openCodeOperationNone {
 		return
 	}
 	key, err := a.loadOpenCodeKey()

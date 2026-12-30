@@ -142,7 +142,13 @@ func (c *Client) run(ctx context.Context, req Request, stream bool, emit func(Ev
 	if err := req.Model.Validate(); err != nil {
 		return fail(&Error{Kind: ErrKindInvalid, Message: "model is not eligible: " + err.Error()})
 	}
-	endpoint, _ := req.Model.endpointFor(stream)
+	if IsCLIProtocol(req.Model.Protocol) {
+		return fail(&Error{Kind: ErrKindInvalid, Message: "CLI protocol models require CLIProvider"})
+	}
+	endpoint, err := req.Model.endpointFor(stream)
+	if err != nil {
+		return fail(&Error{Kind: ErrKindInvalid, Message: "model is not eligible: " + err.Error()})
+	}
 	var proto protocolAdapter = chatAdapter{}
 	switch req.Model.Protocol {
 	case ProtocolResponses:

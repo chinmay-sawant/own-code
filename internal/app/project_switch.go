@@ -301,7 +301,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	// Control rail never shows the previous project's commits (or an empty
 	// rail) until the watcher happens to fire.
 	a.ReloadChanges(ctx, false)
-	if a.openCode.panelOpen && a.openCode.connected && !ws.Sample {
+	if a.openCode.panelOpen && a.anyOpenCodeConnected() && !ws.Sample {
 		_ = a.loadOpenCodeSessions()
 	}
 

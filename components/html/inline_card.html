@@ -1,5 +1,5 @@
 {{if .InlineCard.Show}}
-<div class="inline-card" id="inline-card" style="left:{{.InlineCard.Left}}px;top:{{.InlineCard.Top}}px;width:{{.InlineCard.Width}}px" role="dialog" aria-label="{{.InlineCard.Title}} {{.InlineCard.Kind}}">
+<div class="inline-card{{if .InlineCard.ModelMenu}} picker-open{{end}}" id="inline-card" style="left:{{.InlineCard.Left}}px;top:{{.InlineCard.Top}}px;width:{{.InlineCard.Width}}px" role="dialog" aria-label="{{.InlineCard.Title}} {{.InlineCard.Kind}}">
   <header class="inline-card-head">
     <div class="inline-card-top">
       <b>{{.InlineCard.Title}}</b>
@@ -18,8 +18,27 @@
   {{if .InlineCard.MoreLines}}<div class="inline-card-more">+{{.InlineCard.MoreLines}} more</div>{{end}}
   {{if eq .InlineCard.Kind "Line"}}<footer class="inline-card-foot">{{.InlineCard.Hint}} · click the line to edit</footer>{{else}}<footer class="inline-card-foot">{{.InlineCard.Hint}} · click the edited line to edit</footer>{{end}}
   {{if .CardNote}}<div class="inline-card-hint">{{.CardNote}}</div>{{end}}
+  <div class="inline-card-models" id="inline-card-models">
+    <button class="inline-card-pill{{if eq .InlineCard.ModelMenu "parent"}} active{{end}}" id="inline-card-parent-btn" data-action="inline-card-model-toggle:parent" type="button" title="Choose parent model"><span class="inline-card-pill-tag">Parent</span><span class="inline-card-pill-name">{{.InlineCard.ParentLabel}}</span><span aria-hidden="true">&#9662;</span></button>
+    <button class="inline-card-pill{{if eq .InlineCard.ModelMenu "subagent"}} active{{end}}{{if not .InlineCard.SubagentEnabled}} off{{end}}" id="inline-card-subagent-btn" data-action="inline-card-model-toggle:subagent" type="button" title="Choose subagent model"><span class="inline-card-pill-tag">Sub</span><span class="inline-card-pill-name">{{.InlineCard.SubagentLabel}}</span><span aria-hidden="true">&#9662;</span></button>
+  </div>
+  {{if .InlineCard.ModelMenu}}
+  <div class="inline-card-picker" id="inline-card-picker" role="listbox" aria-label="Inline model picker">
+    {{if eq .InlineCard.ModelMenu "subagent"}}
+    <button class="inline-card-picker-item{{if and .InlineCard.SubagentEnabled .InlineCard.SubagentAuto}} active{{end}}" id="inline-card-pick-sub-auto" data-action="inline-card-model-pick:subagent:auto" type="button" role="option">Auto (DeepSeek default)</button>
+    <button class="inline-card-picker-item{{if not .InlineCard.SubagentEnabled}} active{{end}}" id="inline-card-pick-sub-off" data-action="inline-card-model-pick:subagent:off" type="button" role="option">Off (disable subagents)</button>
+    {{end}}
+    {{range .InlineCard.ModelGroups}}
+    <div class="inline-card-picker-group">{{.Name}}</div>
+    {{range .Models}}<button class="inline-card-picker-item{{if .Active}} active{{end}}" id="inline-card-pick-{{$.InlineCard.ModelMenu}}-{{.Key}}" data-action="inline-card-model-pick:{{$.InlineCard.ModelMenu}}:{{.Key}}" type="button" role="option">{{.Name}}</button>{{end}}
+    {{else}}
+    <div class="inline-card-picker-empty">Connect a provider in Settings to choose a model.</div>
+    {{end}}
+  </div>
+  {{end}}
   <div class="inline-card-ask" id="inline-card-ask">
     <input class="inline-card-input" id="inline-card-input" type="text" data-bind="CardDraft" value="{{.CardDraft}}" maxlength="2000" aria-label="Ask about these lines" placeholder="Ask about these lines">
+    <button class="btn inline-card-explain" id="inline-card-explain" data-action="inline-card-explain" type="button" title="Explain these lines in a new chat">Explain</button>
     <button class="btn primary inline-card-send" id="inline-card-send" data-action="inline-card-send" type="button" title="Start a new chat about these lines">Ask</button>
   </div>
 </div>

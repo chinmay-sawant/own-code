@@ -254,36 +254,41 @@ type View struct {
 	SettingsTab string
 	// OpenCode selection and status are safe to render. The API key stays in a
 	// native password input and never enters View.
-	OpenCodeModelSelection string
-	OpenCodeAutopilot      bool
-	OpenCodePanelOnStart   bool
-	OpenCodeModels         []openCodeModelRow
-	OpenCodeStatus         string
-	OpenCodeConnected      bool
-	OpenCodePanel          openCodePanelView
-	OpenCodePrompt         string
-	FontLabel              string
-	EditorZoom             float64
-	TerminalZoom           float64
-	EditorZoomLabel        string
-	TerminalZoomLabel      string
-	KeymapRows             []keymapRow
-	KeymapCapture          string
-	KeymapPending          string
-	KeymapImportPath       string
-	HelpRows               []keymapRow
-	LSPOn                  bool
-	LSPFormatOnSave        bool
-	LineNumbersOn          bool
-	WhitespaceOn           bool
-	WrapFileAvail          bool
-	WrapFileOn             bool
-	LSPRows                []lspServerRow
-	AppName                string
-	AppVersion             string
-	AppScope               string
-	ScanText               string
-	SearchText             string
+	OpenCodeModelSelection        string
+	OpenCodeSubagentSelection     string
+	OpenCodeExploreSelection      string
+	OpenCodeSubagentsOn           bool
+	OpenCodeSubagentMaxConcurrent int
+	OpenCodeProviders             []openCodeProviderRow
+	OpenCodeAutopilot             bool
+	OpenCodePanelOnStart          bool
+	OpenCodeModels                []openCodeModelRow
+	OpenCodeStatus                string
+	OpenCodeConnected             bool
+	OpenCodePanel                 openCodePanelView
+	OpenCodePrompt                string
+	FontLabel                     string
+	EditorZoom                    float64
+	TerminalZoom                  float64
+	EditorZoomLabel               string
+	TerminalZoomLabel             string
+	KeymapRows                    []keymapRow
+	KeymapCapture                 string
+	KeymapPending                 string
+	KeymapImportPath              string
+	HelpRows                      []keymapRow
+	LSPOn                         bool
+	LSPFormatOnSave               bool
+	LineNumbersOn                 bool
+	WhitespaceOn                  bool
+	WrapFileAvail                 bool
+	WrapFileOn                    bool
+	LSPRows                       []lspServerRow
+	AppName                       string
+	AppVersion                    string
+	AppScope                      string
+	ScanText                      string
+	SearchText                    string
 	// ScanBad/SearchBad are the 1-based line numbers holding invalid globs.
 	ScanBad       []int
 	SearchBad     []int

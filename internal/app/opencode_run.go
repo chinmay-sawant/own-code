@@ -18,6 +18,7 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 	"github.com/chinmay-sawant/own-code/internal/remote"
+	"github.com/chinmay-sawant/own-code/internal/subagent"
 )
 
 const (
@@ -211,6 +212,16 @@ func (a *App) retryOpenCodeTurn() error {
 	return a.submitOpenCodePrompt(a.openCode.retryText)
 }
 
+type openCodeSubagentTurnConfig struct {
+	Enabled           bool
+	ProviderID        string
+	ModelID           string
+	ExploreProviderID string
+	ExploreModelID    string
+	MaxConcurrent     int
+	MaxSteps          int
+}
+
 type openCodeTurnParams struct {
 	store     *agentstore.Store
 	manager   *openCodeWorktreeManager
@@ -224,10 +235,16 @@ type openCodeTurnParams struct {
 	// sandboxed instead.
 	autopilot bool
 	prompt    string
-	// client, when set, replaces the Console client built from the saved key.
+	// client, when set, replaces the provider built for the target model.
 	client agent.Provider
-	// backend builds the request provider and resolves routing.
+	// subagentClient, when set, overrides provider creation for subagents in tests.
+	subagentClient agent.Provider
+	// subagentCfg configures parent-to-subagent orchestration for this turn.
+	subagentCfg openCodeSubagentTurnConfig
+	// backend builds the default request provider and resolves routing.
 	backend agent.ProviderDescriptor
+	// registry resolves backends across OpenCode Console and local CLI providers.
+	registry *agent.ProviderRegistry
 	// configDir holds the private per-session proposal directories.
 	configDir string
 	// dirty lists unsaved editor buffers (workspace-relative) at turn start.
@@ -249,8 +266,8 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 	switch {
 	case a.ws == nil || a.ws.Sample:
 		return fail("Open a project folder to use OpenCode sessions.")
-	case !a.openCode.connected:
-		return fail("Connect to OpenCode Console in Settings to send a message.")
+	case !a.anyOpenCodeConnected():
+		return fail("Connect a provider in Settings to send a message.")
 	case prompt == "":
 		return fail("Type a message first.")
 	case len(openCodeTypedPart(prompt)) > 12000:
@@ -305,18 +322,41 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 			a.page.Form().SetFormValue("opencode-prompt", held)
 		}
 	}
-	a.openCode.panelStatus = "Sending to OpenCode Console…"
+	allModels := a.allOpenCodeModels()
+	backendName := a.openCodeBackend().DisplayName
+	for _, m := range allModels {
+		if m.ProviderID == run.provider && m.ID == run.model {
+			if desc, ok := a.openCodeBackendRegistry().DescriptorForModel(m); ok && desc.DisplayName != "" {
+				backendName = desc.DisplayName
+			}
+			break
+		}
+	}
+	a.openCode.panelStatus = "Sending to " + backendName + "…"
 	a.refresh()
+	st := openCodeSettingsValue(a.settings.OpenCode)
 	params := openCodeTurnParams{
-		backend: a.openCodeBackend(),
-		store:   a.openCode.store, manager: manager,
-		models:  append([]opencode.ConsoleModel(nil), a.openCode.consoleModels...),
+		backend:  a.openCodeBackend(),
+		registry: a.openCodeBackendRegistry(),
+		store:    a.openCode.store, manager: manager,
+		models:  append([]opencode.ConsoleModel(nil), allModels...),
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
-		autopilot: !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals,
-		client:    a.openCode.testProvider, configDir: a.openCodeStateDir(),
-		dirty:   a.dirtyRelPaths(directory),
-		recheck: recheck, typedPrompt: typed,
+		autopilot:      !st.ManualApprovals,
+		client:         a.openCode.testProvider,
+		subagentClient: a.openCode.testSubagentProvider,
+		subagentCfg: openCodeSubagentTurnConfig{
+			Enabled:           !st.SubagentsDisabled,
+			ProviderID:        st.SubagentProviderID,
+			ModelID:           st.SubagentModelID,
+			ExploreProviderID: st.ExploreProviderID,
+			ExploreModelID:    st.ExploreModelID,
+			MaxConcurrent:     st.SubagentMaxConcurrent,
+			MaxSteps:          st.SubagentMaxSteps,
+		},
+		configDir: a.openCodeStateDir(),
+		dirty:     a.dirtyRelPaths(directory),
+		recheck:   recheck, typedPrompt: typed,
 	}
 	go executeOpenCodeTurn(runCtx, params)
 	return nil
@@ -399,7 +439,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		finish("The private proposal directory could not be prepared.")
 		return
 	}
-	registry, err := agentbridge.NewRegistryWith(root,
+	baseTools, err := agentbridge.NewRegistryWith(root,
 		agenttools.WithProposalRoot(proposalDir),
 		agenttools.SandboxedShellIf(p.autopilot),
 		agenttools.WithProposalSink(func(sctx context.Context, prop agenttools.Proposal) error {
@@ -412,22 +452,20 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		finish("Agent tools could not be prepared for the worktree.")
 		return
 	}
+	backendReg := p.registry
+	if backendReg == nil {
+		backendReg = agent.NewProviderRegistry()
+	}
 	provider := p.client
 	if provider == nil {
-		key, kerr := loadOpenCodeKeyForDir(p.directory)
-		if kerr != nil {
-			finish("Could not read the OpenCode Console API key.")
-			return
-		}
-		client, cerr := p.backend.NewRequestProvider(key)
+		client, cleanup, cerr := buildProviderForTarget(backendReg, p.directory, target)
 		if cerr != nil {
-			finish("The OpenCode Console API key is invalid.")
+			finish("Could not connect to the selected provider: " + cerr.Error())
 			return
 		}
 		provider = client
-		// The key is loaded only for this request; drop it when the turn ends.
-		if f, ok := client.(interface{ Forget() }); ok {
-			defer f.Forget()
+		if cleanup != nil {
+			defer cleanup()
 		}
 	}
 	ask := func(actx context.Context, req agent.ApprovalRequest) (bool, error) {
@@ -455,11 +493,50 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 			return false, errors.New("approval timed out")
 		}
 	}
+	approver := agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), ask)
+	var toolReg agent.ToolRegistry = baseTools
+	systemPrompt := openCodeSystemPrompt
+	if p.subagentCfg.Enabled {
+		subMgr, serr := subagent.NewManager(subagent.Config{
+			Enabled:           true,
+			MaxConcurrent:     p.subagentCfg.MaxConcurrent,
+			MaxSteps:          p.subagentCfg.MaxSteps,
+			DefaultProviderID: p.subagentCfg.ProviderID,
+			DefaultModelID:    p.subagentCfg.ModelID,
+			ExploreProviderID: p.subagentCfg.ExploreProviderID,
+			ExploreModelID:    p.subagentCfg.ExploreModelID,
+			Catalog:           p.models,
+			DefaultModel:      agent.PreferredDeepSeekModel,
+			ParentTarget:      target,
+			WorktreeRoot:      root,
+			ParentSessionID:   p.sessionID,
+			ParentTurnID:      p.turnID,
+			Approver:          approver,
+			BindContext:       agentbridge.BindContext,
+			BuildProvider: func(_ context.Context, subTarget agent.ModelTarget) (agent.Provider, func(), error) {
+				if p.subagentClient != nil {
+					return p.subagentClient, nil, nil
+				}
+				if p.client != nil {
+					return p.client, nil, nil
+				}
+				return buildProviderForTarget(backendReg, p.directory, subTarget)
+			},
+			BuildTools: func(role subagent.RoleSpec) (agent.ToolRegistry, error) {
+				return subagent.FilteredToolRegistry(baseTools, role.AllowedTools), nil
+			},
+		})
+		if serr == nil {
+			defer subMgr.Close()
+			toolReg = subagent.WrapRegistry(baseTools, subMgr)
+			systemPrompt += "\n\n" + subagent.SystemPromptAddon(subMgr.DefaultModelLabel(), subMgr.MaxConcurrent())
+		}
+	}
 	runner, err := agent.NewRunner(agent.Config{
-		Store: p.store, Provider: provider, Tools: registry,
-		Approver:    agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), ask),
+		Store: p.store, Provider: provider, Tools: toolReg,
+		Approver:    approver,
 		BindContext: agentbridge.BindContext,
-		System:      openCodeSystemPrompt,
+		System:      systemPrompt,
 	})
 	if err != nil {
 		finish("The agent runner could not be created.")

@@ -891,6 +891,10 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.askFromLineCard()
 			return a.page.Redraw(ctx)
 		}},
+		"inline-card-explain": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.explainFromLineCard()
+			return a.page.Redraw(ctx)
+		}},
 		"inline-card-close":    {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeInlineCard(); return nil }},
 		"inline-card-prev":     {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.inlineCardStep(-1); return nil }},
 		"inline-card-next":     {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.inlineCardStep(1); return nil }},
@@ -1203,6 +1207,29 @@ func buildPrefixClickActions() []clickPrefixSpec {
 				return a.openTerminalLink(ctx, r, col)
 			}
 			return nil
+		}},
+		{Prefix: "inline-card-model-toggle:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if s != "parent" && s != "subagent" {
+				return nil
+			}
+			if a.openCode.inlineModelMenu == s {
+				a.openCode.inlineModelMenu = ""
+			} else {
+				a.openCode.inlineModelMenu = s
+			}
+			a.refresh()
+			return nil
+		}},
+		{Prefix: "inline-card-model-pick:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			target, val, ok := strings.Cut(s, ":")
+			if !ok {
+				return nil
+			}
+			a.openCode.inlineModelMenu = ""
+			if target == "subagent" {
+				return a.pickOpenCodeSubagentModel(val)
+			}
+			return a.pickOpenCodeModel(val)
 		}},
 		{Prefix: "inline-card:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
 			if line, ok := actionIndex(s, ""); ok {

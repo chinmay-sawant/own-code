@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 	"github.com/chinmay-sawant/own-code/internal/remote"
@@ -62,21 +63,26 @@ type openCodePanelView struct {
 	ModelMenuOpen bool
 	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
 	// its two choices inline (no popover, no shadow).
-	Autopilot      bool
-	ModeMenuOpen   bool
-	ModelMenuTop   int
-	ModelScroll    bool
-	TranscriptRail openCodeRailView
-	HistoryRail    openCodeRailView
-	ModelRailLeft  int
-	ModelRailTop   int
-	ModelTrackH    int
-	ModelThumbTop  int
-	ModelThumbH    int
-	ModelLabel     string
-	ModelState     string
-	ModelNote      string
-	ModelGroups    []openCodeModelGroupRow
+	Autopilot       bool
+	ModeMenuOpen    bool
+	ModelMenuTop    int
+	ModelScroll     bool
+	TranscriptRail  openCodeRailView
+	HistoryRail     openCodeRailView
+	ModelRailLeft   int
+	ModelRailTop    int
+	ModelTrackH     int
+	ModelThumbTop   int
+	ModelThumbH     int
+	ModelLabel      string
+	ModelState      string
+	ModelNote       string
+	ModelMenuTarget string // "", "parent", "subagent"
+	ModelGroups     []openCodeModelGroupRow
+	SubagentEnabled bool
+	SubagentAuto    bool
+	SubagentLabel   string
+	SubagentState   string
 }
 
 // openCodePanelOtherRow is a saved session from a different workspace.
@@ -172,7 +178,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 		Open:               a.openCode.panelOpen,
 		Busy:               a.openCode.operation >= openCodeOperationSessions,
 		WorkspaceAvailable: a.ws != nil && !a.ws.Sample,
-		Connected:          a.openCode.connected,
+		Connected:          a.anyOpenCodeConnected(),
 		Status:             a.openCode.panelStatus,
 		SelectedID:         a.openCode.selectedSessionID,
 		CanReview:          a.openCode.reviewable && a.openCode.selectedSessionID != "" && a.openCode.operation == openCodeOperationNone,
@@ -409,7 +415,7 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		a.openCode.modeMenuOpen = false
 		a.refresh()
 		return nil
-	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-history-"):
+	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-subagent-") || strings.HasPrefix(action, "opencode-panel-history-"):
 		return a.openCodeChromeAction(action)
 	case action == "opencode-panel-toggle":
 		if a.agentDockWidth() > 0 {
@@ -619,7 +625,7 @@ func (a *App) loadOpenCodeSessions() error {
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationSessions)
 	store, directory := a.openCode.store, a.ws.Root
-	connected, result := a.openCode.connected, a.openCode.results
+	connected, result := a.anyOpenCodeConnected(), a.openCode.results
 	recovery := a.openCode.recoveryNote
 	a.openCode.panelStatus = "Loading local sessions…"
 	a.refresh()
@@ -669,8 +675,8 @@ func (a *App) startOpenCodeDraft(ctx context.Context) error {
 		a.refresh()
 		return nil
 	}
-	if !a.openCode.connected || a.openCode.consoleClient == nil {
-		a.openCode.panelStatus = "Connect to OpenCode Console in Settings before creating a session."
+	if !a.anyOpenCodeConnected() {
+		a.openCode.panelStatus = "Connect a provider in Settings before creating a session."
 		a.refresh()
 		return nil
 	}
@@ -692,18 +698,30 @@ func (a *App) createOpenCodeSession() error {
 		a.refresh()
 		return nil
 	}
-	if !a.openCode.connected || a.openCode.consoleClient == nil {
+	if !a.anyOpenCodeConnected() {
 		a.restorePendingOpenCodePrompt()
-		a.openCode.panelStatus = "Connect to OpenCode Console in Settings before creating a session."
+		a.openCode.panelStatus = "Connect a provider in Settings before creating a session."
 		a.refresh()
 		return nil
 	}
 	settings := openCodeSettingsValue(a.settings.OpenCode)
 	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID)); !ok {
+		if a.maybeAutoSelectDefaultModel() {
+			settings = openCodeSettingsValue(a.settings.OpenCode)
+		}
+	}
+	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID)); !ok {
 		a.restorePendingOpenCodePrompt()
 		a.openCode.panelStatus = "Choose an available model before starting a chat."
 		a.refresh()
 		return nil
+	}
+	sessionAgent := agent.DefaultProviderID
+	for _, m := range a.allOpenCodeModels() {
+		if m.ProviderID == settings.ProviderID && m.ID == settings.ModelID {
+			sessionAgent = agent.BackendIDForModel(m)
+			break
+		}
 	}
 	if err := a.ensureOpenCodeStore(); err != nil {
 		a.restorePendingOpenCodePrompt()
@@ -753,7 +771,7 @@ func (a *App) createOpenCodeSession() error {
 			ProviderID:     settings.ProviderID,
 			ModelID:        settings.ModelID,
 			Title:          title,
-			Agent:          "opencode",
+			Agent:          sessionAgent,
 			Model:          settings.ProviderID + "/" + settings.ModelID,
 			Status:         agentstore.SessionQueued,
 		})

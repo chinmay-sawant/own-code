@@ -104,6 +104,7 @@ select.settings-input { height: auto; min-height: 34px; }
 .settings-opencode-status { display: flex; align-items: center; gap: var(--sp-4); min-height: 34px; padding: 8px 10px; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); color: var(--muted); font-size: var(--fs-lg); }
 .settings-opencode-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background-color: var(--muted); }
 .settings-opencode-dot.connected { background-color: var(--green); }
+.settings-provider-row { gap: var(--sp-4); }
 .settings-invalid { color: var(--red); background-color: var(--red-bg); border: 1px solid var(--red); border-radius: var(--radius-lg); padding: 8px 10px; margin: 8px 0; font-size: var(--fs-lg); line-height: 1.5; }
 .settings-note { color: var(--muted); font-size: var(--fs-lg); line-height: 1.5; margin-top: 12px; }
 .settings-foot { display: flex; align-items: center; gap: var(--sp-5); margin-top: 14px; flex-wrap: wrap; }

@@ -8,7 +8,10 @@ import (
 // "Ask about these lines" on the line card starts a new chat in the panel,
 // with the lines attached, where the answer has room and can be followed up.
 
-const cardAskInput = "inline-card-input"
+const (
+	cardAskInput               = "inline-card-input"
+	cardExplainDefaultQuestion = "Explain these lines: what they do, why they are written this way, and anything surprising."
+)
 
 func (a *App) askFromLineCard() {
 	if a.page == nil || !a.inlineCard.Show {
@@ -18,26 +21,53 @@ func (a *App) askFromLineCard() {
 	if question == "" {
 		return
 	}
+	a.askFromLineCardWith(question)
+}
+
+func (a *App) explainFromLineCard() {
+	if a.page == nil || !a.inlineCard.Show {
+		return
+	}
+	question := strings.TrimSpace(a.page.Form().FormValue(cardAskInput))
+	if question == "" {
+		question = cardExplainDefaultQuestion
+	}
+	a.askFromLineCardWith(question)
+}
+
+func (a *App) askFromLineCardWith(question string) {
+	if a.page == nil || !a.inlineCard.Show {
+		return
+	}
+	question = strings.TrimSpace(question)
+	if question == "" {
+		return
+	}
 	// Check everything before touching the current chat, so a refusal leaves
 	// it, and the typed question, as they were.
 	fail := func(msg string) {
 		a.cardNote = msg
 		a.refresh()
 	}
-	settings := openCodeSettingsValue(a.settings.OpenCode)
-	_, _, modelOK := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID))
 	switch {
 	case a.ws == nil || a.ws.Sample:
 		fail("Open a project folder to use the chat.")
 		return
-	case !a.openCode.connected || a.openCode.consoleClient == nil:
-		fail("Connect to OpenCode Console in Settings first.")
-		return
-	case !modelOK:
-		fail("Choose an available model in the chat first.")
+	case !a.anyOpenCodeConnected():
+		fail("Connect a provider in Settings first.")
 		return
 	case a.openCode.operation == openCodeOperationCreateSession:
 		fail("A chat is still being created. Try again.")
+		return
+	}
+	settings := openCodeSettingsValue(a.settings.OpenCode)
+	_, _, modelOK := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID))
+	if !modelOK && a.maybeAutoSelectDefaultModel() {
+		settings = openCodeSettingsValue(a.settings.OpenCode)
+		_, _, modelOK = a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID))
+	}
+	if !modelOK {
+		fail("Choose an available model in the chat first.")
 		return
 	}
 	chip, err := a.lineCardChip()

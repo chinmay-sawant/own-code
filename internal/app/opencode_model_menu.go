@@ -95,6 +95,10 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	v.HistoryOpen = a.openCode.historyOpen
 	v.HistoryTop = -a.openCode.historyScroll.offset()
 	v.ModelMenuOpen = a.openCode.modelMenuOpen
+	v.ModelMenuTarget = a.openCode.modelMenuTarget
+	if v.ModelMenuTarget == "" {
+		v.ModelMenuTarget = "parent"
+	}
 	v.ModelMenuTop = -a.openCode.modelScroll.offset()
 	a.fillOpenCodeModelRail(v)
 	v.TranscriptRail = a.openCodeRail(&a.openCode.scroll, openCodeTranscriptViewportID, a.openCode.panelOpen)
@@ -107,21 +111,33 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	}
 
 	curP, curM := a.openCodeSelectedModel()
-	if a.openCode.connected {
-		for _, g := range agent.GroupEligible(backend.ID, a.openCode.consoleModels) {
+	subP, subM, subAuto, subOn := a.effectiveSubagentModel()
+	v.SubagentEnabled = subOn
+	v.SubagentAuto = subAuto
+	pickingSub := v.ModelMenuOpen && v.ModelMenuTarget == "subagent"
+	if a.anyOpenCodeConnected() {
+		for _, g := range agent.GroupEligible(backend.ID, a.allOpenCodeModels()) {
 			row := openCodeModelGroupRow{Name: g.ProviderName}
 			for _, m := range g.Models {
-				active := m.ProviderID == curP && m.ModelID == curM
+				parentActive := m.ProviderID == curP && m.ModelID == curM
+				subActive := subOn && !subAuto && m.ProviderID == subP && m.ModelID == subM
+				active := parentActive
+				if pickingSub {
+					active = subActive
+				}
 				row.Models = append(row.Models, openCodeModelItem{Key: m.Key(), Name: m.Name, Active: active})
-				if active {
+				if parentActive {
 					v.ModelLabel = m.Name
+				}
+				if subOn && m.ProviderID == subP && m.ModelID == subM {
+					v.SubagentLabel = m.Name
 				}
 			}
 			v.ModelGroups = append(v.ModelGroups, row)
 		}
 	}
 	switch {
-	case !a.openCode.connected:
+	case !a.anyOpenCodeConnected():
 		v.ModelState, v.ModelLabel = openCodeModelMissingKey, "No API key"
 		v.ModelNote = "Add " + withArticle(backend.DisplayName) + " key in Settings to choose a model."
 	case len(v.ModelGroups) == 0:
@@ -132,6 +148,17 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	case v.ModelLabel == "":
 		v.ModelState, v.ModelLabel = openCodeModelUnavailable, curM+" (unavailable)"
 		v.ModelNote = "This model is no longer in the catalog. Pick another."
+	}
+	switch {
+	case !subOn:
+		v.SubagentLabel = "Off"
+	case subAuto && v.SubagentLabel != "":
+		v.SubagentLabel = "Auto · " + v.SubagentLabel
+	case subAuto:
+		v.SubagentLabel = "Auto (DeepSeek)"
+	case v.SubagentLabel == "" && subM != "":
+		v.SubagentState = openCodeModelUnavailable
+		v.SubagentLabel = subM + " (unavailable)"
 	}
 }
 
@@ -168,8 +195,8 @@ func (a *App) dismissOpenCodeDropdowns(box ownframe.Box) {
 		return
 	}
 	if box.ID == openCodeModelRailID || box.ID == openCodeModelThumbID ||
-		strings.HasPrefix(box.Action, "opencode-panel-model-") || strings.HasPrefix(box.Action, "opencode-panel-history-") ||
-		strings.HasPrefix(box.Action, "opencode-session-pick:") {
+		strings.HasPrefix(box.Action, "opencode-panel-model-") || strings.HasPrefix(box.Action, "opencode-panel-subagent-") ||
+		strings.HasPrefix(box.Action, "opencode-panel-history-") || strings.HasPrefix(box.Action, "opencode-session-pick:") {
 		return
 	}
 	cx, cy := box.X+box.W/2, box.Y+box.H/2
@@ -192,7 +219,25 @@ func (a *App) dismissOpenCodeDropdowns(box ownframe.Box) {
 func (a *App) openCodeChromeAction(action string) error {
 	switch {
 	case action == "opencode-panel-model-toggle":
-		a.openCode.modelMenuOpen = !a.openCode.modelMenuOpen
+		if a.openCode.modelMenuOpen && a.openCode.modelMenuTarget != "subagent" {
+			a.openCode.modelMenuOpen = false
+		} else {
+			a.openCode.modelMenuOpen = true
+			a.openCode.modelMenuTarget = "parent"
+		}
+		a.openCode.historyOpen = false
+		a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
+		a.openCode.modelMenuDrag = false
+		a.openCode.modelMenuX, a.openCode.modelMenuY, a.openCode.modelMenuW, a.openCode.modelMenuH = 0, 0, 0, 0
+		a.refresh()
+		return nil
+	case action == "opencode-panel-subagent-toggle":
+		if a.openCode.modelMenuOpen && a.openCode.modelMenuTarget == "subagent" {
+			a.openCode.modelMenuOpen = false
+		} else {
+			a.openCode.modelMenuOpen = true
+			a.openCode.modelMenuTarget = "subagent"
+		}
 		a.openCode.historyOpen = false
 		a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
 		a.openCode.modelMenuDrag = false
@@ -207,8 +252,98 @@ func (a *App) openCodeChromeAction(action string) error {
 		return nil
 	case strings.HasPrefix(action, "opencode-panel-model-pick:"):
 		return a.pickOpenCodeModel(strings.TrimPrefix(action, "opencode-panel-model-pick:"))
+	case strings.HasPrefix(action, "opencode-panel-subagent-pick:"):
+		return a.pickOpenCodeSubagentModel(strings.TrimPrefix(action, "opencode-panel-subagent-pick:"))
 	}
 	return nil
+}
+
+// pickOpenCodeSubagentModel updates the subagent model setting ("auto" = DeepSeek
+// default, "off" = disable subagents, or "provider/model" from the connected catalog).
+func (a *App) pickOpenCodeSubagentModel(choice string) error {
+	st := openCodeSettingsValue(a.settings.OpenCode)
+	switch strings.TrimSpace(choice) {
+	case "", "auto":
+		st.SubagentsDisabled = false
+		st.SubagentProviderID = ""
+		st.SubagentModelID = ""
+		a.openCode.panelStatus = "Subagent: Auto (DeepSeek)"
+	case "off":
+		st.SubagentsDisabled = true
+		a.openCode.panelStatus = "Subagents disabled."
+	default:
+		providerID, modelID, ok := a.findOpenCodeModel(choice)
+		if !ok {
+			a.openCode.panelStatus = "That subagent model is not available in the current catalog."
+			a.refresh()
+			return nil
+		}
+		st.SubagentsDisabled = false
+		st.SubagentProviderID = providerID
+		st.SubagentModelID = modelID
+		a.openCode.panelStatus = "Subagent: " + a.openCodeModelDisplayName(providerID, modelID)
+	}
+	a.settings.OpenCode = &st
+	a.persistSettings()
+	a.openCode.modelMenuOpen = false
+	a.openCode.modelMenuDrag = false
+	a.refresh()
+	return nil
+}
+
+// fillInlineCardModels populates the floating inline card's parent and subagent
+// model pills and optional compact picker list.
+func (a *App) fillInlineCardModels(card *inlineCard) {
+	if card == nil || !card.Show {
+		return
+	}
+	curP, curM := a.openCodeSelectedModel()
+	subP, subM, subAuto, subOn := a.effectiveSubagentModel()
+	card.SubagentEnabled = subOn
+	card.SubagentAuto = subAuto
+	card.ModelMenu = a.openCode.inlineModelMenu
+	if !a.anyOpenCodeConnected() {
+		card.ParentLabel = "Connect in Settings"
+		if subOn {
+			card.SubagentLabel = "Auto (DeepSeek)"
+		} else {
+			card.SubagentLabel = "Off"
+		}
+		return
+	}
+	if curP != "" && curM != "" {
+		card.ParentLabel = a.openCodeModelDisplayName(curP, curM)
+	} else if m, ok := agent.PreferredDeepSeekModel(a.allOpenCodeModels()); ok {
+		card.ParentLabel = a.openCodeModelDisplayName(m.ProviderID, m.ID)
+	} else {
+		card.ParentLabel = "Select model"
+	}
+	switch {
+	case !subOn:
+		card.SubagentLabel = "Off"
+	case subAuto && subM != "":
+		card.SubagentLabel = "Auto · " + a.openCodeModelDisplayName(subP, subM)
+	case subAuto:
+		card.SubagentLabel = "Auto (DeepSeek)"
+	default:
+		card.SubagentLabel = a.openCodeModelDisplayName(subP, subM)
+	}
+	if card.ModelMenu == "" {
+		return
+	}
+	pickingSub := card.ModelMenu == "subagent"
+	backend := a.openCodeBackend()
+	for _, g := range agent.GroupEligible(backend.ID, a.allOpenCodeModels()) {
+		row := openCodeModelGroupRow{Name: g.ProviderName}
+		for _, m := range g.Models {
+			active := m.ProviderID == curP && m.ModelID == curM
+			if pickingSub {
+				active = subOn && !subAuto && m.ProviderID == subP && m.ModelID == subM
+			}
+			row.Models = append(row.Models, openCodeModelItem{Key: m.Key(), Name: m.Name, Active: active})
+		}
+		card.ModelGroups = append(card.ModelGroups, row)
+	}
 }
 
 // pickOpenCodeModel validates the choice against the live catalog at selection
@@ -224,13 +359,19 @@ func (a *App) pickOpenCodeModel(key string) error {
 	providerID, modelID, ok := a.findOpenCodeModel(key)
 	modelName := modelID
 	if ok {
-		for _, m := range a.openCode.consoleModels {
+		for _, m := range a.allOpenCodeModels() {
 			if m.ProviderID == providerID && m.ID == modelID {
-				_, err := a.openCodeBackend().Resolve(m)
+				var err error
+				if desc, found := a.openCodeBackendRegistry().DescriptorForModel(m); found {
+					_, err = desc.Resolve(m)
+				} else {
+					_, err = agent.ResolveModel(m)
+				}
 				ok = err == nil
 				if n := strings.TrimSpace(m.Name); n != "" {
 					modelName = n
 				}
+				break
 			}
 		}
 	}

@@ -244,6 +244,11 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.ModelLabel != next.ModelLabel ||
 		prev.ModelState != next.ModelState ||
 		prev.ModelNote != next.ModelNote ||
+		prev.ModelMenuTarget != next.ModelMenuTarget ||
+		prev.SubagentEnabled != next.SubagentEnabled ||
+		prev.SubagentAuto != next.SubagentAuto ||
+		prev.SubagentLabel != next.SubagentLabel ||
+		prev.SubagentState != next.SubagentState ||
 		!sameOpenCodeModelGroups(prev.ModelGroups, next.ModelGroups) ||
 		(prev.PendingSwitch == nil) != (next.PendingSwitch == nil) ||
 		len(prev.OtherSessions) != len(next.OtherSessions) ||
