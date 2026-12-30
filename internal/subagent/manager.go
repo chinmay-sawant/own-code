@@ -90,20 +90,11 @@ func normalizeConfig(cfg Config) Config {
 	if cfg.MaxQueued > MaxMaxQueued {
 		cfg.MaxQueued = MaxMaxQueued
 	}
-	if cfg.MaxSteps <= 0 {
-		cfg.MaxSteps = DefaultMaxSteps
+	if cfg.MaxSteps < 0 {
+		cfg.MaxSteps = 0
 	}
-	if cfg.MaxSteps < MinMaxSteps {
-		cfg.MaxSteps = MinMaxSteps
-	}
-	if cfg.MaxSteps > MaxMaxSteps {
-		cfg.MaxSteps = MaxMaxSteps
-	}
-	if cfg.Timeout <= 0 {
-		cfg.Timeout = DefaultTimeout
-	}
-	if cfg.Timeout > MaxTimeout {
-		cfg.Timeout = MaxTimeout
+	if cfg.Timeout < 0 {
+		cfg.Timeout = 0
 	}
 	if cfg.ResolveModel == nil {
 		cfg.ResolveModel = agent.ResolveModel
@@ -299,12 +290,16 @@ func (m *Manager) Spawn(ctx context.Context, spec SpawnSpec) (JobSnapshot, error
 		name = id
 	}
 
+	parentCtx := ctx
+	if spec.Background {
+		parentCtx = m.baseCtx
+	}
 	var childCtx context.Context
 	var cancel context.CancelFunc
-	if spec.Background {
-		childCtx, cancel = context.WithTimeout(m.baseCtx, m.cfg.Timeout)
+	if m.cfg.Timeout > 0 {
+		childCtx, cancel = context.WithTimeout(parentCtx, m.cfg.Timeout)
 	} else {
-		childCtx, cancel = context.WithTimeout(ctx, m.cfg.Timeout)
+		childCtx, cancel = context.WithCancel(parentCtx)
 	}
 
 	now := time.Now().UTC()
@@ -650,7 +645,7 @@ func (m *Manager) runChild(ctx context.Context, job *jobState) (summary string, 
 	}
 
 	var lastText string
-	for step := 0; step < m.cfg.MaxSteps; step++ {
+	for step := 0; m.cfg.MaxSteps == 0 || step < m.cfg.MaxSteps; step++ {
 		if ctx.Err() != nil {
 			return lastText, steps, toolCalls, ctx.Err()
 		}

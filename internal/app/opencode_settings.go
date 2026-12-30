@@ -69,12 +69,6 @@ func (s *opencodeSettings) sanitize() *opencodeSettings {
 	}
 	if out.SubagentMaxSteps < 0 {
 		out.SubagentMaxSteps = 0
-	} else if out.SubagentMaxSteps > 0 {
-		if out.SubagentMaxSteps < subagent.MinMaxSteps {
-			out.SubagentMaxSteps = subagent.MinMaxSteps
-		} else if out.SubagentMaxSteps > subagent.MaxMaxSteps {
-			out.SubagentMaxSteps = subagent.MaxMaxSteps
-		}
 	}
 	return &out
 }

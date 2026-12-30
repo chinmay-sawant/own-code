@@ -12,9 +12,10 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 )
 
-// Defaults for Config.
+// Defaults for Config. DefaultMaxSteps = 0 means unlimited steps per turn
+// (no artificial step cap unless a positive MaxSteps is explicitly set).
 const (
-	DefaultMaxSteps     = 12
+	DefaultMaxSteps     = 0
 	DefaultMaxArgsBytes = 64 * 1024
 	partFlushBytes      = 512
 	partFlushInterval   = 150 * time.Millisecond
@@ -136,8 +137,8 @@ func NewRunner(cfg Config) (*Runner, error) {
 	if cfg.Store == nil || cfg.Provider == nil || cfg.Tools == nil {
 		return nil, errors.New("agent: runner needs a store, provider, and tool registry")
 	}
-	if cfg.MaxSteps <= 0 {
-		cfg.MaxSteps = DefaultMaxSteps
+	if cfg.MaxSteps < 0 {
+		cfg.MaxSteps = 0
 	}
 	if cfg.MaxArgsBytes <= 0 || cfg.MaxArgsBytes > DefaultMaxArgsBytes {
 		cfg.MaxArgsBytes = DefaultMaxArgsBytes
@@ -248,7 +249,7 @@ func (r *Runner) run(ctx context.Context, in RunInput) (Outcome, error) {
 		providerTools = nil
 	}
 
-	for step := 0; step < r.cfg.MaxSteps; step++ {
+	for step := 0; r.cfg.MaxSteps == 0 || step < r.cfg.MaxSteps; step++ {
 		if ctx.Err() != nil {
 			return t.finish(agentstore.TurnInterrupted, "canceled", "canceled")
 		}

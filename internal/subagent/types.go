@@ -102,7 +102,8 @@ func (s JobStatus) IsTerminal() bool {
 	return s == StatusCompleted || s == StatusFailed || s == StatusCanceled
 }
 
-// Config defaults and bounds.
+// Config defaults and bounds. DefaultMaxSteps = 0 and DefaultTimeout = 0 mean
+// no step limit and no wall-clock timeout cap unless explicitly configured.
 const (
 	DefaultMaxConcurrent = 4
 	MinMaxConcurrent     = 1
@@ -112,12 +113,10 @@ const (
 	MinMaxQueued     = 1
 	MaxMaxQueued     = 64
 
-	DefaultMaxSteps = 8
+	DefaultMaxSteps = 0
 	MinMaxSteps     = 1
-	MaxMaxSteps     = 20
 
-	DefaultTimeout = 5 * time.Minute
-	MaxTimeout     = 15 * time.Minute
+	DefaultTimeout = 0
 )
 
 // Config configures a subagent Manager for a parent turn or session.

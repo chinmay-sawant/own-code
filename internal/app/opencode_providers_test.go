@@ -110,7 +110,7 @@ func TestOpenCodeSubagentSettingsActionsAndSanitize(t *testing.T) {
 	}).sanitize()
 	if s.SubagentProviderID != "deepseek" || s.SubagentModelID != "deepseek-v4-flash" ||
 		s.ExploreProviderID != "claude-cli" || s.ExploreModelID != "sonnet" ||
-		s.SubagentMaxConcurrent != subagent.MaxMaxConcurrent || s.SubagentMaxSteps != subagent.MaxMaxSteps {
+		s.SubagentMaxConcurrent != subagent.MaxMaxConcurrent || s.SubagentMaxSteps != 99 {
 		t.Fatalf("sanitized = %+v", s)
 	}
 

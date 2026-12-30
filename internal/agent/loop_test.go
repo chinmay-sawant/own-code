@@ -440,6 +440,28 @@ func TestMaxStepsTerminal(t *testing.T) {
 	}
 }
 
+func TestUnlimitedStepsByDefault(t *testing.T) {
+	e := newEnv(t, func(c *Config) { c.MaxSteps = 0 })
+	const toolSteps = 20
+	script := make([]Result, 0, toolSteps+1)
+	for i := 0; i < toolSteps; i++ {
+		script = append(script, toolStep(tc("echo", `{"msg":"step"}`)))
+	}
+	script = append(script, Result{Status: StatusCompleted, Text: "all done after 20 tool steps"})
+	e.prov.script["s1"] = script
+
+	out := e.do(t, "s1", "t1")
+	if out.Status != agentstore.TurnCompleted || out.Reason != "final" {
+		t.Fatalf("outcome = %+v, want completed/final", out)
+	}
+	if out.Steps != toolSteps+1 || out.ToolCalls != toolSteps {
+		t.Fatalf("steps=%d toolCalls=%d, want %d/%d", out.Steps, out.ToolCalls, toolSteps+1, toolSteps)
+	}
+	if out.Text != "all done after 20 tool steps" {
+		t.Fatalf("text = %q", out.Text)
+	}
+}
+
 func TestProviderFailure(t *testing.T) {
 	e := newEnv(t, nil)
 	e.prov.script["s1"] = []Result{{Status: StatusFailed, Text: "part"}}
