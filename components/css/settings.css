@@ -2,6 +2,8 @@
    repeats these sums with scaled sizes; 3px is the panel and header borders. */
 .settings-panel { position: absolute; top: 50px; left: calc(50% - min(430px, calc(50vw - 16px))); width: min(860px, calc(100vw - 32px)); height: min(640px, calc(100vh - 66px)); border: 1px solid var(--line); border-radius: 12px; background-color: var(--panel); overflow: hidden; box-shadow: none; }
 .settings-header { height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: var(--fs-2xl); }
+.settings-header .palette-close { width: 32px; height: 32px; background-color: var(--panel-2); }
+.settings-header .palette-close:hover { background-color: var(--panel-3); }
 .settings-header b { font-weight: 700; letter-spacing: -0.01em; }
 .settings-body { display: flex; align-items: stretch; min-height: 0; }
 .settings-nav { width: 192px; flex: 0 0 192px; padding: 12px 8px; display: flex; flex-direction: column; gap: var(--sp-1); background-color: var(--panel-2); border-right: 1px solid var(--line-soft); }

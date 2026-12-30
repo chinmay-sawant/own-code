@@ -233,13 +233,19 @@ type App struct {
 	toastTimer  *time.Timer
 	pressOffset int
 	pressCountN int
-	selX        float64
-	selY        float64
-	menuOpen    bool
-	menuX       int
-	menuY       int
-	menuItems   []menuViewRow
-	crumbMenu   breadcrumbMenuState
+
+	// A claimed editor gesture receives a press on mouse-down and may replay
+	// that press as a tap on release. Only the first delivery edits selection.
+	editorPressClaimed bool
+	editorPressHandled bool
+
+	selX      float64
+	selY      float64
+	menuOpen  bool
+	menuX     int
+	menuY     int
+	menuItems []menuViewRow
+	crumbMenu breadcrumbMenuState
 	// pendingFocus is a control id the next tick focuses once the panel that
 	// owns it has been laid out. Click handlers run inside the window's
 	// redraw batch, so a panel they open is not in the form state yet when

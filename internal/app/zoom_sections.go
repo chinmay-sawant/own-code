@@ -316,6 +316,7 @@ func zoomOverlayCSS(b *strings.Builder, px func(int) string) {
 		{".keymap-import-face", []string{" margin-top:-", " !important; height:", " !important;"}, []int{28, 28}},
 		{".settings-nav-active", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
 		{".settings-caption", []string{" margin:", " 0 ", " !important;"}, []int{0, 14}},
+		{".settings-header .palette-close", []string{" width:", " !important; height:", " !important;"}, []int{32, 32}},
 		{".settings-header", []string{" height:", " !important; padding:0 ", " !important;"}, []int{52, 16}},
 		{".settings-nav", []string{" width:", " !important; flex-basis:", " !important; padding:", " ", " !important;"}, []int{192, 192, 12, 8}},
 		{".settings-nav-item, .settings-nav-active", []string{" padding:", " ", " !important; border-radius:", " !important;"}, []int{8, 10, 6}},
