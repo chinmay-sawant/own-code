@@ -21,6 +21,7 @@ const (
 	historyMenu    = "code-view:local-history:"
 	historyCompare = "local-history-compare"
 	historyPurge   = "local-history-purge"
+	historyUnsafe  = "local-history-no-checkpoint"
 )
 
 type revisionBrowser struct {
@@ -111,6 +112,9 @@ func (b *revisionBrowser) rows(query string) []paletteRow {
 			add(strconv.FormatInt(v.ID, 10), name, fmt.Sprintf("%s · %s · %s · %s", v.Path, humanSize(int64(v.Size)), v.Encoding, v.EOL))
 		}
 		if b.stage == "list" {
+			if len(b.versions) == 0 && b.path != "" {
+				add("list", "No saved revisions yet", b.path)
+			}
 			if len(b.versions) == 0 && b.path == "" {
 				add("list", "No deleted files in local history", "Refresh this list")
 			}
@@ -291,7 +295,7 @@ func (a *App) previewHistory(ctx context.Context, mode string, other localhistor
 
 // cancelConfirm closes a dialog. History dialogs go back to the list they came from.
 func (a *App) cancelConfirm(ctx context.Context) error {
-	back := (a.confirmKind == historyCompare || a.confirmKind == historyPurge) && a.revisions.owner == a.ws.history
+	back := (a.confirmKind == historyCompare || a.confirmKind == historyPurge || a.confirmKind == historyUnsafe) && a.revisions.owner == a.ws.history
 	a.closeConfirm()
 	if !back {
 		a.refresh()
@@ -302,6 +306,23 @@ func (a *App) cancelConfirm(ctx context.Context) error {
 		stage = "actions"
 	}
 	return a.historyPalette(ctx, stage)
+}
+
+// checkpointBeforeRestore keeps the text a restore is about to replace.
+func (a *App) checkpointBeforeRestore(path, cur string) error {
+	h := a.ws.history
+	if !a.isDirty(path) {
+		raw, err := h.read(path)
+		if err != nil {
+			return err
+		}
+		return h.record(path, "before restore", raw)
+	}
+	data, err := a.ws.encodeForDisk(path, []byte(cur))
+	if err != nil {
+		data = []byte(cur) // The file's encoding cannot hold it; keep UTF-8.
+	}
+	return h.record(path, "before restore", data)
 }
 
 func (a *App) confirmHistory(ctx context.Context) error {
@@ -318,7 +339,7 @@ func (a *App) confirmHistory(ctx context.Context) error {
 		a.revisions = revisionBrowser{}
 		return a.historyNotice(ctx, "Saved revisions cleared.")
 	}
-	if !b.restore {
+	if kind != historyUnsafe && !b.restore {
 		return a.page.Redraw(ctx)
 	}
 	cur, disk, err := a.historyTarget(b.path)
@@ -337,6 +358,15 @@ func (a *App) confirmHistory(ctx context.Context) error {
 	sameFormat := meta == nil || cmp.Or(meta.Encoding, encUTF8) == enc && cmp.Or(meta.EOL, eolLF) == eol
 	if text == cur && sameFormat {
 		return a.historyNotice(ctx, "No changes to restore.")
+	}
+	if kind != historyUnsafe {
+		if err := a.checkpointBeforeRestore(b.path, cur); err != nil {
+			a.confirmOpen, a.confirmKind = true, historyUnsafe
+			a.confirmTitle = "Restore without a checkpoint?"
+			a.confirmMsg = "Your current text could not be saved to local history (" + err.Error() + "). After restoring, only Undo can bring it back."
+			a.refresh()
+			return a.page.Redraw(ctx)
+		}
 	}
 	if a.edit != nil && a.edit.Path == b.path && !a.isDirty(b.path) {
 		// Re-enter from the disk bytes shown in the preview if the live clean buffer is stale.

@@ -1889,7 +1889,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	}
 
 	if a.confirmOpen && (key == "escape" || key == "enter" && a.page.Form().FocusID() == "confirm-cancel") {
-		if a.confirmKind == historyPurge || a.confirmKind == historyCompare {
+		if a.confirmKind == historyPurge || a.confirmKind == historyCompare || a.confirmKind == historyUnsafe {
 			return a.cancelConfirm(ctx)
 		}
 		a.closeConfirm()

@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -147,4 +150,48 @@ func TestBatch(t *testing.T) {
 	}
 	list(t, s, "c", 1)
 	list(t, s, "b", 1)
+}
+func TestDamagedStore(t *testing.T) {
+	s := New(t.TempDir())
+	record(t, s, "a", "save", "content")
+	r := list(t, s, "a", 1)[0]
+	if err := s.transaction(func(tx *sql.Tx) error {
+		_, err := tx.Exec("PRAGMA defer_foreign_keys=ON; DELETE FROM content; DELETE FROM revisions WHERE 0")
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec("INSERT INTO content(hash,data) VALUES(?,x'00')", r.Digest)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Read(r); err == nil {
+		t.Fatal("accepted replaced content")
+	}
+	stop := errors.New("interrupt")
+	if err := s.Batch(func(b *Store) error {
+		record(t, b, "half", "save", "written then abandoned")
+		return stop
+	}); !errors.Is(err, stop) {
+		t.Fatal(err)
+	}
+	list(t, s, "half", 0)
+	db, err := sql.Open("sqlite", filepath.Join(s.dir, "versions.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec("DELETE FROM content")
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Read(r); err == nil {
+		t.Fatal("read missing content")
+	}
+	if err := os.WriteFile(filepath.Join(s.dir, "versions.sqlite"), []byte(strings.Repeat("garbage!", 200)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.List("a"); err == nil || !strings.Contains(err.Error(), "damaged") {
+		t.Fatal(err)
+	}
 }

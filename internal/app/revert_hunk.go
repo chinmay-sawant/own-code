@@ -351,6 +351,8 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 	}
 
 	entry := a.revertUndo[len(a.revertUndo)-1]
+	// Recorded on every exit: a failed second patch still leaves the first applied.
+	defer finishChanged(a.ws.beforeFiles([]string{entry.Path}), "revert undo")
 
 	if entry.Status == "U" {
 		full := filepath.Join(a.ws.Root, filepath.FromSlash(entry.Path))
@@ -419,6 +421,8 @@ func (a *App) redoRevertHunk(ctx context.Context) error {
 	}
 
 	entry := a.revertRedo[len(a.revertRedo)-1]
+	// Recorded on every exit: a failed second patch still leaves the first applied.
+	defer finishChanged(a.ws.beforeFiles([]string{entry.Path}), "revert redo")
 
 	applyReverse := func(patch, scope string) error {
 		if patch == "" {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -585,5 +586,103 @@ func TestRecoveryInterruptedPublication(t *testing.T) {
 		if strings.Contains(entry.Name(), ".writing-") {
 			t.Fatal("orphan temp file", entry.Name())
 		}
+	}
+}
+
+func TestRecoveryRenameAndDirectorySyncFailures(t *testing.T) {
+	rename, sync := renameDraft, syncDraftDir
+	t.Cleanup(func() { renameDraft, syncDraftDir = rename, sync })
+	dir := recoveryRoot(t)
+	a := recoveryApp(t, dir)
+	editDraft(t, a, "a.go", recoveredText)
+	p := a.recovery.files["a.go"]
+	if !a.flushDrafts() {
+		t.Fatal(a.toast)
+	}
+	good, err := readDraft(p.slot.name, a.recovery.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := draftSnapshot{draftHeader: good.draftHeader, text: "newer"}
+
+	renameDraft = func(string, string) error { return os.ErrPermission }
+	if err := p.slot.publish(next); err == nil {
+		t.Fatal("lost rename failure")
+	}
+	if got, err := readDraft(p.slot.name, a.recovery.root); err != nil || got.text != good.text {
+		t.Fatal("rename failure replaced the good revision", err)
+	}
+	renameDraft = rename
+
+	syncDraftDir = func(string) error { return os.ErrPermission }
+	if err := p.slot.publish(next); err == nil {
+		t.Fatal("lost directory sync failure")
+	}
+	// The rename already happened, so the newer revision is complete.
+	if got, err := readDraft(p.slot.name, a.recovery.root); err != nil || got.text != "newer" {
+		t.Fatal("incomplete revision", err)
+	}
+	if left, _ := filepath.Glob(p.slot.name + ".writing-*"); len(left) != 0 {
+		t.Fatal("orphan temp files", left)
+	}
+}
+
+// Type without pause while another writer keeps the disk busy, and record the
+// oldest edit that was not yet durable.
+func TestRecoveryLostIntervalUnderContention(t *testing.T) {
+	dir := recoveryRoot(t)
+	a := recoveryApp(t, dir)
+	editDraft(t, a, "a.go", "start")
+
+	stop, idle := make(chan struct{}), make(chan struct{})
+	noise := filepath.Join(t.TempDir(), "noise")
+	go func() {
+		defer close(idle)
+		block := make([]byte, 8<<20)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			f, err := os.Create(noise)
+			if err != nil {
+				return
+			}
+			_, _ = f.Write(block)
+			_ = f.Sync()
+			_ = f.Close()
+		}
+	}()
+	defer func() { close(stop); <-idle }()
+
+	typed := map[string]time.Time{}
+	var order []string
+	var worst time.Duration
+	durable := 0
+	for start, i := time.Now(), 0; time.Since(start) < 6*time.Second; i++ {
+		text := "revision " + strconv.Itoa(i)
+		a.applyEditText(text)
+		typed[text+"\n"] = time.Now()
+		order = append(order, text+"\n")
+		a.pollDrafts(time.Now())
+		time.Sleep(20 * time.Millisecond)
+		if p := a.recovery.files["a.go"]; p != nil {
+			if d, err := readDraft(p.slot.name, a.recovery.root); err == nil {
+				for n := len(order) - 1; n >= durable; n-- {
+					if order[n] == d.text {
+						durable = n + 1
+						break
+					}
+				}
+			}
+		}
+		if durable < len(order) {
+			worst = max(worst, time.Since(typed[order[durable]]))
+		}
+	}
+	t.Logf("oldest unsaved edit under disk contention: %v (%d edits)", worst, len(order))
+	if durable == 0 || worst > draftMaxWait+2*time.Second {
+		t.Fatal("unbounded loss window", worst)
 	}
 }

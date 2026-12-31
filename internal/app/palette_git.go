@@ -255,7 +255,17 @@ func (a *App) stashPush(ctx context.Context) {
 		return
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "stash", "push", "--message", "own-code stash"); err != nil {
+	var changes []historyChange
+	if a.ws.history != nil {
+		raw, err := gitBytes(ctx, a.ws.Root, "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD")
+		if err != nil {
+			a.ws.history.report(err)
+		}
+		changes = a.ws.beforeFiles(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 }))
+	}
+	_, err := gitBytes(ctx, a.ws.Root, "stash", "push", "--message", "own-code stash")
+	finishChanged(changes, "stash push")
+	if err != nil {
 		a.showToast("error", "Stash failed", err.Error())
 
 		return

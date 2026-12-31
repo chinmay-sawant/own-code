@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -44,6 +45,9 @@ func (s *Store) Batch(fn func(*Store) error) error {
 }
 
 func New(dir string) *Store { return &Store{dir: dir, limit: MaxBytes, now: time.Now} }
+
+// SetLimit lowers the content quota.
+func (s *Store) SetLimit(bytes int64) { s.limit = bytes }
 
 type Revision struct {
 	ID                          int64
@@ -94,6 +98,9 @@ func (s *Store) transaction(fn func(*sql.Tx) error) error {
 	defer db.Close()
 	db.SetMaxOpenConns(1)
 	if _, err = db.Exec("PRAGMA busy_timeout=750; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;" + schema); err != nil {
+		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") {
+			return fmt.Errorf("local history database is damaged; move %s aside to start a new one: %w", name, err)
+		}
 		return err
 	}
 	tx, err := db.Begin()

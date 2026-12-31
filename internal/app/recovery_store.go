@@ -111,6 +111,19 @@ func readDraft(name, root string) (draftSnapshot, error) {
 	return d, nil
 }
 
+// Replaced by tests to inject failures at the last two publication steps.
+var (
+	renameDraft  = os.Rename
+	syncDraftDir = func(dir string) error {
+		folder, err := os.Open(dir)
+		if err != nil {
+			return err
+		}
+		defer folder.Close()
+		return folder.Sync()
+	}
+)
+
 func (s *draftSlot) publish(d draftSnapshot) error {
 	header, err := json.Marshal(d.draftHeader)
 	if err != nil {
@@ -148,18 +161,13 @@ func (s *draftSlot) publish(d draftSnapshot) error {
 	// A save or discard may have happened while the temporary file was syncing.
 	s.mu.Lock()
 	if !s.retired {
-		err = os.Rename(f.Name(), s.name)
+		err = renameDraft(f.Name(), s.name)
 	}
 	s.mu.Unlock()
 	if err != nil || runtime.GOOS == "windows" {
 		return err
 	}
-	folder, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer folder.Close()
-	return folder.Sync()
+	return syncDraftDir(dir)
 }
 
 type draftWriter interface {

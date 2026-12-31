@@ -584,7 +584,7 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 		return nil
 	}
 
-	if a.confirmKind == historyCompare || a.confirmKind == historyPurge {
+	if a.confirmKind == historyCompare || a.confirmKind == historyPurge || a.confirmKind == historyUnsafe {
 		return a.confirmHistory(ctx)
 	}
 	if a.confirmKind == confirmRevertHunk {
@@ -700,6 +700,9 @@ func (a *App) confirmViewState() confirmView {
 
 	if a.confirmKind == historyPurge {
 		label, hint = "Clear history", "Enter clear · Esc cancel"
+	}
+	if a.confirmKind == historyUnsafe {
+		label, hint = "Restore anyway", "Enter restore · Esc cancel"
 	}
 	if a.confirmKind == historyCompare {
 		compare = true
