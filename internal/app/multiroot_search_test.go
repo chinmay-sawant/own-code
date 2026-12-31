@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -69,6 +70,9 @@ func searchFor(t *testing.T, a *App, query string) []string {
 }
 
 func TestMultiRootSearchNarrowReplaceUndo(t *testing.T) {
+	if _, err := exec.LookPath("rg"); err != nil {
+		t.Skip("ripgrep not installed")
+	}
 	a, base := multiRootSearchApp(t, map[string]string{
 		"own-code/pkg/a.txt":  "needle one\n",
 		"ownframe/pkg/a.txt":  "needle two\n",

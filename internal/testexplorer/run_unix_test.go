@@ -24,7 +24,10 @@ func alive(pid int) bool {
 		return false
 	}
 	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	return err != nil || !strings.Contains(string(stat), ") Z ")
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ESRCH)
+	}
+	return !strings.Contains(string(stat), ") Z ")
 }
 
 // overSSH serves ssh:// paths from this process, so host execution runs for
@@ -134,10 +137,12 @@ func TestQuick(t *testing.T) {}
 			t.Fatal("canceled run did not finish")
 		}
 		for _, pid := range procs {
-			for i := 0; alive(pid) && i < 100; i++ {
+			stillAlive := pid != 0 && alive(pid)
+			for i := 0; stillAlive && i < 100; i++ {
 				time.Sleep(20 * time.Millisecond)
+				stillAlive = alive(pid)
 			}
-			if pid == 0 || alive(pid) {
+			if pid == 0 || stillAlive {
 				t.Errorf("process %d survived", pid)
 			}
 		}

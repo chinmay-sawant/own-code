@@ -94,7 +94,7 @@ func TestPanelGapsLiveToolRowsAndTurnSummary(t *testing.T) {
 func TestPanelGapsOfflineNoticeAndWorkspaceSwitchConfirmation(t *testing.T) {
 	a := newRunTestApp(t)
 	a.openCode.connected = false
-	if n := a.openCodeRequestNotice(); !strings.Contains(n, "Console credential") || !strings.Contains(n, "model") {
+	if n := a.openCodeRequestNotice(); !strings.Contains(n, "connected provider") || !strings.Contains(n, "model") {
 		t.Fatalf("notice = %q", n)
 	}
 	root := a.ws.Root
