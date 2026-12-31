@@ -7,8 +7,8 @@ Subtest names appear after the first run.
 ## Keys
 
 With a test row focused: ↑ ↓ PgUp PgDn Home End move, → ← expand and collapse, Space folds,
-`r` runs, `o` jumps to the first failure or the declaration, Enter folds (on a selected test
-without subtests it jumps).
+`r` runs, `c` runs with coverage, `o` jumps to the first failure or the declaration, Enter folds
+(on a selected test without subtests it jumps).
 
 ## Commands
 
@@ -41,3 +41,5 @@ session. Results are not kept across restarts.
 ## Coverage
 
 See [Code coverage](coverage.md).
+
+[Back to the features](../features.md)

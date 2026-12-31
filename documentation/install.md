@@ -11,7 +11,7 @@ curl -fsSL https://raw.githubusercontent.com/chinmay-sawant/own-code/master/inst
 ```
 
 The installer downloads the latest GitHub Release asset and verifies its
-SHA-256 against the release's `SHA256SUMS`. Set `OWN_CODE_VERSION=v0.0.1` to
+SHA-256 against the release's `SHA256SUMS`. Set `OWN_CODE_VERSION=v0.0.5` to
 pin a version. To choose another
 prefix (the binary goes to `$PREFIX/bin`):
 

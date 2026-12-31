@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.0.5] - 2027-01-01
+
 ### Added
 - Test explorer for Go: discover tests without running them, run a test, package, folder, module or workspace, follow failures and rerun only what failed.
 - Code coverage: gutter markers for covered, missed and partly covered lines, statement totals per package, next and previous missed block (`F7`, `Shift+F7`).

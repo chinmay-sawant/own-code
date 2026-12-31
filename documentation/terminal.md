@@ -18,7 +18,7 @@ If a shell exits on its own, its tab reports the exit and stops accepting input.
 
 ## Focus and keyboard input
 
-Click the terminal body or a tab to focus the terminal. While it has focus, keystrokes go to the shell: `Ctrl+C` interrupts the foreground process, `Ctrl+D` ends input, `Ctrl+Z` suspends the foreground job, and `Tab` completion and the arrow keys work as they do in a normal terminal. Click outside the terminal to leave focus; app shortcuts apply again.
+Click the terminal body or a tab to focus the terminal. While it has focus, keystrokes go to the shell: `Ctrl+C` interrupts the foreground process, `Ctrl+D` ends input, `Ctrl+Z` suspends the foreground job, and `Tab` completion and the arrow keys work as they do in a normal terminal. Use `Shift+PageUp` and `Shift+PageDown` to scroll through terminal scrollback, and `Ctrl+1` or `Ctrl+2` to jump focus back to an editor pane. Click outside the terminal to leave focus; app shortcuts apply again.
 
 ## Output, scrollback, and copy/paste
 
@@ -59,7 +59,7 @@ If `OWN_CODE_SHELL` is unset, own-code uses `$SHELL` on Unix when set, otherwise
 
 ## Working directory
 
-A new session starts in the active workspace root. That is the directory passed with `-root`, or the most recent project when `-root` is omitted.
+A new session starts in the active workspace root (the directory passed with `-root`, or the most recent project when `-root` is omitted). In a [multi-root workspace](features/multi-root-workspaces.md), new sessions start in the folder that owns the active file. Removing a folder from a multi-root workspace does not stop terminals already running in it.
 
 ```sh
 pwd

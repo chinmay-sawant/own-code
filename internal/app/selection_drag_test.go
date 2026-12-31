@@ -136,6 +136,8 @@ func TestSelectionKeepsTextRunsAndCoversLineBreaks(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := cloneCodeRows(app.View().Rows)
+	// Start the drag outside the double-click window so it is a drag, not a word double-click.
+	app.pressAt = app.pressAt.Add(-doubleClickWindow)
 	claimed, err := app.Page().Testing().BeginDrag(ctx, x, y)
 	if err != nil || !claimed {
 		t.Fatalf("begin drag = %v, %v", claimed, err)

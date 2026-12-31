@@ -6,7 +6,7 @@ own-code shows Git merge conflicts in Source Control and opens a merge editor fo
 
 A conflict appears when Git records an unmerged path during a merge, rebase, cherry-pick, or revert. own-code reads those index entries and leaves a path out of the conflict list when Git sees no unmerged stages, even if the file contains marker text.
 
-Source Control gives each conflicted path a conflict badge. The conflicts section shows how many paths are unmerged. After you resolve or stage a file outside the app, refresh Source Control to update the list.
+Source Control gives each conflicted path a conflict badge. The conflicts section shows how many paths are unmerged. In a [multi-root workspace](features/multi-root-workspaces.md), Source Control tracks one active repository at a time (following the focused file or pinned with `Git: Use Repository <name>`). After you resolve or stage a file outside the app, refresh Source Control to update the list.
 
 ## Open the merge editor
 
@@ -35,9 +35,9 @@ Accept actions replace the conflict in Result with the selected side. Accept Bot
 
 Right-click in the merge editor or on the conflicted path in Source Control to reach the same actions where they apply.
 
-Previous and next controls move between conflicts. The toolbar shows the current position, for example 2 of 5, scrolls the range into view, and focuses it. The same controls have keyboard shortcuts while the merge editor has focus.
+Previous and next controls move between conflicts. The toolbar shows the current position, for example 2 of 5, scrolls the range into view, and focuses it. While the merge editor has focus, use `N` and `P` to step between conflicts, `Ctrl+S` to save, and `W` to close Merge view.
 
-You can also edit Result directly. Undo and redo work on manual edits and accepted changes. Moving between conflicts keeps the editor scroll position and focuses the target range.
+You can also edit Result directly. Undo and redo work on manual edits and accepted changes. Moving between conflicts keeps the editor scroll position and focuses the target range. Merge staging is excluded from crash-recovery drafts; saving a merge result is recorded in local file history and invalidates any parked persistent undo stack for that file.
 
 If the file changes on disk after you open it, own-code warns before saving over the external change.
 

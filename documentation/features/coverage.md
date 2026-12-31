@@ -57,3 +57,7 @@ remote workspaces), outside the project, and removed as soon as the run is read,
 canceled. Leftovers of a crashed process are removed at the next start (remote: older than a day,
 at the next remote run). The report itself lives in memory: **Clear**, switching projects or
 quitting drops it.
+
+See also [Test explorer](test-explorer.md).
+
+[Back to the features](../features.md)

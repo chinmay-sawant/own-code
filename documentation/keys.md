@@ -52,8 +52,8 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+K`** | Pin or unpin the focused tab |
 | **`Ctrl+Shift+T`** | Reopen the last closed tab |
 | **`Alt+Left` `Alt+Right`** | Navigate back or forward in file history |
-| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line. With the chat open, the line (or selection) is attached to it; **Add to chat** on the card does the same and opens the chat. Typing a question in the card starts a new chat about those lines |
-| **`Ctrl+Shift+L`** | Open or close the OpenCode agent chat panel |
+| **`Ctrl+I`** | Open the inline diff/blame line card at the current source line, with **Parent** and **Sub** model pills, one-click **Explain**, and **Add to chat**. Typing a question starts a new chat about those lines |
+| **`Ctrl+Shift+L`** | Open or close the AI agent chat panel |
 | **`` Ctrl+` ``** | Toggle the integrated terminal panel (works even when the terminal has focus) |
 | **`Ctrl+=` `Ctrl+-` `Ctrl+0`** | Zoom in, zoom out, or reset layout zoom |
 | **`M` or `Ctrl+Shift+V`** | Markdown preview |
@@ -74,5 +74,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`S` `U`** | Split or unified diff (`Shift+S` stages the hunk at the cursor in Source Control) |
 | **`N` `P`** | Next or previous hunk in Source Control, or next/previous conflict in Merge view |
 | **`Esc`** | Close Details, Problems, inline line card, the toast, search, menus/overlays, or leave the edit buffer |
+| *In Test Explorer (focused row)* | `r` run, `c` run with coverage, `o` jump to first failure or declaration, `→`/`←` expand/collapse, `Space`/`Enter` fold or jump |
+| *In crash recovery / external-change dialog* | `C` Compare, `P` Recover as Copy, `R` Discard, `Enter` Keep Mine, `Esc` leave comparison or dismiss |
 
 `F12` and `Ctrl+Shift+I` belong to the window and toggle the developer dock. `Tab` moves through id bearing controls, except while the editor or the terminal has the keys. While the palette, content search, or branch picker is open, background controls get `tabindex="-1"`, so Tab stays inside the overlay.
