@@ -67,3 +67,13 @@ Use **Local History** from a file tab's context menu or type `>Local History` in
 - **Search**: regex and whole-word search, and the local symbol index, cover loaded files only; replace scans everything.
 - **Git**: one repository is active at a time. Commits and edits made outside the app show after Refresh or re-entering Source Control. The chosen repository is not saved across restarts.
 - **Agent**: no folder is accessible until you run `OpenCode: Use Folder`. Granting a folder includes workspace folders inside it.
+
+## Test explorer and coverage
+
+- **Go only.** Other runners stay available as palette tasks. Subtest names appear after a run.
+- **Results** are not kept across restarts. A changed Go file marks its own module stale; a change in a module pulled in by `replace` does not mark its users.
+- **Watching** covers folders opened in the explorer. Opening the Tests view or **Rediscover** reads everything again.
+- **Coverage** is held in memory.
+- **Not tested** against a real SSH or WSL host or on native Windows.
+
+See [Test explorer](features/test-explorer.md) and [Code coverage](features/coverage.md).

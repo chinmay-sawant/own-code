@@ -69,6 +69,8 @@ func paletteExtraCatalog() []paletteRow {
 		{Cmd: paletteCmdOpenCodeNew, Name: "OpenCode: New Blank Session", Dir: "Create an empty session in this workspace when connected"},
 	}
 	rows = append(rows, gitExtraCatalog()...)
+	rows = append(rows, testPaletteCatalog()...)
+	rows = append(rows, coveragePaletteCatalog()...)
 	rows = append(rows, encodingCatalog()...)
 	rows = append(rows, paletteRow{Cmd: paletteCmdClearUndo, Name: "Undo History: Clear All", Dir: "Forget undo and redo for every file · drafts are kept"})
 	rows = append(rows, paletteRow{Cmd: historyPrefix + "browse", Name: "Local History: Show File Revisions", Dir: "Compare, restore or export a saved version"}, paletteRow{Cmd: historyPrefix + "deleted", Name: "Local History: Deleted Files", Dir: "Find a deleted file and export its saved bytes"})
@@ -392,7 +394,7 @@ func parseCompareQuery(query string) (a, b string, ok bool) {
 // dynamicCommandRows returns query-dependent rows: detected tasks, stash
 // entries and a typed ref comparison.
 func (a *App) dynamicCommandRows(query string) []paletteRow {
-	var rows []paletteRow
+	rows := testDynamicRows(query)
 
 	if left, right, ok := parseCompareFileQuery(query); ok {
 		rows = append(rows, paletteRow{

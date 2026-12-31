@@ -604,6 +604,9 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 	if unsavedKind(a.confirmKind) {
 		return nil
 	}
+	if a.confirmKind == testRunKind || a.confirmKind == testDirtyKind {
+		return a.confirmTestRun(ctx, a.confirmKind == testDirtyKind)
+	}
 
 	if a.confirmKind == historyCompare || a.confirmKind == historyPurge || a.confirmKind == historyUnsafe {
 		return a.confirmHistory(ctx)
@@ -680,6 +683,9 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 func (a *App) confirmViewState() confirmView {
 	if !a.confirmOpen {
 		return confirmView{}
+	}
+	if a.confirmKind == testRunKind || a.confirmKind == testDirtyKind {
+		return a.testConfirmView()
 	}
 
 	limit := confirmPreviewLimit

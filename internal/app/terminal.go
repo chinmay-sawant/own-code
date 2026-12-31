@@ -39,6 +39,7 @@ func (a *App) Close() {
 	a.stopRecovery()
 	a.closeOpenCodeRuntime()
 	a.cancelAllActivityTasks()
+	a.closeTests()
 	a.stopDirLoader()
 	a.lspShutdown()
 

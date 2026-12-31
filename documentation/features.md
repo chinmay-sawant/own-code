@@ -7,6 +7,7 @@ own-code is a reader and reviewer first. Each page covers one area.
 - [Diffs and Source Control](features/diff-and-git.md): Change marks, unified and split diffs, history and branches.
 - [Search and navigation](features/search-and-navigation.md): Quick open, find, replace and workspace search.
 - [Markdown preview and images](features/markdown-and-images.md): Preview rendering and the image viewer.
+- [Test explorer](features/test-explorer.md) and [code coverage](features/coverage.md): run Go tests, see what ran and jump to missed blocks.
 - [Language servers](features/language-servers.md): Optional LSP support, defaults and configuration.
 - [Command palette, git commands and settings](features/command-palette.md): Palette commands, tasks, compare, encodings and Settings.
 - [Details drawer, sessions and activity](features/workbench.md): Status bar, persisted sessions, file watcher, blame and the Activity center.

@@ -83,6 +83,7 @@ func (a *App) multiWatchLoop(ctx context.Context, watcher *remote.Watcher, ws *w
 			if isWatchIgnored(event.Name) || isGitMetadataChange(event.Name) {
 				continue
 			}
+			a.testsFileChanged(event.Name)
 			path, ok := ws.PathFor(event.Name)
 			if !ok {
 				continue

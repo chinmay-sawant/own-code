@@ -40,6 +40,7 @@ func (a *App) setMode(_ context.Context, mode string) {
 	}
 
 	a.mode = mode
+	a.tests.open = false
 	a.autosaveFocusSave()
 	a.inlineCard = inlineCard{}
 	if mode == "changes" && a.diffPath != "" && a.fileNav != nil {

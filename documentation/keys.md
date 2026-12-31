@@ -13,6 +13,7 @@ Default keyboard shortcuts. Actions in Settings → Keyboard are rebindable (and
 | **`Ctrl+.`** | List language-server code actions (quick fixes) while editing |
 | **`F2`** | Rename symbol via language server while editing, or rename the focused item in Explorer |
 | **`Shift+F12`** | Find references via language server |
+| **`F7` / `Shift+F7`** | Next or previous missed block, when a [coverage](features/coverage.md) report is loaded |
 | **`Ctrl+M`** | Jump to the matching bracket (`Ctrl+Shift+M` selects to it) |
 | **`Ctrl+/`** | Toggle line comment (works in or out of edit mode) |
 | **`Ctrl+Shift+Up` `Ctrl+Shift+Down`** | Move the line or selected lines up or down while editing |

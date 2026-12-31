@@ -1,0 +1,32 @@
+{"Time":"2026-12-31T23:15:35.887743933+05:30","Action":"start","Package":"fx/mix"}
+{"Time":"2026-12-31T23:15:35.890678079+05:30","Action":"run","Package":"fx/mix","Test":"TestPar"}
+{"Time":"2026-12-31T23:15:35.890706047+05:30","Action":"output","Package":"fx/mix","Test":"TestPar","Output":"=== RUN   TestPar\n"}
+{"Time":"2026-12-31T23:15:35.890742194+05:30","Action":"run","Package":"fx/mix","Test":"TestPar/a"}
+{"Time":"2026-12-31T23:15:35.890744428+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/a","Output":"=== RUN   TestPar/a\n"}
+{"Time":"2026-12-31T23:15:35.890746789+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/a","Output":"=== PAUSE TestPar/a\n"}
+{"Time":"2026-12-31T23:15:35.890748282+05:30","Action":"pause","Package":"fx/mix","Test":"TestPar/a"}
+{"Time":"2026-12-31T23:15:35.890752859+05:30","Action":"run","Package":"fx/mix","Test":"TestPar/b"}
+{"Time":"2026-12-31T23:15:35.890754357+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"=== RUN   TestPar/b\n"}
+{"Time":"2026-12-31T23:15:35.890756284+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"=== PAUSE TestPar/b\n"}
+{"Time":"2026-12-31T23:15:35.890757788+05:30","Action":"pause","Package":"fx/mix","Test":"TestPar/b"}
+{"Time":"2026-12-31T23:15:35.8907598+05:30","Action":"cont","Package":"fx/mix","Test":"TestPar/a"}
+{"Time":"2026-12-31T23:15:35.890761355+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/a","Output":"=== CONT  TestPar/a\n"}
+{"Time":"2026-12-31T23:15:35.890763053+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/a","Output":"    m_test.go:9: log from a\n"}
+{"Time":"2026-12-31T23:15:35.890812194+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/a","Output":"--- PASS: TestPar/a (0.00s)\n"}
+{"Time":"2026-12-31T23:15:35.890815421+05:30","Action":"pass","Package":"fx/mix","Test":"TestPar/a","Elapsed":0}
+{"Time":"2026-12-31T23:15:35.890819903+05:30","Action":"cont","Package":"fx/mix","Test":"TestPar/b"}
+{"Time":"2026-12-31T23:15:35.890821651+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"=== CONT  TestPar/b\n"}
+{"Time":"2026-12-31T23:15:35.890823485+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"    m_test.go:9: log from b\n"}
+{"Time":"2026-12-31T23:15:35.890825315+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"    m_test.go:11: bad b\n"}
+{"Time":"2026-12-31T23:15:35.890827659+05:30","Action":"output","Package":"fx/mix","Test":"TestPar/b","Output":"--- FAIL: TestPar/b (0.00s)\n"}
+{"Time":"2026-12-31T23:15:35.890832531+05:30","Action":"fail","Package":"fx/mix","Test":"TestPar/b","Elapsed":0}
+{"Time":"2026-12-31T23:15:35.89083435+05:30","Action":"output","Package":"fx/mix","Test":"TestPar","Output":"--- FAIL: TestPar (0.00s)\n"}
+{"Time":"2026-12-31T23:15:35.890836348+05:30","Action":"fail","Package":"fx/mix","Test":"TestPar","Elapsed":0}
+{"Time":"2026-12-31T23:15:35.890838224+05:30","Action":"run","Package":"fx/mix","Test":"TestSkip"}
+{"Time":"2026-12-31T23:15:35.890839775+05:30","Action":"output","Package":"fx/mix","Test":"TestSkip","Output":"=== RUN   TestSkip\n"}
+{"Time":"2026-12-31T23:15:35.890841432+05:30","Action":"output","Package":"fx/mix","Test":"TestSkip","Output":"    m_test.go:17: not here\n"}
+{"Time":"2026-12-31T23:15:35.890845054+05:30","Action":"output","Package":"fx/mix","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n"}
+{"Time":"2026-12-31T23:15:35.890846855+05:30","Action":"skip","Package":"fx/mix","Test":"TestSkip","Elapsed":0}
+{"Time":"2026-12-31T23:15:35.890848614+05:30","Action":"output","Package":"fx/mix","Output":"FAIL\n"}
+{"Time":"2026-12-31T23:15:35.891201692+05:30","Action":"output","Package":"fx/mix","Output":"FAIL\tfx/mix\t0.003s\n"}
+{"Time":"2026-12-31T23:15:35.891219402+05:30","Action":"fail","Package":"fx/mix","Elapsed":0.003}

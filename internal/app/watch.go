@@ -557,6 +557,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 			if isWatchIgnored(event.Name) {
 				continue
 			}
+			a.testsFileChanged(event.Name)
 
 			if isGitMetadataChange(event.Name) {
 				gitChange = true
@@ -676,6 +677,7 @@ func (a *App) watchLoop(ctx context.Context, watcher *remote.Watcher, root strin
 // or directory load.
 func (a *App) tickWatch(ctx context.Context) error {
 	a.joinStartupReload(ctx)
+	a.pollTests(ctx)
 
 	if err := a.applyPendingFocus(ctx); err != nil {
 		return err

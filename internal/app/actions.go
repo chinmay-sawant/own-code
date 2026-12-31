@@ -72,7 +72,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 	if a.confirmOpen {
 		switch box.Action {
-		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "external-keep", "external-reload", "external-compare", "external-compare-back":
+		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "test-run-saved", "external-keep", "external-reload", "external-compare", "external-compare-back":
 		default:
 			if box.ID != "confirm-backdrop" {
 				return nil
@@ -124,7 +124,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "":
 		if box.ID == "filter" || box.ID == "palette" || box.ID == "find" || box.ID == "find-replace" || box.ID == "branch-filter" ||
 			box.ID == "workspace-search" || box.ID == "workspace-replace" || box.ID == "editor" || box.ID == "edit-surface" || box.ID == "project-path" ||
-			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" ||
+			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" || box.ID == "test-filter" ||
 			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" {
 			return nil
 		}
@@ -534,6 +534,11 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 // paste, while this covers restored sessions and programmatic sets.
 func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 	switch box.ID {
+	case "test-filter":
+		if next := clampFieldLen(a.view.TestFilter); next != a.tests.filter {
+			a.tests.filter, a.tests.offset, a.tests.topKey = next, 0, ""
+			a.refresh()
+		}
 	case "filter":
 		next := clampFieldLen(a.view.Filter)
 		if next == a.filter {
@@ -770,6 +775,10 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		}
 	}
 
+	if handled, err := a.testWheelAt(ctx, x, y, dy); handled || err != nil {
+		return handled, err
+	}
+
 	if a.openCodeWheelAt(x, y, dy) {
 		return true, a.page.Redraw(ctx)
 	}
@@ -922,6 +931,9 @@ func (a *App) scrollTree(rows int) {
 // onHover shows the commit message card while a history row is hovered.
 func (a *App) onHover(ctx context.Context, _, next ownframe.Box) (bool, error) {
 	if a.historyDrag {
+		return false, nil
+	}
+	if a.hoverCoverage(next) {
 		return false, nil
 	}
 
@@ -2076,8 +2088,9 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 	if !a.paletteOpen && (key == "enter" || key == "space") && a.page.Edit().FocusedField() == "" {
 		if id := a.page.Form().FocusID(); id != "" {
-			if key == "space" && isTreeRowID(id) {
-				// Space on explorer rows belongs to treeKeyDown.
+			if key == "space" && isTreeRowID(id) || strings.HasPrefix(id, testRowPrefix) {
+				// Space on explorer rows belongs to treeKeyDown; test rows
+				// are handled by testKeyDown and the submit that follows.
 			} else if box, ok := findBoxID(a.page.Boxes(), id); ok {
 				if err := a.onClick(ctx, box); err != nil {
 					return err
@@ -2094,6 +2107,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 	if a.settingsOpen {
 		return nil
+	}
+
+	if handled, err := a.coverageKeyDown(ctx, key); handled || err != nil {
+		return err
+	}
+
+	// A focused test row takes r and o before the single-key shortcuts.
+	if handled, err := a.testKeyDown(ctx, key); handled || err != nil {
+		return err
 	}
 
 	if handled, err := a.dispatchKeyStage(ctx, keyStagePreEdit, key); handled || err != nil {
@@ -2491,7 +2513,7 @@ func mergeTextFocus(focus string) bool {
 	switch focus {
 	case "filter", "palette", "find", "find-replace", "branch-filter", "workspace-search",
 		"workspace-replace",
-		"project-path", "drawer-path", "browse-filter", "editor", "edit-surface", "explorer-input":
+		"project-path", "drawer-path", "browse-filter", "editor", "edit-surface", "explorer-input", "test-filter":
 		return true
 	default:
 		return false

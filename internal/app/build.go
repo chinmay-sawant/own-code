@@ -1,6 +1,6 @@
 package app
 
-//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/context_menu.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html
+//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/test_explorer.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/context_menu.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ func cachedShellHeadCSS() string {
 		var b strings.Builder
 		b.WriteString(shellHead)
 		for _, name := range []string{
-			"base.css", "buttons.css", "window-control.css", "sidebar.css",
+			"base.css", "buttons.css", "window-control.css", "sidebar.css", "test_explorer.css",
 			"settings.css", "editor.css", "diff.css", "history.css", "scrollrails.css", "details.css", "palette.css", "preview.css", "file_nav.css", "inline_card.css", "popup.css", "merge.css", "terminal.css", "opencode_panel.css", "motion.css",
 		} {
 			b.WriteString(file("components/css/" + name))
@@ -90,7 +90,7 @@ func buildHTML() string {
 	b.WriteString(shellHead)
 
 	for _, name := range []string{
-		"base.css", "buttons.css", "window-control.css", "sidebar.css",
+		"base.css", "buttons.css", "window-control.css", "sidebar.css", "test_explorer.css",
 		"settings.css", "editor.css", "diff.css", "history.css", "scrollrails.css", "details.css", "palette.css", "preview.css", "file_nav.css", "inline_card.css", "popup.css", "merge.css", "terminal.css", "opencode_panel.css", "motion.css",
 	} {
 		b.WriteString(file("components/css/" + name))
@@ -100,6 +100,7 @@ func buildHTML() string {
 	b.WriteString(file("components/html/titlebar.html"))
 	b.WriteString(file("components/html/activity.html"))
 	b.WriteString(file("components/html/sidebar.html"))
+	b.WriteString(file("components/html/test_explorer.html"))
 	b.WriteString(file("components/html/editor.html"))
 	b.WriteString(file("components/html/details.html"))
 	b.WriteString(file("components/html/statusbar.html"))

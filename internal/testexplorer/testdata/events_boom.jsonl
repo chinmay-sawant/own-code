@@ -1,0 +1,22 @@
+{"Time":"2026-12-31T23:15:36.050144584+05:30","Action":"start","Package":"fx/boom"}
+{"Time":"2026-12-31T23:15:36.052985817+05:30","Action":"run","Package":"fx/boom","Test":"TestBoom"}
+{"Time":"2026-12-31T23:15:36.053057516+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"=== RUN   TestBoom\n"}
+{"Time":"2026-12-31T23:15:36.053149686+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"--- FAIL: TestBoom (0.00s)\n"}
+{"Time":"2026-12-31T23:15:36.055426436+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"panic: kaboom [recovered, repanicked]\n"}
+{"Time":"2026-12-31T23:15:36.055450518+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\n"}
+{"Time":"2026-12-31T23:15:36.055453206+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"goroutine 19 [running]:\n"}
+{"Time":"2026-12-31T23:15:36.055455131+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"testing.tRunner.func1.2({0x550f80, 0x594410})\n"}
+{"Time":"2026-12-31T23:15:36.055459371+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/home/u/sdk/go1.26.0/src/testing/testing.go:1974 +0x232\n"}
+{"Time":"2026-12-31T23:15:36.055467054+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"testing.tRunner.func1()\n"}
+{"Time":"2026-12-31T23:15:36.055468698+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/home/u/sdk/go1.26.0/src/testing/testing.go:1977 +0x349\n"}
+{"Time":"2026-12-31T23:15:36.055470383+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"panic({0x550f80?, 0x594410?})\n"}
+{"Time":"2026-12-31T23:15:36.055471965+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/home/u/sdk/go1.26.0/src/runtime/panic.go:860 +0x13a\n"}
+{"Time":"2026-12-31T23:15:36.055474648+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"fx/boom.TestBoom(0xcdb14266248?)\n"}
+{"Time":"2026-12-31T23:15:36.055476334+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/work/fx/boom/p_test.go:5 +0x25\n"}
+{"Time":"2026-12-31T23:15:36.055477977+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"testing.tRunner(0xcdb14266248, 0x592cd0)\n"}
+{"Time":"2026-12-31T23:15:36.055479651+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/home/u/sdk/go1.26.0/src/testing/testing.go:2036 +0xea\n"}
+{"Time":"2026-12-31T23:15:36.055481274+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-12-31T23:15:36.055482908+05:30","Action":"output","Package":"fx/boom","Test":"TestBoom","Output":"\t/home/u/sdk/go1.26.0/src/testing/testing.go:2101 +0x4c5\n"}
+{"Time":"2026-12-31T23:15:36.055732458+05:30","Action":"fail","Package":"fx/boom","Test":"TestBoom","Elapsed":0}
+{"Time":"2026-12-31T23:15:36.055746326+05:30","Action":"output","Package":"fx/boom","Output":"FAIL\tfx/boom\t0.006s\n"}
+{"Time":"2026-12-31T23:15:36.055753498+05:30","Action":"fail","Package":"fx/boom","Elapsed":0.006}

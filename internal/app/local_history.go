@@ -477,5 +477,6 @@ func (a *App) saveEditorRevision(path string, data []byte, source string) error 
 		return err
 	}
 	change.finish(source, "")
+	a.testsFileChanged(a.ws.Abs(path))
 	return nil
 }

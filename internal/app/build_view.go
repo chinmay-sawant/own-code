@@ -206,6 +206,8 @@ func (a *App) buildView() View {
 		a.fillTreeScroll(&v)
 		a.fillSideSections(&v)
 	}
+	v.Tests = a.testViewState()
+	v.TestFilter = clampFieldLen(a.tests.filter)
 	v.ExplorerInputOpen = a.explorerInput.Open
 	v.ExplorerInputPrompt = a.explorerInput.Open && a.filter != ""
 	v.ExplorerInputTitle = a.explorerInputTitle()
@@ -387,6 +389,9 @@ func (a *App) buildView() View {
 		}
 	}
 	v.CommitTip = a.commitTip
+	if a.coverage.tip.Show {
+		v.CommitTip = a.coverage.tip
+	}
 	v.InlineCard = a.inlineCard
 	v.CardDraft, v.CardNote = a.cardDraft, a.cardNote
 	if v.InlineCard.Show {
@@ -506,6 +511,7 @@ func (a *App) fillCode(v *View) {
 		a.decorateCodeRows(doc, v.Rows, 0)
 		a.decorateDiagnostics(doc, v.Rows)
 		a.decorateBreakpoints(doc, v.Rows)
+		a.decorateCoverage(doc, v.Rows)
 		a.decorateEditRows(v.Rows)
 		a.decorateGuides(doc, v.Rows, 0)
 		a.decorateBlame(doc, v.Rows, 0)
@@ -532,6 +538,7 @@ func (a *App) fillCode(v *View) {
 	a.decorateCodeRows(doc, v.Rows, 0)
 	a.decorateDiagnostics(doc, v.Rows)
 	a.decorateBreakpoints(doc, v.Rows)
+	a.decorateCoverage(doc, v.Rows)
 	a.decorateEditRows(v.Rows)
 	a.decorateGuides(doc, v.Rows, 0)
 	a.decorateBlame(doc, v.Rows, 0)

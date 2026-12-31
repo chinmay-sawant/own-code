@@ -752,6 +752,21 @@ button.ln:focus { outline: 0; }
 .bp-mark.active { color: var(--red); }
 .bp-mark:focus, .bp-mark:focus-visible { outline: 0; background-color: transparent; }
 
+/* Coverage bar: the last pixels of the number cell, clear of the change mark,
+   breakpoint dot and line number. The line style tells the states apart
+   without color: solid covered, dashed missed, double partly covered. */
+.cov-mark {
+  position: absolute;
+  left: 57px;
+  top: 0;
+  width: 4px;
+  height: var(--row-h);
+  border-left: 3px solid var(--green);
+}
+.cov-mark.missed { border-left: 3px dashed var(--red); }
+.cov-mark.mixed { border-left: 3px double var(--amber); }
+.cov-mark.slim { left: 27px; }
+
 /* Fold chevron: sits in the number cell's right padding, so the code text
    offset (editTextLeft) never moves. A folded row keeps it highlighted. */
 .fold-mark {

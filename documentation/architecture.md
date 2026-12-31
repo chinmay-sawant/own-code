@@ -176,6 +176,10 @@ If the Linux companion binary is missing, the folder opens through the plain
 share as before. Known gaps: OpenCode worktrees still live under the Windows
 config dir, and the OpenCode server itself is not moved into the distro.
 
+## Tests and coverage
+
+`internal/testexplorer` discovers Go tests by parsing source, plans `go test` invocations, runs them off the UI thread and turns the JSON event stream into results. `internal/coverage` parses profiles, maps them to source through package metadata and binds each file to a digest so stale reports are hidden. Neither imports the app. `test_explorer*.go` and `coverage_ui*.go` own the views; `startTestRun` is the single place a run starts.
+
 ## Multi-root workspaces
 
 `internal/multiroot` holds the manifest, stable root IDs, canonical roots and longest-match lookup. In the app a workspace of several folders is one `workspace` whose paths are `<rootID>/<relative path>`, so every path-keyed map stays distinct. `ws.Root` is then the manifest file, not a directory; code reaches disk through `ws.Abs`, `ws.Locate` and `ws.requireRoot`. A single folder has no prefix and behaves as before.

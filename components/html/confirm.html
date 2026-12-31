@@ -1,7 +1,7 @@
 {{if .Confirm.Show}}
 <div class="confirm-layer" id="confirm-layer">
   <button class="confirm-backdrop" id="confirm-backdrop" data-action="confirm-cancel" type="button" aria-label="Cancel"></button>
-  <div class="confirm-panel{{if .Confirm.Compare}} wide{{end}}" id="confirm-panel" role="dialog" aria-modal="true" aria-label="{{.Confirm.Title}}">
+  <div class="confirm-panel{{if .Confirm.Compare}} wide{{end}}{{if .Confirm.Test}} wide test-run{{end}}" id="confirm-panel" role="dialog" aria-modal="true" aria-label="{{.Confirm.Title}}">
     <div class="confirm-head">
       <div class="confirm-title">{{.Confirm.Title}}</div>
     </div>
@@ -36,6 +36,10 @@
         <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
         <button class="btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
+        {{else if .Confirm.Test}}
+        <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
+        {{if eq .Confirm.Kind "test-run-dirty"}}<button class="btn" id="test-run-saved" data-action="test-run-saved" type="button">Run Saved Version</button>{{end}}
+        <button class="btn primary" id="confirm-ok" data-action="confirm-ok" type="button">{{.Confirm.OkLabel}}</button>
         {{else if eq .Confirm.Kind "local-history-compare"}}
         <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="btn primary" id="confirm-ok" data-action="confirm-ok" type="button">{{.Confirm.OkLabel}}</button>

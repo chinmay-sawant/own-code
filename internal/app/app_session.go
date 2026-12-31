@@ -318,6 +318,8 @@ func (a *App) restoreState(state sessionState) {
 	}
 	a.drawerExtra = clampDrawerExtra(state.DrawerExtra)
 
+	a.restoreTestState(state.Tests)
+
 	a.devOn = state.DevTools
 	a.page.Window().SetDevTools(state.DevTools)
 
@@ -482,6 +484,8 @@ func (a *App) sessionState() sessionState {
 		}
 		state.ExtraGroups = extra
 	}
+
+	state.Tests = a.testSessionState()
 
 	branches := a.branchLogs.Snapshot()
 	if len(branches) > 0 {

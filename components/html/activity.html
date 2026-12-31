@@ -1,5 +1,5 @@
 <nav class="activity" id="activity" aria-label="Views">
-  <button class="act{{if eq .Mode "explorer"}} on{{end}}" id="act-explorer" data-action="mode-explorer" type="button" title="Explorer (1)" aria-label="Explorer"{{if .Modal}} tabindex="-1"{{end}}>
+  <button class="act{{if and (eq .Mode "explorer") (not .Tests.Show)}} on{{end}}" id="act-explorer" data-action="mode-explorer" type="button" title="Explorer (1)" aria-label="Explorer"{{if .Modal}} tabindex="-1"{{end}}>
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke-width="1.4" stroke-linejoin="round">
       <path d="M2.4 4.6h5l1.5 2h8.7V16H2.4z"/>
       <path d="M2.4 6.6h15.2" opacity=".5"/>
@@ -16,6 +16,12 @@
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round">
       <circle cx="8.6" cy="8.6" r="5.8"/>
       <path d="m13 13 4 4"/>
+    </svg>
+  </button>
+  <button class="act{{if .Tests.Show}} on{{end}}" id="act-tests" data-action="mode-tests" type="button" title="Tests" aria-label="Tests"{{if .Modal}} tabindex="-1"{{end}}>
+    <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M7.6 2.6h4.8M8.4 2.6v5.2L4 15.4a1.3 1.3 0 0 0 1.2 2h9.6a1.3 1.3 0 0 0 1.2-2l-4.4-7.6V2.6"/>
+      <path d="M6.3 11.8h7.4"/>
     </svg>
   </button>
   <button class="act{{if .Details}} on{{end}}" id="act-details" data-action="details-toggle" type="button" title="Details (3)" aria-label="Details {{if .Details}}open{{else}}closed{{end}}" aria-pressed="{{if .Details}}true{{else}}false{{end}}"{{if .Modal}} tabindex="-1"{{end}}>

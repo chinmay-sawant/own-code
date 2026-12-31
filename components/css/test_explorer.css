@@ -1,0 +1,76 @@
+/* The Tests view in the sidebar column, and its run confirmation. */
+
+.test-summary,
+.test-note {
+  flex: 0 0 auto;
+  height: 22px;
+  line-height: 22px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.test-summary.failed { color: var(--red); }
+.test-note { height: 18px; line-height: 18px; color: var(--dim); }
+.test-stop { color: var(--red); }
+
+.test-list { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.test-row {
+  width: 100%;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-right: 8px;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  text-align: left;
+}
+.test-row:hover { background-color: var(--panel-2); }
+.test-row.selected { background-color: var(--panel-3); }
+.test-chev { flex: 0 0 9px; color: var(--icon); font-size: var(--fs-md); }
+.test-glyph { flex: 0 0 12px; text-align: center; color: var(--dim); font-size: var(--fs-md); }
+.test-glyph.passed { color: var(--green); }
+.test-glyph.failed { color: var(--red); }
+.test-glyph.running { color: var(--accent); }
+.test-glyph.stale,
+.test-glyph.canceled { color: var(--muted); }
+.test-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.test-meta { flex: 0 0 auto; color: var(--dim); font-size: var(--fs-sm); white-space: nowrap; }
+.test-meta.failed { color: var(--red); }
+.test-empty { padding: 12px; color: var(--dim); font-size: var(--fs-lg); line-height: 1.5; }
+
+.test-detail {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  background-color: var(--panel-2);
+}
+.test-detail-head { flex: 0 0 20px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 8px; }
+.test-detail-title { flex: 1 1 0; min-width: 0; color: var(--text); font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.test-detail-status { flex: 0 0 16px; padding: 0 8px; color: var(--dim); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; }
+.test-detail-actions { flex: 0 0 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 8px; overflow: hidden; }
+.test-loc { color: var(--accent); font-size: var(--fs-sm); white-space: nowrap; }
+.test-loc:hover { background-color: var(--panel-3); }
+.test-output { flex: 1 1 0; min-height: 0; overflow: hidden; padding: 0 8px; color: var(--muted); font-size: var(--fs-caption); }
+.test-line { height: 15px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.confirm-panel.test-run .confirm-files li { white-space: normal; overflow-wrap: break-word; line-height: 1.5; }
+
+/* Coverage summary. Heights match coverageChromeH and coverageRowH. */
+.cov-panel { flex: 0 0 auto; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid var(--line); padding: 3px 0; }
+.cov-title,
+.cov-meta { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cov-title { flex: 0 0 18px; line-height: 18px; color: var(--text); font-size: var(--fs-md); }
+.cov-meta { flex: 0 0 16px; line-height: 16px; color: var(--dim); font-size: var(--fs-sm); }
+.cov-actions { flex: 0 0 26px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 8px; overflow: hidden; }
+.cov-list { flex: 0 0 auto; }
+.cov-row { height: 16px; line-height: 16px; display: flex; gap: var(--sp-2); padding: 0 8px; color: var(--muted); font-size: var(--fs-sm); }
+.cov-row.warn { color: var(--amber); }
+.cov-row.bad { color: var(--red); }
+.cov-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cov-value { flex: 0 0 auto; white-space: nowrap; }

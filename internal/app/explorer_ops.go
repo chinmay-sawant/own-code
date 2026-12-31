@@ -639,6 +639,7 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 // inserts, stale-source drops) with a full rescan fallback. It ends in one
 // refresh; the caller redraws.
 func (a *App) refreshExplorerAfterMutation(minted, removed []string, renames map[string]string) {
+	a.testsPathsChanged(minted, removed, renames)
 	a.forgetExplorerDocs(removed, renames)
 
 	ws := a.ws
@@ -1169,6 +1170,10 @@ func (a *App) runPaletteCommand(ctx context.Context, id string) error {
 		return a.workspaceCommand(ctx, id)
 	}
 	a.notePaletteCommand(id)
+
+	if strings.HasPrefix(id, testCmdPrefix) {
+		return a.testCommand(ctx, id)
+	}
 
 	if id == paletteCmdClearUndo {
 		a.clearPersistUndo()

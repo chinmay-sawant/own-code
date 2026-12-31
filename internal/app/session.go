@@ -93,6 +93,7 @@ type sessionState struct {
 	// restore falls back to settings, then the 12px builtin. Keeping zero
 	// as the missing marker preserves old sessions (which load as today).
 	FontSize      float64              `json:"fontSize,omitempty"`
+	Tests         *testSessionState    `json:"tests,omitempty"`
 	BranchLogs    map[string]commitLog `json:"branchLogs,omitempty"`
 	Nav           []string             `json:"nav,omitempty"`
 	NavAt         int                  `json:"navAt,omitempty"`

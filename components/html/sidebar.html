@@ -1,4 +1,5 @@
 <aside class="sidebar" id="sidebar" style="width:{{.SideW}}px">
+  {{if .Tests.Show}}{{template "test-explorer" .}}{{else}}
   <header class="side-head">
     <span class="side-title">{{if or (eq .Mode "changes") (eq .Mode "merge")}}Source control{{else}}Explorer{{end}}</span>
     <span class="side-tools">
@@ -335,6 +336,7 @@
     </div>
     {{end}}
   {{end}}
+{{end}}
 </aside>
 
 {{if .Diff.Scroll}}

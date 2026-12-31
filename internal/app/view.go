@@ -32,6 +32,9 @@ type View struct {
 	// the change rows' line counts, which the diff header also shows.
 	SideNarrow bool
 
+	Tests      testView
+	TestFilter string
+
 	Tree         []treeRow
 	StickyTree   []treeRow
 	TreeCount    int
@@ -683,6 +686,10 @@ type codeRow struct {
 	Fold string
 	// Breakpoint marks a source row with an active debugger breakpoint.
 	Breakpoint bool
+	// Cov is the coverage marker class of a source line, on every visual row
+	// of it; CovHint labels the first one.
+	Cov     string
+	CovHint string
 }
 
 // codeCaretSpan positions an additional (secondary) caret on the same visual row.
@@ -1006,6 +1013,7 @@ type notificationRow struct {
 // Save/Don't Save/Cancel arms the template paints instead.
 type confirmView struct {
 	Recovery bool
+	Test     bool // the test run confirmation
 	Show     bool
 	Kind     string
 	Title    string

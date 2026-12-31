@@ -621,6 +621,8 @@ type App struct {
 	ctrl       bool
 	shift      bool
 	alt        bool
+	tests      testExplorer  // test_explorer.go
+	coverage   coverageState // coverage_ui.go
 	// enterTaken marks an Enter press that was not for the edit buffer.
 	enterTaken bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine

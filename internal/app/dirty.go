@@ -30,12 +30,16 @@ func (a *App) setDirty(path string, d bool) {
 		a.dirty[path] = true
 		a.noteDiskBaseline(path, nil)
 		a.markDraft(path)
+		a.invalidateCoverage(path)
 
 		return
 	}
 
 	delete(a.dirty, path)
 	a.forgetDraft(path)
+	if a.ws != nil {
+		a.recheckCoverage(a.ws.Abs(path))
+	}
 }
 
 // dirtyTabs returns the dirty paths in one group's tab order. A negative

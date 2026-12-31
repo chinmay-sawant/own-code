@@ -202,6 +202,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.StopWatcher()
 	a.stopDirLoader()
 	a.lspReset()
+	a.resetTests()
 	if !a.multiLife.converting {
 		a.closeTerminalSessions()
 	}

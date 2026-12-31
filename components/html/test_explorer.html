@@ -1,0 +1,76 @@
+{{define "test-explorer"}}
+  <header class="side-head">
+    <span class="side-title">Tests</span>
+    <span class="side-tools">
+      <button class="side-btn" id="test-run-all" data-action="test-run-all" type="button" title="Run all tests" aria-label="Run all tests"{{if .Modal}} tabindex="-1"{{end}}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke-width="1.4" stroke-linejoin="round"><path d="M3.5 2.2 11.5 7l-8 4.8z"/></svg></button>
+      <button class="side-btn" id="cov-run-all" data-action="cov-run-all" type="button" title="Run all tests with coverage" aria-label="Run all tests with coverage"{{if .Modal}} tabindex="-1"{{end}}><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke-width="1.4" stroke-linejoin="round"><path d="M7 1.6 12 3.4v3.4c0 2.8-2 4.6-5 5.6-3-1-5-2.8-5-5.6V3.4z"/><path d="M5.6 4.8 9.2 7l-3.6 2.2z"/></svg></button>
+      <button class="side-btn" id="test-rerun" data-action="test-rerun-failed" type="button" title="Rerun failed tests" aria-label="Rerun failed tests"{{if .Modal}} tabindex="-1"{{end}}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7a4.4 4.4 0 1 0 1.3-3.1L2.2 5.5M2.2 2.2v3.3h3.3"/><path d="M7 5v2.6m0 1.8h.01"/></svg></button>
+      {{if .Tests.Running}}<button class="side-btn test-stop" id="test-stop" data-action="test-stop" type="button" title="Stop the run" aria-label="Stop the run"{{if .Modal}} tabindex="-1"{{end}}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 3.5h7v7h-7z"/></svg></button>{{end}}
+      <button class="side-btn" id="test-refresh" data-action="test-refresh" type="button" title="Rediscover tests" aria-label="Rediscover tests"{{if .Modal}} tabindex="-1"{{end}}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M2.2 7a4.8 4.8 0 0 1 8.2-3.4L13 6M11.8 7a4.8 4.8 0 0 1-8.2 3.4L1 8"/><path d="M13 2.4V6H9.4M1 11.6V8h3.6"/></svg></button>
+      <button class="side-btn" id="test-collapse" data-action="test-collapse" type="button" title="Collapse all packages" aria-label="Collapse all packages"{{if .Modal}} tabindex="-1"{{end}}><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 8 2.5l5 5M3 13.5l5-5 5 5"/></svg></button>
+    </span>
+  </header>
+  <div class="filter{{if .TestFilter}} filled{{end}}">
+    <input id="test-filter" class="filter-input" type="text" data-bind="TestFilter" placeholder="Filter tests" aria-label="Filter tests" autocomplete="off" spellcheck="false" size="1"{{if .Modal}} tabindex="-1"{{end}} maxlength="255">
+    {{if .TestFilter}}<button class="filter-x" id="test-filter-clear" data-action="test-filter-clear" type="button" title="Clear filter" aria-label="Clear filter"{{if .Modal}} tabindex="-1"{{end}}>×</button>{{end}}
+  </div>
+  <div class="test-summary{{if .Tests.Failed}} failed{{end}}" id="test-summary" aria-live="polite" title="{{.Tests.Summary}}">{{.Tests.Summary}}</div>
+  {{if .Tests.Note}}<div class="test-note" title="{{.Tests.Note}}">{{.Tests.Note}}</div>{{end}}
+  <div class="test-list" id="test-list">
+    {{range .Tests.Rows}}
+    <button class="test-row{{if .Selected}} selected{{end}}" id="tx-{{.Key}}" style="padding-left:{{.Indent}}px" data-action="tx:{{.Key}}" type="button" title="{{.Title}}" aria-label="{{.Label}}, {{.Status}}"{{if $.Modal}} tabindex="-1"{{end}}>
+      <span class="test-chev">{{if .Expandable}}{{if .Open}}▾{{else}}▸{{end}}{{end}}</span>
+      <span class="test-glyph {{.Status}}">{{.Glyph}}</span>
+      <span class="test-name">{{.Label}}</span>
+      <span class="test-meta mono {{.Status}}">{{.Meta}}</span>
+    </button>
+    {{end}}
+    {{if .Tests.Empty}}<div class="test-empty">{{.Tests.Empty}}</div>{{end}}
+  </div>
+  {{if .Tests.Detail.Show}}
+  <section class="test-detail" id="test-detail" style="height:{{.Tests.Detail.Height}}px" aria-label="Selected test">
+    <div class="test-detail-head">
+      <span class="test-glyph {{.Tests.Detail.Class}}">{{.Tests.Detail.Glyph}}</span>
+      <span class="test-detail-title" title="{{.Tests.Detail.Title}}">{{.Tests.Detail.Title}}</span>
+    </div>
+    <div class="test-detail-status">{{.Tests.Detail.Status}}{{if .Tests.Detail.More}} · {{.Tests.Detail.More}}{{end}}</div>
+    <div class="test-detail-actions">
+      <button class="btn sm" id="test-run-one" data-action="test-run-one" type="button" title="Run (r)"{{if .Modal}} tabindex="-1"{{end}}>Run</button>
+      <button class="btn sm" id="cov-run-one" data-action="cov-run-one" type="button" title="Run with coverage (c)"{{if .Modal}} tabindex="-1"{{end}}>Coverage</button>
+      <button class="btn sm" id="test-source" data-action="test-source" type="button" title="Jump to failure or declaration (o)"{{if .Modal}} tabindex="-1"{{end}}>Source</button>
+      {{range .Tests.Detail.Locations}}<button class="test-loc mono" id="test-loc-{{.Index}}" data-action="tx-loc:{{.Index}}" type="button" title="Open {{.Label}}"{{if $.Modal}} tabindex="-1"{{end}}>{{.Label}}</button>{{end}}
+    </div>
+    <div class="test-output mono">
+      {{range .Tests.Detail.Lines}}<div class="test-line">{{.}}</div>{{end}}
+    </div>
+  </section>
+  {{end}}
+  {{if .Tests.Coverage.Show}}
+  <section class="cov-panel" id="coverage-panel" style="height:{{.Tests.Coverage.Height}}px" aria-label="Code coverage">
+    <div class="cov-title" title="{{.Tests.Coverage.Title}}">{{.Tests.Coverage.Title}}</div>
+    <div class="cov-meta" aria-live="polite">{{.Tests.Coverage.Meta}}</div>
+    <div class="cov-meta" title="{{.Tests.Coverage.File}}">{{.Tests.Coverage.File}}</div>
+    {{if .Tests.Coverage.Report}}
+    <div class="cov-actions">
+      <button class="btn sm" id="cov-rerun" data-action="cov-rerun" type="button" title="Run the last coverage run again"{{if .Modal}} tabindex="-1"{{end}}>Rerun</button>
+      <button class="btn sm" id="cov-toggle" data-action="cov-toggle" type="button" title="Show or hide the gutter markers"{{if .Modal}} tabindex="-1"{{end}}>{{if .Tests.Coverage.Hidden}}Show{{else}}Hide{{end}}</button>
+      <button class="btn sm" id="cov-prev" data-action="cov-prev" type="button" title="Previous missed block (Shift+F7)" aria-label="Previous missed block"{{if .Modal}} tabindex="-1"{{end}}>↑</button>
+      <button class="btn sm" id="cov-next" data-action="cov-next" type="button" title="Next missed block (F7)" aria-label="Next missed block"{{if .Modal}} tabindex="-1"{{end}}>↓</button>
+      <button class="btn sm" id="cov-clear" data-action="cov-clear" type="button" title="Forget this report"{{if .Modal}} tabindex="-1"{{end}}>Clear</button>
+    </div>
+    {{else}}<div class="cov-actions"></div>{{end}}
+    <div class="cov-list" id="coverage-list">
+      {{range .Tests.Coverage.Rows}}<div class="cov-row {{.Class}}" title="{{.Title}}"><span class="cov-name">{{.Label}}</span><span class="cov-value mono">{{.Value}}</span></div>{{end}}
+    </div>
+  </section>
+  {{end}}
+  <div class="side-foot">
+    <span class="dim">{{if .Tests.Position}}{{.Tests.Position}}{{else}}Go tests{{end}}</span>
+    {{if .Tests.Position}}
+    <span class="tree-nav">
+      <button class="side-btn" id="test-up" data-action="test-up" type="button" title="Scroll tests up" aria-label="Scroll tests up"{{if .Modal}} tabindex="-1"{{end}}>↑</button>
+      <button class="side-btn" id="test-down" data-action="test-down" type="button" title="Scroll tests down" aria-label="Scroll tests down"{{if .Modal}} tabindex="-1"{{end}}>↓</button>
+    </span>
+    {{end}}
+  </div>
+{{end}}
