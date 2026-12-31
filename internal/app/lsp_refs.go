@@ -221,7 +221,7 @@ func (a *App) lspFileLines(path, abs string) []string {
 	}
 
 	info, err := remote.Stat(abs)
-	if err != nil || info.IsDir() || info.Size() > maxFileBytes {
+	if err != nil || info.IsDir() || info.Size() > maxEditableBytes {
 		return nil
 	}
 
@@ -513,7 +513,7 @@ func (a *App) stageRename(ctx context.Context, word, name string, we *lsp.Worksp
 			continue
 		default:
 			raw, err := a.ws.readFile(path)
-			if err != nil || len(raw) > maxFileBytes || isBinary(raw) {
+			if err != nil || len(raw) > maxEditableBytes || isBinary(raw) {
 				fail("Cannot read " + path + " for the rename.")
 
 				return

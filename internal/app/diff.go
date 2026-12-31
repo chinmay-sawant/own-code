@@ -388,8 +388,8 @@ const (
 // output of `git diff`, including new, deleted, renamed, and binary files.
 func parseDiff(text string) []changedFile {
 	parsed := scm.ParseDiffWithBudget(text, scm.DiffBudget{
-		MaxBytes: maxDiffBytes,
-		MaxLines: maxDiffLines,
+		MaxBytes: maxPatchDiffBytes,
+		MaxLines: maxPatchDiffLines,
 		MaxLine:  maxLineBytes,
 	})
 	files := make([]changedFile, len(parsed))
@@ -446,6 +446,12 @@ func diffRowsUnified(file changedFile, lang string) []diffRow {
 		return []diffRow{{Kind: rowMeta, Hunk: "No textual changes in this file."}}
 	}
 
+	reduced := reducedDiff(file)
+	if reduced {
+		rows = append(rows, diffRow{Kind: rowMeta, Hunk: reducedDiffNote(file)})
+	}
+	segmentsOf := diffRowSegments(lang, reduced)
+
 	gaps := identifyGaps(file)
 	var gapBefore *diffGap
 	var gapAfter *diffGap
@@ -473,7 +479,7 @@ func diffRowsUnified(file changedFile, lang string) []diffRow {
 
 		for _, line := range h.Lines {
 			row := diffRow{Kind: rowCtx, OldNo: lineNo(line.OldNo), NewNo: lineNo(line.NewNo)}
-			row.Left = diffSegments(line, lang)
+			row.Left = segmentsOf(line)
 
 			switch line.Kind {
 			case '+':
@@ -526,6 +532,12 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 		return []diffRow{{Kind: rowMeta, Hunk: "No textual changes in this file."}}
 	}
 
+	reduced := reducedDiff(file)
+	if reduced {
+		rows = append(rows, diffRow{Kind: rowMeta, Hunk: reducedDiffNote(file)})
+	}
+	segmentsOf := diffRowSegments(lang, reduced)
+
 	gaps := identifyGaps(file)
 	var gapBefore *diffGap
 	var gapAfter *diffGap
@@ -557,7 +569,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 				line := h.Lines[i]
 				rows = append(rows, diffRow{
 					Kind: "split", LeftNo: lineNo(line.OldNo), RightNo: lineNo(line.NewNo),
-					Left: diffSegments(line, lang), Right: diffSegments(line, lang),
+					Left: segmentsOf(line), Right: segmentsOf(line),
 					LeftKind: rowCtx, RightKind: rowCtx,
 					EditLine: line.NewNo,
 				})
@@ -585,7 +597,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 				if dels+k < addStart {
 					line := h.Lines[dels+k]
 					row.LeftNo = lineNo(line.OldNo)
-					row.Left = diffSegments(line, lang)
+					row.Left = segmentsOf(line)
 				} else {
 					row.LeftPad, row.LeftNone = true, true
 				}
@@ -593,7 +605,7 @@ func diffRowsSplit(file changedFile, lang string) []diffRow {
 				if adds+k < i {
 					line := h.Lines[adds+k]
 					row.RightNo = lineNo(line.NewNo)
-					row.Right = diffSegments(line, lang)
+					row.Right = segmentsOf(line)
 					row.EditLine = line.NewNo
 				} else {
 					row.RightPad, row.RightNone = true, true
@@ -659,35 +671,34 @@ func isRevertGreen(row diffRow) bool {
 	return row.Kind == "split" && row.RightKind == rowAdd && !row.RightPad
 }
 
+// fillDelEditLines gives deleted rows the nearest new line: the next one, or
+// the previous one at the end of the file. Both passes are linear, so a rewrite
+// of 100,000 lines does not scan the file once per deleted row.
 func fillDelEditLines(rows []diffRow) {
+	target := func(row diffRow) bool {
+		return row.Kind == rowDel || row.Kind == "split" && row.EditLine == 0
+	}
+
+	next := 0
+	for i := len(rows) - 1; i >= 0; i-- {
+		own := rows[i].EditLine
+		if target(rows[i]) && next > 0 {
+			rows[i].EditLine = next
+		}
+		if own > 0 {
+			next = own
+		}
+	}
+
+	previous := 0
 	for i := range rows {
-		switch {
-		case rows[i].Kind == rowDel:
-		case rows[i].Kind == "split" && rows[i].EditLine == 0:
-		default:
-			continue
+		if target(rows[i]) && rows[i].EditLine == 0 {
+			rows[i].EditLine = previous
 		}
-
-		if n := nearestEditLine(rows, i); n > 0 {
-			rows[i].EditLine = n
+		if rows[i].EditLine > 0 {
+			previous = rows[i].EditLine
 		}
 	}
-}
-
-func nearestEditLine(rows []diffRow, at int) int {
-	for j := at + 1; j < len(rows); j++ {
-		if rows[j].EditLine > 0 {
-			return rows[j].EditLine
-		}
-	}
-
-	for j := at - 1; j >= 0; j-- {
-		if rows[j].EditLine > 0 {
-			return rows[j].EditLine
-		}
-	}
-
-	return 0
 }
 
 func assignDiffEditIDs(rows []diffRow) {
@@ -709,6 +720,33 @@ func assignDiffEditIDs(rows []diffRow) {
 
 func diffSegments(line diffLine, lang string) []segment {
 	return scm.DiffSegments(line, lang)
+}
+
+// diffRowSegments styles one line while rows are built. A reduced diff keeps
+// plain text here and highlightVisibleDiffRows colors what is on screen.
+func diffRowSegments(lang string, reduced bool) func(diffLine) []segment {
+	if reduced {
+		return func(line diffLine) []segment { return []segment{{Text: line.Text}} }
+	}
+
+	return func(line diffLine) []segment { return diffSegments(line, lang) }
+}
+
+// highlightVisibleDiffRows applies syntax colors to the windowed copy of a
+// reduced diff. Cached rows keep their plain segments.
+func highlightVisibleDiffRows(visible []diffRow, lang string) {
+	color := func(segs []segment) []segment {
+		if len(segs) != 1 || segs[0].Class != "" {
+			return segs
+		}
+
+		return diffSegments(diffLine{Text: segs[0].Text}, lang)
+	}
+
+	for i := range visible {
+		visible[i].Left = color(visible[i].Left)
+		visible[i].Right = color(visible[i].Right)
+	}
 }
 
 func markRange(segs []segment, start, end int, extra string) []segment {

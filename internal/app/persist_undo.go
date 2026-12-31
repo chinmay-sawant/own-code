@@ -38,6 +38,7 @@ type persistUndo struct {
 	mu      sync.Mutex
 	written map[string]uint64 // newest capture applied per path
 	cleared uint64            // captures up to here were purged
+	tooBig  map[string]bool   // UI thread only; paths already warned about
 }
 
 type undoLoad struct {
@@ -72,6 +73,7 @@ func (a *App) enablePersistUndo() {
 		off:      os.Getenv("OWN_CODE_DISABLE_PERSISTENT_UNDO") == "1",
 		failures: make(chan error, 1),
 		written:  map[string]uint64{},
+		tooBig:   map[string]bool{},
 	}
 }
 
@@ -154,6 +156,11 @@ func (a *App) undoJob(path string) func() {
 	}
 	p.seq++
 	n := p.seq
+	if len(text) > localhistory.MaxFile && len(undo)+len(redo) > 0 && !p.tooBig[path] {
+		p.tooBig[path] = true
+		a.showToast("info", "Undo history not kept", path+": text over 4 MB keeps undo only until own-code closes.")
+		a.refresh()
+	}
 	if !p.eligible(a.ws, path) || privateText(text) {
 		return func() { p.apply(path, n, func() error { return p.store.Delete(p.key(path)) }) }
 	}

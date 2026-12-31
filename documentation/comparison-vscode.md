@@ -33,11 +33,11 @@ Chrome's browser and GPU processes alone, 347 MB PSS, are larger than the entire
 
 ## How VS Code handles the same limits
 
-own-code reads the root directory at startup and tokenizes only opened files (up to 512 KB / 20,000 lines / 32 KB per line), so its caps are explicit. VS Code instead defers the work.
+own-code reads the root directory at startup and tokenizes only opened files (up to 4 MB / 100,000 lines / 32 KB per line), so its caps are explicit. VS Code instead defers the work.
 
 | Area | own-code | VS Code |
 |---|---|---|
 | **Explorer tree** | Lazy by default: ReadDir(root) only at startup; folders load async on expand with spinner/retry, 2000 per-dir cap + "more…" row | Lazy reads: folders load only when expanded, no full tree walk at startup |
-| **Quick open and search** | Streaming ripgrep from disk (respects ignores, no --no-ignore) covering unexpanded folders; caps 200 hits / 8 per file / 512 KB; loaded-only fallback notes scope | Out-of-process ripgrep streaming from disk, respecting ignores and excludes |
+| **Quick open and search** | Streaming ripgrep from disk (respects ignores, no --no-ignore) covering unexpanded folders; caps 200 hits / 8 per file / 4 MB; loaded-only fallback notes scope | Out-of-process ripgrep streaming from disk, respecting ignores and excludes |
 | **File watching** | Watches root + loaded/expanded dirs + git metadata (well under 2,000); targeted dir reloads, lazy-preserving rescan | Native recursive watchers, skipping `node_modules` and `.git/objects` |
-| **Large files** | Skips files over 512 KB or 20,000 lines with a notice row | Piece Tree buffer; above roughly 20–50 MB it drops tokenization, minimap, and language features and shows plain text |
+| **Large files** | Edits, searches and diffs up to 4 MB or 100,000 lines; read-only to 50 MB | Piece Tree buffer; above roughly 20–50 MB it drops tokenization, minimap, and language features and shows plain text |

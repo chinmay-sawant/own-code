@@ -213,7 +213,11 @@ func foldBuffer(doc *fileDoc, buffer *edit.Buffer) {
 	doc.Tokens = doc.tokenizeLines(lines)
 	doc.Outline = outline(doc.Lang, lines)
 	doc.ByteSize = int64(len(text))
-	doc.Truncated = len(lines) > maxFileLines
+	// Unsaved text stays editable past the limits, so it can be cut back or
+	// saved. A clean buffer keeps what openDoc decided from the disk file.
+	if buffer.Dirty {
+		doc.LargeReadOnly = false
+	}
 	doc.Preview = nil
 	doc.PreviewLine = nil
 	doc.Wrap = nil
@@ -295,7 +299,9 @@ func (a *App) commitEditLine(doc *fileDoc, line int, deltaBytes int64) {
 
 	doc.Outline = outline(doc.Lang, doc.Lines)
 	doc.ByteSize += deltaBytes
-	doc.Truncated = len(doc.Lines) > maxFileLines
+	if a.edit.Dirty {
+		doc.LargeReadOnly = false
+	}
 	doc.Preview = nil
 	doc.PreviewLine = nil
 	a.setDirty(doc.Path, a.edit.Dirty)
@@ -422,12 +428,12 @@ func (a *App) saveEdit() {
 	a.setDirty(path, false)
 	a.docs[path] = a.ws.openDoc(path)
 	a.commitEditBuffer()
-	a.checkpointUndo(path)
 	a.cancelAutoSave()
 	// A save moves the file's mtime, so the cached blame lines are stale:
 	// drop them and let the next frame re-request the new stat key.
 	a.invalidateBlame(path)
 	a.showToast("success", "File saved", path)
+	a.checkpointUndo(path) // after the toast, so its warning is not replaced
 	a.refresh()
 }
 

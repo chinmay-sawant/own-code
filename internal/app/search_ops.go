@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/search"
 )
 
 const searchWindowRows = 8
@@ -255,7 +258,8 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 		// Lazy workspaces stream from disk (ripgrep) so unexpanded folders
 		// are covered; ws.Files is seen-so-far, not the search corpus.
 		if ws != nil && ws.Lazy && !ws.Sample && ws.Root != "" && !opts.Regex && !opts.WholeWord {
-			if rgResult, ok := searchRipgrepProgress(ctx, ws.Root, query, opts.Case, workspaceSearchLimit, progressMatches); ok {
+			if rgResult, ok := searchRipgrepProgress(ctx, ws.Root, query, opts.Case, workspaceSearchLimit, progressMatches,
+				func(rel string) bool { return filter.excludedBySearch(rel, false) }); ok {
 				found = rgResult
 			} else {
 				// No rg: loaded-files filtered pass with an honest scope note.
@@ -286,15 +290,19 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 // rows stop at the preview limits while Replace All runs its own uncapped
 // rescan.
 func workspaceReplaceNote(result workspaceSearchResult) string {
+	note := result.Note
 	if result.Capped {
-		return fmt.Sprintf("Showing the first %d of %d+ matches — Replace All scans everything.", len(result.Hits), workspaceReplaceCeil)
+		note = fmt.Sprintf("Showing the first %d of %d+ matches — Replace All scans everything.", len(result.Hits), workspaceReplaceCeil)
+	} else if result.Total > len(result.Hits) {
+		note = fmt.Sprintf("Showing the first %d of %d matches — Replace All scans everything.", len(result.Hits), result.Total)
 	}
 
-	if result.Total > len(result.Hits) {
-		return fmt.Sprintf("Showing the first %d of %d matches — Replace All scans everything.", len(result.Hits), result.Total)
+	// Skipped files are reported apart from the caps: they were never searched.
+	if result.Skipped.Large > 0 {
+		note = strings.TrimSpace(fmt.Sprintf("%s Skipped %d files %s", note, result.Skipped.Large, search.SkippedLargeNote))
 	}
 
-	return result.Note
+	return note
 }
 
 // receiveSearch drains one finished search on the page loop.

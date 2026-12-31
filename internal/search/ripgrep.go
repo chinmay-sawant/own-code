@@ -2,13 +2,17 @@ package search
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/scm"
 	"github.com/chinmay-sawant/own-code/internal/syntax"
@@ -23,6 +27,9 @@ type RipgrepConfig struct {
 	PerFile       int
 	MaxTextRunes  int
 	MaxFileBytes  int64
+	Decode        func([]byte) (string, bool) // as ScanConfig.Decode
+	Skip          func(rel string) bool       // custom search excludes
+	Encoding      string                      // forced for the Latin-1 pass
 }
 
 // RipgrepSubmatch is one submatch inside a ripgrep JSON match record.
@@ -49,6 +56,90 @@ func RipgrepBaseArgs(query string, caseSensitive bool) []string {
 		args = append(args, "--ignore-case")
 	}
 	return args
+}
+
+// ripgrepArgs is the argument list for one literal search. format is
+// "--json" or "--vimgrep". One line past PerFile reveals a per-file cut.
+func ripgrepArgs(cfg RipgrepConfig, format string) []string {
+	args := RipgrepBaseArgs(cfg.Query, cfg.CaseSensitive)
+	if cfg.Encoding != "" {
+		args = append(args, "--encoding", cfg.Encoding)
+	}
+	return append(args, format, "--fixed-strings",
+		"--max-count", strconv.Itoa(cfg.PerFile+1),
+		"--max-filesize", strconv.FormatInt(cfg.MaxFileBytes, 10),
+		"--", cfg.Query, ".")
+}
+
+// maxRipgrepRecord bounds one output record. A line inside the 32 KiB guard
+// stays well under it, so a longer record comes from an ineligible file.
+const maxRipgrepRecord = 4 << 20
+
+var ripgrepPathRE = regexp.MustCompile(`"path":\{"text":"((?:[^"\\]|\\.)*)"`)
+
+// readRecord returns the next output line. An overlong one is drained and
+// returned cut off with long set, so ripgrep never blocks on a full pipe.
+func readRecord(r *bufio.Reader) (line []byte, long, ok bool) {
+	for {
+		part, err := r.ReadSlice('\n')
+		if !long {
+			line = append(line, part...)
+			long = len(line) > maxRipgrepRecord
+		}
+
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+
+		return line, long, err == nil || len(line) > 0
+	}
+}
+
+// ripgrepEligible applies the file policy to one file ripgrep matched.
+func ripgrepEligible(cfg RipgrepConfig, rel string) bool {
+	full := filepath.Join(cfg.Root, filepath.FromSlash(rel))
+	info, err := remote.Stat(full)
+	if err != nil {
+		return true
+	}
+	if info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > cfg.MaxFileBytes {
+		return false
+	}
+	// A small file cannot break the line rules. Remote files are not
+	// downloaded just to count lines.
+	if info.Size() <= filelimit.LineBytes/4 || remote.IsSSHPath(cfg.Root) {
+		return true
+	}
+	raw, err := remote.ReadFile(full)
+	if err != nil {
+		return true
+	}
+	text, ok := decodeFile(raw, cfg.Decode)
+
+	return ok && filelimit.Classify(int64(len(raw)), text) == filelimit.Editable
+}
+
+// finishRipgrep labels the result of a disk search.
+func finishRipgrep(result Result, cfg RipgrepConfig, limitStopped, perFileStopped bool, progress func(found int)) Result {
+	result.Total = len(result.Hits)
+	result.Truncated = limitStopped || perFileStopped
+	notes := []string{}
+	if note := SearchNote(limitStopped, perFileStopped, cfg.Limit, cfg.PerFile); note != "" {
+		notes = append(notes, note)
+	}
+	notes = append(notes, "Searched disk (includes unexpanded folders). Files over "+
+		strconv.FormatInt(cfg.MaxFileBytes>>20, 10)+" MB are not searched.")
+	result.Note = strings.Join(notes, " ")
+	if progress != nil {
+		progress(len(result.Hits))
+	}
+
+	return FinishResult(result)
+}
+
+// ripgrepColumn converts a byte offset in the raw line to a display rune index.
+func ripgrepColumn(line string, offset int) int {
+	return len([]rune(scm.ExpandTabs(line[:max(0, min(offset, len(line)))])))
 }
 
 // ParseRipgrepJSONLine parses one line of `rg --json` output into a RipgrepMatch.
@@ -133,15 +224,8 @@ func RipgrepJSONHits(match RipgrepMatch, perFileCount, perFileLimit, totalHits, 
 			continue
 		}
 
-		col := sm.Start + 1
-		if idx := strings.Index(expanded, matchText); idx >= 0 {
-			col = len([]rune(expanded[:idx])) + 1
-		}
-		start := col - 1
-		end := start + len([]rune(matchText))
-		if start < 0 {
-			start = 0
-		}
+		start := ripgrepColumn(match.LineText, sm.Start)
+		end := start + len([]rune(scm.ExpandTabs(matchText)))
 		if end > len(runes) {
 			end = len(runes)
 		}
@@ -220,6 +304,29 @@ func SearchRipgrepProgress(ctx context.Context, cfg RipgrepConfig, progress func
 		return result, false
 	}
 
+	found, ok := searchRipgrep(ctx, rgPath, cfg, progress)
+	if !latin1Query(cfg.Query) || len(found.Hits) >= cfg.Limit || ctx.Err() != nil {
+		return found, ok
+	}
+	// ripgrep reads BOM-less files as UTF-8, so look again as Latin-1. UTF-8
+	// text decoded that way cannot match an accented query, so nothing repeats.
+	rest := cfg
+	rest.Encoding, rest.Limit = "latin1", cfg.Limit-len(found.Hits)
+	more, moreOK := searchRipgrep(ctx, rgPath, rest, nil)
+	if !moreOK {
+		return found, ok
+	}
+	if !ok {
+		return more, true
+	}
+	found.Hits = append(found.Hits, more.Hits...)
+	found.Total = len(found.Hits)
+	found.Truncated = found.Truncated || more.Truncated
+
+	return FinishResult(found), true
+}
+
+func searchRipgrep(ctx context.Context, rgPath string, cfg RipgrepConfig, progress func(found int)) (Result, bool) {
 	if hits, ok := searchRipgrepJSONProgress(ctx, rgPath, cfg, progress); ok {
 		return hits, true
 	}
@@ -227,10 +334,22 @@ func SearchRipgrepProgress(ctx context.Context, cfg RipgrepConfig, progress func
 	return searchRipgrepVimgrepProgress(ctx, rgPath, cfg, progress)
 }
 
+// latin1Query reports whether query has non-ASCII text a Latin-1 file can hold.
+func latin1Query(query string) bool {
+	accented := false
+	for _, r := range query {
+		if r > 0xFF {
+			return false
+		}
+		accented = accented || r > 0x7F
+	}
+
+	return accented
+}
+
 func searchRipgrepJSONProgress(ctx context.Context, rgPath string, cfg RipgrepConfig, progress func(found int)) (Result, bool) {
 	result := Result{Query: cfg.Query}
-	args := append(RipgrepBaseArgs(cfg.Query, cfg.CaseSensitive), "--json", "--max-count", "8", "--max-filesize", "512K", "--", cfg.Query, ".")
-	cmd := remote.CommandContext(ctx, rgPath, args...)
+	cmd := remote.CommandContext(ctx, rgPath, ripgrepArgs(cfg, "--json")...)
 	cmd.Dir = cfg.Root
 	hideConsoleWindow(cmd.Cmd)
 
@@ -243,36 +362,54 @@ func searchRipgrepJSONProgress(ctx context.Context, rgPath string, cfg RipgrepCo
 	}
 
 	perFile := map[string]int{}
-	limitStopped := false
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 256*1024), 2*1024*1024)
-	sawMatch := false
+	eligible := map[string]bool{}
+	allowed := func(path string) bool {
+		ok, seen := eligible[path]
+		if !seen {
+			ok = ripgrepEligible(cfg, path)
+			eligible[path] = ok
+			if !ok {
+				result.Skipped.Large++
+			}
+		}
+		return ok
+	}
+	limitStopped, perFileStopped, sawSummary := false, false, false
+	reader := bufio.NewReaderSize(stdout, 256*1024)
 
-	for scanner.Scan() {
+	for {
+		record, long, ok := readRecord(reader)
+		if !ok {
+			break
+		}
 		if ctx.Err() != nil {
-			_ = cmd.Kill()
-			result.Truncated = false
-			result.Note = CancelNote
-			_ = cmd.Wait()
-			return FinishResult(result), true
+			break
+		}
+		if long {
+			if found := ripgrepPathRE.FindSubmatch(record); found != nil {
+				path := strings.TrimPrefix(filepath.ToSlash(string(found[1])), "./")
+				if _, seen := eligible[path]; !seen {
+					eligible[path] = false
+					result.Skipped.Large++
+				}
+			}
+			continue
+		}
+		if bytes.Contains(record, []byte(`"type":"summary"`)) {
+			sawSummary = true
 		}
 
-		match, ok := ParseRipgrepJSONLine(scanner.Bytes())
+		match, ok := ParseRipgrepJSONLine(record)
 		if !ok {
 			continue
 		}
-		sawMatch = true
 
-		if syntax.IsImagePath(match.Path) || SkipExt(match.Path) || IsHiddenExcluded(match.Path) {
+		if syntax.IsImagePath(match.Path) || SkipExt(match.Path) || IsHiddenExcluded(match.Path) || cfg.Skip != nil && cfg.Skip(match.Path) || !allowed(match.Path) {
 			continue
 		}
 		if perFile[match.Path] >= cfg.PerFile {
+			perFileStopped = true
 			continue
-		}
-		if info, statErr := remote.Stat(filepath.Join(cfg.Root, filepath.FromSlash(match.Path))); statErr == nil {
-			if info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > cfg.MaxFileBytes {
-				continue
-			}
 		}
 		if len(result.Hits) >= cfg.Limit {
 			limitStopped = true
@@ -282,6 +419,8 @@ func searchRipgrepJSONProgress(ctx context.Context, rgPath string, cfg RipgrepCo
 		hits, stopped := RipgrepJSONHits(match, perFile[match.Path], cfg.PerFile, len(result.Hits), cfg.Limit, cfg.MaxTextRunes)
 		if stopped {
 			limitStopped = true
+		} else if len(hits) < len(match.Submatches) {
+			perFileStopped = true
 		}
 		result.Hits = append(result.Hits, hits...)
 		perFile[match.Path] += len(hits)
@@ -291,31 +430,25 @@ func searchRipgrepJSONProgress(ctx context.Context, rgPath string, cfg RipgrepCo
 		}
 	}
 
+	if limitStopped || ctx.Err() != nil {
+		_ = cmd.Kill() // unread output would otherwise block Wait
+	}
 	_ = cmd.Wait()
-	if !sawMatch && len(result.Hits) == 0 {
+	if ctx.Err() != nil {
+		result.Total = len(result.Hits)
+		result.Note = CancelNote
+		return FinishResult(result), true
+	}
+	if !sawSummary && len(result.Hits) == 0 {
 		return result, false
 	}
 
-	result.Truncated = limitStopped
-	if limitStopped {
-		result.Note = SearchNote(true, false, cfg.Limit, cfg.PerFile)
-	}
-	if result.Note != "" {
-		result.Note += " Searched disk (includes unexpanded folders)."
-	} else {
-		result.Note = "Searched disk (includes unexpanded folders)."
-	}
-
-	if progress != nil {
-		progress(len(result.Hits))
-	}
-	return FinishResult(result), true
+	return finishRipgrep(result, cfg, limitStopped, perFileStopped, progress), true
 }
 
 func searchRipgrepVimgrepProgress(ctx context.Context, rgPath string, cfg RipgrepConfig, progress func(found int)) (Result, bool) {
 	result := Result{Query: cfg.Query}
-	args := append(RipgrepBaseArgs(cfg.Query, cfg.CaseSensitive), "--vimgrep", "--max-count", "8", "--max-filesize", "512K", "--", cfg.Query, ".")
-	cmd := remote.CommandContext(ctx, rgPath, args...)
+	cmd := remote.CommandContext(ctx, rgPath, ripgrepArgs(cfg, "--vimgrep")...)
 	cmd.Dir = cfg.Root
 	hideConsoleWindow(cmd.Cmd)
 
@@ -328,35 +461,39 @@ func searchRipgrepVimgrepProgress(ctx context.Context, rgPath string, cfg Ripgre
 	}
 
 	perFile := map[string]int{}
-	limitStopped := false
-	sawLine := false
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 256*1024), 2*1024*1024)
+	eligible := map[string]bool{}
+	limitStopped, perFileStopped, sawLine := false, false, false
+	reader := bufio.NewReaderSize(stdout, 256*1024)
 
-	for scanner.Scan() {
-		if ctx.Err() != nil {
-			_ = cmd.Kill()
-			result.Note = CancelNote
-			_ = cmd.Wait()
-			return FinishResult(result), true
+	for {
+		record, long, ok := readRecord(reader)
+		if !ok || ctx.Err() != nil {
+			break
 		}
 
-		rel, lineNo, colNo, rawText, ok := ParseRipgrepVimgrepLine(scanner.Text())
+		rel, lineNo, colNo, rawText, ok := ParseRipgrepVimgrepLine(strings.TrimRight(string(record), "\r\n"))
 		if !ok {
 			continue
 		}
 		sawLine = true
 
-		if syntax.IsImagePath(rel) || SkipExt(rel) {
+		if syntax.IsImagePath(rel) || SkipExt(rel) || IsHiddenExcluded(rel) || cfg.Skip != nil && cfg.Skip(rel) {
+			continue
+		}
+		allowed, seen := eligible[rel]
+		if !seen {
+			allowed = !long && ripgrepEligible(cfg, rel)
+			eligible[rel] = allowed
+			if !allowed {
+				result.Skipped.Large++
+			}
+		}
+		if !allowed || long {
 			continue
 		}
 		if perFile[rel] >= cfg.PerFile {
+			perFileStopped = true
 			continue
-		}
-		if info, statErr := remote.Stat(filepath.Join(cfg.Root, filepath.FromSlash(rel))); statErr == nil {
-			if info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > cfg.MaxFileBytes {
-				continue
-			}
 		}
 		if len(result.Hits) >= cfg.Limit {
 			limitStopped = true
@@ -364,17 +501,8 @@ func searchRipgrepVimgrepProgress(ctx context.Context, rgPath string, cfg Ripgre
 		}
 
 		runes := []rune(scm.ExpandTabs(rawText))
-		start := colNo - 1
-		if start < 0 {
-			start = 0
-		}
-		if start > len(runes) {
-			start = len(runes)
-		}
-		end := start + len([]rune(cfg.Query))
-		if end > len(runes) {
-			end = len(runes)
-		}
+		start := min(ripgrepColumn(rawText, colNo-1), len(runes))
+		end := min(start+len([]rune(scm.ExpandTabs(cfg.Query))), len(runes))
 
 		result.Hits = append(result.Hits, BuildHit(rel, lineNo, runes, start, end, cfg.MaxTextRunes))
 		perFile[rel]++
@@ -383,23 +511,18 @@ func searchRipgrepVimgrepProgress(ctx context.Context, rgPath string, cfg Ripgre
 		}
 	}
 
+	if limitStopped || ctx.Err() != nil {
+		_ = cmd.Kill()
+	}
 	_ = cmd.Wait()
+	if ctx.Err() != nil {
+		result.Total = len(result.Hits)
+		result.Note = CancelNote
+		return FinishResult(result), true
+	}
 	if !sawLine {
 		return result, false
 	}
 
-	result.Truncated = limitStopped
-	if limitStopped {
-		result.Note = SearchNote(true, false, cfg.Limit, cfg.PerFile)
-	}
-	if result.Note != "" {
-		result.Note += " Searched disk (includes unexpanded folders)."
-	} else {
-		result.Note = "Searched disk (includes unexpanded folders)."
-	}
-	if progress != nil {
-		progress(len(result.Hits))
-	}
-
-	return FinishResult(result), true
+	return finishRipgrep(result, cfg, limitStopped, perFileStopped, progress), true
 }

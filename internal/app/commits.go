@@ -15,7 +15,10 @@ const (
 	maxCommitFiles      = 20
 	maxCommitBody       = 2000
 	maxCommitPatchCache = 24
-	maxCommitPatchBytes = 512 << 10
+	// One file's patch: both sides of a full rewrite, a +/- per line, headers.
+	maxCommitPatchBytes = maxPatchDiffBytes + maxPatchDiffLines
+	// All cached patches together; the count limit alone would allow 24 large ones.
+	maxCommitCacheBytes = 32 << 20
 	commitHashLen       = 40
 	commitFields        = 8
 	commitDateLen       = 10

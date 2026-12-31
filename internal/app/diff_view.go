@@ -476,6 +476,9 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 			current = a.changeNav.row
 		}
 		markCurrentDiffChangeWithStarts(rows, visible, start, current, a.cachedChangeStarts(rows))
+		if reducedDiff(*file) {
+			highlightVisibleDiffRows(visible, d.Lang)
+		}
 		a.markDiffFindRows(rows, visible, start)
 		a.sliceUnwrappedDiffRows(visible)
 		d.Rows = visible

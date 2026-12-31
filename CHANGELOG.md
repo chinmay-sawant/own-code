@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Search, replace, diff, language services and blame now cover every editable file (4 MiB, 100,000 lines).
 - Local file history: private per-workspace saved versions with compare, restore (text, encoding and line ending), byte-exact export and recovery of deleted files.
 - Persistent undo and redo: history, caret and selections survive restarts, stored privately per workspace with size limits, an `Undo History: Clear All` command and `OWN_CODE_DISABLE_PERSISTENT_UNDO=1`.
 

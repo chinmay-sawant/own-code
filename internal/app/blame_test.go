@@ -308,7 +308,7 @@ func TestBlameClickOpensCommit(t *testing.T) {
 
 func TestBlameBigFileSkipped(t *testing.T) {
 	dir, _ := historyRepo(t)
-	writeFile(t, dir, "big.txt", strings.Repeat("x\n", (maxFileBytes/2)+10))
+	writeFile(t, dir, "big.txt", strings.Repeat("x\n", maxEditableLines+10))
 
 	app, err := New(dir)
 	if err != nil {
@@ -328,7 +328,7 @@ func TestBlameBigFileSkipped(t *testing.T) {
 	if view.BlameShow {
 		t.Fatal("blame shows for a big file")
 	}
-	if !strings.Contains(view.BlameNote, "large") {
+	if !strings.Contains(view.BlameNote, "up to") {
 		t.Fatalf("big-file note = %q", view.BlameNote)
 	}
 	for _, row := range view.Rows {
@@ -533,7 +533,7 @@ func TestBlameBinarySkipped(t *testing.T) {
 // blame for files cut at the line limit.
 func TestBlameTruncatedSkipped(t *testing.T) {
 	dir, _ := historyRepo(t)
-	writeFile(t, dir, "long.txt", strings.Repeat("y\n", maxFileLines+1))
+	writeFile(t, dir, "long.txt", strings.Repeat("y\n", maxEditableLines+1))
 
 	app, _ := openBlameFile(t, dir, "long.txt")
 
@@ -541,7 +541,7 @@ func TestBlameTruncatedSkipped(t *testing.T) {
 	if view.BlameShow {
 		t.Fatal("blame shows for a truncated file")
 	}
-	if !strings.Contains(view.BlameNote, "large") {
+	if !strings.Contains(view.BlameNote, "up to") {
 		t.Fatalf("truncated note = %q", view.BlameNote)
 	}
 }

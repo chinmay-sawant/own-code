@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
@@ -79,10 +80,10 @@ func streamCommandLines(ctx context.Context, cmd *remote.Cmd, root string) ([]st
 		if skipExt(base) {
 			continue
 		}
-		// Post-hoc size guard mirrors maxFileBytes when --max-filesize is
+		// Post-hoc size guard mirrors filelimit.ViewBytes when --max-filesize is
 		// unavailable on old rg; stat is cheap for candidate hits only.
 		if info, statErr := remote.Stat(filepath.Join(root, filepath.FromSlash(slash))); statErr == nil {
-			if !info.IsDir() && info.Size() > maxFileBytes {
+			if !info.IsDir() && info.Size() > filelimit.ViewBytes {
 				// Keep big files out of Quick Open streaming; open-by-path still works.
 				continue
 			}
@@ -116,10 +117,10 @@ func defaultDiskSearchFiles(ctx context.Context, root string) ([]string, error) 
 		for _, g := range skipDirGlobs() {
 			args = append(args, "--glob", g)
 		}
-		// --max-filesize mirrors maxFileBytes; older rg ignores unknown
+		// --max-filesize mirrors filelimit.ViewBytes: every openable file is listed; older rg ignores unknown
 		// flags, so try with it and fall back to plain --files on failure.
 		// Version-tolerant: attempt sized run, else plain.
-		cmd := remote.CommandContext(ctx, rgPath, append(args, "--max-filesize", "512K")...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
+		cmd := remote.CommandContext(ctx, rgPath, append(args, "--max-filesize", "50M")...) //nolint:gosec // rg path from LookPath with fixed flags, Dir pinned to root
 		cmd.Dir = root
 		hideConsoleWindow(cmd.Cmd)
 		if paths, streamErr := streamCommandLines(ctx, cmd, root); streamErr == nil && len(paths) > 0 {
@@ -183,7 +184,7 @@ func defaultDiskSearchFiles(ctx context.Context, root string) ([]string, error) 
 				if info.Mode()&os.ModeSymlink != 0 {
 					return nil
 				}
-				if info.Size() > maxFileBytes {
+				if info.Size() > filelimit.ViewBytes {
 					return nil
 				}
 			}

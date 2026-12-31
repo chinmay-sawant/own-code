@@ -68,6 +68,9 @@ func fileExists(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// cutTasks is the visible row for targets past a cap. It runs nothing.
+func cutTasks(kind, label string) taskDef { return taskDef{ID: kind + ":", Label: label} }
+
 // makeTasks lists plain targets of the first Makefile found. Pattern rules,
 // special targets (.PHONY) and variable assignments are skipped.
 func makeTasks(root string) []taskDef {
@@ -87,7 +90,7 @@ func makeTasks(root string) []taskDef {
 
 	raw, err := remote.ReadFileCapped(file, taskMaxFileBytes)
 	if err != nil {
-		return nil
+		return []taskDef{cutTasks("make", "Makefile targets not listed: the file could not be read within 1 MB")}
 	}
 	f := bytes.NewReader(raw)
 
@@ -97,7 +100,7 @@ func makeTasks(root string) []taskDef {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64<<10), 256<<10)
 
-	for sc.Scan() && len(out) < taskMaxPerSource {
+	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || line[0] == '\t' || line[0] == ' ' || line[0] == '#' {
 			continue
@@ -106,6 +109,11 @@ func makeTasks(root string) []taskDef {
 		m := makeTargetRE.FindStringSubmatch(line)
 		if m == nil || !taskNameRE.MatchString(m[1]) || seen[m[1]] {
 			continue
+		}
+
+		if len(out) == taskMaxPerSource {
+			out = append(out, cutTasks("make", "More Makefile targets not listed (first 30 shown)"))
+			break
 		}
 
 		seen[m[1]] = true
@@ -157,13 +165,17 @@ func npmTasks(root string) []taskDef {
 
 	sort.Strings(names)
 
-	if len(names) > taskMaxPerSource {
+	cut := len(names) > taskMaxPerSource
+	if cut {
 		names = names[:taskMaxPerSource]
 	}
 
 	out := make([]taskDef, 0, len(names))
 	for _, name := range names {
 		out = append(out, taskDef{ID: kind + ":" + name, Label: runner + " " + name, Line: runner + " " + name})
+	}
+	if cut {
+		out = append(out, cutTasks(kind, "More package scripts not listed (first 30 shown)"))
 	}
 
 	return out
@@ -183,6 +195,12 @@ func (a *App) runTask(ctx context.Context, id string) {
 				break
 			}
 		}
+	}
+
+	if task != nil && task.Line == "" {
+		a.showToast("info", "Task list cut", task.Label)
+
+		return
 	}
 
 	if task == nil {

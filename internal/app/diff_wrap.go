@@ -239,6 +239,13 @@ func wrapDiffSegments(segs []segment, cols int) [][]segment {
 		cols = diffWrapMinCols
 	}
 
+	// Most lines fit; skip the per-rune copy, which adds up over 200,000 rows.
+	if n := segmentRuneLen(segs); n == 0 {
+		return nil
+	} else if n <= cols {
+		return [][]segment{segs}
+	}
+
 	cells := make([]wrapCell, 0, len(segs)*wrapCellEstimate)
 
 	for _, seg := range segs {

@@ -194,11 +194,23 @@ func (l *commitPatchLoader) store(key string, file *changedFile) {
 
 	l.cache[key] = file
 
-	for len(l.order) > l.capacity {
+	for len(l.order) > 1 && (len(l.order) > l.capacity || patchCacheBytes(l.cache, l.order) > maxCommitCacheBytes) {
 		oldest := l.order[0]
 		l.order = l.order[1:]
 		delete(l.cache, oldest)
 	}
+}
+
+// patchCacheBytes is the diff text the cached patches hold.
+func patchCacheBytes(cache map[string]*changedFile, keys []string) int {
+	total := 0
+	for _, key := range keys {
+		if file := cache[key]; file != nil {
+			total += file.DiffBytes
+		}
+	}
+
+	return total
 }
 
 // emit offers one result without blocking the worker. A result that finishes

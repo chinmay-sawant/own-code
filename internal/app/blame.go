@@ -32,6 +32,12 @@ const (
 	blameReady = 64
 	// maxBlameCache bounds the blame worker cache like the patch cache.
 	maxBlameCache = 24
+	// maxBlameCachedLines bounds both blame caches by size: a few large
+	// files would otherwise hold hundreds of megabytes.
+	maxBlameCachedLines = 2 * maxEditableLines
+	// blameTimeout is longer than gitTimeout: blame runs on its own worker,
+	// and a large file with a long history needs more than a status call.
+	blameTimeout = 15 * time.Second
 )
 
 // blameLine is the last-commit annotation for one file line.
@@ -219,9 +225,15 @@ func (l *blameLoader) store(key string, lines []blameLine) {
 
 	l.cache[key] = lines
 
-	for len(l.order) > maxBlameCache {
+	total := 0
+	for _, cached := range l.cache {
+		total += len(cached)
+	}
+
+	for len(l.order) > maxBlameCache || (total > maxBlameCachedLines && len(l.order) > 1) {
 		oldest := l.order[0]
 		l.order = l.order[1:]
+		total -= len(l.cache[oldest])
 		delete(l.cache, oldest)
 	}
 }
@@ -243,9 +255,9 @@ func (l *blameLoader) emit(result blameResult) {
 
 // loadBlame runs git blame --porcelain for one workspace-relative path and
 // parses the per-line commits. The caller skips binary, big, and truncated
-// files first, so the output stays bounded by the open limits.
+// files first, so the output stays bounded by the editable limits.
 func loadBlame(ctx context.Context, root, path string) ([]blameLine, error) {
-	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
+	ctx, cancel := context.WithTimeout(ctx, blameTimeout)
 	defer cancel()
 
 	if path == "" {
@@ -552,14 +564,14 @@ func (a *App) blameSkipNote(doc *fileDoc) string {
 		return "Blame is unavailable for binary files."
 	}
 
-	if doc.Truncated || doc.LargeReadOnly || len(doc.Lines) > maxFileLines {
-		return "Blame is unavailable for large files."
+	over := doc.LargeReadOnly || len(doc.Lines) > maxEditableLines || doc.ByteSize > maxEditableBytes
+	if a.ws != nil && !over {
+		meta := a.ws.ByPath[doc.Path]
+		over = meta != nil && meta.Large
 	}
 
-	if a.ws != nil {
-		if meta := a.ws.ByPath[doc.Path]; meta != nil && meta.Big {
-			return "Blame is unavailable for large files."
-		}
+	if over {
+		return fmt.Sprintf("Blame covers files up to %d MB and %d lines.", maxEditableBytesMB, maxEditableLines)
 	}
 
 	if doc.Err != "" {
@@ -664,6 +676,7 @@ func (a *App) pollBlame(ctx context.Context) bool {
 			a.blameCache[result.Path] = blameEntry{Key: result.Key, Note: "Blame unavailable: " + result.Err.Error()}
 		} else {
 			a.blameCache[result.Path] = blameEntry{Key: result.Key, Lines: result.Lines}
+			a.trimBlameCache(result.Path)
 		}
 
 		changed = true
@@ -675,6 +688,26 @@ func (a *App) pollBlame(ctx context.Context) bool {
 	}
 
 	return changed
+}
+
+// trimBlameCache drops other files' blame once the page holds too many lines;
+// they load again on the next view.
+func (a *App) trimBlameCache(keep string) {
+	total := 0
+	for _, entry := range a.blameCache {
+		total += len(entry.Lines)
+	}
+
+	for path, entry := range a.blameCache {
+		if total <= maxBlameCachedLines {
+			return
+		}
+
+		if path != keep {
+			total -= len(entry.Lines)
+			delete(a.blameCache, path)
+		}
+	}
 }
 
 // blameLinesFor returns the cached blame lines for one path, or nil while

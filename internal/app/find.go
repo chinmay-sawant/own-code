@@ -1018,7 +1018,6 @@ func refreshDocLines(doc *fileDoc, lines []string, tabs map[int][]int) {
 	}
 
 	doc.ByteSize = size
-	doc.Truncated = len(lines) > maxFileLines
 	doc.Preview = nil
 	doc.PreviewLine = nil
 	doc.Wrap = nil

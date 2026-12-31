@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/search"
 )
 
@@ -15,7 +16,7 @@ const (
 	workspaceReplaceCeil = search.DefaultReplaceCeil
 	// replaceJournalCapBytes bounds the in-memory undo journal for one
 	// workspace replace.
-	replaceJournalCapBytes = 5 << 20
+	replaceJournalCapBytes = filelimit.ReplaceUndoBytes
 )
 
 // workspaceHit is one occurrence of a workspace query.
@@ -50,18 +51,28 @@ func fromSearchResult(r search.Result) workspaceSearchResult {
 			Dirty:    r.Skipped.Dirty,
 			ReadErr:  r.Skipped.ReadErr,
 			Unloaded: r.Skipped.Unloaded,
+			Changed:  r.Skipped.Changed,
 		},
 	}
 }
 
 // searchEligibleFile is the single size predicate shared by the preview
-// scan and the replace apply pass: oversized files never match.
+// scan and the replace apply pass: files past the editable size never match.
+// ScanFiles and readReplaceable then apply the line rules to the content.
 func searchEligibleFile(meta *fileMeta) bool {
 	if meta == nil {
 		return false
 	}
 
-	return !meta.Big && meta.Size <= maxFileBytes
+	return meta.Size <= filelimit.EditBytes
+}
+
+// searchDecode reads a file the way opening it does, so UTF-16 and Latin-1
+// files are searched as the text the editor shows.
+func searchDecode(raw []byte) (string, bool) {
+	text, _, _, ok := decodeText(raw)
+
+	return text, ok
 }
 
 func searchWorkspace(ctx context.Context, ws *workspace, query string, caseSensitive bool, limit int) workspaceSearchResult {
@@ -121,7 +132,8 @@ func searchWorkspaceOptsFilteredProgress(ctx context.Context, ws *workspace, que
 			Limit:        limit,
 			PerFile:      perFile,
 			ReplaceCeil:  workspaceReplaceCeil,
-			MaxFileBytes: maxFileBytes,
+			MaxFileBytes: filelimit.EditBytes,
+			Decode:       searchDecode,
 			MaxTextRunes: workspaceSearchTextRunes,
 		},
 		progress,

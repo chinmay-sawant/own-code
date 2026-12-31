@@ -2,15 +2,19 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
+
+// replaceUndoTooLarge is shown before and after an apply the journal cannot hold.
+var replaceUndoTooLarge = fmt.Sprintf("Undo unavailable: the change is over %d MB.", replaceJournalCapBytes>>20)
 
 type replaceFileResult struct {
 	Path string
@@ -36,7 +40,7 @@ type replaceApplyReply struct {
 // replaced atomically; cancellation is observed between files, so an in-flight
 // write always finishes as one whole file. Completed files are returned in
 // the undo journal even when cancellation stops the remaining work.
-func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query string, opts searchOpts, replacement string, skipped replaceSkipped, progress func(done, total int)) replaceApplyReply {
+func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query string, opts searchOpts, replacement string, skipped replaceSkipped, hashes map[string][sha256.Size]byte, progress func(done, total int)) replaceApplyReply {
 	reply := replaceApplyReply{Root: ws.Root, Base: ws, Skipped: skipped, JournalOK: true}
 	m := compileMatcher(query, opts)
 	if !m.valid || m.Err != "" {
@@ -50,26 +54,18 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 			reply.Cancelled = true
 			break
 		}
-		meta := ws.ByPath[path]
-		if meta == nil {
-			reply.Skipped.ReadErr++
-		} else if meta.Ignored {
-			reply.Skipped.Ignored++
-		} else if isImagePath(path) {
-			reply.Skipped.Binary++
-		} else if !searchEligibleFile(meta) {
-			reply.Skipped.Large++
-		} else {
-			raw, err := ws.readFile(path)
-			if err != nil {
-				reply.Skipped.ReadErr++
-			} else if len(raw) > maxFileBytes {
+		raw, ok := readReplaceable(ws, path, &reply.Skipped)
+		if want, previewed := hashes[path]; ok && previewed && sha256.Sum256(raw) != want {
+			reply.Skipped.Changed++
+			ok = false
+		}
+		if ok {
+			next, count := replaceRawBytes(raw, m, replacement)
+			// A replacement must not push a file past the editable range.
+			text, _ := searchDecode(next)
+			if count > 0 && filelimit.Classify(int64(len(next)), text) != filelimit.Editable {
 				reply.Skipped.Large++
-			} else if isBinary(raw) || !utf8.Valid(raw) {
-				// Non-UTF-8 files (UTF-16, Latin-1) are byte-matched and a
-				// UTF-8 replacement would corrupt them.
-				reply.Skipped.Binary++
-			} else if next, count := replaceRawBytes(raw, m, replacement); count > 0 {
+			} else if count > 0 {
 				target, err := ws.diskPath(path)
 				if err == nil {
 					change := ws.beforeChange(path)
@@ -82,8 +78,9 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 					reply.Skipped.ReadErr++
 				} else {
 					reply.Files = append(reply.Files, replaceFileResult{Path: path, Size: int64(len(next))})
-					if journalBytes+len(raw)+len(next) > replaceJournalCapBytes {
+					if !reply.JournalOK || journalBytes+len(raw)+len(next) > replaceJournalCapBytes {
 						reply.JournalOK = false
+						reply.Journal = nil // a partial journal is never offered
 					} else {
 						reply.Journal = append(reply.Journal, appliedFile{Path: path, Old: raw, New: next, Count: count})
 						journalBytes += len(raw) + len(next)
@@ -98,8 +95,8 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 		}
 	}
 	reply.Cancelled = reply.Cancelled || errors.Is(ctx.Err(), context.Canceled)
-	if len(reply.Journal) > 0 && !reply.JournalOK {
-		reply.JournalMsg = "Undo unavailable: the change is over 5 MB."
+	if !reply.JournalOK {
+		reply.JournalMsg = replaceUndoTooLarge
 	}
 	return reply
 }
@@ -156,11 +153,12 @@ func (a *App) startReplaceApply(ctx context.Context) error {
 	base := a.ws
 	query := plan.Query
 	replacement := plan.Replacement
+	hashes := plan.Hashes
 	opts := a.workspaceSearchOpts()
 	results := a.replaceApplyResult
 	page := a.page
 	go func() {
-		reply := replaceApplyWork(applyCtx, base, files, query, opts, replacement, skipped, func(done, total int) {
+		reply := replaceApplyWork(applyCtx, base, files, query, opts, replacement, skipped, hashes, func(done, total int) {
 			a.publishActivityProgress(taskID, done, total, fmt.Sprintf("Replacing file %d of %d…", done, total))
 		})
 		reply.Token = token
@@ -217,6 +215,7 @@ func (a *App) completeReplaceApply(ctx context.Context, reply replaceApplyReply)
 				a.ws.Bytes += file.Size - meta.Size
 				meta.Size = file.Size
 				meta.Big = file.Size > maxFileBytes
+				meta.Large = file.Size > maxEditableBytes
 			}
 			if _, open := a.docs[file.Path]; open {
 				a.docs[file.Path] = a.ws.openDoc(file.Path)
@@ -344,6 +343,8 @@ func (a *App) startReplaceScan(ctx context.Context) error {
 				reply.Plan.Workspace = snapshot
 				reply.Plan.Query = query
 				reply.Plan.Replacement = replacement
+				preflightReplace(scanCtx, reply.Plan, snapshot, compileMatcher(query, opts))
+				reply.Cancelled = scanCtx.Err() != nil
 			}
 		}
 		select {
@@ -400,16 +401,21 @@ func (a *App) receiveReplaceScan(ctx context.Context) bool {
 			a.replacePlan = reply.Plan
 
 			files := make([]string, 0, len(reply.Plan.Files))
-			total := 0
+			total, undoBytes := 0, 0
 			for _, path := range reply.Plan.Files {
 				if !a.fileChecked(path) {
 					continue
 				}
 				files = append(files, path)
 				total += len(reply.Plan.Hits[path])
+				undoBytes += reply.Plan.UndoBytes[path]
 			}
 			if total == 0 {
-				a.showToast("info", "Replace", "No checked matches to replace.")
+				msg := "No checked matches to replace."
+				if skipped := reply.Plan.ScanSkipped; skipped.Total() > 0 {
+					msg += " (" + skipped.String() + ")"
+				}
+				a.showToast("info", "Replace", msg)
 				changed = true
 				continue
 			}
@@ -425,6 +431,10 @@ func (a *App) receiveReplaceScan(ctx context.Context) bool {
 			a.confirmTitle = fmt.Sprintf("Replace %d in %d files?", total, len(files))
 			a.confirmMsg = fmt.Sprintf("This replaces %s with %q across %d files. Skipped files are listed after the apply. Undo restores every file with one button, not Ctrl+Z.",
 				pluralOccurrences(total), reply.Replacement, len(files))
+			if undoBytes > replaceJournalCapBytes {
+				a.confirmMsg = fmt.Sprintf("This replaces %s with %q across %d files. %s",
+					pluralOccurrences(total), reply.Replacement, len(files), replaceUndoTooLarge)
+			}
 			changed = true
 		default:
 			if changed {

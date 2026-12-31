@@ -174,7 +174,8 @@ func (a *App) pollPatches(ctx context.Context) bool {
 		a.commitDetails[result.Key] = result.File
 		a.commitKeys = append(a.commitKeys, result.Key)
 
-		for len(a.commitKeys) > maxCommitPatchCache {
+		for len(a.commitKeys) > 1 && (len(a.commitKeys) > maxCommitPatchCache ||
+			patchCacheBytes(a.commitDetails, a.commitKeys) > maxCommitCacheBytes) {
 			old := a.commitKeys[0]
 			a.commitKeys = a.commitKeys[1:]
 			delete(a.commitDetails, old)
@@ -274,11 +275,11 @@ func (a *App) rebuildCommitRows() {
 	}
 
 	lang := languageOf(file.Path)
-	a.commitPreview = diffRowsUnified(*file, lang)
-
+	// Build one mode only: a large patch has 200,000 rows.
 	if a.diffSplit {
 		a.commitRows = diffRowsSplit(*file, lang)
 	} else {
-		a.commitRows = a.commitPreview
+		a.commitRows = diffRowsUnified(*file, lang)
 	}
+	a.commitPreview = a.commitRows
 }
