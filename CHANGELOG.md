@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows
 
 ### Added
 - Local file history: private per-workspace saved versions with compare, restore (text, encoding and line ending), byte-exact export and recovery of deleted files.
+- Persistent undo and redo: history, caret and selections survive restarts, stored privately per workspace with size limits, an `Undo History: Clear All` command and `OWN_CODE_DISABLE_PERSISTENT_UNDO=1`.
 
 ## [0.0.3] - 2026-12-25
 

@@ -583,6 +583,7 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 	}
 
 	change.finish("merge", "")
+	a.dropParkedUndo(path)
 	a.mergeDirty = false
 	a.refreshMergeAfterWrite(ctx, path)
 	a.showToast("success", "Merge result saved", path)

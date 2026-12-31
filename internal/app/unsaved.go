@@ -55,6 +55,7 @@ func (a *App) savePath(path string) bool {
 		a.cacheDocSymbols(path)
 		a.commitEditBuffer()
 		a.showToast("success", "File saved", path)
+		a.checkpointUndo(path)
 		a.refresh()
 
 		return true
@@ -79,6 +80,7 @@ func (a *App) savePath(path string) bool {
 	a.invalidateSymbols(path)
 	a.cacheDocSymbols(path)
 	a.showToast("success", "File saved", path)
+	a.checkpointUndo(path)
 	a.refresh()
 
 	return true
@@ -112,6 +114,7 @@ func (a *App) savePathSilent(path string) bool {
 		a.invalidateSymbols(path)
 		a.cacheDocSymbols(path)
 		a.commitEditBuffer()
+		a.checkpointUndo(path)
 		a.refresh()
 
 		return true
@@ -132,6 +135,7 @@ func (a *App) savePathSilent(path string) bool {
 	a.docs[path] = a.ws.openDoc(path)
 	a.invalidateSymbols(path)
 	a.cacheDocSymbols(path)
+	a.checkpointUndo(path)
 	a.refresh()
 
 	return true

@@ -349,6 +349,7 @@ func (a *App) removeCutSources(srcs []string) {
 	for _, src := range srcs {
 		full := filepath.Join(ws.Root, filepath.FromSlash(src))
 		changes := ws.beforeTree(src)
+		files := a.undoFiles(src)
 		var err error
 		if info, statErr := remote.Stat(full); statErr == nil && info.IsDir() {
 			err = remote.RemoveAll(full)
@@ -357,6 +358,9 @@ func (a *App) removeCutSources(srcs []string) {
 		}
 		if err == nil {
 			finishAll(changes, "deleted")
+			for _, path := range files {
+				a.dropParkedUndo(path)
+			}
 		}
 
 		parents[dirName(src)] = true

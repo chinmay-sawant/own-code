@@ -261,9 +261,11 @@ func (a *App) renameExplorerPath(oldRel, newName string) (string, error) {
 		}
 	}
 
+	a.checkpointUndo(a.editPath())
 	if err := ws.renamePath(old, next); err != nil {
 		return "", err
 	}
+	a.renamePersistUndo(old, next)
 
 	return next, nil
 }
@@ -297,6 +299,7 @@ func (a *App) deleteExplorerPaths(rels []string) ([]string, error) {
 			}
 		}
 
+		files := a.undoFiles(clean)
 		if err := ws.removePath(clean); err != nil {
 			if firstErr == nil {
 				firstErr = err
@@ -305,6 +308,9 @@ func (a *App) deleteExplorerPaths(rels []string) ([]string, error) {
 			continue
 		}
 
+		for _, path := range files {
+			a.dropParkedUndo(path)
+		}
 		deleted = append(deleted, clean)
 	}
 
@@ -1088,6 +1094,11 @@ func (a *App) runPaletteCommand(ctx context.Context, id string) error {
 		return a.historyCommand(ctx, strings.TrimPrefix(id, historyPrefix))
 	}
 	a.notePaletteCommand(id)
+
+	if id == paletteCmdClearUndo {
+		a.clearPersistUndo()
+		return a.page.Redraw(ctx)
+	}
 
 	if handled, err := a.runLSPPaletteCommand(ctx, id); handled {
 		return err

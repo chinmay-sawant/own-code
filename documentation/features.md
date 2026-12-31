@@ -14,6 +14,10 @@ own-code is a reader and reviewer first. Each page covers one area.
 - [Merge conflict resolver](merge-conflicts.md): conflict badges, Current/Incoming/Both/Compare actions and explicit staging.
 - [OpenCode Console agent](opencode-agent.md): the agent panel, permissions and proposals review.
 
+## Persistent undo
+
+Undo and redo survive a restart, including caret and selections. Stacks are stored privately on this machine. Limits and privacy: [limits](limits.md#persistent-undo).
+
 ## Local file history
 
 own-code keeps earlier saved versions of files on this machine, with or without Git. Choose **Local History…** from a tab or Explorer file, compare a version with the editor, the saved file or another version, then restore it into the editor or export it. Deleted files stay listed under **Deleted Files**. Limits and privacy: [limits](limits.md#local-file-history).

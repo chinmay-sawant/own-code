@@ -12,14 +12,14 @@ The detailed files own their checklist rows. This table rolls up those rows. Cro
 |---|---|---|---:|---:|---:|
 | 1 | [Crash recovery](01-crash-recovery.md) | Critical | 19 | 0 | 0 |
 | 2 | [Local file history](02-local-file-history.md) | High | 18 | 0 | 0 |
-| 3 | [Persistent undo and redo](03-persistent-undo.md) | High | 0 | 0 | 15 |
+| 3 | [Persistent undo and redo](03-persistent-undo.md) | High | 15 | 0 | 0 |
 | 4 | [Large-file consistency](04-large-file-consistency.md) | High | 0 | 0 | 17 |
 | 5 | [Multi-root workspaces](05-multi-root-workspaces.md) | High | 0 | 0 | 17 |
 | 6 | [Integrated test explorer](06-test-explorer.md) | High | 0 | 0 | 19 |
 | 7 | [Code coverage visualization](07-coverage.md) | Medium | 0 | 0 | 18 |
-| | **Feature total** | | **37** | **0** | **86** |
+| | **Feature total** | | **52** | **0** | **71** |
 | | Cross-phase checks | | 0 | 0 | 10 |
-| | **Overall** | | **37** | **0** | **96** |
+| | **Overall** | | **52** | **0** | **81** |
 
 ## Sequence and decisions
 
@@ -79,3 +79,4 @@ git diff --check
 | 2026-12-31 | Working tree on a3760c9 | 1.01–1.19 | Linux Xvfb, two focused batches in phase 1 | 16 recovery and 67 related top-level tests passed. Peak measured job RSS 1,011 and 703 MiB. | Full suite interrupted by machine crash. See partial rows for remaining checks. |
 | 2026-12-31 | Working tree on 7f96192 | 1.01–1.19, 2.01–2.18 | Linux Xvfb, `go vet`, `internal/app` in 8 shards two at a time, other packages serial, `-race` on recovery and history tests | Two failures, both also on 7f96192: TestPanelGapsOfflineNoticeAndWorkspaceSwitchConfirmation and TestSelectionKeepsTextRunsAndCoversLineBreaks. TestShellCancelKillsProcessTree failed once in an earlier run and passed on rerun. This covers the interrupted phase 1 full run. | Partial rows in both phases. Headless only, no native window check. |
 | 2026-12-31 | Working tree on 78e8d5b | 1.08, 1.14, 1.18, 2.01–2.17 | Linux Xvfb, new acceptance tests, `internal/app` in 8 shards two at a time, `-race` on recovery and history tests | Closes the partial rows; details in each row. | Headless only. No networked SSH host. |
+| 2026-12-31 | Working tree on d887762 | 3.01–3.15 | Linux Xvfb, `go vet`, `internal/app` in shards two at a time, other packages serial, `-race` on undo safety, recovery and history tests | See rows. | Headless only. |

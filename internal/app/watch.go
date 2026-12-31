@@ -695,6 +695,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollDrafts(time.Now())
 	a.pollAutoSave(ctx)
 	a.pollFileHistory()
+	a.pollPersistUndo()
 	a.pollExternalChanges(ctx)
 	a.pollToast()
 	a.receiveActivityEvents(ctx)

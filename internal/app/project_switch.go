@@ -172,13 +172,14 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	}
 
 	sessionsEnabled := a.sessionPath != ""
+	a.flushUndo()
 	if !a.stopRecovery() {
 		return nil
 	}
 	a.cancelAutoSave()
 	a.edit, a.editing = nil, false
 	a.editUndo, a.editRedo = nil, nil
-	a.undoPark = undoPark{}
+	a.undoPark, a.undoLoad = undoPark{}, nil
 	a.diskBase, a.extPrompted = nil, nil
 	if a.extTimer != nil {
 		a.extTimer.Stop()
@@ -308,6 +309,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.startDirLoader()
 	if sessionsEnabled {
 		a.enableFileHistory()
+		a.enablePersistUndo()
 		a.enableRecovery()
 	}
 	a.refresh()

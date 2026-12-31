@@ -123,6 +123,8 @@ All under `os.UserConfigDir()` (an `ownframe/code-view` folder):
 
 Local file history uses its own SQLite database per workspace (`internal/localhistory`), separate from crash drafts.
 
+Persistent undo (`persist_undo.go`, `internal/undolog`) keeps one versioned, checksummed file per path in `<session>.json.undo/`. The UI thread copies the stacks; serializing may run in the background (with each recovery draft, and after undo and redo), and sequence numbers stop an older write replacing a newer one. Entering edit mode loads an entry lazily when no in-memory history is parked, verifies the text digest and replays both stacks on a scratch copy before exposing them; buffers over 1 MiB do this off the UI thread. `dropParkedUndo` is the single invalidation point for memory and disk.
+
 ## OpenCode Console agent
 
 The agent runtime is local and talks to the Console directly. Nothing starts `opencode serve`.

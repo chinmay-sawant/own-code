@@ -377,6 +377,7 @@ func (a *App) onUndo(ctx context.Context) error {
 	}
 
 	if a.editing {
+		a.waitUndoLoad()
 		if len(a.editUndo) == 0 {
 			return nil
 		}
@@ -387,6 +388,7 @@ func (a *App) onUndo(ctx context.Context) error {
 			a.editRedo[len(a.editRedo)-1].Format = prev
 		}
 		a.restoreEdit(target, last.Caret, last.Anchor, last.Cursors)
+		a.checkpointUndoLater(a.editPath())
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -419,6 +421,7 @@ func (a *App) onRedo(ctx context.Context) error {
 	}
 
 	if a.editing {
+		a.waitUndoLoad()
 		if len(a.editRedo) == 0 {
 			return nil
 		}
@@ -431,6 +434,7 @@ func (a *App) onRedo(ctx context.Context) error {
 			a.editUndo[len(a.editUndo)-1].Format = prev
 		}
 		a.restoreEdit(target, next.Caret, next.Anchor, next.Cursors)
+		a.checkpointUndoLater(a.editPath())
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -934,6 +938,29 @@ func (a *App) pushUndo() {
 	if len(a.editUndo) > editUndoLimit {
 		a.editUndo = a.editUndo[1:]
 	}
+}
+
+// rebaseUndo keeps the stacks usable after a save trimmed or formatted the
+// buffer without an undo step of its own: the newest step now starts from the
+// rewritten text, and the redo steps no longer fit.
+func (a *App) rebaseUndo(before string) {
+	after := a.edit.Text()
+	if after == before {
+		return
+	}
+
+	a.editRedo = nil
+	a.resetEditRun()
+
+	n := len(a.editUndo)
+	if n == 0 {
+		return
+	}
+
+	r := &a.editUndo[n-1]
+	r.resolve(before)
+	target := r.Apply.Apply(before)
+	r.Apply, _ = edit.Diff(after, target)
 }
 
 // popUndo removes the newest undo record and returns the text it restores.

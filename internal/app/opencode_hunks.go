@@ -177,6 +177,7 @@ func (a *App) commitAgentHunkText(root, abs, rel, cur, next string, inBuffer boo
 		return err
 	}
 	change.finish("agent hunk", "")
+	a.dropParkedUndo(rel)
 	if a.ws != nil {
 		if _, ok := a.docs[rel]; ok {
 			a.docs[rel] = a.ws.openDoc(rel)

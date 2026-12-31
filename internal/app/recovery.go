@@ -148,12 +148,17 @@ func (a *App) pollDrafts(now time.Time) {
 		return
 	}
 	d := a.snapshot(path, next)
+	undo := a.undoJob(path)
 	next.first, next.due = time.Time{}, time.Time{}
 	done := make(chan draftResult, 1)
 	r.done = done
 	page := a.page
 	go func() {
-		done <- draftResult{next, next.slot.publish(d)}
+		err := next.slot.publish(d)
+		if undo != nil {
+			undo()
+		}
+		done <- draftResult{next, err}
 		page.WantFrameIn(0)
 	}()
 }
@@ -173,6 +178,7 @@ func (a *App) finishDraft(result draftResult) bool {
 
 // Refuse to switch roots when a pending revision couldn't be committed.
 func (a *App) flushDrafts() bool {
+	a.flushUndo()
 	r := &a.recovery
 	deadline := time.NewTimer(3 * time.Second)
 	defer deadline.Stop()

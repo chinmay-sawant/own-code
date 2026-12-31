@@ -59,7 +59,13 @@ func (a *App) pollFileHistory() {
 }
 
 func (w *workspace) historyEligible(path string) bool {
-	if w == nil || w.history == nil || !validCompareFileArg(path) || !filepath.IsLocal(path) || strings.Contains(path, "\\") || sensitive.Path(path) || skipExt(path) || isImagePath(path) || w.scanFilter.excludedByScan(path, false) {
+	return w != nil && w.history != nil && w.privacyEligible(path)
+}
+
+// privacyEligible reports whether path's content may be copied into private
+// storage (local history, persistent undo).
+func (w *workspace) privacyEligible(path string) bool {
+	if !validCompareFileArg(path) || !filepath.IsLocal(path) || strings.Contains(path, "\\") || sensitive.Path(path) || skipExt(path) || isImagePath(path) || w.scanFilter.excludedByScan(path, false) {
 		return false
 	}
 	if m := w.ByPath[path]; m != nil && m.Ignored {

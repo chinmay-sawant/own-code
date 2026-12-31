@@ -212,6 +212,7 @@ func (a *App) completeReplaceApply(ctx context.Context, reply replaceApplyReply)
 	a.replacePlan = nil
 	if a.ws == reply.Base {
 		for _, file := range reply.Files {
+			a.dropParkedUndo(file.Path)
 			if meta := a.ws.ByPath[file.Path]; meta != nil {
 				a.ws.Bytes += file.Size - meta.Size
 				meta.Size = file.Size

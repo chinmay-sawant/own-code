@@ -2456,6 +2456,9 @@ func (a *App) reloadActive(_ context.Context) {
 
 	next := a.ws.openDoc(doc.Path)
 	a.docs[doc.Path] = next
+	if docRawEditText(next) != docRawEditText(doc) {
+		a.dropParkedUndo(doc.Path)
+	}
 
 	if next.Err != "" {
 		a.showToast("error", "Reload failed", next.Err)

@@ -80,6 +80,7 @@ type fileNode struct {
 // directory passed with -root.
 type workspace struct {
 	history   *fileHistory
+	undo      *persistUndo
 	Root      string
 	Sample    bool
 	Lazy      bool

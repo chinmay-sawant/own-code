@@ -373,6 +373,7 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 		}
 
 		if sameWorkspace {
+			a.dropParkedUndo(entry.Path)
 			if _, open := a.docs[entry.Path]; open {
 				a.docs[entry.Path] = a.ws.openDoc(entry.Path)
 			}

@@ -399,9 +399,11 @@ func (a *App) saveEdit() {
 	}
 
 	_ = a.edit.LinesSlice()
+	beforeSave := a.edit.Text()
 	a.trimEditForSave(path)
 	beforeFormat := a.edit.Text()
 	a.formatEditForSave(path)
+	a.rebaseUndo(beforeSave)
 	source := "save"
 	if a.edit.Text() != beforeFormat {
 		source = "format"
@@ -420,6 +422,7 @@ func (a *App) saveEdit() {
 	a.setDirty(path, false)
 	a.docs[path] = a.ws.openDoc(path)
 	a.commitEditBuffer()
+	a.checkpointUndo(path)
 	a.cancelAutoSave()
 	// A save moves the file's mtime, so the cached blame lines are stale:
 	// drop them and let the next frame re-request the new stat key.

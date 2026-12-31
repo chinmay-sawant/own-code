@@ -272,6 +272,10 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 	} else {
 		change.finish("agent proposal", newPath)
 	}
+	a.dropParkedUndo(e.Proposal.Path)
+	if e.Proposal.RenamedFrom != "" {
+		a.dropParkedUndo(e.Proposal.RenamedFrom)
+	}
 	stateErr := a.dropAgentProposal(sid, i)
 	switch {
 	case e.Proposal.Deleted:

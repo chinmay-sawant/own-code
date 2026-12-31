@@ -70,6 +70,7 @@ func paletteExtraCatalog() []paletteRow {
 	}
 	rows = append(rows, gitExtraCatalog()...)
 	rows = append(rows, encodingCatalog()...)
+	rows = append(rows, paletteRow{Cmd: paletteCmdClearUndo, Name: "Undo History: Clear All", Dir: "Forget undo and redo for every file · drafts are kept"})
 	rows = append(rows, paletteRow{Cmd: historyPrefix + "browse", Name: "Local History: Show File Revisions", Dir: "Compare, restore or export a saved version"}, paletteRow{Cmd: historyPrefix + "deleted", Name: "Local History: Deleted Files", Dir: "Find a deleted file and export its saved bytes"})
 	rows = append(rows, paletteRow{Cmd: paletteCmdMinimap, Name: "View: Toggle Minimap", Dir: "Show an overview strip of the file beside the editor (off by default)"})
 	rows = append(rows, paletteRow{Cmd: paletteCmdInlayToggle, Name: "LSP: Toggle Inlay Hints", Dir: "Show parameter names and inferred types at the end of lines (off by default)"})

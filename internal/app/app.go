@@ -218,8 +218,9 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
-	undoPark     undoPark // per-file histories parked while a buffer is closed (undo_history.go)
-	editRun      editRun  // see text_edit_coalesce.go
+	undoPark     undoPark  // per-file histories parked while a buffer is closed (undo_history.go)
+	undoLoad     *undoLoad // stored history being loaded in the background (persist_undo.go)
+	editRun      editRun   // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk

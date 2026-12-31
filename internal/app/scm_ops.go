@@ -790,6 +790,7 @@ func (a *App) forgetSCMDoc(path string) {
 
 	delete(a.docs, path)
 	a.setDirty(path, false)
+	a.dropParkedUndo(path)
 }
 
 // refreshAfterSCMMutation rescans the workspace and reloads the change set
