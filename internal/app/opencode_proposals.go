@@ -246,6 +246,16 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 			return fail("Refused: " + sp + " has staged, unstaged, or untracked changes that would be overwritten. They were preserved.")
 		}
 	}
+	var change historyChange
+	var newPath string
+	if e.Proposal.RenamedFrom != "" {
+		if a.ws.historyEligible(e.Proposal.Path) {
+			change = a.ws.beforeChange(e.Proposal.RenamedFrom)
+			newPath = e.Proposal.Path
+		}
+	} else {
+		change = a.ws.beforeChange(e.Proposal.Path)
+	}
 	if err := agenttools.ApplyProposal(e.Proposal, root); err != nil {
 		switch {
 		case errors.Is(err, agenttools.ErrBaselineChanged):
@@ -256,6 +266,11 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 			return fail("Refused: " + e.Proposal.Path + " is a symlink or leaves the workspace.")
 		}
 		return fail("Refused: the proposal could not be applied safely.")
+	}
+	if e.Proposal.Deleted {
+		change.finish("deleted", "")
+	} else {
+		change.finish("agent proposal", newPath)
 	}
 	stateErr := a.dropAgentProposal(sid, i)
 	switch {

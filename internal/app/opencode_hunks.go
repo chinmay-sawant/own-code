@@ -172,9 +172,11 @@ func (a *App) commitAgentHunkText(root, abs, rel, cur, next string, inBuffer boo
 	if st, err := remote.Stat(abs); err == nil {
 		mode = st.Mode().Perm()
 	}
+	change := a.ws.beforeChange(rel)
 	if err := remote.WriteFileAtomic(abs, []byte(next), mode); err != nil {
 		return err
 	}
+	change.finish("agent hunk", "")
 	if a.ws != nil {
 		if _, ok := a.docs[rel]; ok {
 			a.docs[rel] = a.ws.openDoc(rel)

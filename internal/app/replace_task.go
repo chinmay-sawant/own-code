@@ -72,7 +72,11 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 			} else if next, count := replaceRawBytes(raw, m, replacement); count > 0 {
 				target, err := ws.diskPath(path)
 				if err == nil {
+					change := ws.beforeChange(path)
 					err = remote.WriteFileAtomic(target, next, workspaceFileMode)
+					if err == nil {
+						change.finish("replace", "")
+					}
 				}
 				if err != nil {
 					reply.Skipped.ReadErr++

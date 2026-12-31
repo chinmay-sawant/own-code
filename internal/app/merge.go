@@ -570,6 +570,7 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 
 	// The result holds the file's own bytes; encoding them again would double
 	// CRLF endings and the BOM.
+	change := a.ws.beforeChange(path)
 	if err := a.ws.writeFileRaw(path, []byte(a.mergeResult)); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
@@ -581,6 +582,7 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 		a.mergeStamp = mergeFileStamp{exists: true, size: info.Size(), mod: info.ModTime().UnixNano()}
 	}
 
+	change.finish("merge", "")
 	a.mergeDirty = false
 	a.refreshMergeAfterWrite(ctx, path)
 	a.showToast("success", "Merge result saved", path)

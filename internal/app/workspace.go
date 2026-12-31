@@ -79,6 +79,7 @@ type fileNode struct {
 // workspace is a scanned directory, either the embedded sample or a real
 // directory passed with -root.
 type workspace struct {
+	history   *fileHistory
 	Root      string
 	Sample    bool
 	Lazy      bool

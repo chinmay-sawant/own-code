@@ -11,15 +11,15 @@ The detailed files own their checklist rows. This table rolls up those rows. Cro
 | Phase | Checklist | Priority | Verified | Partial | Open |
 |---|---|---|---:|---:|---:|
 | 1 | [Crash recovery](01-crash-recovery.md) | Critical | 16 | 3 | 0 |
-| 2 | [Local file history](02-local-file-history.md) | High | 0 | 0 | 18 |
+| 2 | [Local file history](02-local-file-history.md) | High | 8 | 10 | 0 |
 | 3 | [Persistent undo and redo](03-persistent-undo.md) | High | 0 | 0 | 15 |
 | 4 | [Large-file consistency](04-large-file-consistency.md) | High | 0 | 0 | 17 |
 | 5 | [Multi-root workspaces](05-multi-root-workspaces.md) | High | 0 | 0 | 17 |
 | 6 | [Integrated test explorer](06-test-explorer.md) | High | 0 | 0 | 19 |
 | 7 | [Code coverage visualization](07-coverage.md) | Medium | 0 | 0 | 18 |
-| | **Feature total** | | **16** | **3** | **104** |
+| | **Feature total** | | **24** | **13** | **86** |
 | | Cross-phase checks | | 0 | 0 | 10 |
-| | **Overall** | | **16** | **3** | **114** |
+| | **Overall** | | **24** | **13** | **96** |
 
 ## Sequence and decisions
 
@@ -77,3 +77,4 @@ git diff --check
 | Date | Revision | Phase IDs | Environment and command | Result and artifacts | Remaining gaps |
 |---|---|---|---|---|---|
 | 2026-12-31 | Working tree on a3760c9 | 1.01–1.19 | Linux Xvfb, two focused batches in phase 1 | 16 recovery and 67 related top-level tests passed. Peak measured job RSS 1,011 and 703 MiB. | Full suite interrupted by machine crash. See partial rows for remaining checks. |
+| 2026-12-31 | Working tree on 7f96192 | 1.01–1.19, 2.01–2.18 | Linux Xvfb, `go vet`, `internal/app` in 8 shards two at a time, other packages serial, `-race` on recovery and history tests | Two failures, both also on 7f96192: TestPanelGapsOfflineNoticeAndWorkspaceSwitchConfirmation and TestSelectionKeepsTextRunsAndCoversLineBreaks. TestShellCancelKillsProcessTree failed once in an earlier run and passed on rerun. This covers the interrupted phase 1 full run. | Partial rows in both phases. Headless only, no native window check. |

@@ -201,6 +201,8 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.stopDirLoader()
 	a.lspReset()
 	a.closeTerminalSessions()
+	a.revisions = revisionBrowser{}
+	a.resetPalette()
 	a.ws = ws
 	a.docs = map[string]*fileDoc{}
 	a.dirty = map[string]bool{}
@@ -305,6 +307,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.paletteNote = ""
 	a.startDirLoader()
 	if sessionsEnabled {
+		a.enableFileHistory()
 		a.enableRecovery()
 	}
 	a.refresh()

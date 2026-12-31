@@ -114,6 +114,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 		return nil
 	}
 
+	change := a.ws.beforeChange(file.Path)
 	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Hunk revert failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
@@ -121,6 +122,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 
 		return nil
 	}
+	change.finish("revert", "")
 
 	a.pushRevertUndo(revertUndoEntry{Path: file.Path, Status: file.Status, WorktreePatch: patch, StagedPatch: stagedPatch})
 	a.forgetSCMDoc(file.Path)
@@ -142,12 +144,14 @@ func (a *App) revertAddedHunk(ctx context.Context, file *changedFile, uiHunk hun
 		return nil
 	}
 
+	change := a.ws.beforeChange(file.Path)
 	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Hunk revert failed", err.Error())
 		a.refresh()
 
 		return nil
 	}
+	change.finish("revert", "")
 
 	staged, hasStaged := a.stagedHunkPatch(ctx, file.Path, uiHunk.OldStart, uiHunk.OldCount)
 	if hasStaged {

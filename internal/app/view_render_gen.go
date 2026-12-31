@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(142196)
+	b.Grow(142452)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -5418,7 +5418,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	b.WriteString("\n\n")
 	if v.Palette.Open {
 		b.WriteString("\n<div class=\"palette-layer\" id=\"palette-layer\">\n  <div class=\"palette-back\" id=\"palette-back\" data-action=\"palette-close\" aria-hidden=\"true\"></div>\n  <div class=\"palette\" id=\"palette-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"")
-		if v.Palette.Mode == "symbols" {
+		if v.Palette.Mode == "local-history" {
+			b.WriteString("Local history")
+		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols")
 		} else if v.Palette.Mode == "goto" {
 			b.WriteString("Go to line")
@@ -5428,7 +5430,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("Quick open")
 		}
 		b.WriteString("\">\n    <div class=\"palette-search\">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 14 14\" fill=\"none\" stroke-width=\"1.5\" stroke-linecap=\"round\">\n        <circle cx=\"6\" cy=\"6\" r=\"4.1\"/><path d=\"m9.2 9.2 3 3\"/>\n      </svg>\n      <input id=\"palette\" class=\"palette-input\" type=\"text\" data-bind=\"PaletteQuery\" placeholder=\"")
-		if v.Palette.Mode == "symbols" {
+		if v.Palette.Mode == "local-history" {
+			b.WriteString("Local history")
+		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols in this file")
 		} else if v.Palette.Mode == "goto" {
 			b.WriteString(":<line>[:<col>]")
@@ -5438,7 +5442,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("Search files by name")
 		}
 		b.WriteString("\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"")
-		if v.Palette.Mode == "symbols" {
+		if v.Palette.Mode == "local-history" {
+			b.WriteString("Local history")
+		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols in this file")
 		} else if v.Palette.Mode == "goto" {
 			b.WriteString("Go to line")
@@ -6226,7 +6232,19 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(v.Confirm.Title))
 		b.WriteString("</div>\n    </div>\n    <div class=\"confirm-body\">\n      ")
 		if v.Confirm.Compare {
-			b.WriteString("\n      <div class=\"cmp-cols\"><span class=\"cmp-col\">On disk</span><span class=\"cmp-col\">Your unsaved text</span></div>\n      <div class=\"cmp-rows\" id=\"compare-rows\">\n        ")
+			b.WriteString("\n      <div class=\"cmp-cols\"><span class=\"cmp-col\">")
+			if v.Confirm.Kind == "local-history-compare" {
+				b.WriteString(html.EscapeString(v.Confirm.LeftLabel))
+			} else {
+				b.WriteString("On disk")
+			}
+			b.WriteString("</span><span class=\"cmp-col\">")
+			if v.Confirm.Kind == "local-history-compare" {
+				b.WriteString(html.EscapeString(v.Confirm.RightLabel))
+			} else {
+				b.WriteString("Your unsaved text")
+			}
+			b.WriteString("</span></div>\n      <div class=\"cmp-rows\" id=\"compare-rows\">\n        ")
 			for i152 := range v.Confirm.CompareRows {
 				item153 := &v.Confirm.CompareRows[i152]
 				_ = item153
@@ -6287,6 +6305,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <span class=\"confirm-actions\">\n        ")
 		if (v.Confirm.Kind == "unsaved-close-one") || (v.Confirm.Kind == "unsaved-close-many") {
 			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn danger\" id=\"confirm-dont-save\" data-action=\"confirm-dont-save\" type=\"button\">Don't Save</button>\n        <button class=\"btn primary\" id=\"confirm-save\" data-action=\"confirm-save\" type=\"button\">Save</button>\n        ")
+		} else if v.Confirm.Kind == "local-history-compare" {
+			b.WriteString("\n        <button class=\"btn\" id=\"confirm-cancel\" data-action=\"confirm-cancel\" type=\"button\">Cancel</button>\n        <button class=\"btn primary\" id=\"confirm-ok\" data-action=\"confirm-ok\" type=\"button\">")
+			b.WriteString(html.EscapeString(v.Confirm.OkLabel))
+			b.WriteString("</button>\n        ")
 		} else if v.Confirm.Recovery {
 			b.WriteString("\n        ")
 			if v.Confirm.Compare {
@@ -8445,7 +8467,9 @@ func renderRenderAppBodySub_Findbar(b *bytes.Buffer, v *View) {
 func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {
 	var numBuf [32]byte
 	b.WriteString("<span>")
-	if v.Palette.Mode == "symbols" {
+	if v.Palette.Mode == "local-history" {
+		b.WriteString("Local history")
+	} else if v.Palette.Mode == "symbols" {
 		if v.Palette.Count == 1 {
 			b.WriteString("1 symbol")
 		} else {
@@ -8608,7 +8632,9 @@ func renderRenderAppBodySub_PaletteList(b *bytes.Buffer, v *View) {
 		}
 	} else {
 		b.WriteString("\n      <div class=\"palette-empty\">")
-		if v.Palette.Mode == "symbols" {
+		if v.Palette.Mode == "local-history" {
+			b.WriteString("No matching revisions.")
+		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("No symbol matches this search.")
 		} else if v.Palette.Mode == "goto" {
 			b.WriteString("Type :&lt;line&gt;[:&lt;col&gt;], for example :42 or :42:7.")

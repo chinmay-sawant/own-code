@@ -79,6 +79,8 @@ func (a *App) paletteRows() []paletteRow {
 	// Symbol and goto modes own the overlay: symbol rows filter the active
 	// file's outline, goto has no rows (Enter parses the query).
 	switch a.paletteMode {
+	case historyMode:
+		return a.revisions.rows(a.paletteQuery)
 	case paletteModeSymbols:
 		return a.symbolPaletteRows()
 	case paletteModeRecent:

@@ -348,10 +348,15 @@ func (a *App) removeCutSources(srcs []string) {
 
 	for _, src := range srcs {
 		full := filepath.Join(ws.Root, filepath.FromSlash(src))
-		if info, err := remote.Stat(full); err == nil && info.IsDir() {
-			_ = remote.RemoveAll(full)
+		changes := ws.beforeTree(src)
+		var err error
+		if info, statErr := remote.Stat(full); statErr == nil && info.IsDir() {
+			err = remote.RemoveAll(full)
 		} else {
-			_ = remote.Remove(full)
+			err = remote.Remove(full)
+		}
+		if err == nil {
+			finishAll(changes, "deleted")
 		}
 
 		parents[dirName(src)] = true

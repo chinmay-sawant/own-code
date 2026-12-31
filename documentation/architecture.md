@@ -121,6 +121,8 @@ All under `os.UserConfigDir()` (an `ownframe/code-view` folder):
   globs, frame rate). Precedence is session, then settings, then built-in.
 - `project_recent.go`: the recent-projects list used by `ResolveStartupRoot`.
 
+Local file history uses its own SQLite database per workspace (`internal/localhistory`), separate from crash drafts.
+
 ## OpenCode Console agent
 
 The agent runtime is local and talks to the Console directly. Nothing starts `opencode serve`.
@@ -133,7 +135,7 @@ The agent runtime is local and talks to the Console directly. Nothing starts `op
 | `internal/agenttools` | Tool registry, static allow/ask/deny `Policy`, approvals bound to session/turn/call/worktree/args hash, worktree-scoped file tools, `run_shell` (process-tree kill, timeout, bounded output), and proposal-only `write_file`/`edit_file`/`delete_file`/`move_file`. No dependency on `internal/app`, `internal/agent`, or storage. |
 | `internal/agentreview` | Pure review model: path mapping (`MapPath` rejects absolute, traversal, `.git`, and symlinked paths), pre-turn baseline capture, per-hunk diff/apply/revert, whole-file delete/rename units, and per-session/file review state restored from validated local proposal records. |
 | `internal/agentbridge` | Adapts `agenttools` to the interfaces `agent` defines, adding no policy. |
-| `internal/agentstore` | The only runtime database: SQLite at `<config>/agent-workbench/sessions.sqlite`, versioned migrations, a profile lock, and startup recovery. |
+| `internal/agentstore` | The agent runtime database: SQLite at `<config>/agent-workbench/sessions.sqlite`, versioned migrations, a profile lock, and startup recovery. |
 
 Provider registry: `agent.ProviderRegistry` holds `ProviderDescriptor`s (ID, display name, catalog loader, request builder, resolver). OpenCode Console is the only registered backend; the UI asks the registry rather than hard-coding a vendor, and a session stores its backend ID.
 

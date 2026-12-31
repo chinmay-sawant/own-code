@@ -273,7 +273,18 @@ func (a *App) stashApply(ctx context.Context, index int) {
 
 	ref := fmt.Sprintf("stash@{%d}", index)
 
-	if _, err := gitBytes(ctx, a.ws.Root, "stash", "apply", ref); err != nil {
+	var changes []historyChange
+	if a.ws.history != nil {
+		raw, err := gitBytes(ctx, a.ws.Root, "stash", "show", "--include-untracked", "--name-only", "-z", "--no-renames", "--relative", ref)
+		if err != nil {
+			a.ws.history.report(err)
+		}
+		changes = a.ws.beforeFiles(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 }))
+	}
+	_, err := gitBytes(ctx, a.ws.Root, "stash", "apply", ref)
+	// A conflicted apply fails after rewriting files, so check them either way.
+	finishChanged(changes, "stash apply")
+	if err != nil {
 		a.showToast("error", "Apply stash failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
 

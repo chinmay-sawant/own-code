@@ -1006,9 +1006,10 @@ type confirmView struct {
 	OkHint   string
 	// Compare is true while the changed-on-disk prompt shows its side-by-side
 	// comparison; CompareRows is the visible window of it.
-	Compare     bool
-	CompareRows []compareRow
-	CompareNote string
+	Compare               bool
+	CompareRows           []compareRow
+	CompareNote           string
+	LeftLabel, RightLabel string
 }
 
 // debugView publishes the DAP debugger state for the Details panel.

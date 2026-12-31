@@ -5,6 +5,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Local file history: private per-workspace saved versions with compare, restore (text, encoding and line ending), byte-exact export and recovery of deleted files.
+
 ## [0.0.3] - 2026-12-25
 
 ### Added

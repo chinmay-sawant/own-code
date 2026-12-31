@@ -7,7 +7,7 @@
     </div>
     <div class="confirm-body">
       {{if .Confirm.Compare}}
-      <div class="cmp-cols"><span class="cmp-col">On disk</span><span class="cmp-col">Your unsaved text</span></div>
+      <div class="cmp-cols"><span class="cmp-col">{{if eq .Confirm.Kind "local-history-compare"}}{{.Confirm.LeftLabel}}{{else}}On disk{{end}}</span><span class="cmp-col">{{if eq .Confirm.Kind "local-history-compare"}}{{.Confirm.RightLabel}}{{else}}Your unsaved text{{end}}</span></div>
       <div class="cmp-rows" id="compare-rows">
         {{range .Confirm.CompareRows}}
         {{if .Gap}}
@@ -36,6 +36,9 @@
         <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
         <button class="btn danger" id="confirm-dont-save" data-action="confirm-dont-save" type="button">Don't Save</button>
         <button class="btn primary" id="confirm-save" data-action="confirm-save" type="button">Save</button>
+        {{else if eq .Confirm.Kind "local-history-compare"}}
+        <button class="btn" id="confirm-cancel" data-action="confirm-cancel" type="button">Cancel</button>
+        <button class="btn primary" id="confirm-ok" data-action="confirm-ok" type="button">{{.Confirm.OkLabel}}</button>
         {{else if .Confirm.Recovery}}
         {{if .Confirm.Compare}}
         <button class="btn" id="external-compare-back" data-action="external-compare-back" type="button">Back</button>

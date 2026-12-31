@@ -13,3 +13,7 @@ own-code is a reader and reviewer first. Each page covers one area.
 - [Embedded terminal](terminal.md): session tabs, a resizable bottom panel and a shell picker.
 - [Merge conflict resolver](merge-conflicts.md): conflict badges, Current/Incoming/Both/Compare actions and explicit staging.
 - [OpenCode Console agent](opencode-agent.md): the agent panel, permissions and proposals review.
+
+## Local file history
+
+own-code keeps earlier saved versions of files on this machine, with or without Git. Choose **Local History…** from a tab or Explorer file, compare a version with the editor, the saved file or another version, then restore it into the editor or export it. Deleted files stay listed under **Deleted Files**. Limits and privacy: [limits](limits.md#local-file-history).

@@ -1084,6 +1084,9 @@ func (a *App) isPaletteCommandMode() bool {
 // the paste precedence: the focused tree row, else the active document's
 // directory, else the root.
 func (a *App) runPaletteCommand(ctx context.Context, id string) error {
+	if strings.HasPrefix(id, historyPrefix) {
+		return a.historyCommand(ctx, strings.TrimPrefix(id, historyPrefix))
+	}
 	a.notePaletteCommand(id)
 
 	if handled, err := a.runLSPPaletteCommand(ctx, id); handled {

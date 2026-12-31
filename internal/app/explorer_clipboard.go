@@ -146,7 +146,7 @@ func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 
 	pasteEnabled := stagedCopy() != nil
 
-	return []contextMenuRow{
+	rows := []contextMenuRow{
 		{ID: contextMenuNewFileID + base, Label: "New File", Enabled: true},
 		{ID: contextMenuNewFolderID + base, Label: "New Folder", Enabled: true},
 		{ID: "", Label: "-", Enabled: false},
@@ -160,7 +160,11 @@ func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 		{ID: contextMenuDuplicateID + rel, Label: "Duplicate", Enabled: true},
 		{ID: contextMenuRenameID + rel, Label: "Rename", Hint: "F2", Enabled: true},
 		{ID: contextMenuDeleteID + rel, Label: "Delete", Hint: "Del", Enabled: true},
-	}, true
+	}
+	if !isDir && a.ws.historyEligible(rel) {
+		rows = append(rows, contextMenuRow{ID: historyMenu + rel, Label: "Local History…", Enabled: true})
+	}
+	return rows, true
 }
 
 // lookupTreePath validates a slash-relative tree path and reports whether it

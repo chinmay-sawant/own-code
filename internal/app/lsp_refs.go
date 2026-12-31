@@ -602,7 +602,7 @@ func (a *App) applyLSPRename(ctx context.Context) error {
 			continue
 		}
 
-		if err := a.ws.writeFile(path, []byte(next)); err != nil {
+		if err := a.saveEditorRevision(path, []byte(next), "language server"); err != nil {
 			failed = append(failed, path)
 
 			continue

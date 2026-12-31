@@ -573,6 +573,9 @@ no position:sticky is used inside this list. */
 }
 
 .confirm-panel.wide { left: calc(50% - 420px); width: 840px; }
+@media (max-width: 880px) {
+  .confirm-panel.wide { left: 20px; }
+}
 
 /* Changed-on-disk compare: the rows reuse the diff view's split-row classes
    (.drow.split, .dnum, .dcell, .dlinetext in diff.css). The window is paged in

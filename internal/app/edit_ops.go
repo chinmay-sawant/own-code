@@ -400,10 +400,15 @@ func (a *App) saveEdit() {
 
 	_ = a.edit.LinesSlice()
 	a.trimEditForSave(path)
+	beforeFormat := a.edit.Text()
 	a.formatEditForSave(path)
+	source := "save"
+	if a.edit.Text() != beforeFormat {
+		source = "format"
+	}
 	data := a.edit.Save()
 
-	if err := a.writeEditorFile(path, data); err != nil {
+	if err := a.saveEditorRevision(path, data, source); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
 

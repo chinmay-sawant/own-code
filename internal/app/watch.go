@@ -694,6 +694,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.receiveHistoryLoad(ctx)
 	a.pollDrafts(time.Now())
 	a.pollAutoSave(ctx)
+	a.pollFileHistory()
 	a.pollExternalChanges(ctx)
 	a.pollToast()
 	a.receiveActivityEvents(ctx)
@@ -854,6 +855,7 @@ func (a *App) installRescan(next *workspace, delta workspaceDelta) {
 			}
 		}
 	}
+	next.history = a.ws.history
 	a.ws = next
 	a.scanLimit = next.Limit
 	// A rescan retires in-flight directory loads; stale replies drop.

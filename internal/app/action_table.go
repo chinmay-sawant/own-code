@@ -1073,7 +1073,7 @@ func buildExactClickActions() map[string]clickActionSpec {
 		"external-reload":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.externalReload(ctx) }},
 		"external-compare":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.openExternalCompare(); return nil }},
 		"external-compare-back": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeExternalCompare(); return nil }},
-		"confirm-cancel":        {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeConfirm(); return nil }},
+		"confirm-cancel":        {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.cancelConfirm(ctx) }},
 		"diff-note": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.showToast("info", "Sample changes", a.changes.Note)
 			a.refresh()

@@ -40,7 +40,7 @@ func (a *App) savePath(path string) bool {
 	if a.edit != nil && a.edit.Path == path {
 		data := a.edit.Save()
 
-		if err := a.writeEditorFile(path, data); err != nil {
+		if err := a.saveEditorRevision(path, data, "save"); err != nil {
 			a.showToast("error", "Save failed", err.Error())
 			a.refresh()
 
@@ -66,7 +66,7 @@ func (a *App) savePath(path string) bool {
 	}
 
 	data := []byte(docRawEditText(doc))
-	if err := a.writeEditorFile(path, data); err != nil {
+	if err := a.saveEditorRevision(path, data, "save"); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
 
@@ -101,7 +101,7 @@ func (a *App) savePathSilent(path string) bool {
 	if a.edit != nil && a.edit.Path == path {
 		data := a.edit.Save()
 
-		if err := a.writeEditorFile(path, data); err != nil {
+		if err := a.saveEditorRevision(path, data, "autosave"); err != nil {
 			return false
 		}
 
@@ -123,7 +123,7 @@ func (a *App) savePathSilent(path string) bool {
 	}
 
 	data := []byte(docRawEditText(doc))
-	if err := a.writeEditorFile(path, data); err != nil {
+	if err := a.saveEditorRevision(path, data, "autosave"); err != nil {
 		return false
 	}
 

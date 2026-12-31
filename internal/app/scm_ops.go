@@ -278,8 +278,11 @@ func (a *App) discardPaths(ctx context.Context, paths []string) error {
 
 		if file.Status == "U" {
 			full := filepath.Join(a.ws.Root, filepath.FromSlash(file.Path))
+			changes := a.ws.beforeTree(file.Path)
 			if err := remote.Remove(full); err != nil && !os.IsNotExist(err) {
 				failed = append(failed, file.Path)
+			} else {
+				finishAll(changes, "deleted")
 			}
 
 			a.forgetSCMDoc(file.Path)
@@ -301,8 +304,14 @@ func (a *App) discardPaths(ctx context.Context, paths []string) error {
 			args = append([]string{"restore", "--source=HEAD", "--staged", "--worktree", "--"}, restore...)
 		}
 
+		var changes []historyChange
+		for _, p := range restore {
+			changes = append(changes, a.ws.beforeTree(p)...)
+		}
 		if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
 			failed = append(failed, file.Path)
+		} else {
+			finishAll(changes, "discard")
 		}
 
 		a.forgetSCMDoc(file.Path)
@@ -575,6 +584,9 @@ func (a *App) confirmDiscard(ctx context.Context) error {
 		return nil
 	}
 
+	if a.confirmKind == historyCompare || a.confirmKind == historyPurge {
+		return a.confirmHistory(ctx)
+	}
 	if a.confirmKind == confirmRevertHunk {
 		return a.runRevertConfirmed(ctx)
 	}
@@ -686,6 +698,17 @@ func (a *App) confirmViewState() confirmView {
 		}
 	}
 
+	if a.confirmKind == historyPurge {
+		label, hint = "Clear history", "Enter clear · Esc cancel"
+	}
+	if a.confirmKind == historyCompare {
+		compare = true
+		compareRows, compareNote = a.extCompare.window()
+		label, hint = "Close", "↑ ↓ scroll · Esc close"
+		if a.revisions.restore {
+			label, hint = "Restore in editor", "Enter restore · Ctrl+Z undoes · Esc cancel"
+		}
+	}
 	recovery := a.confirmKind == confirmKindExternal && a.recovered(a.extPath)
 	if recovery {
 		hint = "C compare · P copy · R discard · Enter keep · Esc back"
@@ -709,7 +732,7 @@ func (a *App) confirmViewState() confirmView {
 		OkLabel:  label,
 		OkHint:   hint,
 
-		Compare:     compare,
+		LeftLabel: a.revisions.left, RightLabel: a.revisions.right, Compare: compare,
 		CompareRows: compareRows,
 		CompareNote: compareNote,
 	}

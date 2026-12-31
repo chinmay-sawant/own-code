@@ -393,7 +393,7 @@ func (a *App) closeExternalCompare() {
 // Esc to go back to the prompt (a second Esc then decides later). Enter and R
 // keep their prompt meanings and are left to the generic handlers.
 func (a *App) externalCompareKey(ctx context.Context, key string) (bool, error) {
-	if !a.confirmOpen || a.confirmKind != confirmKindExternal || !a.extCompare.open {
+	if !a.confirmOpen || (a.confirmKind != confirmKindExternal && a.confirmKind != historyCompare) || !a.extCompare.open {
 		return false, nil
 	}
 
@@ -413,7 +413,11 @@ func (a *App) externalCompareKey(ctx context.Context, key string) (bool, error) 
 	case "end":
 		s.scrollBy(len(s.rows))
 	case "escape":
-		a.closeExternalCompare()
+		if a.confirmKind == historyCompare {
+			return true, a.cancelConfirm(ctx)
+		} else {
+			a.closeExternalCompare()
+		}
 	default:
 		return false, nil
 	}

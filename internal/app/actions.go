@@ -702,7 +702,7 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	if a.confirmOpen {
 		// The changed-on-disk comparison scrolls; every other dialog just
 		// keeps the page from panning behind it.
-		if a.confirmKind == confirmKindExternal && a.extCompare.open && dy != 0 {
+		if (a.confirmKind == confirmKindExternal || a.confirmKind == historyCompare) && a.extCompare.open && dy != 0 {
 			a.extCompare.scrollBy(a.extCompare.wheelRows(-dy * treeWheelRows))
 			a.refresh()
 
@@ -1888,7 +1888,10 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return err
 	}
 
-	if a.confirmOpen && key == "escape" {
+	if a.confirmOpen && (key == "escape" || key == "enter" && a.page.Form().FocusID() == "confirm-cancel") {
+		if a.confirmKind == historyPurge || a.confirmKind == historyCompare {
+			return a.cancelConfirm(ctx)
+		}
 		a.closeConfirm()
 
 		return a.page.Redraw(ctx)
@@ -2266,7 +2269,7 @@ func (a *App) onSubmit(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	if a.editing {
+	if a.editing && !(a.paletteOpen && a.page.Form().FocusID() == "palette") {
 		return a.insertNewlineWithIndent(ctx)
 	}
 

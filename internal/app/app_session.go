@@ -41,6 +41,7 @@ func (a *App) EnableSession() {
 	}
 
 	a.sessionPath = path
+	a.enableFileHistory()
 	defer a.enableRecovery()
 
 	state, err := loadSession(path)

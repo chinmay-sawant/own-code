@@ -75,10 +75,19 @@ func (w *workspace) renamePath(oldRel, newRel string) error {
 		return fmt.Errorf("file exists %s", newRel)
 	}
 
+	changes := w.beforeTree(oldRel)
 	if err := remote.Rename(oldTarget, newTarget); err != nil {
 		return fmt.Errorf("rename %s: %w", oldRel, err)
 	}
-
+	from, to := filepath.ToSlash(oldClean), filepath.ToSlash(newClean)
+	finishEach(changes, func(c historyChange) {
+		if next := to + strings.TrimPrefix(c.path, from); w.historyEligible(next) {
+			c.finish("rename", next)
+		} else {
+			// The new name is excluded, so keep the old one recoverable.
+			c.finish("deleted", "")
+		}
+	})
 	return nil
 }
 
@@ -100,10 +109,11 @@ func (w *workspace) removePath(rel string) error {
 		return fmt.Errorf("remove %s: %w", rel, err)
 	}
 
+	changes := w.beforeTree(rel)
 	if err := remote.RemoveAll(target); err != nil {
 		return fmt.Errorf("remove %s: %w", rel, err)
 	}
-
+	finishAll(changes, "deleted")
 	return nil
 }
 
