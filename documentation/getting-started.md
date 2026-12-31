@@ -4,23 +4,25 @@ How to run own-code from a checkout, its command-line flags, and how it opens a 
 
 ## Layout
 
-The entry point is `cmd/own-code/main.go`. App code lives in `internal/app/` (app core), `internal/edit/` (text buffer + selection model), and `internal/wsl/` (WSL path/handoff helpers). The embedded `components/`, `fixtures/`, and `testdata/` trees live at the repo root and are served via the root `owncode` package (`assets.go`). `go.mod`, `documentation/`, `install.sh`, `install-local.sh`, and `README.md` stay at the root. Dependencies, including `ownframe`, resolve through the Go module proxy; `vendor/` is local-only and never committed.
+The entry point is `cmd/own-code/main.go`. App code lives in `internal/app/` (app core) alongside focused internal packages including `internal/edit/` (text buffer and selection), `internal/agent/`, `internal/subagent/`, and `internal/opencode/` (AI providers and orchestration), `internal/multiroot/` (multi-root workspaces), `internal/localhistory/` and `internal/undolog/` (history and persistent undo), `internal/testexplorer/` and `internal/coverage/` (Go tests and coverage), `internal/lsp/` and `internal/dap/` (language servers and debugging), and `internal/wsl/` and `internal/remote/` (WSL/SSH remote hosts). See [architecture](architecture.md#layout) for the full map. The embedded `components/`, `fixtures/`, and `testdata/` trees live at the repo root and are served via the root `owncode` package (`assets.go`). `go.mod`, `documentation/`, `install.sh`, `install-local.sh`, and `README.md` stay at the root. Dependencies, including `ownframe`, resolve through the Go module proxy; `vendor/` is local-only and never committed.
 
 ## Run
 
 You need Go 1.26 or newer. Dependencies download automatically.
 
 ```sh
-cd /home/chinmay/ChinmayPersonalProjects/own-code
+git clone https://github.com/chinmay-sawant/own-code.git
+cd own-code
 go mod tidy
 go run ./cmd/own-code
 ```
 
-Point it at another directory:
+Point it at a directory or a multi-root workspace manifest:
 
 ```sh
 go run ./cmd/own-code -root /path/to/repo
 go run ./cmd/own-code -root /path/to/monorepo -files 25000
+go run ./cmd/own-code -root /path/to/project.own-workspace.json
 ```
 
 Useful flags:
@@ -31,6 +33,7 @@ go run ./cmd/own-code -web -addr 127.0.0.1:8145
 go run ./cmd/own-code -dev
 go run ./cmd/own-code -perf=false
 go run ./cmd/own-code -window-control=false
+go run ./cmd/own-code -remote-server
 ```
 
 Launch the desktop window without holding the terminal:

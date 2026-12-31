@@ -1,21 +1,29 @@
 # Architecture
 
 A short map of how own-code is put together and how a frame gets from an
-event to pixels. File names are accurate as of v0.0.1; grep them for detail.
+event to pixels. File names are accurate as of v0.0.5; grep them for detail.
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| `cmd/own-code/main.go` | Flag parsing, WSL re-exec, detach, then builds the `App` and hands its `Page` to ownframe. |
+| `cmd/own-code/main.go` | Flag parsing, WSL re-exec, detach, desktop window setup (`NoAudio: true`), then builds `App` and hands its `Page` to ownframe. |
 | `assets.go` (package `owncode`) | `go:embed` of `components/html`, `components/css`, `fixtures/sample.diff`, and `testdata/sample`. |
 | `components/` | The HTML fragments and CSS the UI renders. |
-| `internal/app/` | The application: state, handlers, git, search, editor glue, session. Everything else is a helper for it. |
-| `internal/edit/` | Text buffer and selection model (`edit_buffer.go`, `selection_model.go`). |
+| `internal/app/` | The application: state, handlers, git, search, editor glue, session, recovery, UI views. |
+| `internal/edit/` | `PieceTable`-backed text buffer and multi-cursor selection model (`edit_buffer.go`, `piece_table.go`, `selection_model.go`). |
+| `internal/filelimit/`, `internal/filelock/`, `internal/sensitive/` | Unified 4 MiB / 100k-line and 50 MiB file policy, per-slot writer locks, and sensitive-filename filters. |
+| `internal/localhistory/`, `internal/undolog/` | Per-workspace SQLite local file history and versioned persistent undo/redo stores. |
+| `internal/multiroot/` | Multi-root workspace manifest (`*.own-workspace.json`), stable root IDs, and longest-match path lookup. |
+| `internal/testexplorer/`, `internal/coverage/` | Go test discovery/runner (`go test -json`) and `-coverprofile` parsing/digest mapping. |
+| `internal/lsp/`, `internal/dap/` | Language Server Protocol client/manager and Debug Adapter Protocol support. |
+| `internal/syntax/`, `internal/scm/`, `internal/search/` | Table-driven syntax lexers, Git/SCM helpers, and search utilities. |
 | `internal/merge/` | Three-way merge conflict model for the resolver. |
 | `internal/terminal/`, `internal/termui/` | PTY manager, screen model, link detection and rendering for the embedded terminal. |
+| `internal/agent/`, `internal/subagent/`, `internal/opencode/` | Multi-provider registry (`opencode`, `codex`, `claude`, `antigravity`), CLI structured-output adapters, step loop, and depth-1 subagent manager. |
+| `internal/agenttools/`, `internal/agentreview/`, `internal/agentbridge/`, `internal/agentstore/`, `internal/secretstore/` | Tool registry/policy, per-hunk proposal review, SQLite session store, and `0600` API key storage. |
 | `internal/wsl/` | WSL detection, distro list, and `\\wsl$` path translation on Windows. |
-| `internal/remote/` | WSL remote host: stdio protocol, `own-code -wsl-host` server, client, and os-compatible routing (files, exec, PTY, watch). |
+| `internal/remote/` | WSL/SSH remote host: stdio protocol, `own-code -wsl-host` / `-remote-server`, client, and os-compatible routing (files, exec, PTY, watch). |
 
 The UI toolkit is the module `ownframe` (and its dependency `blinkless`),
 fetched through the Go module proxy at the versions `go.mod` records.
@@ -87,6 +95,10 @@ loop.
 | Lazy directory loads | `dirload.go` | `receiveDirLoads` |
 | Terminal PTY output | `terminal.go`, `internal/terminal` | `pollTerminal` |
 | Auto-save | `autosave.go` | `pollAutoSave` |
+| LSP client & diagnostics | `lsp_*.go`, `internal/lsp` | `pollLSP` |
+| Test runner & coverage loader | `test_explorer*.go`, `coverage_ui*.go` | `pollTestExplorer` / `pollCoverage` |
+| Persistent undo loader (>1 MiB) | `persist_undo.go`, `internal/undolog` | `pollUndoLoad` |
+| AI agent & subagent turns | `opencode_*.go`, `internal/agent`, `internal/subagent` | tick-drained agent channels |
 
 The watcher is desktop only; `-web` does not start it. On Windows the
 watcher keeps its event reader draining before any `Add` to avoid a backend
@@ -104,11 +116,14 @@ stand in.
 ## Editing
 
 The in-place editor wraps `internal/edit` buffers (`edit_ops.go`,
-`text_edit.go`, `selection_ops.go`). The `dirty` map and `View().EditDirty`
-drive tab and explorer dots; `unsaved.go` implements the Save / Don't Save /
-Cancel flow. Display wrapping and horizontal scrolling live in `wrap.go` and
-`hscroll.go`; two editor groups (`editor_group.go`, `split_ops.go`,
-`split_scroll.go`) keep independent scroll offsets.
+`text_edit.go`, `selection_ops.go`), backed by a `PieceTable` for editable
+files up to 4 MiB / 100,000 lines (files up to 50 MiB open in read-only
+Large File Mode). The `dirty` map and `View().EditDirty` drive tab and
+explorer dots; `unsaved.go` implements the Save / Don't Save / Cancel flow.
+Display wrapping and horizontal scrolling live in `wrap.go` and `hscroll.go`;
+editor groups (`editor_group.go`, `split_ops.go`, `split_scroll.go`) support
+horizontal splits, vertical splits, and 3–4 pane grids with independent
+scroll offsets.
 
 ## Persistence
 
@@ -118,30 +133,36 @@ All under `os.UserConfigDir()` (an `ownframe/code-view` folder):
   group, focus, split and history ratios, wrap, zoom, theme. Loading drops
   missing paths and clamps ratios and indexes (`session.go`).
 - `settings.go`: global `settings.json` (theme, font, zoom, keymap, exclude
-  globs, frame rate). Precedence is session, then settings, then built-in.
+  globs, LSP/format config, AI provider/subagent preferences, frame rate).
+  Precedence is session, then settings, then built-in.
 - `project_recent.go`: the recent-projects list used by `ResolveStartupRoot`.
+- Crash recovery (`recovery_store.go`, `recovery_restore.go`, `internal/filelock`):
+  snapshots unsaved dirty buffers into `<session>.json.drafts/` with per-slot
+  writer locks and SHA-256 integrity digests, restoring dirty tabs on restart
+  with autosave paused until saved or discarded.
 
 Local file history uses its own SQLite database per workspace (`internal/localhistory`), separate from crash drafts.
 
 Persistent undo (`persist_undo.go`, `internal/undolog`) keeps one versioned, checksummed file per path in `<session>.json.undo/`. The UI thread copies the stacks; serializing may run in the background (with each recovery draft, and after undo and redo), and sequence numbers stop an older write replacing a newer one. Entering edit mode loads an entry lazily when no in-memory history is parked, verifies the text digest and replays both stacks on a scratch copy before exposing them; buffers over 1 MiB do this off the UI thread. `dropParkedUndo` is the single invalidation point for memory and disk.
 
-## OpenCode Console agent
+## AI providers and agents
 
-The agent runtime is local and talks to the Console directly. Nothing starts `opencode serve`.
+The agent runtime is local and supports four providers behind `agent.ProviderRegistry`: **OpenCode Console** (`opencode`), **OpenAI Codex** (`codex`), **Claude Code** (`claude`), and **Antigravity** (`antigravity`). Nothing starts `opencode serve`.
 
 | Package | Role |
 |---------|------|
 | `internal/opencode` (`console.go`, `models.go`) | Console client for the model catalog (`GET /console/api/v1/models`) and its `ConsoleModel` metadata. |
 | `internal/secretstore` | The Console API key file (`opencode-console-api-key`, `0600`) under the user config directory. Kept out of settings and SQLite. |
-| `internal/agent` | Provider-neutral types, `ResolveModel` (chat + tool support + chat-completions, responses, Anthropic Messages, or Gemini `generate-content` + `base_url`, validated again per request), the inference client (bounded bodies, SSE frames, timeouts, key redaction, `x-opencode-session` header), and the bounded step loop (`loop.go`, default 12 steps). |
-| `internal/agenttools` | Tool registry, static allow/ask/deny `Policy`, approvals bound to session/turn/call/worktree/args hash, worktree-scoped file tools, `run_shell` (process-tree kill, timeout, bounded output), and proposal-only `write_file`/`edit_file`/`delete_file`/`move_file`. No dependency on `internal/app`, `internal/agent`, or storage. |
+| `internal/agent` | Provider-neutral types, `ProviderRegistry`, `CLIProvider` (`cli_provider.go`, routing `cli://<backend>` with JSON-schema structured outputs), `ResolveModel`, the HTTP inference client (`x-opencode-session` header, SSE frames, key redaction), and the step loop (`loop.go`, default 1,000 steps, `-1` Unlimited). |
+| `internal/subagent` | Depth-1 parent-to-subagent orchestration (`explore`, `plan`, `general` roles), `WrapRegistry` orchestration tools (`spawn_subagent`, `subagent_status`, `subagent_list`, `subagent_wait`, `subagent_cancel`), concurrency semaphore (default 4, range 1–8, queue 24), single writer lock for `general`, and cancellation propagation. |
+| `internal/agenttools` | Tool registry, static allow/ask/deny `Policy`, approvals bound to session/turn/call/worktree/args hash, worktree-scoped file tools, `run_shell` (sandboxed via bubblewrap under default Autopilot, process-tree kill, timeout, bounded output), and proposal-only `write_file`/`edit_file`/`delete_file`/`move_file`. No dependency on `internal/app`, `internal/agent`, or storage. |
 | `internal/agentreview` | Pure review model: path mapping (`MapPath` rejects absolute, traversal, `.git`, and symlinked paths), pre-turn baseline capture, per-hunk diff/apply/revert, whole-file delete/rename units, and per-session/file review state restored from validated local proposal records. |
 | `internal/agentbridge` | Adapts `agenttools` to the interfaces `agent` defines, adding no policy. |
 | `internal/agentstore` | The agent runtime database: SQLite at `<config>/agent-workbench/sessions.sqlite`, versioned migrations, a profile lock, and startup recovery. |
 
-Provider registry: `agent.ProviderRegistry` holds `ProviderDescriptor`s (ID, display name, catalog loader, request builder, resolver). OpenCode Console is the only registered backend; the UI asks the registry rather than hard-coding a vendor, and a session stores its backend ID.
+Provider registry: `agent.ProviderRegistry` holds `ProviderDescriptor`s (ID, display name, catalog loader, request builder, resolver) for OpenCode Console and the three CLI providers. Connected providers merge into one deduplicated catalog; each session stores its provider and model IDs, and automatic selection prefers `deepseek-v4-flash`.
 
-Chat panel and context: the panel is a right dock that carves the editor area (`opencode_model_menu.go` owns the dock width, the model dropdown, and the history dropdown). `opencode_mentions.go` drives the `@` popup and composer chips, built on `opencode_context*.go` (bounded snapshots with versions; sensitive, ignored, `.git`, traversal, and symlink-escaping paths are excluded). `opencode_inline.go` runs tool-less single-selection edits against an immutable snapshot and applies an accepted patch as one undoable buffer operation. `opencode_hunks.go` and `opencode_diffview.go` connect proposals to `internal/agentreview` and the existing diff views.
+Chat panel and context: the panel is a right dock that carves the editor area (`opencode_model_menu.go` owns the dock width, the parent/subagent model dropdowns, and the history dropdown). `opencode_mentions.go` drives the `@` popup and composer chips, built on `opencode_context*.go` (bounded snapshots with versions; sensitive, ignored, `.git`, traversal, and symlink-escaping paths are excluded). `opencode_inline.go` runs tool-less single-selection edits against an immutable snapshot and applies an accepted patch as one undoable buffer operation; the floating line card (`Ctrl+I`) adds Parent/Sub model pills and one-click Explain. `opencode_hunks.go` and `opencode_diffview.go` connect proposals to `internal/agentreview` and the existing diff views.
 
 Loop: each step rebuilds history from SQLite, requests a model response, and surfaces only complete tool calls. The loop validates each call, applies policy, asks the approver when needed, persists the approval, writes a dispatch claim (`BeginToolDispatch`), runs the executor, and stores a redacted, bounded result. A model can request a tool but cannot approve it. Cancellation is scoped to session and turn IDs, so sessions run concurrently without sharing state. On startup, `RecoverInterrupted` marks unfinished turns interrupted and uncertain calls unknown; they are never re-run without a fresh approval.
 

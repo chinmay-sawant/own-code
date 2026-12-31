@@ -2,7 +2,7 @@
 
 How own-code compares with VS Code in memory use and in how each handles large inputs.
 
-VS Code is a general IDE and plugin host on Electron. own-code is a single-purpose reader and review tool.
+VS Code is a general IDE and plugin host on Electron. own-code is a focused native Go code editor and reviewer.
 
 | | VS Code | own-code |
 |---|---|---|
@@ -10,7 +10,7 @@ VS Code is a general IDE and plugin host on Electron. own-code is a single-purpo
 | **Idle memory** | ~1,166–1,440 MB RSS across those processes | ~200 MB RSS, one process |
 | **Startup work** | Background indexing over seconds | One scan up to the file budget, then it idles |
 | **Account and extensions** | Account, settings sync, extension host | None. No login, no plugins |
-| **Scope** | Authoring, debugging, extensions | Reading, review, diff, Markdown preview |
+| **Scope** | Authoring, debugging, extensions | Reading, editing, multi-root workspaces, diff/merge, LSP, DAP debugging, Go tests & coverage, terminal, multi-provider AI agents, Markdown preview |
 
 The VS Code figures are px0's published head-to-head measurements, included for scale. own-code's ~200 MB idle RSS was measured on this machine under Xvfb on a small workspace. The shipped binary is ~43 MB.
 
