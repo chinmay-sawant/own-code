@@ -14,6 +14,137 @@ All notable changes are listed here. The format follows
 - Local file history: private per-workspace saved versions with compare, restore (text, encoding and line ending), byte-exact export and recovery of deleted files.
 - Persistent undo and redo: history, caret and selections survive restarts, stored privately per workspace with size limits, an `Undo History: Clear All` command and `OWN_CODE_DISABLE_PERSISTENT_UNDO=1`.
 
+## [0.0.4] - 2026-12-31
+
+own-code can now use **OpenAI Codex, Claude Code and Antigravity** alongside OpenCode Console.
+Choose one model to lead a conversation and another to handle delegated tasks. For example,
+a Claude Code parent can ask a DeepSeek model available through OpenCode to trace a call path
+while a Codex subagent prepares a proposed change. You can review the proposal before it
+reaches your working tree.
+
+### Getting started
+
+1. Open **Settings → AI & Agents**. Existing OpenCode Console users can keep their current
+   connection. To use a CLI provider, install its executable separately, make it available
+   on the desktop app's `PATH` and sign in with that CLI.
+2. Choose **Detect CLI providers** to repeat the startup checks after installing or signing
+   in. Each provider shows its own connection status and can be connected independently.
+3. Select a **Parent model** for the conversation. Choose a **Subagent model** for delegated
+   work and optionally a separate **Explore subagent model** for read-only investigations.
+   Leave Explore on its inherited setting to share the regular subagent selection.
+4. Open the right-hand chat panel to change models during a session. To keep work in the
+   parent conversation, choose **Off** for subagents. To investigate a line of code, open
+   its inline card and choose **Explain**.
+
+### Added
+
+#### Provider connections and model discovery
+
+| Provider | How own-code finds the available models and runs requests |
+|---|---|
+| OpenCode Console | Keeps the existing API-key connection and adds its catalog to the shared model picker. |
+| OpenAI Codex | Checks `codex login status`, queries `codex app-server --stdio` for visible models and uses `codex exec` with a read-only sandbox and output schema. |
+| Claude Code | Checks `claude auth status`, offers a curated catalog including Sonnet, Opus and Haiku, and runs structured requests with Claude's built-in tools disabled. |
+| Antigravity | Looks for `agy` or `antigravity`, checks login status and parses the CLI model list with a curated fallback when needed. |
+
+- Connected providers contribute to one deduplicated, scrollable catalog. Model choices
+  retain their provider identity so a request reaches the selected backend. Availability
+  depends on the installed CLI version, the signed-in account and the provider's catalog.
+- Automatic selection prefers `deepseek-v4-flash` when available, then other eligible
+  DeepSeek models. A model explicitly requested for a subagent must resolve to an eligible
+  catalog entry. Invalid explicit selections return an error.
+- CLI adapters request structured responses. own-code validates tool requests and routes
+  them through its own tool registry, approval settings and proposal review. Undeclared
+  tools are rejected. CLI targets use a separate dispatch path from HTTP requests.
+- Codex subprocesses omit `OPENAI_API_KEY` and Claude Code subprocesses omit
+  `ANTHROPIC_API_KEY` so these integrations use their CLI login. Provider and model
+  preferences are stored separately from the OpenCode Console credential.
+
+#### Delegated tasks
+
+The parent can start a task, inspect its status, list outstanding work, wait for results
+or cancel a task. Delegation is one level deep. A child cannot spawn more subagents.
+
+| Role | Available work | Example |
+|---|---|---|
+| Explore | Read files, list directories and search code | Find every caller of a method and report the paths. |
+| Plan | Read and search the project to prepare an implementation plan | Identify files, edge cases and tests for a change. |
+| General | Inspect code and stage proposed file writes, edits, moves or deletions | Prepare a patch for review. |
+
+- Read-only tasks can run in parallel. General tasks share a single writer lock so two
+  implementation subagents cannot stage competing changes at the same time. The built-in
+  child roles have no shell tool.
+- A turn defaults to **four concurrent subagents**, adjustable from **one to eight**.
+  Additional work waits in a bounded queue. Canceling the parent propagates to its children.
+- The orchestration tools are `spawn_subagent`, `subagent_status`, `subagent_list`,
+  `subagent_wait` and `subagent_cancel`. They are available to the parent when delegation
+  is enabled. Subagents can return a partial report when they reach their step limit.
+
+#### Chat and inline editing
+
+- The chat sidebar now places a subagent selector beside the parent selector. Both use
+  the connected provider catalog. The subagent menu includes automatic DeepSeek selection
+  and an option to turn delegation off.
+- The floating line card has **Parent** and **Sub** selectors, a provider-aware picker
+  and a one-click **Explain** action. Inline requests use the selected provider.
+- Settings expose provider detection, model choices, delegation, concurrency and separate
+  parent and child step controls in one place. The app remembers these preferences.
+
+### Changed
+
+#### Longer agent turns
+
+The previous 12-step parent default could interrupt a multi-stage request before the
+model reached testing. The new defaults allow longer tasks, with independent limits for
+the parent and each child.
+
+| Setting | Default | Available controls |
+|---|---|---|
+| Parent max steps | 1,000 per turn | 50, 100, 200, 300, 500, 1,000, 2,000, 5,000 or Unlimited |
+| Subagent max steps | 1,000 per child | Same presets, configured independently |
+| Max concurrent subagents | 4 per turn | 1 through 8 |
+
+In the `settings.json` agent settings, `maxSteps` and `subagentMaxSteps` accept a positive
+custom count. Zero selects the default and `-1` selects Unlimited. The subagent manager
+has no default wall-clock deadline. Explicit timeouts, provider limits and cancellation
+can still end work. Step limits apply individually, so multiple children can collectively
+use more steps than the parent limit. Choose smaller limits for shorter runs.
+
+#### Desktop and website
+
+- Desktop windows now start with audio disabled, avoiding audio initialization for the editor.
+- Written guides moved from `docs/` to [documentation/](documentation/README.md).
+  Update saved links to the [installation guide](documentation/install.md),
+  [keyboard shortcuts](documentation/keys.md) and [limits](documentation/limits.md).
+  README, contributor instructions, the PR template and UI skill references follow the move.
+- The repository's `docs/` directory now contains the generated GitHub Pages site.
+  From `frontend/`, `npm run build` type-checks the frontend and writes the site with
+  the `/own-code/` project base and a `.nojekyll` marker. Development and preview servers
+  bind to `127.0.0.1`. Edit the frontend sources before rebuilding generated assets.
+
+### Fixed
+
+- **Editor selection** — A stationary pointer press could be handled once on press and
+  again on release. The editor now tracks whether the gesture was already handled,
+  replacing a 40 ms timing heuristic. A single click positions the caret, a double click
+  selects a word and a triple click selects a line.
+- **Settings close button** — The close target is now 32 × 32 at base zoom and scales with
+  interface zoom, making the button easier to hit.
+- **Website navigation** — The site's Docs link now opens the written guides in
+  `documentation/`. The published frontend assets were rebuilt with the corrected link.
+
+### Changes since v0.0.3
+
+- [#25](https://github.com/chinmay-sawant/own-code/pull/25) recorded the v0.0.3 release
+  heading after that tag was cut.
+- [#26](https://github.com/chinmay-sawant/own-code/pull/26) moved the guides and configured
+  the GitHub Pages build.
+- [#27](https://github.com/chinmay-sawant/own-code/pull/27) corrected the website Docs link.
+- [#28](https://github.com/chinmay-sawant/own-code/pull/28) added CLI providers, delegated
+  tasks, model and step controls, desktop audio configuration and the editor interaction fixes.
+
+[Full comparison from v0.0.3 to v0.0.4](https://github.com/chinmay-sawant/own-code/compare/v0.0.3...v0.0.4)
+
 ## [0.0.3] - 2026-12-25
 
 ### Added
