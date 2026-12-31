@@ -36,6 +36,8 @@ func (a *App) tabRowsFor(group int) []tabRow {
 		})
 	}
 
+	a.qualifyTabRows(rows)
+
 	return a.decorateTabDragRows(group, rows)
 }
 
@@ -52,7 +54,7 @@ func (a *App) recentRows() []recentRow {
 		rows = append(rows, recentRow{
 			Path:  path,
 			Name:  baseName(path),
-			Dir:   dirName(path),
+			Dir:   a.displayPath(dirName(path)),
 			Lang:  iconFor(path, lang).Key,
 			Badge: iconFor(path, lang).Badge,
 		})
@@ -133,6 +135,10 @@ func (a *App) openFileAt(group int, path string, record bool) {
 			return
 		}
 	}
+
+	// In a composite, a disk path or a path through a parent of a nested root
+	// opens as the owning root's file, so one file never gets two buffers.
+	path = a.canonicalPath(path)
 
 	if a.ws.ByPath[path] == nil {
 		a.ws.ensureFileLoaded(path)
@@ -402,7 +408,7 @@ func (a *App) closeTabIn(group, index int) {
 	// map never leaks. Dialog arms save or discard before closing, so a
 	// direct close only ever drops a clean entry here.
 	if !a.pathOpenInTabs(closedPath) {
-		delete(a.dirty, closedPath)
+		a.setDirty(closedPath, false)
 	}
 
 	// Preview stays on across tabs; fillCode gates it to Markdown.

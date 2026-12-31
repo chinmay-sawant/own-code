@@ -14,7 +14,9 @@ import (
 // wants plus the absolute filesystem path for existence checks. Relative
 // paths resolve against the session cwd (the workspace root); absolute paths
 // inside the root become workspace-relative so tabs stay consistent, while
-// outside paths stay absolute for external-file opens.
+// outside paths stay absolute for external-file opens. In a multi-root
+// workspace relative paths resolve against the active shell's own folder, so
+// output never moves to another checkout when the focus does.
 func (a *App) resolveTermLink(raw string) (openPath, absPath string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -29,13 +31,33 @@ func (a *App) resolveTermLink(raw string) (openPath, absPath string) {
 			}
 		}
 	}
-	if strings.HasPrefix(raw, "/") && a.ws != nil && remote.IsRemotePath(a.ws.Root) {
+	composite := a.ws != nil && a.ws.composite()
+	shellDir := ""
+	if composite && a.term != nil {
+		if _, session := a.term.Active(); session != nil {
+			shellDir = session.Info().Dir
+		}
+	}
+	if strings.HasPrefix(raw, "/") && a.ws != nil && (remote.IsRemotePath(a.ws.Root) || remote.IsRemotePath(shellDir)) {
 		// The shell runs in WSL, so its output names Linux paths.
 		if ui, ok := remote.SoleHostUIPath(raw); ok {
 			raw = ui
 		}
 	}
 	cleanRaw := filepath.Clean(filepath.FromSlash(raw))
+	if composite {
+		abs := cleanRaw
+		if !filepath.IsAbs(abs) {
+			if shellDir == "" {
+				return "", ""
+			}
+			abs = joinWorkspacePath(shellDir, abs)
+		}
+		if path, ok := a.ws.PathFor(abs); ok {
+			return path, abs
+		}
+		return filepath.ToSlash(abs), abs
+	}
 	if filepath.IsAbs(cleanRaw) {
 		abs := cleanRaw
 		if a.ws != nil && !a.ws.Sample && a.ws.Root != "" {
@@ -132,6 +154,19 @@ func (a *App) openTerminalLink(ctx context.Context, row, seg int) error {
 func (a *App) termLinkInsideWorkspace(abs string) bool {
 	if a.ws == nil || a.ws.Sample || strings.TrimSpace(a.ws.Root) == "" {
 		return false
+	}
+	if a.ws.composite() {
+		// Inside any workspace folder, after symlinks.
+		real, err := remote.EvalSymlinks(abs)
+		if errors.Is(err, os.ErrNotExist) {
+			real = abs
+		} else if err != nil {
+			return false
+		} else if info, serr := remote.Stat(real); serr != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		_, ok := a.ws.PathFor(real)
+		return ok
 	}
 	root, err := remote.EvalSymlinks(a.ws.Root)
 	if err != nil {

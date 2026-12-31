@@ -41,6 +41,10 @@ func (a *App) workspaceRelativePath(abs string) (string, bool) {
 		return "", false
 	}
 
+	if a.ws.composite() {
+		return a.ws.PathFor(abs)
+	}
+
 	root, err := filepath.Abs(a.ws.Root)
 	if err != nil {
 		return "", false

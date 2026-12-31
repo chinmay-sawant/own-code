@@ -290,6 +290,9 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 		contextMenuRow{ID: contextMenuRevealID + path, Label: revealMenuLabel(), Enabled: true},
 	)
 
+	if a.ws.historyEligible(path) {
+		rows = append(rows, contextMenuRow{ID: historyMenu + path, Label: "Local History…", Enabled: true})
+	}
 	return rows
 }
 
@@ -578,6 +581,8 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 	}
 
 	switch {
+	case strings.HasPrefix(id, historyMenu):
+		return a.browseHistory(ctx, strings.TrimPrefix(id, historyMenu))
 	case strings.HasPrefix(id, contextMenuMergeOpenID):
 		a.openMergeConflict(ctx, strings.TrimPrefix(id, contextMenuMergeOpenID))
 		return a.redrawMenuAction(ctx)

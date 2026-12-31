@@ -3,6 +3,7 @@
 package scm
 
 import (
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"strconv"
 	"strings"
 
@@ -24,9 +25,16 @@ const (
 	diffLinesPerFileEstimate = 8
 	markRangeParts           = 2
 
-	DefaultMaxDiffBytes = 512 << 10
-	DefaultMaxDiffLines = 20000
-	DefaultMaxLineBytes = 32 << 10
+	// One file diff may hold both sides of a full rewrite of the largest
+	// editable file (4 MiB, 100,000 lines), plus hunk headers.
+	DefaultMaxDiffBytes = 2*filelimit.EditBytes + 64<<10
+	DefaultMaxDiffLines = 2 * filelimit.EditLines
+	DefaultMaxLineBytes = filelimit.LineBytes
+
+	// Past either of these a diff renders with reduced detail: no word
+	// emphasis, and syntax colors for visible rows only.
+	ReducedDiffBytes = 512 << 10
+	ReducedDiffLines = 20000
 )
 
 // DiffBudget bounds the rendered size of a parsed file diff before word-level
@@ -37,7 +45,7 @@ type DiffBudget struct {
 	MaxLine  int
 }
 
-// DefaultDiffBudget matches the editor's file size limits.
+// DefaultDiffBudget covers two inputs at the editor's file size limits.
 var DefaultDiffBudget = DiffBudget{
 	MaxBytes: DefaultMaxDiffBytes,
 	MaxLines: DefaultMaxDiffLines,
@@ -109,6 +117,8 @@ type DiffLine struct {
 	Emph   bool
 	EmphAt int
 	EmphTo int
+	// Pad is the bytes tab expansion added, so budgets count source bytes.
+	Pad int
 }
 
 // ParseDiff turns unified diff text into files and hunks using DefaultDiffBudget.
@@ -206,11 +216,10 @@ func MeasureDiff(file *ChangedFile, budget DiffBudget) {
 		bytes += len(h.Header) + 1
 
 		for _, line := range h.Lines {
-			bytes += len(line.Text) + 1
+			size := len(line.Text) - line.Pad
+			bytes += size + 1
 			lines++
-			if len(line.Text) > longest {
-				longest = len(line.Text)
-			}
+			longest = max(longest, size)
 		}
 	}
 
@@ -320,16 +329,18 @@ func parseHunkNumber(s string) (int, string) {
 // AddDiffLine appends one hunk line and advances the old and new counters.
 func AddDiffLine(h *Hunk, kind byte, text string) {
 	oldNo, newNo := h.OldNext, h.NewNext
+	expanded := ExpandTabs(text)
+	pad := max(len(expanded)-len(text), 0)
 
 	switch kind {
 	case '+':
-		h.Lines = append(h.Lines, DiffLine{Kind: '+', NewNo: newNo, Text: ExpandTabs(text)})
+		h.Lines = append(h.Lines, DiffLine{Kind: '+', NewNo: newNo, Text: expanded, Pad: pad})
 		h.NewNext++
 	case '-':
-		h.Lines = append(h.Lines, DiffLine{Kind: '-', OldNo: oldNo, Text: ExpandTabs(text)})
+		h.Lines = append(h.Lines, DiffLine{Kind: '-', OldNo: oldNo, Text: expanded, Pad: pad})
 		h.OldNext++
 	default:
-		h.Lines = append(h.Lines, DiffLine{Kind: ' ', OldNo: oldNo, NewNo: newNo, Text: ExpandTabs(text)})
+		h.Lines = append(h.Lines, DiffLine{Kind: ' ', OldNo: oldNo, NewNo: newNo, Text: expanded, Pad: pad})
 		h.OldNext++
 		h.NewNext++
 	}
@@ -350,8 +361,13 @@ func CountHunkLines(file *ChangedFile) {
 }
 
 // ApplyEmphasis pairs each run of deletions with the following additions and
-// marks the changed middle, which is the word-level highlight.
+// marks the changed middle, which is the word-level highlight. A measured file
+// past the reduced-detail size is left unpaired.
 func ApplyEmphasis(file *ChangedFile) {
+	if Reduced(file.DiffBytes, file.DiffLines) {
+		return
+	}
+
 	for hi := range file.Hunks {
 		h := &file.Hunks[hi]
 		i := 0
@@ -450,6 +466,11 @@ func ExpandTabs(text string) string {
 	}
 
 	return b.String()
+}
+
+// Reduced reports whether a diff of this size renders with reduced detail.
+func Reduced(bytes, lines int) bool {
+	return bytes > ReducedDiffBytes || lines > ReducedDiffLines
 }
 
 // DiffSegments highlights one diff line and applies the word emphasis.

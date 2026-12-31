@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -20,8 +19,10 @@ const slowDirLoadMillis = 500
 
 // dirLoadRequest is one queued async directory expansion.
 type dirLoadRequest struct {
-	Token    int
-	Path     string
+	Token int
+	Path  string
+	// Dir is the disk folder for Path, resolved on the page loop.
+	Dir      string
 	TaskID   int
 	Ctx      context.Context
 	Progress func(done, total int)
@@ -47,12 +48,11 @@ type dirLoadReply struct {
 // filters in loadNode (skipDir/skipExt/dotfile/symlink/depth/git-ignore) so
 // the async path and the sync by-path path agree. It never touches the
 // workspace; the page loop installs the result via insertNodeChildren.
-func scanDirEntriesContext(ctx context.Context, root, rel string, ignored map[string]bool, parentIgnored bool, progress func(done, total int)) ([]*fileNode, []*fileMeta, int, error) {
+func scanDirEntriesContext(ctx context.Context, dir, rel string, depthBase int, ignored map[string]bool, parentIgnored bool, progress func(done, total int)) ([]*fileNode, []*fileMeta, int, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, 0, err
 	}
 	started := time.Now()
-	dir := filepath.Join(root, filepath.FromSlash(rel))
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return nil, nil, 0, err
@@ -76,7 +76,7 @@ func scanDirEntriesContext(ctx context.Context, root, rel string, ignored map[st
 			if !parentIgnored && skipDir(name) {
 				continue
 			}
-			if strings.Count(childRel, "/") >= maxTreeDepth {
+			if strings.Count(childRel, "/")-depthBase >= maxTreeDepth {
 				continue
 			}
 			// Never descend into symlinked directories.
@@ -181,13 +181,15 @@ func (a *App) startDirLoader() {
 	a.dirLoadCancelByID = map[int]context.CancelFunc{}
 	a.dirLoadReq = make(chan dirLoadRequest, 16)
 	a.dirLoadResult = make(chan dirLoadReply, 16)
-	root := ""
 	ignored := map[string]bool{}
+	depthBase := 0
 	if a.ws != nil {
-		root = a.ws.Root
 		ignored = a.ws.ignored
+		if a.ws.composite() {
+			depthBase = 1 // the root ID segment is not a folder level
+		}
 	}
-	go dirLoadWorker(ctx, root, ignored, a.dirLoadReq, a.dirLoadResult, func() {
+	go dirLoadWorker(ctx, depthBase, ignored, a.dirLoadReq, a.dirLoadResult, func() {
 		if a.page != nil {
 			a.page.WantFrameIn(0)
 		}
@@ -242,52 +244,61 @@ func (a *App) cancelDirLoad(path string) {
 
 // dirLoadWorker serially reads directories off the page loop. Every unit
 // carries its token; the page loop drops stale replies.
-func dirLoadWorker(ctx context.Context, root string, ignored map[string]bool, reqs <-chan dirLoadRequest, replies chan dirLoadReply, wake func()) {
+func dirLoadWorker(ctx context.Context, depthBase int, ignored map[string]bool, reqs <-chan dirLoadRequest, replies chan dirLoadReply, wake func()) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case req := <-reqs:
-			started := time.Now()
-			// Find parentIgnored from the ignored map walk; the worker does
-			// not touch the tree, so ignored-dir descent uses the map only.
-			parentIgnored := pathIgnored(ignored, req.Path)
-			children, files, more, err := scanDirEntriesContext(req.Ctx, root, req.Path, ignored, parentIgnored, func(done, total int) {
-				if req.Progress != nil && (done%32 == 0 || done == total) {
-					req.Progress(done, total)
-				}
-			})
-			millis := time.Since(started).Milliseconds()
-			reply := dirLoadReply{Token: req.Token, Path: req.Path, TaskID: req.TaskID, Children: children, Files: files, More: more, Millis: millis, Cancelled: errors.Is(err, context.Canceled)}
-			if err != nil && !reply.Cancelled {
-				if os.IsNotExist(err) {
-					reply.Deleted = true
-					reply.Err = "deleted"
-				} else if os.IsPermission(err) {
-					reply.Err = "Cannot read folder (permission denied)"
-				} else {
-					msg := strings.TrimSpace(err.Error())
-					if len(msg) > 120 {
-						msg = msg[:120] + "…"
-					}
-					reply.Err = msg
-				}
-			}
-			select {
-			case replies <- reply:
-			default:
-				select {
-				case <-replies:
-				default:
-				}
-				select {
-				case replies <- reply:
-				default:
-				}
-			}
+			sendDirReply(replies, readDirRequest(req, depthBase, ignored))
 			if wake != nil {
 				wake()
 			}
+		}
+	}
+}
+
+// readDirRequest reads one folder and describes the outcome.
+func readDirRequest(req dirLoadRequest, depthBase int, ignored map[string]bool) dirLoadReply {
+	started := time.Now()
+	// Find parentIgnored from the ignored map walk; the worker does
+	// not touch the tree, so ignored-dir descent uses the map only.
+	parentIgnored := pathIgnored(ignored, req.Path)
+	children, files, more, err := scanDirEntriesContext(req.Ctx, req.Dir, req.Path, depthBase, ignored, parentIgnored, func(done, total int) {
+		if req.Progress != nil && (done%32 == 0 || done == total) {
+			req.Progress(done, total)
+		}
+	})
+	millis := time.Since(started).Milliseconds()
+	reply := dirLoadReply{Token: req.Token, Path: req.Path, TaskID: req.TaskID, Children: children, Files: files, More: more, Millis: millis, Cancelled: errors.Is(err, context.Canceled)}
+	if err != nil && !reply.Cancelled {
+		if os.IsNotExist(err) {
+			reply.Deleted = true
+			reply.Err = "deleted"
+		} else if os.IsPermission(err) {
+			reply.Err = "Cannot read folder (permission denied)"
+		} else {
+			msg := strings.TrimSpace(err.Error())
+			if len(msg) > 120 {
+				msg = msg[:120] + "…"
+			}
+			reply.Err = msg
+		}
+	}
+	return reply
+}
+
+func sendDirReply(replies chan dirLoadReply, reply dirLoadReply) {
+	select {
+	case replies <- reply:
+	default:
+		select {
+		case <-replies:
+		default:
+		}
+		select {
+		case replies <- reply:
+		default:
 		}
 	}
 }
@@ -343,14 +354,28 @@ func (a *App) requestDirLoad(path string) {
 	a.dirLoadCancelByID[taskID] = cancel
 	// Collapse during load drops the token (see onToggleDir); the late
 	// reply is discarded in receiveDirLoads.
-	select {
-	case a.dirLoadReq <- dirLoadRequest{
-		Token: token, Path: path, TaskID: taskID, Ctx: loadCtx,
+	req := dirLoadRequest{
+		Token: token, Path: path, Dir: a.ws.Abs(path), TaskID: taskID, Ctx: loadCtx,
 		Progress: func(done, total int) {
-			progress := fmt.Sprintf("Indexing %s…", path)
+			progress := fmt.Sprintf("Indexing %s…", a.displayPath(path))
 			a.publishActivityProgress(taskID, done, total, progress)
 		},
-	}:
+	}
+	// A slow SSH or WSL folder of a composite must not queue ahead of local
+	// ones, so it is read on its own goroutine.
+	if a.ws.composite() && remoteSide(req.Dir) {
+		req.Progress = nil
+		replies, ignored, page := a.dirLoadResult, a.ws.ignored, a.page
+		go func() {
+			sendDirReply(replies, readDirRequest(req, 1, ignored))
+			if page != nil {
+				page.WantFrameIn(0)
+			}
+		}()
+		return
+	}
+	select {
+	case a.dirLoadReq <- req:
 	default:
 		// Queue full: drop the mark so a retry can re-enqueue.
 		delete(a.dirLoads, path)
@@ -422,6 +447,18 @@ func (a *App) insertNodeChildren(reply dirLoadReply) {
 	if a.ws == nil {
 		return
 	}
+	if root := a.ws.rootNode(reply.Path); root != nil {
+		// A root that cannot be read stays in the tree, empty and marked.
+		if reply.Deleted || reply.Err != "" {
+			reason := reply.Err
+			if reply.Deleted {
+				reason = "folder not found"
+			}
+			a.ws.markRootUnavailable(root, reason)
+			return
+		}
+		a.ws.markRootAvailable(root)
+	}
 	if reply.Deleted {
 		a.pruneDeletedDir(reply.Path)
 		return
@@ -474,12 +511,13 @@ func (a *App) insertNodeChildren(reply dirLoadReply) {
 		if a.ws.ByPath == nil {
 			a.ws.ByPath = map[string]*fileMeta{}
 		}
-		for _, m := range reply.Files {
+		for i, m := range reply.Files {
 			if a.ws.ByPath[m.Path] == nil {
 				a.ws.ByPath[m.Path] = m
 			} else {
 				// Keep the existing pointer but refresh ignored/size bits.
 				existing := a.ws.ByPath[m.Path]
+				reply.Files[i] = existing
 				existing.Ignored = m.Ignored
 				existing.Size = m.Size
 				existing.Big = m.Big
@@ -590,7 +628,7 @@ func (a *App) watchDirLoaded(path string) {
 	if a.watch == nil || a.ws == nil || a.ws.Sample {
 		return
 	}
-	abs := filepath.Join(a.ws.Root, filepath.FromSlash(path))
+	abs := a.ws.Abs(path)
 	w := a.watch
 	go func() {
 		defer func() {
@@ -602,14 +640,14 @@ func (a *App) watchDirLoaded(path string) {
 		default:
 		}
 		_ = w.Add(abs)
-		_ = w.Add(filepath.Join(a.ws.Root, filepath.FromSlash(path)))
 	}()
 }
 
 // refreshRoot re-reads the root directory to discover new top-level entries
 // without a full walk. It preserves expand state and loaded subtrees.
 func (a *App) refreshRoot() {
-	if a.ws == nil || a.ws.Sample || a.ws.Root == "" {
+	// A composite's top level is its root list; each root reloads by its ID.
+	if a.ws == nil || a.ws.Sample || a.ws.Root == "" || a.ws.composite() {
 		return
 	}
 	entries, err := remote.ReadDir(a.ws.Root)

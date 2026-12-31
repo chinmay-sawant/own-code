@@ -29,7 +29,27 @@ type editRecord struct {
 	Cursors  edit.CursorSet // non-empty when multi-cursor was active
 	open     bool
 	invValid bool
-	before   string // valid while open && !invValid
+	before   string      // valid while open && !invValid
+	Format   *fileFormat // encoding and line ending to install on apply
+}
+
+type fileFormat struct{ enc, eol string }
+
+// swapFormat installs f on the edited file and returns what it replaced.
+func (a *App) swapFormat(f *fileFormat) *fileFormat {
+	if f == nil || a.edit == nil {
+		return nil
+	}
+	meta := a.ws.ByPath[a.edit.Path]
+	if meta == nil {
+		return nil
+	}
+	prev := &fileFormat{meta.Encoding, meta.EOL}
+	meta.Encoding, meta.EOL = f.enc, f.eol
+	if doc := a.docs[a.edit.Path]; doc != nil {
+		doc.Encoding, doc.EOL = f.enc, f.eol
+	}
+	return prev
 }
 
 // resolve turns an open record into an Edit against cur, the text after the
@@ -357,13 +377,18 @@ func (a *App) onUndo(ctx context.Context) error {
 	}
 
 	if a.editing {
+		a.waitUndoLoad()
 		if len(a.editUndo) == 0 {
 			return nil
 		}
 
 		last, target := a.popUndo()
 		a.pushRedo(target)
+		if prev := a.swapFormat(last.Format); prev != nil {
+			a.editRedo[len(a.editRedo)-1].Format = prev
+		}
 		a.restoreEdit(target, last.Caret, last.Anchor, last.Cursors)
+		a.checkpointUndoLater(a.editPath())
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -396,6 +421,7 @@ func (a *App) onRedo(ctx context.Context) error {
 	}
 
 	if a.editing {
+		a.waitUndoLoad()
 		if len(a.editRedo) == 0 {
 			return nil
 		}
@@ -404,7 +430,11 @@ func (a *App) onRedo(ctx context.Context) error {
 		a.editRedo = a.editRedo[:len(a.editRedo)-1]
 		target := next.Apply.Apply(a.edit.Text())
 		a.pushUndo()
+		if prev := a.swapFormat(next.Format); prev != nil {
+			a.editUndo[len(a.editUndo)-1].Format = prev
+		}
 		a.restoreEdit(target, next.Caret, next.Anchor, next.Cursors)
+		a.checkpointUndoLater(a.editPath())
 		a.refresh()
 
 		return a.page.Redraw(ctx)
@@ -908,6 +938,29 @@ func (a *App) pushUndo() {
 	if len(a.editUndo) > editUndoLimit {
 		a.editUndo = a.editUndo[1:]
 	}
+}
+
+// rebaseUndo keeps the stacks usable after a save trimmed or formatted the
+// buffer without an undo step of its own: the newest step now starts from the
+// rewritten text, and the redo steps no longer fit.
+func (a *App) rebaseUndo(before string) {
+	after := a.edit.Text()
+	if after == before {
+		return
+	}
+
+	a.editRedo = nil
+	a.resetEditRun()
+
+	n := len(a.editUndo)
+	if n == 0 {
+		return
+	}
+
+	r := &a.editUndo[n-1]
+	r.resolve(before)
+	target := r.Apply.Apply(before)
+	r.Apply, _ = edit.Diff(after, target)
 }
 
 // popUndo removes the newest undo record and returns the text it restores.

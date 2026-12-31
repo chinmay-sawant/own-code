@@ -313,10 +313,17 @@ func (a *App) jumpToFirstChangeNoRefresh(path string) bool {
 		return false
 	}
 	group := a.activeGroup()
+	top := rows[0]
+	if a.mode == "changes" && top < 5 {
+		// A large diff starts with its reduced-detail note; keep it on screen.
+		if all := a.diffDisplayRows(); len(all) > 0 && all[0].Kind == rowMeta && strings.HasPrefix(all[0].Hunk, "Reduced detail") {
+			top = 0
+		}
+	}
 	if a.split && a.mode != "changes" {
-		a.scrollGroupTo(group, rows[0]*a.zx(rowH))
+		a.scrollGroupTo(group, top*a.zx(rowH))
 	} else {
-		a.setScrollY(rows[0] * a.zx(rowH))
+		a.setScrollY(top * a.zx(rowH))
 	}
 	scroll := a.scrollY
 	if a.split && a.mode != "changes" {

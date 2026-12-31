@@ -284,6 +284,9 @@ func (a *App) setFileFormat(ctx context.Context, enc, eol string) {
 		doc.Encoding, doc.EOL = meta.Encoding, meta.EOL
 	}
 
+	if a.edit != nil && a.edit.Path == path {
+		a.edit.Dirty = true
+	}
 	a.setDirty(path, true)
 	a.showToast("success", "Format changed", meta.Encoding+" · "+meta.EOL+" (save to apply)")
 	a.refresh()

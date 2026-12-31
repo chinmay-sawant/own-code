@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -67,6 +68,10 @@ func (a *App) formatWithLSP(ctx context.Context, selection bool) error {
 	}
 
 	m, ld := a.syncedDoc(a.edit.Path)
+	if m == nil && !lspFits(a.edit.Text()) {
+		return toast(fmt.Sprintf("Language services cover files up to %d MB and %d lines.", maxEditableBytesMB, maxEditableLines))
+	}
+
 	if m == nil {
 		return toast("No language server is running for this file.")
 	}
@@ -194,7 +199,7 @@ func (a *App) applyFormatEdits(ctx context.Context, label string, edits []lsp.Te
 	}
 
 	if len(next) > formatMaxBytes {
-		a.showToast("error", label, "The formatted text is too large to apply.")
+		a.showToast("error", label, fmt.Sprintf("The formatted text is over the %d MB editing limit.", maxEditableBytesMB))
 
 		return
 	}

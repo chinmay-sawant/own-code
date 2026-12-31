@@ -77,8 +77,8 @@ func (a *App) openCodeEnvFilePaths() []string {
 			paths = append(paths, p)
 		}
 	}
-	if a != nil && a.ws != nil && !a.ws.Sample && strings.TrimSpace(a.ws.Root) != "" {
-		add(a.ws.Root)
+	if root, ok := a.agentRoot(); ok {
+		add(root)
 	}
 	if wd, err := os.Getwd(); err == nil {
 		add(wd)
@@ -98,10 +98,7 @@ func (a *App) openCodePrimaryEnvFilePath() string {
 // loadOpenCodeKey resolves the Console API key from .env (workspace or cwd),
 // then the dedicated user-config secret store, then process environment vars.
 func (a *App) loadOpenCodeKey() (string, error) {
-	dir := ""
-	if a != nil && a.ws != nil && !a.ws.Sample {
-		dir = a.ws.Root
-	}
+	dir, _ := a.agentRoot()
 	return loadOpenCodeKeyForDir(dir)
 }
 

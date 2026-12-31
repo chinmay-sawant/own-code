@@ -1,6 +1,9 @@
 package app
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // isDirty reports whether path has unsaved edits. The dirty map is the
 // single source of truth per path; a missing key reads as clean.
@@ -26,11 +29,17 @@ func (a *App) setDirty(path string, d bool) {
 
 		a.dirty[path] = true
 		a.noteDiskBaseline(path, nil)
+		a.markDraft(path)
+		a.invalidateCoverage(path)
 
 		return
 	}
 
 	delete(a.dirty, path)
+	a.forgetDraft(path)
+	if a.ws != nil {
+		a.recheckCoverage(a.ws.Abs(path))
+	}
 }
 
 // dirtyTabs returns the dirty paths in one group's tab order. A negative
@@ -42,7 +51,7 @@ func (a *App) dirtyTabs(group int) []string {
 
 		var out []string
 
-		for _, path := range append(append([]string(nil), a.tabs...), a.tabs2...) {
+		for _, path := range a.groupPaths() {
 			if seen[path] || !a.isDirty(path) {
 				seen[path] = true
 
@@ -100,13 +109,13 @@ func (a *App) discardDirty(path string) {
 
 	if a.ws == nil || a.ws.ByPath[path] == nil {
 		delete(a.docs, path)
-		delete(a.dirty, path)
+		a.setDirty(path, false)
 
 		return
 	}
 
 	a.docs[path] = a.ws.openDoc(path)
-	delete(a.dirty, path)
+	a.setDirty(path, false)
 }
 
 // pathOpenInTabs reports whether path is still open in any group.
@@ -115,19 +124,7 @@ func (a *App) pathOpenInTabs(path string) bool {
 		return false
 	}
 
-	for _, open := range a.tabs {
-		if open == path {
-			return true
-		}
-	}
-
-	for _, open := range a.tabs2 {
-		if open == path {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(a.groupPaths(), path)
 }
 
 // dirtyGroupPaths is the ordered dirty subset of an explicit close set,

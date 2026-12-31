@@ -35,7 +35,12 @@ func (a *App) setMode(_ context.Context, mode string) {
 		a.leaveMergeMode()
 	}
 
+	if mode == "changes" && a.mode != "changes" {
+		a.followFocusedRepo(context.Background())
+	}
+
 	a.mode = mode
+	a.tests.open = false
 	a.autosaveFocusSave()
 	a.inlineCard = inlineCard{}
 	if mode == "changes" && a.diffPath != "" && a.fileNav != nil {
@@ -59,7 +64,8 @@ func (a *App) ReloadChanges(ctx context.Context, announce bool) {
 	}
 
 	a.startupGit = nil
-	a.applyGitSnapshot(ctx, readGit(ctx, a.ws.Root, a.historyRef), announce)
+	a.ensureRepo()
+	a.applyGitSnapshot(ctx, readGit(ctx, a.gitDir(), a.historyRef), announce)
 }
 
 // gitSnapshot is what one reload reads from git. Reading it touches no app
@@ -109,7 +115,8 @@ func (a *App) StartReloadChanges(ctx context.Context, applied func()) {
 
 	result := make(chan gitSnapshot, 1)
 	a.startupGit = result
-	root, ref := a.ws.Root, a.historyRef
+	a.ensureRepo()
+	root, ref := a.gitDir(), a.historyRef
 
 	go func() { result <- readGit(ctx, root, ref) }()
 }
@@ -140,9 +147,9 @@ func (a *App) applyGitSnapshot(ctx context.Context, snapshot gitSnapshot, announ
 		a.changes = changeSet{
 			Branch:     "no git",
 			EmptyTitle: "Git unavailable",
-			Note:       "Git is unavailable at " + a.ws.Root + ". The explorer still reads the folder.",
+			Note:       "Git is unavailable at " + a.gitDir() + ". The explorer still reads the folder.",
 		}
-		a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + a.ws.Root + "."}
+		a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + a.gitDir() + "."}
 		a.diffSource = "working"
 		a.commitOpen = ""
 		a.commitFile = ""
@@ -175,6 +182,8 @@ func (a *App) applyGitSnapshot(ctx context.Context, snapshot gitSnapshot, announ
 			}
 		}
 	}
+
+	a.mapChanges(&a.changes)
 
 	history, historyErr := snapshot.history, snapshot.historyErr
 	if historyErr != nil {

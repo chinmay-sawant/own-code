@@ -89,13 +89,14 @@ func (a *App) openCodeSessionState(sessionID string, connected bool) string {
 // openCodeOtherWorkspaceSessions lists saved Console sessions that belong to
 // other workspaces. Selecting one asks before switching.
 func (a *App) openCodeOtherWorkspaceSessions() []openCodePanelOtherRow {
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		return nil
 	}
 	var rows []openCodePanelOtherRow
 	for _, s := range a.openCode.allSessions {
 		if s.Legacy || s.Archived || strings.TrimSpace(s.WorkspaceRoot) == "" ||
-			sameOpenCodeWorkspace(s.WorkspaceRoot, a.ws.Root) {
+			sameOpenCodeWorkspace(s.WorkspaceRoot, root) {
 			continue
 		}
 		title := strings.TrimSpace(s.Title)
@@ -113,12 +114,13 @@ func (a *App) openCodeOtherWorkspaceSessions() []openCodePanelOtherRow {
 // openCodeArchivedSessions lists archived sessions of the current workspace so
 // they can be restored.
 func (a *App) openCodeArchivedSessions() []openCodePanelSessionRow {
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		return nil
 	}
 	var rows []openCodePanelSessionRow
 	for _, s := range a.openCode.allSessions {
-		if !s.Archived || s.Legacy || !sameOpenCodeWorkspace(s.WorkspaceRoot, a.ws.Root) {
+		if !s.Archived || s.Legacy || !sameOpenCodeWorkspace(s.WorkspaceRoot, root) {
 			continue
 		}
 		title := strings.TrimSpace(s.Title)
@@ -141,7 +143,7 @@ func (a *App) unarchiveOpenCodeSession(sessionID string) error {
 func (a *App) requestOpenCodeWorkspaceSwitch(sessionID string) error {
 	for _, s := range a.openCode.allSessions {
 		if s.ID == sessionID {
-			if a.ws != nil && sameOpenCodeWorkspace(s.WorkspaceRoot, a.ws.Root) {
+			if root, ok := a.agentRoot(); ok && sameOpenCodeWorkspace(s.WorkspaceRoot, root) {
 				return a.selectOpenCodeSession(sessionID)
 			}
 			a.openCode.pendingSwitch = &openCodePendingSwitch{SessionID: s.ID, Title: s.Title, Root: s.WorkspaceRoot}
@@ -211,7 +213,8 @@ func (a *App) archiveOpenCodeSession(sessionID string) error {
 // mutateOpenCodeSession runs a store mutation off the UI thread, then reloads
 // the session list through the normal reply path.
 func (a *App) mutateOpenCodeSession(okStatus string, fn func(context.Context, openCodeSessionAdmin) error) error {
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		return nil
 	}
 	if err := a.ensureOpenCodeStore(); err != nil {
@@ -226,7 +229,7 @@ func (a *App) mutateOpenCodeSession(okStatus string, fn func(context.Context, op
 		return nil
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationSessions)
-	store, directory, result := a.openCode.store, a.ws.Root, a.openCode.results
+	store, directory, result := a.openCode.store, root, a.openCode.results
 	a.openCode.panelStatus = "Updating session…"
 	a.refresh()
 	go func() {

@@ -31,7 +31,7 @@ func (a *App) startHistoryLoad(ctx context.Context) {
 
 	a.historyToken++
 	token := a.historyToken
-	root := a.ws.Root
+	root := a.gitDir()
 	ref := a.historyRef
 	a.historyScroll.StartLoad()
 

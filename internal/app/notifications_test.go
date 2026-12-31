@@ -144,7 +144,7 @@ func TestWorkspaceReplaceApplyCancellationStopsBetweenAtomicFiles(t *testing.T) 
 	a.notificationOpen = false
 
 	ctx, cancel := context.WithCancel(context.Background())
-	result := replaceApplyWork(ctx, a.ws, []string{"a.txt", "b.txt"}, "needle", searchOpts{}, "thread", replaceSkipped{}, func(done, total int) {
+	result := replaceApplyWork(ctx, a.ws, []string{"a.txt", "b.txt"}, "needle", searchOpts{}, "thread", replaceSkipped{}, nil, func(done, total int) {
 		if done == 1 {
 			cancel()
 		}

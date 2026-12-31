@@ -133,7 +133,7 @@ func (a *App) ensureCommitFile(_ context.Context, hash, path string) {
 	if a.patchLoader == nil {
 		// This fallback exists for an App built by a test without New. The
 		// worker lives for the app and Close cancels its in-flight read.
-		a.patchLoader = NewCommitPatchLoader(a.ws.Root, maxCommitPatchCache) //nolint:contextcheck // app-lifetime patch worker
+		a.patchLoader = NewCommitPatchLoader(a.gitDir(), maxCommitPatchCache) //nolint:contextcheck // app-lifetime patch worker
 	}
 
 	// The loader owns a process-lifetime context; this call is not tied to a
@@ -174,7 +174,8 @@ func (a *App) pollPatches(ctx context.Context) bool {
 		a.commitDetails[result.Key] = result.File
 		a.commitKeys = append(a.commitKeys, result.Key)
 
-		for len(a.commitKeys) > maxCommitPatchCache {
+		for len(a.commitKeys) > 1 && (len(a.commitKeys) > maxCommitPatchCache ||
+			patchCacheBytes(a.commitDetails, a.commitKeys) > maxCommitCacheBytes) {
 			old := a.commitKeys[0]
 			a.commitKeys = a.commitKeys[1:]
 			delete(a.commitDetails, old)
@@ -274,11 +275,11 @@ func (a *App) rebuildCommitRows() {
 	}
 
 	lang := languageOf(file.Path)
-	a.commitPreview = diffRowsUnified(*file, lang)
-
+	// Build one mode only: a large patch has 200,000 rows.
 	if a.diffSplit {
 		a.commitRows = diffRowsSplit(*file, lang)
 	} else {
-		a.commitRows = a.commitPreview
+		a.commitRows = diffRowsUnified(*file, lang)
 	}
+	a.commitPreview = a.commitRows
 }

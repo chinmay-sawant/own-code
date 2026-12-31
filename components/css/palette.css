@@ -212,3 +212,22 @@
 #palette-panel .palette-text .fz-hit { display: inline; width: auto; color: var(--accent); font-size: inherit; font-weight: 700; }
 #palette-panel .palette-keys { margin-left: auto; min-width: 70px; max-width: 100px; text-align: right; color: var(--dim); font-family: var(--mono); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; }
 #palette-panel .palette-recent { color: var(--accent); font-size: var(--fs-2xs); }
+
+/* Folder filter of a multi-root workspace (search, symbols, problems). */
+.root-filter {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  max-width: 180px;
+  height: 20px;
+  font-size: 11px;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--panel);
+  color: var(--icon);
+}

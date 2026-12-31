@@ -70,6 +70,7 @@ func main() {
 	defer a.Close()
 
 	a.EnableSession()
+	a.CleanupCoverage()
 	a.AutoConnectOpenCode()
 
 	fpsSet := false

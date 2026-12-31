@@ -215,6 +215,12 @@ func (m *lspManager) pollWorkspaceSymbols() bool {
 		return false
 	}
 
+	if a.ws.composite() {
+		m.requestRootSymbols(query)
+
+		return false
+	}
+
 	srv, uri := m.anyServer()
 	if srv == nil || st.off[srv] {
 		st.wsAsked = query
@@ -241,24 +247,7 @@ func (m *lspManager) pollWorkspaceSymbols() bool {
 			return false
 		}
 
-		root := a.lspAbsPath(".")
-		rows := make([]workspaceSymbol, 0, len(syms))
-
-		for _, s := range syms {
-			abs, perr := lsp.PathFromURI(s.URI)
-			if perr != nil || !filepath.IsAbs(abs) {
-				continue
-			}
-
-			path := abs
-			if rel, rerr := filepath.Rel(root, abs); rerr == nil && rel != "." && filepath.IsLocal(rel) {
-				path = filepath.ToSlash(rel)
-			}
-
-			rows = append(rows, workspaceSymbol{Name: s.Name, Kind: lsp.SymbolKindName(s.Kind), Path: path, Line: s.Range.Start.Line})
-		}
-
-		st.wsFor, st.wsRows = query, rows
+		st.wsFor, st.wsRows = query, a.lspSymbols(syms)
 
 		return true
 	})
@@ -266,9 +255,30 @@ func (m *lspManager) pollWorkspaceSymbols() bool {
 	return false
 }
 
+// lspSymbols maps server symbols to the workspace paths that own them.
+func (a *App) lspSymbols(syms []lsp.Symbol) []workspaceSymbol {
+	rows := make([]workspaceSymbol, 0, len(syms))
+
+	for _, s := range syms {
+		abs, err := lsp.PathFromURI(s.URI)
+		if err != nil || !filepath.IsAbs(abs) {
+			continue
+		}
+
+		path, _ := a.lspPathFor(abs)
+		rows = append(rows, workspaceSymbol{Name: s.Name, Kind: lsp.SymbolKindName(s.Kind), Path: path, Line: s.Range.Start.Line})
+	}
+
+	return rows
+}
+
 // workspaceSymbolRows is the Ctrl+T result list: the server's answer for the
 // current query, else the local symbol index.
 func (a *App) workspaceSymbolRows() []workspaceSymbol {
+	if a.ws.composite() {
+		return a.rootSymbolRows()
+	}
+
 	if m := a.lspm; m != nil {
 		st := &m.ext.sym
 		if q := strings.TrimSpace(a.paletteQuery); q != "" && st.wsFor == q && len(st.wsRows) > 0 {

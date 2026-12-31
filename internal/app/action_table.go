@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"maps"
 	"sort"
 	"strings"
 
 	"github.com/chinmay-sawant/ownframe"
 
+	"github.com/chinmay-sawant/own-code/internal/testexplorer"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
@@ -79,7 +81,7 @@ func allowNonTextInputFocus(_ *App, focusID string) bool {
 	switch focusID {
 	case "filter", "palette", "find", "find-replace", "branch-filter",
 		"workspace-search", "workspace-replace", "project-path",
-		"drawer-path", "browse-filter", "editor", "edit-surface":
+		"drawer-path", "browse-filter", "editor", "edit-surface", "test-filter":
 		return false
 	default:
 		return true
@@ -437,7 +439,7 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 				CatalogAction:    "mode-explorer",
 				ConsumeIfBlocked: true,
 				Run: func(a *App, ctx context.Context, _ string) error {
-					if a.mode == "explorer" {
+					if a.mode == "explorer" && !a.tests.open {
 						return nil
 					}
 					a.setMode(ctx, "explorer")
@@ -862,7 +864,7 @@ func (a *App) handleSplitDividerKey(ctx context.Context, key string) (bool, erro
 }
 
 func buildExactClickActions() map[string]clickActionSpec {
-	return map[string]clickActionSpec{
+	actions := map[string]clickActionSpec{
 		"terminal-toggle": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.toggleTerminal(ctx); return nil }},
 		"terminal-show": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			if !a.termOpen {
@@ -955,13 +957,41 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.toggleSearchWholeWord(ctx)
 			return a.page.Form().Focus(ctx, "workspace-search")
 		}},
+		"search-root": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.cycleSearchRoot(ctx)
+			return a.page.Form().Focus(ctx, "workspace-search")
+		}},
+		"symbols-root": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.cycleSymbolRoot()
+			return a.page.Form().Focus(ctx, "palette")
+		}},
+		"problems-root":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.cycleProblemRoot(); return nil }},
 		"search-replace-all": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openReplaceConfirm(ctx) }},
 		"replace-undo":       {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.undoWorkspaceReplace(ctx) }},
 		"search-prev":        {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.searchStep(-1); return nil }},
 		"search-next":        {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.searchStep(1); return nil }},
 		"mode-explorer":      {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.setMode(ctx, "explorer"); return nil }},
-		"mode-changes":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.setMode(ctx, "changes"); return nil }},
-		"tab-close-working":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.closeWorkingTree(ctx); return nil }},
+		"mode-tests":         {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.openTests(ctx); return nil }},
+		"test-run-all": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.runTestScope(testexplorer.ScopeWorkspace, testexplorer.Selection{})
+			return nil
+		}},
+		"test-rerun-failed": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.rerunFailedTests(); return nil }},
+		"test-stop":         {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.stopTestRun(); return nil }},
+		"test-refresh":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.rediscoverTests(); a.refresh(); return nil }},
+		"test-collapse":     {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.collapseTests(); return nil }},
+		"test-filter-clear": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.tests.filter, a.tests.offset, a.tests.topKey = "", 0, ""
+			a.refresh()
+			return nil
+		}},
+		"test-run-one":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.runSelectedTest(); return nil }},
+		"test-source":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.jumpToTest(ctx) }},
+		"test-up":           {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.scrollTests(-a.tests.visible); return nil }},
+		"test-down":         {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.scrollTests(a.tests.visible); return nil }},
+		"test-run-saved":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmTestRun(ctx, false) }},
+		"mode-changes":      {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.setMode(ctx, "changes"); return nil }},
+		"tab-close-working": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { a.closeWorkingTree(ctx); return nil }},
 		"settings-toggle-linenumbers": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			a.toggleLineNumbers()
 			return a.redrawSettings(ctx)
@@ -1065,14 +1095,7 @@ func buildExactClickActions() map[string]clickActionSpec {
 			return nil
 		}},
 		"confirm-ok": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
-			if a.confirmKind == confirmKindReplaceAll {
-				a.closeConfirm()
-				return a.startReplaceApply(ctx)
-			}
-			if unsavedKind(a.confirmKind) {
-				return a.confirmUnsavedSave(ctx)
-			}
-			return a.confirmDiscard(ctx)
+			return a.confirmOK(ctx)
 		}},
 		"confirm-save":          {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmUnsavedSave(ctx) }},
 		"confirm-dont-save":     {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmUnsavedDontSave(ctx) }},
@@ -1080,7 +1103,7 @@ func buildExactClickActions() map[string]clickActionSpec {
 		"external-reload":       {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.externalReload(ctx) }},
 		"external-compare":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.openExternalCompare(); return nil }},
 		"external-compare-back": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeExternalCompare(); return nil }},
-		"confirm-cancel":        {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeConfirm(); return nil }},
+		"confirm-cancel":        {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.cancelConfirm(ctx) }},
 		"diff-note": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.showToast("info", "Sample changes", a.changes.Note)
 			a.refresh()
@@ -1186,10 +1209,14 @@ func buildExactClickActions() map[string]clickActionSpec {
 			return nil
 		}},
 	}
+	maps.Copy(actions, coverageActions())
+	return actions
 }
 
 func buildPrefixClickActions() []clickPrefixSpec {
 	return []clickPrefixSpec{
+		{Prefix: "tx:", KeepFocus: true, Handler: (*App).testClickPrefix},
+		{Prefix: "tx-loc:", Handler: (*App).testLocationClick},
 		{Prefix: "term-pick:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			if id, ok := actionIndex(s, ""); ok {
 				a.pickTerminal(ctx, id)

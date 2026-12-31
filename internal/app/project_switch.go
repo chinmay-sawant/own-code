@@ -38,7 +38,7 @@ func (a *App) recentRootRows() []recentRootRow {
 	budget := max(3, int(float64(labelWidth)/fontSize))
 
 	for _, root := range a.recentRoots {
-		name := []rune(filepath.Base(root))
+		name := []rune(recentName(root))
 		label := string(name)
 		if len(name) > budget {
 			tail := (budget - 1) / 2
@@ -171,6 +171,22 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 		return nil
 	}
 
+	sessionsEnabled := a.sessionPath != ""
+	a.persistSession()
+	a.flushUndo()
+	if !a.stopRecovery() {
+		return nil
+	}
+	a.cancelAutoSave()
+	a.edit, a.editing = nil, false
+	a.editUndo, a.editRedo = nil, nil
+	a.undoPark, a.undoLoad = undoPark{}, nil
+	a.diskBase, a.extPrompted = nil, nil
+	if a.extTimer != nil {
+		a.extTimer.Stop()
+	}
+	a.extResults, a.extBusy = nil, false
+	a.closeConfirm()
 	// OpenCode work is scoped to a workspace. Retire pending network replies
 	// and clear the previous workspace's session state before publishing ws.
 	a.cancelOpenCodeOperation()
@@ -186,11 +202,20 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.StopWatcher()
 	a.stopDirLoader()
 	a.lspReset()
-	a.closeTerminalSessions()
+	a.resetTests()
+	if !a.multiLife.converting {
+		a.closeTerminalSessions()
+	}
+	a.multiLife.away = [2][]string{}
+	a.revisions = revisionBrowser{}
+	a.resetPalette()
 	a.ws = ws
 	a.docs = map[string]*fileDoc{}
 	a.dirty = map[string]bool{}
 	a.folders = map[string]bool{}
+	for _, id := range ws.openRootIDs() {
+		a.folders[id] = true
+	}
 	a.tabs = nil
 	a.tabs2 = nil
 	a.active = 0
@@ -290,6 +315,15 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.paletteBusy = false
 	a.paletteNote = ""
 	a.startDirLoader()
+	if sessionsEnabled {
+		a.enableFileHistory()
+		a.enablePersistUndo()
+		// A workspace reopens with its saved layout.
+		if ws.composite() {
+			a.restoreSession(a.sessionPath)
+		}
+		a.enableRecovery()
+	}
 	a.refresh()
 
 	if err := a.StartWatcher(ctx); err != nil {

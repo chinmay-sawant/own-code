@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/multiroot"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
@@ -48,7 +49,7 @@ func loadRecentProjects() []string {
 	cleaned := cleanRecentProjects(roots)
 	out := cleaned[:0]
 	for _, root := range cleaned {
-		if root == "sample" || (!blockedProjectRoot(root) && isDir(root)) {
+		if root == "sample" || (!blockedProjectRoot(root) && (isDir(root) || isWorkspaceFile(root))) {
 			out = append(out, root)
 		}
 	}
@@ -145,7 +146,14 @@ func ResolveStartupRoot(explicit bool, root string) string {
 			return ""
 		}
 
-		if !blockedProjectRoot(recent) && isDir(recent) {
+		// A damaged or newer workspace file would stop the launch: skip it.
+		if isWorkspaceFile(recent) {
+			if _, err := multiroot.Load(recent); err != nil {
+				continue
+			}
+		}
+
+		if !blockedProjectRoot(recent) && (isDir(recent) || isWorkspaceFile(recent)) {
 			return recent
 		}
 	}

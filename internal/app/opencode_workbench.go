@@ -103,6 +103,8 @@ type openCodeRuntime struct {
 	pendingSwitch *openCodePendingSwitch
 	renamingID    string
 	pendingSelect string
+	// folder is the folder of a multi-root workspace the user gave the agent.
+	folder openCodeFolderGrant
 }
 
 type openCodePendingSwitch struct {

@@ -11,18 +11,21 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/scm"
 	"github.com/chinmay-sawant/own-code/internal/syntax"
 )
 
 const (
-	DefaultLimit        = 200
-	DefaultPerFile      = 8
-	DefaultTextRunes    = 240
+	DefaultLimit        = filelimit.SearchHits
+	DefaultPerFile      = filelimit.SearchHitsFile
+	DefaultTextRunes    = filelimit.PreviewRunes
 	CancelNote          = "Search cancelled."
-	DefaultReplaceCeil  = 2000
-	DefaultMaxFileBytes = 512 << 10
-	MatcherQueryCap     = 500
+	DefaultReplaceCeil  = filelimit.ReplaceHits
+	DefaultMaxFileBytes = filelimit.EditBytes
+	// SkippedLargeNote explains the files counted in Skipped.Large.
+	SkippedLargeNote = "over the search limit (4 MB, 100,000 lines, 32 KB per line)."
+	MatcherQueryCap  = 500
 )
 
 // Hit is one occurrence of a workspace query. Line and Col are 1-based, and
@@ -73,11 +76,12 @@ type Skipped struct {
 	Dirty    int
 	ReadErr  int
 	Unloaded int
+	Changed  int // changed on disk after the replace preview
 }
 
 // Total counts every skipped file.
 func (s Skipped) Total() int {
-	return s.Binary + s.Large + s.Ignored + s.Dirty + s.ReadErr + s.Unloaded
+	return s.Binary + s.Large + s.Ignored + s.Dirty + s.ReadErr + s.Unloaded + s.Changed
 }
 
 // String renders the footer summary, or "" when nothing was skipped.
@@ -96,6 +100,7 @@ func (s Skipped) String() string {
 	add(s.Dirty, "dirty")
 	add(s.ReadErr, "unreadable")
 	add(s.Unloaded, "unloaded")
+	add(s.Changed, "changed on disk")
 
 	if len(parts) == 0 {
 		return ""
@@ -379,6 +384,22 @@ type ScanConfig struct {
 	ReplaceCeil  int
 	MaxFileBytes int
 	MaxTextRunes int
+	// Decode turns file bytes into LF text and reports false for binary
+	// content. Nil reads the bytes as UTF-8.
+	Decode func([]byte) (string, bool)
+}
+
+// decodeFile applies decode, or the UTF-8 default, to one file.
+func decodeFile(raw []byte, decode func([]byte) (string, bool)) (string, bool) {
+	if decode != nil {
+		return decode(raw)
+	}
+
+	if IsBinary(raw) {
+		return "", false
+	}
+
+	return strings.TrimPrefix(string(raw), "\ufeff"), true
 }
 
 // ScanFiles scans candidate files using readFile, respecting cancellation,
@@ -455,15 +476,20 @@ search:
 			continue
 		}
 
-		if IsBinary(raw) {
+		text, ok := decodeFile(raw, cfg.Decode)
+		if !ok {
 			result.Skipped.Binary++
 			continue
 		}
 
-		text := strings.TrimPrefix(string(raw), "\ufeff")
+		if filelimit.Classify(int64(len(raw)), text) != filelimit.Editable {
+			result.Skipped.Large++
+			continue
+		}
+
 		fileHits := 0
 
-		for lineIndex, rawLine := range strings.Split(text, "\n") {
+		for lineIndex, rawLine := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 			if ctx.Err() != nil {
 				result.Truncated = perFileStopped
 				result.Note = CancelNote

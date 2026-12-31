@@ -269,12 +269,12 @@ func (a *App) stageLines(ctx context.Context, target lineTarget, reverse bool) e
 		return nil
 	}
 
-	args := []string{"diff", "--no-color", "--no-ext-diff", "-U0", "--", file.Path}
+	args := []string{"diff", "--no-color", "--no-ext-diff", "-U0", "--", a.repoRel(file.Path)}
 	if reverse {
-		args = []string{"diff", "--cached", "--no-color", "--no-ext-diff", "-U0", "--", file.Path}
+		args = []string{"diff", "--cached", "--no-color", "--no-ext-diff", "-U0", "--", a.repoRel(file.Path)}
 	}
 
-	raw, err := gitBytes(ctx, a.ws.Root, args...)
+	raw, err := gitBytes(ctx, a.gitDir(), args...)
 	if err != nil || len(raw) == 0 {
 		a.showToast("info", "Nothing to "+verb, "This line has no "+map[bool]string{false: "unstaged", true: "staged"}[reverse]+" change.")
 		a.refresh()
@@ -295,7 +295,7 @@ func (a *App) stageLines(ctx context.Context, target lineTarget, reverse bool) e
 		apply = append(apply, "--reverse")
 	}
 
-	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, apply...); err != nil {
+	if _, err := gitBytesStdin(ctx, a.gitDir(), patch, apply...); err != nil {
 		a.showToast("error", "Line "+verb+" failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -304,7 +304,7 @@ func (a *App) stageLines(ctx context.Context, target lineTarget, reverse bool) e
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Line "+past, file.Path)
+	a.showToast("success", "Line "+past, a.inRepo(file.Path))
 	a.refresh()
 
 	return nil

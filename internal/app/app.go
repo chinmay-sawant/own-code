@@ -118,6 +118,7 @@ const (
 // App owns the workspace, the open documents, and the page. Every handler
 // ends in one refresh; no timer and no background goroutine is involved.
 type App struct {
+	revisions   revisionBrowser
 	page        *ownframe.Page
 	ws          *workspace
 	editorDrag  editorScrollDrag
@@ -217,8 +218,9 @@ type App struct {
 	bracketFrom  int
 	bracketTo    int
 	editUndo     []editRecord
-	undoPark     undoPark // per-file histories parked while a buffer is closed (undo_history.go)
-	editRun      editRun  // see text_edit_coalesce.go
+	undoPark     undoPark  // per-file histories parked while a buffer is closed (undo_history.go)
+	undoLoad     *undoLoad // stored history being loaded in the background (persist_undo.go)
+	editRun      editRun   // see text_edit_coalesce.go
 	editRedo     []editRecord
 	// revertUndo/revertRedo store forward hunk patches for Ctrl+Z restore
 	// after a mistaken discard. Separate from editUndo so text and hunk
@@ -393,6 +395,7 @@ type App struct {
 	commits       commitLog
 	branches      []branchRow
 	headBranch    string
+	scm           scmState // active repository of a multi-root workspace
 	historyRef    string
 	historyLabel  string
 	branchOpen    bool
@@ -618,6 +621,8 @@ type App struct {
 	ctrl       bool
 	shift      bool
 	alt        bool
+	tests      testExplorer  // test_explorer.go
+	coverage   coverageState // coverage_ui.go
 	// enterTaken marks an Enter press that was not for the edit buffer.
 	enterTaken bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine
@@ -719,14 +724,17 @@ type App struct {
 	// comparison, and cached task/stash discovery (see palette_commands.go).
 	palx paletteExtra
 
-	lspm  *lspManager
-	debug *debugState
+	lspm        *lspManager
+	multiSearch multiSearchState
+	debug       *debugState
 
 	// startupGit carries the git read StartReloadChanges began; nil once the
 	// first tick has applied it.
 	startupGit     chan gitSnapshot
 	startupApplied func()
 
+	recovery     recoveryState
+	multiLife    multiLifecycle // multiroot_lifecycle.go
 	sessionPath  string
 	sessionLast  string
 	sessionReady bool
@@ -827,6 +835,9 @@ func NewWithLimit(root string, limit int) (*App, error) {
 	if ws.Sample {
 		a.folders["backend"] = true
 		a.folders["web"] = true
+	}
+	for _, id := range ws.openRootIDs() {
+		a.folders[id] = true
 	}
 
 	if ws.Sample {

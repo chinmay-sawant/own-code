@@ -126,7 +126,7 @@ func TestWorkspaceReplaceSkips(t *testing.T) {
 	// Mark one file gitignored without needing a git repository.
 	app.ws.ByPath["skipme.txt"].Ignored = true
 	// And one file oversized via metadata.
-	app.ws.ByPath["ok.txt"].Size = maxFileBytes + 1
+	app.ws.ByPath["ok.txt"].Size = maxEditableBytes + 1
 	app.ws.ByPath["ok.txt"].Big = true
 
 	ctx := context.Background()
@@ -369,12 +369,12 @@ func TestWorkspaceSearchInvalidRegex(t *testing.T) {
 }
 
 func TestWorkspaceReplaceJournalCap(t *testing.T) {
-	// Twelve ~400 KB files (under the 512 KB scan limit) with two matches
-	// each push the journal past its 5 MB cap: the apply still writes, but
+	// Twenty-four ~400 KB files with two matches each push the journal past
+	// its 16 MB cap: the apply still writes, but
 	// workspace-undo disables itself with a note.
-	big := strings.Repeat("x\n", 200000) + "needle\nneedle\n"
+	big := strings.Repeat("xxxxxxx\n", 50000) + "needle\nneedle\n"
 	files := map[string]string{}
-	for i := 0; i < 12; i++ {
+	for i := 0; i < 24; i++ {
 		files["f"+string(rune('a'+i))+".txt"] = big
 	}
 	app := replaceTestApp(t, files)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -448,6 +449,10 @@ func (a *App) matchSymbols() []workspaceSymbol {
 	}
 
 	if lower == "" {
+		if scope == "" && a.ws.composite() {
+			return a.shapeRootSymbols(pool)
+		}
+
 		out := make([]workspaceSymbol, 0, paletteMaxRows)
 		for _, sym := range pool {
 			if len(out) >= paletteMaxRows {
@@ -499,6 +504,10 @@ func (a *App) matchSymbols() []workspaceSymbol {
 	byRecency(prefix)
 	byRecency(contains)
 	byRecency(pathHit)
+
+	if scope == "" && a.ws.composite() {
+		return a.shapeRootSymbols(slices.Concat(prefix, contains, pathHit))
+	}
 
 	out := make([]workspaceSymbol, 0, paletteMaxRows)
 

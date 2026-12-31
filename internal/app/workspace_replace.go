@@ -1,11 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/chinmay-sawant/own-code/internal/filelimit"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 )
 
@@ -19,11 +24,12 @@ type replaceSkipped struct {
 	Dirty    int
 	ReadErr  int
 	Unloaded int
+	Changed  int // changed on disk after the preview
 }
 
 // Total counts every skipped file.
 func (s replaceSkipped) Total() int {
-	return s.Binary + s.Large + s.Ignored + s.Dirty + s.ReadErr + s.Unloaded
+	return s.Binary + s.Large + s.Ignored + s.Dirty + s.ReadErr + s.Unloaded + s.Changed
 }
 
 // String renders the footer summary, or "" when nothing was skipped.
@@ -42,6 +48,7 @@ func (s replaceSkipped) String() string {
 	add(s.Dirty, "dirty")
 	add(s.ReadErr, "unreadable")
 	add(s.Unloaded, "unloaded")
+	add(s.Changed, "changed on disk")
 
 	if len(parts) == 0 {
 		return ""
@@ -57,6 +64,8 @@ type appliedFile struct {
 	Old   []byte
 	New   []byte
 	Count int
+	// Target is the disk file written, so undo cannot drift to another root.
+	Target string
 }
 
 // replacePlan is one confirmed replace-all: the checked files in order with
@@ -71,6 +80,74 @@ type replacePlan struct {
 	Workspace   *workspace
 	Query       string
 	Replacement string
+	// Hashes and UndoBytes come from preflightReplace: the content each
+	// preview was built from, and what its undo entry will hold.
+	Hashes    map[string][sha256.Size]byte
+	UndoBytes map[string]int
+	// Partial names the workspace folders the scan could not read.
+	Partial string
+}
+
+// readReplaceable reads one replace target. The preview and the apply both use
+// it, so a file the preview lists is one the apply will accept.
+func readReplaceable(ws *workspace, path string, skipped *replaceSkipped) ([]byte, bool) {
+	meta := ws.ByPath[path]
+	switch {
+	case meta == nil:
+		skipped.ReadErr++
+	case meta.Ignored:
+		skipped.Ignored++
+	case isImagePath(path):
+		skipped.Binary++
+	case !searchEligibleFile(meta):
+		skipped.Large++
+	default:
+		raw, err := ws.readFile(path)
+		text, _ := searchDecode(raw)
+		switch {
+		case err != nil:
+			skipped.ReadErr++
+		// Non-UTF-8 files (UTF-16, Latin-1) are byte-matched and a UTF-8
+		// replacement would corrupt them.
+		case isBinary(raw) || !utf8.Valid(raw):
+			skipped.Binary++
+		case filelimit.Classify(int64(len(raw)), text) != filelimit.Editable:
+			skipped.Large++
+		default:
+			return raw, true
+		}
+	}
+
+	return nil, false
+}
+
+// preflightReplace drops the files the apply would refuse and records each
+// remaining file's content hash and undo size.
+func preflightReplace(ctx context.Context, plan *replacePlan, ws *workspace, m *matcher) {
+	plan.Hashes = map[string][sha256.Size]byte{}
+	plan.UndoBytes = map[string]int{}
+	files := plan.Files[:0]
+
+	for _, path := range plan.Files {
+		if ctx.Err() != nil {
+			return
+		}
+
+		raw, ok := readReplaceable(ws, path, &plan.ScanSkipped)
+		if !ok {
+			plan.Total -= len(plan.Hits[path])
+			delete(plan.Hits, path)
+
+			continue
+		}
+
+		next, _ := replaceRawBytes(raw, m, plan.Replacement)
+		plan.Hashes[path] = sha256.Sum256(raw)
+		plan.UndoBytes[path] = len(raw) + len(next)
+		files = append(files, path)
+	}
+
+	plan.Files = files
 }
 
 type replaceScanReply struct {
@@ -120,12 +197,29 @@ func (a *App) replaceBlockedFiles(paths []string) []string {
 	var blocked []string
 
 	for _, path := range paths {
-		if a.dirty[path] || (a.editing && a.editPath() == path) {
+		if a.dirty[path] || (a.editing && a.editPath() == path) || a.unsavedUnderOtherName(path) {
 			blocked = append(blocked, path)
 		}
 	}
 
 	return blocked
+}
+
+// unsavedUnderOtherName reports unsaved edits held by another workspace path
+// for the same file, as a nested root's file has one under its parent too.
+func (a *App) unsavedUnderOtherName(path string) bool {
+	if !a.ws.composite() {
+		return false
+	}
+
+	target := a.ws.Abs(path)
+	for other, dirty := range a.dirty {
+		if dirty && other != path && a.ws.Abs(other) == target {
+			return true
+		}
+	}
+
+	return a.editing && a.editPath() != "" && a.ws.Abs(a.editPath()) == target
 }
 
 // sweepWorkspace loads every unloaded directory up to the workspace file
@@ -200,6 +294,17 @@ func (a *App) replaceRescan(ctx context.Context) (*replacePlan, error) {
 		return &replacePlan{Hits: map[string][]workspaceHit{}, Lookup: map[string][]workspaceHit{}}, nil
 	}
 
+	if a.ws.composite() {
+		roots, missing := a.ws.searchRoots(a.liveRootFilter(a.multiSearch.search))
+		plan, err := scanCompositeReplace(ctx, roots, missing, a.replaceScanLimit(), a.scanFilter,
+			a.searchQueryForScan(), a.workspaceSearchOpts(), a.searchReplace, nil)
+		if err == nil {
+			a.ws.loadPlanFiles(plan.Files)
+		}
+
+		return plan, err
+	}
+
 	result := searchWorkspaceOpts(ctx, a.ws, a.searchQueryForScan(), a.workspaceSearchOpts(), workspaceReplaceCeil+1, workspaceReplaceCeil+1)
 	if result.Capped {
 		return nil, fmt.Errorf("more than %d matches; narrow the query first", workspaceReplaceCeil)
@@ -267,7 +372,10 @@ func (a *App) applyWorkspaceReplace(ctx context.Context) error {
 
 	plan := a.replacePlan
 	if plan == nil {
-		unloaded := a.sweepWorkspace()
+		unloaded := 0
+		if !a.ws.composite() { // a composite plan reads every root itself
+			unloaded = a.sweepWorkspace()
+		}
 		var err error
 		plan, err = a.replaceRescan(ctx)
 		if err == nil {
@@ -318,7 +426,7 @@ func (a *App) applyWorkspaceReplace(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	reply := replaceApplyWork(ctx, a.ws, files, a.searchQueryForScan(), a.workspaceSearchOpts(), a.searchReplace, skipped, nil)
+	reply := replaceApplyWork(ctx, a.ws, files, a.searchQueryForScan(), a.workspaceSearchOpts(), a.searchReplace, skipped, plan.Hashes, nil)
 	return a.completeReplaceApply(ctx, reply)
 }
 
@@ -346,6 +454,7 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 
 	restored := 0
 	var kept []string
+	var retry []appliedFile
 
 	for i := len(a.replaceJournal) - 1; i >= 0; i-- {
 		entry := a.replaceJournal[i]
@@ -356,11 +465,42 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 			continue
 		}
 
+		target := entry.Target
+		if target == "" {
+			target = filepath.Join(a.replaceJournalRoot, filepath.FromSlash(entry.Path))
+		}
+		// A folder that is gone, or no longer at the written place, keeps its
+		// entry: the undo can be run again once it is back.
+		if sameWorkspace && a.ws.composite() && (a.ws.Abs(entry.Path) != target || a.ws.requireRoot(entry.Path) != nil) {
+			kept = append(kept, entry.Path)
+			retry = append(retry, entry)
+			continue
+		}
+		if sameWorkspace && a.ws.composite() {
+			a.ws.loadPlanFiles([]string{entry.Path})
+		}
+		var current []byte
 		var err error
 		if sameWorkspace {
-			err = a.ws.writeFileRaw(entry.Path, entry.Old)
+			current, err = a.ws.readFile(entry.Path)
 		} else {
-			target := filepath.Join(a.replaceJournalRoot, filepath.FromSlash(entry.Path))
+			current, err = remote.ReadFile(target)
+		}
+		if err != nil || !bytes.Equal(current, entry.New) {
+			kept = append(kept, entry.Path)
+			if err != nil && !rootReadable(filepath.Dir(target)) && isWorkspaceFile(a.replaceJournalRoot) {
+				retry = append(retry, entry)
+			}
+			continue
+		}
+
+		if sameWorkspace {
+			change := a.ws.beforeChange(entry.Path)
+			err = a.ws.writeFileRaw(entry.Path, entry.Old)
+			if err == nil {
+				change.finish("undo replace", "")
+			}
+		} else {
 			err = remote.WriteFileAtomic(target, entry.Old, workspaceFileMode)
 		}
 		if err != nil {
@@ -369,6 +509,7 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 		}
 
 		if sameWorkspace {
+			a.dropParkedUndo(entry.Path)
 			if _, open := a.docs[entry.Path]; open {
 				a.docs[entry.Path] = a.ws.openDoc(entry.Path)
 			}
@@ -377,9 +518,12 @@ func (a *App) undoWorkspaceReplace(ctx context.Context) error {
 		restored++
 	}
 
-	a.replaceJournal = nil
-	a.replaceJournalRoot = ""
-	a.replaceJournalOK = false
+	slices.Reverse(retry)
+	a.replaceJournal = retry
+	if len(retry) == 0 {
+		a.replaceJournalRoot = ""
+	}
+	a.replaceJournalOK = len(retry) > 0
 	a.replaceJournalMsg = ""
 	a.runWorkspaceSearch(ctx)
 
@@ -404,8 +548,12 @@ func replaceRawBytes(raw []byte, m *matcher, replacement string) ([]byte, int) {
 	}
 
 	text := string(raw)
-	trailingNL := strings.HasSuffix(text, "\n")
-	parts := strings.Split(text, "\n")
+	sep := "\n"
+	if !strings.Contains(text, "\n") && strings.Contains(text, "\r") {
+		sep = "\r" // classic Mac line ends, as the editor reads them
+	}
+	trailingNL := strings.HasSuffix(text, sep)
+	parts := strings.Split(text, sep)
 	total := 0
 
 	for i, part := range parts {
@@ -446,5 +594,5 @@ func replaceRawBytes(raw []byte, m *matcher, replacement string) ([]byte, int) {
 		total += len(spans)
 	}
 
-	return []byte(strings.Join(parts, "\n")), total
+	return []byte(strings.Join(parts, sep)), total
 }

@@ -5,6 +5,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Test explorer for Go: discover tests without running them, run a test, package, folder, module or workspace, follow failures and rerun only what failed.
+- Code coverage: gutter markers for covered, missed and partly covered lines, statement totals per package, next and previous missed block (`F7`, `Shift+F7`).
+- Crash recovery: unsaved editor text is kept in private drafts and restored after a crash. Set `OWN_CODE_DISABLE_RECOVERY=1` to disable it.
+- Multi-root workspaces: several folders in one window.
+- Search, replace, diff, language services and blame now cover every editable file (4 MiB, 100,000 lines).
+- Local file history: private per-workspace saved versions with compare, restore (text, encoding and line ending), byte-exact export and recovery of deleted files.
+- Persistent undo and redo: history, caret and selections survive restarts, stored privately per workspace with size limits, an `Undo History: Clear All` command and `OWN_CODE_DISABLE_PERSISTENT_UNDO=1`.
+
 ## [0.0.4] - 2026-12-31
 
 own-code can now use **OpenAI Codex, Claude Code and Antigravity** alongside OpenCode Console.

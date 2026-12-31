@@ -1,0 +1,6 @@
+{"ImportPath":"fx/broke [fx/broke.test]","Action":"build-output","Output":"# fx/broke [fx/broke.test]\n"}
+{"ImportPath":"fx/broke [fx/broke.test]","Action":"build-output","Output":"broke/b_test.go:5:32: undefined: undefinedThing\n"}
+{"ImportPath":"fx/broke [fx/broke.test]","Action":"build-fail"}
+{"Time":"2026-12-31T23:15:36.072368342+05:30","Action":"start","Package":"fx/broke"}
+{"Time":"2026-12-31T23:15:36.072380753+05:30","Action":"output","Package":"fx/broke","Output":"FAIL\tfx/broke [build failed]\n"}
+{"Time":"2026-12-31T23:15:36.072385827+05:30","Action":"fail","Package":"fx/broke","Elapsed":0,"FailedBuild":"fx/broke [fx/broke.test]"}

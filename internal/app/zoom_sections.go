@@ -150,6 +150,8 @@ func zoomEditorCSS(b *strings.Builder, px func(int) string) {
 		{".ln.slim", []string{" width:", " !important; flex-basis:", " !important; padding-right:", " !important;"}, []int{14, 14, 0}},
 		{".fold-mark", []string{" left:", " !important;"}, []int{50}},
 		{".fold-mark.slim", []string{" left:", " !important;"}, []int{16}},
+		{".cov-mark", []string{" left:", " !important;"}, []int{57}},
+		{".cov-mark.slim", []string{" left:", " !important;"}, []int{27}},
 		{".bp-mark", []string{" left:", " !important;"}, []int{16}},
 		{".bp-mark.slim", []string{" left:", " !important;"}, []int{2}},
 		{".code-body.noln .edit-surface, .code-body.noln .edit-line-hit", []string{" left:", " !important;"}, []int{30}},

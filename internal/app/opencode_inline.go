@@ -329,8 +329,15 @@ func (a *App) sendOpenCodeInline(in *openCodeInline) error {
 	if n := a.openCodeRequestNotice(); n != "" {
 		return fail(n)
 	}
-	if a.ws == nil || a.ws.Sample {
-		return fail("Open a project folder to use inline edits.")
+	root, ok := a.agentRoot()
+	if !ok {
+		return fail(a.agentUnavailable("Open a project folder to use inline edits."))
+	}
+	if a.ws.composite() {
+		// The buffer is sent to the model, so it must be in the agent's folder.
+		if _, inside := a.agentRel(a.editPath()); !inside {
+			return fail("This file is outside the agent's folder.")
+		}
 	}
 	pid, mid := a.openCodeSelectedModel()
 	var target agent.ModelTarget
@@ -364,7 +371,7 @@ func (a *App) sendOpenCodeInline(in *openCodeInline) error {
 			{Role: agent.RoleUser, Content: inlinePromptText(in.snap, in.instruction, in.removed)},
 		},
 	}
-	go executeOpenCodeInline(rctx, in.id, req, a.openCode.testProvider, a.openCodeBackendRegistry(), a.ws.Root, a.openCode.results, a.openCode.lifeCtx)
+	go executeOpenCodeInline(rctx, in.id, req, a.openCode.testProvider, a.openCodeBackendRegistry(), root, a.openCode.results, a.openCode.lifeCtx)
 	return nil
 }
 
@@ -491,7 +498,7 @@ func (a *App) insertInlineEditText(ctx context.Context, at int, insert string) e
 	ins := []rune(insert)
 	out := append(append(append([]rune(nil), runes[:at]...), ins...), runes[at:]...)
 	a.edit.SetText(string(out))
-	a.dirty[a.edit.Path] = a.edit.Dirty
+	a.setDirty(a.edit.Path, a.edit.Dirty)
 	a.editCaret = at + len(ins)
 	a.editAnchor = a.editCaret
 	line, _ := a.editDisplayLineCol()

@@ -113,18 +113,8 @@ func (a *App) requestLSPDefinition(path, word string, line, col int, method, lab
 
 	// Flush any pending debounced edit for this file first so the server's
 	// view matches the caret position (the server queue is FIFO).
-	if !ld.pendingAt.IsZero() {
-		ld.pendingAt = time.Time{}
-		text, fromDisk := m.docText(path)
-		if !fromDisk && len(text) > maxFileBytes {
-			return false
-		}
-
-		ld.version++
-		ld.server.enqueue(lspOp{
-			kind: lspOpChange, uri: ld.uri, abs: ld.abs,
-			version: ld.version, text: text, fromDisk: fromDisk,
-		})
+	if !m.flushDoc(ld) {
+		return false
 	}
 
 	m.def.nextID++
@@ -204,6 +194,7 @@ func (s *lspServer) startDefinition(c *lsp.Client, op lspOp) {
 
 		if err != nil {
 			s.mgr.log.addf("[%s] %s: %v", s.cfg.Name, op.method, err)
+			s.explainFailure(sent, err)
 		}
 
 		reply(locs, err)
@@ -273,7 +264,6 @@ func (m *lspManager) resolveDefinitionTargets(locs []lsp.Location) []resolvedDef
 		return nil
 	}
 
-	root := m.app.lspAbsPath(".")
 	out := make([]resolvedDefTarget, 0, len(locs))
 
 	for _, loc := range locs {
@@ -282,9 +272,9 @@ func (m *lspManager) resolveDefinitionTargets(locs []lsp.Location) []resolvedDef
 			continue
 		}
 
-		path := abs
-		if rel, err := filepath.Rel(root, abs); err == nil && rel != "." && filepath.IsLocal(rel) {
-			path = filepath.ToSlash(rel)
+		path, inside := m.app.lspPathFor(abs)
+		if inside {
+			// keep the workspace path
 		} else if info, err := remote.Stat(abs); err != nil || info.IsDir() {
 			continue
 		}

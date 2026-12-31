@@ -121,6 +121,10 @@ All under `os.UserConfigDir()` (an `ownframe/code-view` folder):
   globs, frame rate). Precedence is session, then settings, then built-in.
 - `project_recent.go`: the recent-projects list used by `ResolveStartupRoot`.
 
+Local file history uses its own SQLite database per workspace (`internal/localhistory`), separate from crash drafts.
+
+Persistent undo (`persist_undo.go`, `internal/undolog`) keeps one versioned, checksummed file per path in `<session>.json.undo/`. The UI thread copies the stacks; serializing may run in the background (with each recovery draft, and after undo and redo), and sequence numbers stop an older write replacing a newer one. Entering edit mode loads an entry lazily when no in-memory history is parked, verifies the text digest and replays both stacks on a scratch copy before exposing them; buffers over 1 MiB do this off the UI thread. `dropParkedUndo` is the single invalidation point for memory and disk.
+
 ## OpenCode Console agent
 
 The agent runtime is local and talks to the Console directly. Nothing starts `opencode serve`.
@@ -133,7 +137,7 @@ The agent runtime is local and talks to the Console directly. Nothing starts `op
 | `internal/agenttools` | Tool registry, static allow/ask/deny `Policy`, approvals bound to session/turn/call/worktree/args hash, worktree-scoped file tools, `run_shell` (process-tree kill, timeout, bounded output), and proposal-only `write_file`/`edit_file`/`delete_file`/`move_file`. No dependency on `internal/app`, `internal/agent`, or storage. |
 | `internal/agentreview` | Pure review model: path mapping (`MapPath` rejects absolute, traversal, `.git`, and symlinked paths), pre-turn baseline capture, per-hunk diff/apply/revert, whole-file delete/rename units, and per-session/file review state restored from validated local proposal records. |
 | `internal/agentbridge` | Adapts `agenttools` to the interfaces `agent` defines, adding no policy. |
-| `internal/agentstore` | The only runtime database: SQLite at `<config>/agent-workbench/sessions.sqlite`, versioned migrations, a profile lock, and startup recovery. |
+| `internal/agentstore` | The agent runtime database: SQLite at `<config>/agent-workbench/sessions.sqlite`, versioned migrations, a profile lock, and startup recovery. |
 
 Provider registry: `agent.ProviderRegistry` holds `ProviderDescriptor`s (ID, display name, catalog loader, request builder, resolver). OpenCode Console is the only registered backend; the UI asks the registry rather than hard-coding a vendor, and a session stores its backend ID.
 
@@ -171,3 +175,22 @@ watching) to the host that owns the path; local paths pass straight to `os`.
 If the Linux companion binary is missing, the folder opens through the plain
 share as before. Known gaps: OpenCode worktrees still live under the Windows
 config dir, and the OpenCode server itself is not moved into the distro.
+
+## Tests and coverage
+
+`internal/testexplorer` discovers Go tests by parsing source, plans `go test` invocations, runs them off the UI thread and turns the JSON event stream into results. `internal/coverage` parses profiles, maps them to source through package metadata and binds each file to a digest so stale reports are hidden. Neither imports the app. `test_explorer*.go` and `coverage_ui*.go` own the views; `startTestRun` is the single place a run starts.
+
+## Multi-root workspaces
+
+`internal/multiroot` holds the manifest, stable root IDs, canonical roots and longest-match lookup. In the app a workspace of several folders is one `workspace` whose paths are `<rootID>/<relative path>`, so every path-keyed map stays distinct. `ws.Root` is then the manifest file, not a directory; code reaches disk through `ws.Abs`, `ws.Locate` and `ws.requireRoot`. A single folder has no prefix and behaves as before.
+
+Where the old single-root assumption went:
+
+| State | Scope | Handling |
+|---|---|---|
+| Theme, settings, window layout, panes, focus | window | unchanged |
+| Manifest, tabs, expansion, search filters | workspace | session keyed by the manifest path |
+| File scan, watchers, lazy loading, ignore rules, `.editorconfig` | root | resolved from the path prefix |
+| Git repository, language server, terminal, tasks, debugger, agent grant | root or repository | bound when the operation starts and named to the user |
+| `docs`, `dirty`, `diskBase`, undo, history, drafts | file | composite path; private stores are the folder's own |
+| Scroll, selection, preview tab | pane | unchanged |

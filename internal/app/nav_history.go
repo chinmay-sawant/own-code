@@ -182,7 +182,7 @@ func (a *App) pruneNavHistory() {
 // navBackTitle is the hover text for the back button.
 func (a *App) navBackTitle() string {
 	if target := a.navBackPath(); target != "" {
-		return "Go Back to " + target + " (Alt+Left)"
+		return "Go Back to " + a.displayPath(target) + " (Alt+Left)"
 	}
 
 	return "Go Back (Alt+Left)"
@@ -191,7 +191,7 @@ func (a *App) navBackTitle() string {
 // navForwardTitle is the hover text for the forward button.
 func (a *App) navForwardTitle() string {
 	if target := a.navForwardPath(); target != "" {
-		return "Go Forward to " + target + " (Alt+Right)"
+		return "Go Forward to " + a.displayPath(target) + " (Alt+Right)"
 	}
 
 	return "Go Forward (Alt+Right)"

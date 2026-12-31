@@ -14,10 +14,10 @@ func TestParseDiffMarksOversizedBytes(t *testing.T) {
 	raw.WriteString("diff --git a/big.js b/big.js\n")
 	raw.WriteString("--- a/big.js\n")
 	raw.WriteString("+++ b/big.js\n")
-	raw.WriteString("@@ -0,0 +1,600 @@\n")
+	raw.WriteString("@@ -0,0 +1,9216 @@\n")
 
 	line := strings.Repeat("x", 1024)
-	for range 600 {
+	for range 9 << 10 {
 		raw.WriteString("+")
 		raw.WriteString(line)
 		raw.WriteString("\n")
@@ -33,8 +33,8 @@ func TestParseDiffMarksOversizedBytes(t *testing.T) {
 		t.Fatalf("file not oversized: bytes=%d lines=%d line=%d", file.DiffBytes, file.DiffLines, file.DiffMaxLine)
 	}
 
-	if file.DiffBytes <= maxDiffBytes {
-		t.Fatalf("DiffBytes = %d, want over %d", file.DiffBytes, maxDiffBytes)
+	if file.DiffBytes <= maxPatchDiffBytes {
+		t.Fatalf("DiffBytes = %d, want over %d", file.DiffBytes, maxPatchDiffBytes)
 	}
 
 	if file.DiffMaxLine > maxLineBytes {
@@ -46,7 +46,7 @@ func TestParseDiffMarksOversizedBytes(t *testing.T) {
 		t.Fatalf("unified rows = %+v, want one meta row", rows)
 	}
 
-	if !strings.Contains(rows[0].Hunk, "Diff skipped") || !strings.Contains(rows[0].Hunk, "512 KB") {
+	if !strings.Contains(rows[0].Hunk, "Diff skipped") || !strings.Contains(rows[0].Hunk, "8.1 MB") {
 		t.Fatalf("limit note = %q", rows[0].Hunk)
 	}
 
@@ -102,10 +102,10 @@ func TestParseDiffMarksOversizedLines(t *testing.T) {
 	raw.WriteString("--- a/many.go\n")
 	raw.WriteString("+++ b/many.go\n")
 	raw.WriteString("@@ -0,0 +1,")
-	raw.WriteString("20001")
+	raw.WriteString("200001")
 	raw.WriteString(" @@\n")
 
-	for range maxDiffLines + 1 {
+	for range maxPatchDiffLines + 1 {
 		raw.WriteString("+x\n")
 	}
 
@@ -115,7 +115,7 @@ func TestParseDiffMarksOversizedLines(t *testing.T) {
 	}
 
 	file := files[0]
-	if !file.Oversized || file.DiffLines != maxDiffLines+1 {
+	if !file.Oversized || file.DiffLines != maxPatchDiffLines+1 {
 		t.Fatalf("file = bytes %d lines %d oversized %v", file.DiffBytes, file.DiffLines, file.Oversized)
 	}
 
@@ -150,7 +150,7 @@ func TestLiveChangesMarksOversizedDeletion(t *testing.T) {
 	runGit(t, dir, "config", "user.name", "Code View Test")
 	runGit(t, dir, "config", "user.email", "code-view@example.com")
 
-	writeFile(t, dir, "bundle.js", strings.Repeat("x", maxDiffBytes+1)+"\n")
+	writeFile(t, dir, "bundle.js", strings.Repeat("x", maxPatchDiffBytes+1)+"\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "add bundle")
 
@@ -168,7 +168,7 @@ func TestLiveChangesMarksOversizedDeletion(t *testing.T) {
 		t.Fatal("deleted bundle missing from the working tree diff")
 	}
 
-	if !file.Oversized || file.DiffBytes <= maxDiffBytes {
+	if !file.Oversized || file.DiffBytes <= maxPatchDiffBytes {
 		t.Fatalf("deletion measure = bytes %d lines %d oversized %v", file.DiffBytes, file.DiffLines, file.Oversized)
 	}
 }

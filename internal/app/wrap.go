@@ -73,9 +73,6 @@ func (d *fileDoc) wrapped(cols int) *wrapPlan {
 		plan.First = plan.First[:lineCount+1]
 	}
 
-	var plainSeg [1]segment
-	plainSeg[0].Class = classPlain
-
 	for line := 0; line < lineCount; line++ {
 		plan.First[line] = len(plan.Rows)
 		if fold != nil && fold.mask[line] {
@@ -83,8 +80,7 @@ func (d *fileDoc) wrapped(cols int) *wrapPlan {
 		}
 
 		if plainOnly {
-			plainSeg[0].Text = d.Lines[line]
-			plan.wrapLine(line, plainSeg[:], cols)
+			plan.wrapLine(line, []segment{{Text: d.Lines[line], Class: classPlain}}, cols)
 		} else {
 			plan.wrapLine(line, d.Tokens[line], cols)
 		}

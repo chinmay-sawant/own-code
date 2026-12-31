@@ -33,7 +33,11 @@ func (a *App) lineCardChip() (openCodeChip, error) {
 	}
 	// The same path rules as a file attachment: no secrets, ignored files,
 	// symlinks or binaries.
-	col, err := collectSelectedAgentFiles(root, []string{doc.Path}, a.ws.ignored)
+	rel, ok := a.agentRel(doc.Path)
+	if !ok {
+		return openCodeChip{}, errors.New("Not attached: the file is outside the agent's folder.") //nolint:staticcheck // shown to the user as a sentence
+	}
+	col, err := collectSelectedAgentFiles(root, []string{rel}, a.agentIgnored())
 	if err != nil {
 		return openCodeChip{}, err
 	}
@@ -65,7 +69,7 @@ func (a *App) lineCardChip() (openCodeChip, error) {
 	sum := sha256.Sum256([]byte(lines))
 
 	return openCodeChip{
-		Kind: openCodeChipLines, Label: filepath.Base(doc.Path), Path: doc.Path,
+		Kind: openCodeChipLines, Label: filepath.Base(doc.Path), Path: rel,
 		Detail: "lines " + openCodeLineSpan(start, end),
 		Root:   root, Version: hex.EncodeToString(sum[:]), Text: text,
 		StartLine: start, EndLine: end, Truncated: truncated,
@@ -75,7 +79,7 @@ func (a *App) lineCardChip() (openCodeChip, error) {
 
 // openCodeLinesStale compares the attached lines with the loaded document.
 func (a *App) openCodeLinesStale(chip openCodeChip) string {
-	doc := a.docs[chip.Path]
+	doc := a.docs[a.agentKey(chip.Path)]
 	if doc == nil || chip.StartLine < 1 || chip.EndLine > len(doc.Lines) {
 		return "those lines are no longer loaded"
 	}

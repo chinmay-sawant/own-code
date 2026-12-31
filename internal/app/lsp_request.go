@@ -31,20 +31,7 @@ func (m *lspManager) flushDoc(ld *lspDoc) bool {
 		return true
 	}
 
-	ld.pendingAt = time.Time{}
-
-	text, fromDisk := m.docText(ld.path)
-	if !fromDisk && len(text) > maxFileBytes {
-		return false
-	}
-
-	ld.version++
-	ld.server.enqueue(lspOp{
-		kind: lspOpChange, uri: ld.uri, abs: ld.abs,
-		version: ld.version, text: text, fromDisk: fromDisk,
-	})
-
-	return true
+	return m.sendChange(ld)
 }
 
 // syncedDoc returns the synced document for path after flushing edits.
@@ -109,6 +96,7 @@ func (m *lspManager) callServer(srv *lspServer, uri string,
 			res, err := work(ctx, c, sent)
 			if err != nil && !errors.Is(err, errLSPNotSynced) {
 				m.log.addf("[%s] request: %v", srv.cfg.Name, err)
+				srv.explainFailure(sent, err)
 			}
 
 			m.post(lspEvent{kind: lspEvFunc, server: srv, fn: func(ctx context.Context) bool {

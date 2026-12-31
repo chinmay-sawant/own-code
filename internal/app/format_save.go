@@ -34,7 +34,7 @@ import (
 
 const (
 	formatTimeout    = 5 * time.Second
-	formatMaxBytes   = 2 << 20
+	formatMaxBytes   = maxEditableBytes
 	formatMaxEntries = 32
 	formatMaxArgs    = 16
 )
@@ -183,7 +183,7 @@ func runFormatter(ctx context.Context, spec formatterSpec, dir, file, text strin
 	}
 
 	out := stdout.String()
-	if strings.TrimSpace(out) == "" || !utf8.ValidString(out) {
+	if strings.TrimSpace(out) == "" || len(out) > formatMaxBytes || !utf8.ValidString(out) {
 		return "", false
 	}
 
@@ -216,8 +216,8 @@ func (a *App) formatEditForSave(path string) {
 	dir, file := "", path
 
 	if a.ws != nil {
-		dir = a.ws.Root
-		file = filepath.Join(a.ws.Root, filepath.FromSlash(path))
+		dir, _, _, _ = a.ws.Locate(path)
+		file = a.ws.Abs(path)
 	}
 
 	text := a.edit.Text()

@@ -79,6 +79,10 @@ func (a *App) paletteRows() []paletteRow {
 	// Symbol and goto modes own the overlay: symbol rows filter the active
 	// file's outline, goto has no rows (Enter parses the query).
 	switch a.paletteMode {
+	case historyMode:
+		return a.revisions.rows(a.paletteQuery)
+	case workspaceMode:
+		return a.workspaceRows()
 	case paletteModeSymbols:
 		return a.symbolPaletteRows()
 	case paletteModeRecent:
@@ -208,7 +212,7 @@ func (a *App) paletteRows() []paletteRow {
 	var inMemContains []paletteRow
 
 	for _, file := range inMemCandidates {
-		p := strings.ToLower(file.Path)
+		p := strings.ToLower(a.displayPath(file.Path))
 		name := strings.ToLower(file.Name)
 
 		switch {
@@ -239,7 +243,7 @@ func (a *App) paletteRows() []paletteRow {
 		ctx, cancel := context.WithTimeout(context.Background(), paletteDiskSearchTimeout)
 		defer cancel()
 
-		diskPaths, err := diskSearchFiles(ctx, a.ws.Root)
+		diskPaths, skipped, err := a.searchDisk(ctx)
 		a.paletteBusy = false
 		if err == nil && len(diskPaths) > 0 {
 			var diskPrefix []paletteRow
@@ -252,7 +256,7 @@ func (a *App) paletteRows() []paletteRow {
 				}
 				seen[p] = true
 
-				lowerPath := strings.ToLower(p)
+				lowerPath := strings.ToLower(a.displayPath(p))
 				lowerName := lowerPath
 				if idx := strings.LastIndexByte(lowerPath, '/'); idx >= 0 {
 					lowerName = lowerPath[idx+1:]
@@ -285,6 +289,9 @@ func (a *App) paletteRows() []paletteRow {
 			}
 		} else {
 			a.paletteNote = ""
+		}
+		if len(skipped) > 0 {
+			a.paletteNote = "Not searched: " + strings.Join(skipped, ", ")
 		}
 	} else if a.ws != nil && a.ws.Lazy && query != "" {
 		a.paletteNote = "Covered seen files only; expand folders for full-repo."
@@ -330,6 +337,10 @@ func (a *App) paletteView() paletteView {
 
 	for i := range rows {
 		rows[i].Active = i == a.paletteIndex
+		// File rows show the folder's name, not its root ID.
+		if a.ws != nil && a.ws.composite() && rows[i].Cmd == "" && (out.Mode == paletteModeFiles || out.Mode == paletteModeRecent) {
+			rows[i].Dir = a.displayPath(rows[i].Dir)
+		}
 	}
 
 	out.Command = a.paletteMode == paletteModeFiles && a.isPaletteCommandMode()

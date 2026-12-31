@@ -113,7 +113,7 @@ func (a *App) pinKeyReady() bool {
 	}
 
 	switch a.page.Form().FocusID() {
-	case "palette", "workspace-search", "find", "filter", "branch-filter", "project-path", "drawer-path", "browse-filter", "editor", "edit-surface", "explorer-input":
+	case "palette", "workspace-search", "find", "filter", "branch-filter", "project-path", "drawer-path", "browse-filter", "editor", "edit-surface", "explorer-input", "test-filter":
 		return false
 	}
 
@@ -688,6 +688,8 @@ func (a *App) openFileAtMode(group int, path string, record, pinnedOpen bool) {
 			return
 		}
 	}
+
+	path = a.canonicalPath(path)
 
 	if a.ws.ByPath[path] == nil {
 		a.ws.ensureFileLoaded(path)

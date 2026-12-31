@@ -45,7 +45,7 @@ func (a *App) pasteTargetReady() bool {
 var textFieldIDs = map[string]bool{
 	"palette": true, "workspace-search": true, "workspace-replace": true, "find": true,
 	"find-replace": true, "filter": true, "branch-filter": true, "project-path": true,
-	"drawer-path": true, "browse-filter": true, "explorer-input": true,
+	"drawer-path": true, "browse-filter": true, "explorer-input": true, "test-filter": true,
 	"commit-message": true, "excludes-scan": true, "excludes-search": true,
 	"opencode-prompt": true, "opencode-inline-instruction": true, "opencode-rename": true,
 	"inline-card-input": true,

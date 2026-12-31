@@ -164,8 +164,8 @@ func loadFileCompareChanges(ws *workspace, leftPath, rightPath string) (changeSe
 	}
 
 	leftLines, rightLines := compareLines(string(left)), compareLines(string(right))
-	if len(leftLines) > maxFileLines || len(rightLines) > maxFileLines {
-		return changeSet{}, fmt.Errorf("files must be no longer than %d lines", maxFileLines)
+	if len(leftLines) > maxDiffLines || len(rightLines) > maxDiffLines {
+		return changeSet{}, fmt.Errorf("files must be no longer than %d lines", maxDiffLines)
 	}
 
 	ops := diffOps(leftLines, rightLines)
@@ -204,8 +204,13 @@ func loadFileCompareChanges(ws *workspace, leftPath, rightPath string) (changeSe
 
 	file := changedFile{Path: rightPath, OldPath: leftPath, Status: "M", Hunks: []hunk{h}}
 	countHunkLines(&file)
-	applyEmphasis(&file)
 	measureDiff(&file)
+	file.Oversized = false // both inputs were checked against the editable limits
+	applyEmphasis(&file)
+	// diffOps gives up on aligning a middle larger than compareMaxCells.
+	if file.Add > 0 && file.Del > 0 && file.Add*file.Del > compareMaxCells {
+		result.Note += " Too many differences to align; the changed middle shows as one replaced block."
+	}
 	result.Files = []changedFile{file}
 
 	return result, nil
@@ -224,7 +229,10 @@ func readCompareFile(ws *workspace, file string) ([]byte, error) {
 			return nil, fmt.Errorf("open %s: %w", file, err)
 		}
 	}
-	if meta.Big || isImagePath(file) {
+	if meta.Large && !isImagePath(file) {
+		return nil, fmt.Errorf("%s is larger than %d MB, the limit for comparison", file, maxEditableBytesMB)
+	}
+	if isImagePath(file) {
 		return nil, fmt.Errorf("%s is not a supported text file for comparison", file)
 	}
 
@@ -232,8 +240,8 @@ func readCompareFile(ws *workspace, file string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", file, err)
 	}
-	if len(raw) > maxFileBytes {
-		return nil, fmt.Errorf("%s is larger than %d KB", file, maxFileBytesKB)
+	if len(raw) > maxDiffBytes {
+		return nil, fmt.Errorf("%s is larger than %d MB", file, maxEditableBytesMB)
 	}
 	if isBinary(raw) {
 		return nil, fmt.Errorf("%s is a binary file", file)

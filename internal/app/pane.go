@@ -358,6 +358,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	}
 
 	s.Active = doc.Path
+	s.ActiveTitle = a.displayPath(doc.Path)
 	s.Crumbs = a.crumbsWithSymbols(doc, group)
 	// Deferred: the row's labels are filled in below, on every return path.
 	defer func() { a.fitGroupBar(&s, doc) }()
@@ -456,6 +457,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 		a.decoratePaneCodeRows(doc, s.Rows, group)
 		a.decorateDiagnostics(doc, s.Rows)
 		a.decorateBreakpoints(doc, s.Rows)
+		a.decorateCoverage(doc, s.Rows)
 		a.decorateGuides(doc, s.Rows, group)
 		a.decorateBlame(doc, s.Rows, group)
 		a.decorateFolds(doc, s.Rows)
@@ -485,6 +487,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	a.decoratePaneCodeRows(doc, s.Rows, group)
 	a.decorateDiagnostics(doc, s.Rows)
 	a.decorateBreakpoints(doc, s.Rows)
+	a.decorateCoverage(doc, s.Rows)
 	a.decorateGuides(doc, s.Rows, group)
 	a.decorateBlame(doc, s.Rows, group)
 	a.decorateFolds(doc, s.Rows)

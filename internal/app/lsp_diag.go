@@ -238,6 +238,10 @@ type lspView struct {
 	First, Last int
 	Prev, Next  bool
 	Problems    []problemRow
+	// Shown counts the listed problems: all of them, or one folder's.
+	Shown problemCounts
+	// Root and Symbols are the folder filters of this panel and of Ctrl+T.
+	Root, Symbols rootBar
 	// Progress is the active server work-done text for the status bar.
 	Progress string
 }
@@ -256,9 +260,13 @@ func (m *lspManager) rebuildProblems() {
 			}
 		}
 	}
+	order := m.app.rootOrder()
 	slices.SortFunc(all, func(x, y lspProblem) int {
 		if x.Severity != y.Severity {
 			return cmp.Compare(x.Severity, y.Severity)
+		}
+		if c := cmp.Compare(order(x.Path), order(y.Path)); c != 0 {
+			return c
 		}
 		if x.Path != y.Path {
 			return strings.Compare(x.Path, y.Path)
@@ -275,7 +283,40 @@ func (m *lspManager) rebuildProblems() {
 		clear(m.problems[len(all):])
 	}
 	m.problems = all
+	m.shown = all
+	if filter := m.app.liveRootFilter(m.app.multiSearch.problems); filter != "" {
+		m.shown = nil
+		for _, p := range all {
+			if strings.HasPrefix(p.Path, string(filter)+"/") {
+				m.shown = append(m.shown, p)
+			}
+		}
+	}
 	m.problemsDirty = false
+}
+
+// shownCounts summarizes the listed problems.
+func (m *lspManager) shownCounts() problemCounts {
+	if m.app.liveRootFilter(m.app.multiSearch.problems) == "" {
+		return m.problemSummary
+	}
+
+	c := problemCounts{Total: len(m.shown)}
+	files := map[string]bool{}
+	for _, p := range m.shown {
+		files[p.Path] = true
+		switch p.Severity {
+		case lsp.SeverityError:
+			c.Errors++
+		case lsp.SeverityWarning:
+			c.Warnings++
+		default:
+			c.Info++
+		}
+	}
+	c.Files = len(files)
+
+	return c
 }
 
 func (a *App) problemPageSize() int {
@@ -285,10 +326,15 @@ func (a *App) problemPageSize() int {
 
 func (a *App) lspViewData() lspView {
 	m := a.lspm
-	if m == nil {
-		return lspView{Open: a.problemsOpen}
+	var symbols rootBar // Ctrl+T only; the file outline has one folder
+	if a.paletteOpen && a.paletteMode == paletteModeSymbols && a.symbolScope == "" {
+		symbols = a.rootBarFor(a.multiSearch.symbols)
 	}
-	v := lspView{problemCounts: m.problemSummary}
+	problems := a.rootBarFor(a.multiSearch.problems)
+	if m == nil {
+		return lspView{Open: a.problemsOpen, Root: problems, Symbols: symbols}
+	}
+	v := lspView{problemCounts: m.problemSummary, Root: problems, Symbols: symbols}
 	v.Open = a.problemsOpen
 	v.Progress = m.progressText()
 	v.Show = len(m.servers) > 0 || v.Total > 0
@@ -296,8 +342,10 @@ func (a *App) lspViewData() lspView {
 		return v
 	}
 	m.rebuildProblems()
-	start, end := a.problemScroll.Rows(v.Total, a.problemPageSize())
-	v.Prev, v.Next = start > 0, end < v.Total
+	v.Shown = m.shownCounts()
+	total := v.Shown.Total
+	start, end := a.problemScroll.Rows(total, a.problemPageSize())
+	v.Prev, v.Next = start > 0, end < total
 	if end > start {
 		v.First, v.Last = start+1, end
 	}
@@ -306,7 +354,7 @@ func (a *App) lspViewData() lspView {
 	messageLimit := max(8, min(140, (width-a.zx(56))/a.zx(8)))
 	v.Problems = make([]problemRow, 0, end-start)
 	for i := start; i < end; i++ {
-		p := m.problems[i]
+		p := m.shown[i]
 		mark := "!"
 		if p.Severity == lsp.SeverityInfo {
 			mark = "i"
@@ -335,18 +383,18 @@ func (a *App) showProblems() {
 }
 
 func (a *App) scrollProblems(rows int) {
-	a.problemScroll.ScrollBy(rows, a.view.LSP.Total, a.problemPageSize())
+	a.problemScroll.ScrollBy(rows, a.view.LSP.Shown.Total, a.problemPageSize())
 	a.refresh()
 }
 
 // openProblem jumps to one Problems entry.
 func (a *App) openProblem(index int) {
 	m := a.lspm
-	if m == nil || index < 0 || index >= len(m.problems) {
+	if m == nil || index < 0 || index >= len(m.shown) {
 		return
 	}
 
-	p := m.problems[index]
+	p := m.shown[index]
 	if a.activeDocPath() != p.Path || a.mode != "explorer" {
 		a.openFile(p.Path)
 	}

@@ -32,6 +32,9 @@ type View struct {
 	// the change rows' line counts, which the diff header also shows.
 	SideNarrow bool
 
+	Tests      testView
+	TestFilter string
+
 	Tree         []treeRow
 	StickyTree   []treeRow
 	TreeCount    int
@@ -68,12 +71,14 @@ type View struct {
 	DrawerResizeTop  int
 	DrawerResizeH    int
 
-	Tabs            []tabRow
-	TabsPrev        bool
-	TabsNext        bool
-	TabsDropAppend  bool
-	ActiveTab       int
-	Active          string
+	Tabs           []tabRow
+	TabsPrev       bool
+	TabsNext       bool
+	TabsDropAppend bool
+	ActiveTab      int
+	Active         string
+	// ActiveTitle is Active with a composite root ID shown as its name.
+	ActiveTitle     string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
@@ -403,25 +408,27 @@ type splitDividerView struct {
 // secondaryView is the right-hand (or bottom / grid) editor group. It carries
 // only the fields that pane draws; the first group keeps the top-level View fields.
 type secondaryView struct {
-	EditorScroll    editorScrollView
-	Minimap         minimapView
-	Open            bool
-	Group           int
-	Num             int
-	Left            int
-	Top             int
-	Width           int
-	Height          int
-	Vertical        bool
-	Grid            bool
-	BorderLeft      bool
-	BorderTop       bool
-	Tabs            []tabRow
-	TabsPrev        bool
-	TabsNext        bool
-	TabsDropAppend  bool
-	ActiveTab       int
-	Active          string
+	EditorScroll   editorScrollView
+	Minimap        minimapView
+	Open           bool
+	Group          int
+	Num            int
+	Left           int
+	Top            int
+	Width          int
+	Height         int
+	Vertical       bool
+	Grid           bool
+	BorderLeft     bool
+	BorderTop      bool
+	Tabs           []tabRow
+	TabsPrev       bool
+	TabsNext       bool
+	TabsDropAppend bool
+	ActiveTab      int
+	Active         string
+	// ActiveTitle is Active with a composite root ID shown as its name.
+	ActiveTitle     string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
@@ -489,6 +496,7 @@ type imageView struct {
 // searchView is the workspace content search panel.
 type searchView struct {
 	Open          bool
+	Root          rootBar
 	Query         string
 	Case          bool
 	Index         int
@@ -560,7 +568,11 @@ type treeRow struct {
 	// spaces onto a second row instead of truncating it, so the row clips
 	// the name in Go and marks the cut with an ellipsis. The button title
 	// keeps the full path.
-	Short   string
+	Short string
+	// Label is the path as the user reads it: in a multi-root workspace the
+	// folder's name replaces its root ID. Root marks a folder's own row.
+	Label   string
+	Root    bool
 	Dir     bool
 	Open    bool
 	Ignored bool
@@ -600,6 +612,7 @@ type treeRow struct {
 type tabRow struct {
 	Index       int
 	Path        string
+	Label       string
 	Name        string
 	Lang        string
 	Badge       string
@@ -673,6 +686,10 @@ type codeRow struct {
 	Fold string
 	// Breakpoint marks a source row with an active debugger breakpoint.
 	Breakpoint bool
+	// Cov is the coverage marker class of a source line, on every visual row
+	// of it; CovHint labels the first one.
+	Cov     string
+	CovHint string
 }
 
 // codeCaretSpan positions an additional (secondary) caret on the same visual row.
@@ -995,19 +1012,22 @@ type notificationRow struct {
 // Kind names the dialog: discard kinds plus unsaved-close-one/many, whose
 // Save/Don't Save/Cancel arms the template paints instead.
 type confirmView struct {
-	Show    bool
-	Kind    string
-	Title   string
-	Message string
-	Files   []string
-	Count   int
-	OkLabel string
-	OkHint  string
+	Recovery bool
+	Test     bool // the test run confirmation
+	Show     bool
+	Kind     string
+	Title    string
+	Message  string
+	Files    []string
+	Count    int
+	OkLabel  string
+	OkHint   string
 	// Compare is true while the changed-on-disk prompt shows its side-by-side
 	// comparison; CompareRows is the visible window of it.
-	Compare     bool
-	CompareRows []compareRow
-	CompareNote string
+	Compare               bool
+	CompareRows           []compareRow
+	CompareNote           string
+	LeftLabel, RightLabel string
 }
 
 // debugView publishes the DAP debugger state for the Details panel.

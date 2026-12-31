@@ -7,7 +7,7 @@ import (
 func (a *App) readBranchChanges(ctx context.Context) (changeSet, error) {
 	var changes changeSet
 	if cmp := a.palx.compare; cmp[0] != "" && !a.ws.Sample {
-		return loadRefsChanges(ctx, a.ws.Root, cmp[0], cmp[1])
+		return loadRefsChanges(ctx, a.gitDir(), cmp[0], cmp[1])
 	}
 	if files := a.palx.compareFiles; files[0] != "" {
 		return loadFileCompareChanges(a.ws, files[0], files[1])
@@ -17,7 +17,7 @@ func (a *App) readBranchChanges(ctx context.Context) (changeSet, error) {
 		changes.Note = "Bundled sample: combined changes from the sample branch commits."
 		return changes, nil
 	}
-	base, err := defaultBranchRef(ctx, a.ws.Root)
+	base, err := defaultBranchRef(ctx, a.gitDir())
 	if err != nil {
 		return changes, err
 	}
@@ -31,7 +31,7 @@ func (a *App) readBranchChanges(ctx context.Context) (changeSet, error) {
 			}
 		}
 	}
-	return loadBranchChanges(ctx, a.ws.Root, base, ref)
+	return loadBranchChanges(ctx, a.gitDir(), base, ref)
 }
 
 func (a *App) showBranchChanges(ctx context.Context) {
@@ -117,7 +117,7 @@ func (a *App) pickBranch(ctx context.Context, ref string) {
 
 	history, cached := a.branchLogs.Get(ref)
 	if !cached {
-		next, err := loadCommitLog(ctx, a.ws.Root, ref)
+		next, err := loadCommitLog(ctx, a.gitDir(), ref)
 		if err != nil {
 			a.showToast("error", "Branch history unavailable", err.Error())
 			a.refresh()

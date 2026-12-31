@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -54,7 +55,8 @@ type lspDoc struct {
 	version   int       // last version sent
 	pendingAt time.Time // last edit not yet sent; zero when in sync
 	wasDirty  bool
-	skipped   bool // over the size cap; never synced
+	skipped   bool // not synced: over the limit, or the server is gone
+	oversize  bool // skipped for size only; reopens once it fits again
 	// lastText is the text the server last received, valid when lastKnown.
 	// It anchors incremental didChange ranges; a disk-backed sync clears it.
 	lastText  string
@@ -75,15 +77,23 @@ type lspManager struct {
 	docs    map[string]*lspDoc    // by workspace path
 	byURI   map[string]*lspDoc
 	// failed holds server names that could not start; they are not retried
-	// until settings change or the project switches.
-	failed         map[string]bool
+	// until settings change or the project switches. A multi-root workspace
+	// also keys a crash by server and folder, so other folders keep theirs.
+	failed map[string]bool
+	// rootSig is the multi-root folder set the servers were routed for.
+	rootSig        string
 	diags          map[string][]lspDiag
 	diagOwners     map[string]*lspServer
 	problemSummary problemCounts
 	problemsDirty  bool
+	// versions is the last version sent per path, so a reopened document
+	// never reuses one and late diagnostics stay stale.
+	versions map[string]int
 	// problems is the flattened list the Details drawer shows, indexed by
 	// the problem:N click action.
 	problems []lspProblem
+	// shown is problems narrowed by the folder filter.
+	shown []lspProblem
 
 	timer *time.Timer
 	log   *lspLog
@@ -136,6 +146,7 @@ func (a *App) lspManager() *lspManager {
 			failed:     map[string]bool{},
 			diags:      map[string][]lspDiag{},
 			diagOwners: map[string]*lspServer{},
+			versions:   map[string]int{},
 			log:        newLSPLog(),
 		}
 		a.lspm.configure()
@@ -173,7 +184,7 @@ func (a *App) lspTouch(path string) {
 	}
 
 	doc := m.docs[path]
-	if doc == nil || doc.skipped {
+	if doc == nil || (doc.skipped && !doc.oversize) {
 		return
 	}
 
@@ -201,6 +212,10 @@ func (a *App) pollLSP(ctx context.Context) error {
 
 	hoverWasShown := m.hv.shown
 	changed := m.drain(ctx)
+
+	if m.syncFolders() {
+		changed = true
+	}
 
 	if !lspSettingsEqual(m.cfg, a.settings.LSP) {
 		m.shutdownAll(false)
@@ -264,11 +279,13 @@ func (m *lspManager) eligible(path string) (lsp.ServerConfig, bool) {
 	}
 
 	doc := a.docs[path]
-	if doc == nil || doc.Err != "" || doc.Binary || doc.Image != nil || doc.Truncated || doc.LargeReadOnly {
+	if doc == nil || doc.Err != "" || doc.Binary || doc.Image != nil || doc.LargeReadOnly {
 		return lsp.ServerConfig{}, false
 	}
 
-	if meta := a.ws.ByPath[path]; meta == nil || meta.Big {
+	// A dirty buffer is what gets sent, so the size on disk does not count;
+	// lspFits checks the live text before it goes out.
+	if meta := a.ws.ByPath[path]; meta == nil || (meta.Large && !a.isDirty(path)) || !a.lspRootLive(path) {
 		return lsp.ServerConfig{}, false
 	}
 
@@ -285,6 +302,10 @@ func (m *lspManager) eligible(path string) (lsp.ServerConfig, bool) {
 }
 
 func (a *App) lspAbsPath(path string) string {
+	if a.ws.composite() {
+		return a.ws.Abs(path)
+	}
+
 	p := filepath.FromSlash(path)
 	if filepath.IsAbs(p) {
 		return p
@@ -368,17 +389,50 @@ func (m *lspManager) stillEligible(path string, doc *lspDoc) bool {
 	return ok
 }
 
+// lspFits reports whether live text is inside the editable range, which is
+// also the range language services cover.
+func lspFits(text string) bool {
+	return len(text) <= maxEditableBytes &&
+		strings.Count(strings.TrimSuffix(text, "\n"), "\n") < maxEditableLines
+}
+
+// pause records a document that outgrew the limit and says so. Editing is
+// not affected.
+func (m *lspManager) pause(path string) {
+	m.docs[path] = &lspDoc{path: path, skipped: true, oversize: true}
+	m.app.showToast("info", "Language services paused", fmt.Sprintf(
+		"%s is over %d MB or %d lines. Editing still works.", path, maxEditableBytesMB, maxEditableLines))
+}
+
 func (m *lspManager) openDoc(path string, cfg lsp.ServerConfig) bool {
 	a := m.app
-	abs := a.lspAbsPath(path)
-	root := m.rootFor(abs, cfg)
-	srv := m.serverFor(cfg, root)
-
 	text, fromDisk := m.docText(path)
-	if !fromDisk && len(text) > maxFileBytes {
+	if !fromDisk && !lspFits(text) {
+		m.pause(path)
+
+		return true
+	}
+
+	abs := a.lspAbsPath(path)
+	if abs == "" {
+		return false
+	}
+
+	root := m.rootFor(abs, cfg)
+	if m.failed[serverKey(cfg, root)] {
 		m.docs[path] = &lspDoc{path: path, skipped: true}
 
 		return false
+	}
+
+	// Two paths for one file (a nested root seen from its parent) sync once.
+	if a.ws.composite() && m.byURI[lsp.URIFromPath(abs)] != nil {
+		return false
+	}
+
+	srv := m.serverFor(cfg, root)
+	if srv == nil {
+		return false // waiting to learn whether a running server can take it
 	}
 
 	doc := &lspDoc{
@@ -387,7 +441,7 @@ func (m *lspManager) openDoc(path string, cfg lsp.ServerConfig) bool {
 		uri:      lsp.URIFromPath(abs),
 		langID:   cfg.LanguageID(path),
 		server:   srv,
-		version:  1,
+		version:  m.versions[path] + 1,
 		wasDirty: a.isDirty(path),
 	}
 	if !fromDisk {
@@ -395,8 +449,9 @@ func (m *lspManager) openDoc(path string, cfg lsp.ServerConfig) bool {
 	}
 	m.docs[path] = doc
 	m.byURI[doc.uri] = doc
+	m.versions[path] = doc.version
 	srv.docCount++
-	srv.enqueue(lspOp{kind: lspOpOpen, uri: doc.uri, abs: abs, langID: doc.langID, version: 1, text: text, fromDisk: fromDisk})
+	srv.enqueue(lspOp{kind: lspOpOpen, uri: doc.uri, abs: abs, langID: doc.langID, version: doc.version, text: text, fromDisk: fromDisk})
 
 	return true
 }
@@ -406,6 +461,16 @@ func (m *lspManager) openDoc(path string, cfg lsp.ServerConfig) bool {
 func (m *lspManager) rootFor(abs string, cfg lsp.ServerConfig) string {
 	a := m.app
 	wsRoot := a.ws.Root
+
+	if a.ws.composite() {
+		// The folder that owns the file bounds the marker search.
+		owner, ok := a.ws.PathFor(abs)
+		if !ok {
+			return filepath.Dir(abs)
+		}
+
+		wsRoot, _, _, _ = a.ws.Locate(owner)
+	}
 
 	if r, err := filepath.Abs(wsRoot); err == nil {
 		wsRoot = r
@@ -426,7 +491,7 @@ func (m *lspManager) rootFor(abs string, cfg lsp.ServerConfig) string {
 }
 
 func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
-	key := cfg.Name + "\x00" + root
+	key := serverKey(cfg, root)
 
 	if srv := m.servers[key]; srv != nil {
 		srv.idleSince = time.Time{}
@@ -434,7 +499,16 @@ func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
 		return srv
 	}
 
+	if m.app.ws.composite() {
+		if srv, wait := m.sharedServer(cfg, root); srv != nil || wait {
+			return srv
+		}
+	}
+
 	srv := &lspServer{mgr: m, key: key, cfg: cfg, root: root, sent: map[string]*lspSent{}, wakeCh: make(chan struct{}, 1)}
+	if m.app.ws.composite() {
+		srv.modules = map[string]string{root: m.folderOf(root)}
+	}
 	m.servers[key] = srv
 	m.wg.Add(1)
 
@@ -442,6 +516,8 @@ func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
 
 	return srv
 }
+
+func serverKey(cfg lsp.ServerConfig, root string) string { return cfg.Name + "\x00" + root }
 
 func (m *lspManager) closeDoc(doc *lspDoc) {
 	delete(m.docs, doc.path)
@@ -468,13 +544,23 @@ func (m *lspManager) flush() bool {
 	changed := false
 
 	for path, doc := range m.docs {
+		due := !doc.pendingAt.IsZero() && now.Sub(doc.pendingAt) >= m.debounce
+
+		if doc.oversize && due {
+			doc.pendingAt = time.Time{}
+
+			if text, fromDisk := m.docText(path); fromDisk || lspFits(text) {
+				delete(m.docs, path) // reconcile reopens it
+				m.wake()
+			}
+		}
+
 		if doc.skipped || doc.server == nil {
 			continue
 		}
 
 		dirty := a.isDirty(path)
 		saved := doc.wasDirty && !dirty
-		due := !doc.pendingAt.IsZero() && now.Sub(doc.pendingAt) >= m.debounce
 
 		doc.wasDirty = dirty
 
@@ -482,34 +568,13 @@ func (m *lspManager) flush() bool {
 			continue
 		}
 
-		doc.pendingAt = time.Time{}
-		text, fromDisk := m.docText(path)
-
-		if !fromDisk && len(text) > maxFileBytes {
+		if !m.sendChange(doc) {
 			m.closeDoc(doc)
-			m.docs[path] = &lspDoc{path: path, skipped: true}
+			m.pause(path)
 			changed = true
 
 			continue
 		}
-
-		doc.version++
-		op := lspOp{kind: lspOpChange, uri: doc.uri, abs: doc.abs, version: doc.version, text: text, fromDisk: fromDisk}
-
-		if fromDisk {
-			doc.lastText, doc.lastKnown = "", false
-		} else {
-			if doc.lastKnown {
-				if e, ok := edit.Diff(doc.lastText, text); ok {
-					ch := lsp.ChangeFor(doc.lastText, e)
-					op.change = &ch
-				}
-			}
-
-			doc.lastText, doc.lastKnown = text, true
-		}
-
-		doc.server.enqueue(op)
 
 		if saved {
 			doc.server.enqueue(lspOp{kind: lspOpSave, uri: doc.uri})
@@ -517,6 +582,37 @@ func (m *lspManager) flush() bool {
 	}
 
 	return changed
+}
+
+// sendChange queues a didChange with the current text. It reports false, and
+// sends nothing, when the text no longer fits.
+func (m *lspManager) sendChange(doc *lspDoc) bool {
+	text, fromDisk := m.docText(doc.path)
+	if !fromDisk && !lspFits(text) {
+		return false
+	}
+
+	doc.pendingAt = time.Time{}
+	doc.version++
+	m.versions[doc.path] = doc.version
+	op := lspOp{kind: lspOpChange, uri: doc.uri, abs: doc.abs, langID: doc.langID, version: doc.version, text: text, fromDisk: fromDisk}
+
+	if fromDisk {
+		doc.lastText, doc.lastKnown = "", false
+	} else {
+		if doc.lastKnown {
+			if e, ok := edit.Diff(doc.lastText, text); ok {
+				ch := lsp.ChangeFor(doc.lastText, e)
+				op.change = &ch
+			}
+		}
+
+		doc.lastText, doc.lastKnown = text, true
+	}
+
+	doc.server.enqueue(op)
+
+	return true
 }
 
 // stopIdle shuts down servers that have had no documents for a while.
@@ -562,11 +658,17 @@ func (m *lspManager) drain(ctx context.Context) bool {
 				changed = true
 			}
 		case lspEvFailed:
-			if m.servers[ev.server.key] == ev.server && !m.failed[ev.server.cfg.Name] {
+			var missing *lspMissingError
+			// A missing binary fails everywhere; anything else is one folder's.
+			everywhere := !m.app.ws.composite() || errors.As(ev.err, &missing)
+			if m.servers[ev.server.key] == ev.server && !m.failed[ev.server.cfg.Name] && !m.failed[ev.server.key] {
 				m.reportFailure(ev)
 			}
 
-			m.serverGone(ev.server, true)
+			m.serverGone(ev.server, everywhere)
+			if !everywhere {
+				m.failed[ev.server.key] = true
+			}
 
 			changed = true
 		case lspEvExited:
@@ -602,13 +704,8 @@ func (m *lspManager) applyDiag(ev lspEvent) bool {
 		return false
 	}
 
-	root := m.app.lspAbsPath(".")
-	rel, err := filepath.Rel(root, path)
-	if err != nil || rel == "." || !filepath.IsLocal(rel) {
-		return false
-	}
-	serverRel, err := filepath.Rel(ev.server.root, path)
-	if err != nil || !filepath.IsLocal(serverRel) {
+	rel, inside := m.app.lspPathFor(path)
+	if !inside || !ev.server.covers(path) {
 		return false
 	}
 
@@ -617,7 +714,9 @@ func (m *lspManager) applyDiag(ev lspEvent) bool {
 		return false
 	}
 
-	rel = filepath.ToSlash(rel)
+	if doc := m.docs[rel]; doc != nil && doc.oversize {
+		return false // a late batch for a document closed for size
+	}
 	if owner := m.diagOwners[rel]; owner != nil && owner != ev.server {
 		return false
 	}
@@ -714,7 +813,7 @@ func (m *lspManager) shutdownAll(wait bool) {
 	clear(m.diags)
 	clear(m.diagOwners)
 	m.problemSummary = problemCounts{}
-	m.problems = nil
+	m.problems, m.shown = nil, nil
 	m.problemsDirty = false
 
 	if m.timer != nil {
@@ -788,6 +887,7 @@ type lspOp struct {
 type lspSent struct {
 	version int
 	lines   []string
+	size    int // bytes of the text
 }
 
 type lspServer struct {
@@ -796,9 +896,13 @@ type lspServer struct {
 	cfg  lsp.ServerConfig
 	root string
 
-	// Loop-side only.
+	// Loop-side only. modules maps each directory a multi-root server serves
+	// to its workspace folder; sharing says whether it can take more.
+	modules   map[string]string
+	sharing   lspSharing
 	docCount  int
 	idleSince time.Time
+	explained bool // a limit was already reported for this server
 
 	qmu    sync.Mutex
 	queue  []lspOp
@@ -874,6 +978,8 @@ func (s *lspServer) run() {
 	s.client = client
 	s.smu.Unlock()
 
+	s.postSharing(client.SupportsWorkspaceFolderChanges())
+
 	stopping := make(chan struct{})
 
 	go func() {
@@ -922,8 +1028,10 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 
 		if op.fromDisk {
 			data, err := remote.ReadFile(op.abs)
-			if err != nil || len(data) > maxFileBytes {
-				logf("[%s] skip %s: unreadable or over %d KB", s.cfg.Name, op.abs, maxFileBytes>>10)
+			if err != nil || len(data) > maxEditableBytes {
+				logf("[%s] skip %s: unreadable or over %d MB", s.cfg.Name, op.abs, maxEditableBytesMB)
+				// Do not leave the server holding the older text.
+				s.apply(c, lspOp{kind: lspOpClose, uri: op.uri})
 
 				return
 			}
@@ -935,11 +1043,12 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 		}
 
 		s.smu.Lock()
-		s.sent[op.uri] = &lspSent{version: op.version, lines: lsp.SplitLines(text)}
+		opened := s.sent[op.uri] != nil
+		s.sent[op.uri] = &lspSent{version: op.version, lines: lsp.SplitLines(text), size: len(text)}
 		s.smu.Unlock()
 
 		var err error
-		if op.kind == lspOpOpen {
+		if op.kind == lspOpOpen || !opened {
 			err = c.Notify("textDocument/didOpen", lsp.DidOpenParams{TextDocument: lsp.TextDocumentItem{
 				URI: op.uri, LanguageID: op.langID, Version: op.version, Text: text,
 			}})
@@ -966,10 +1075,18 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 			op.call(c, sent)
 		}
 	case lspOpSave:
+		if s.sentDoc(op.uri) == nil {
+			return
+		}
+
 		if err := c.Notify("textDocument/didSave", lsp.DidSaveParams{TextDocument: lsp.TextDocumentIdentifier{URI: op.uri}}); err != nil {
 			logf("[%s] didSave: %v", s.cfg.Name, err)
 		}
 	case lspOpClose:
+		if s.sentDoc(op.uri) == nil {
+			return
+		}
+
 		s.smu.Lock()
 		delete(s.sent, op.uri)
 		s.smu.Unlock()
@@ -977,6 +1094,65 @@ func (s *lspServer) apply(c *lsp.Client, op lspOp) {
 		if err := c.Notify("textDocument/didClose", lsp.DidCloseParams{TextDocument: lsp.TextDocumentIdentifier{URI: op.uri}}); err != nil {
 			logf("[%s] didClose: %v", s.cfg.Name, err)
 		}
+	}
+}
+
+func (s *lspServer) sentDoc(uri string) *lspSent {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+
+	return s.sent[uri]
+}
+
+// explainLimit reports, once per server, that it could not handle a large
+// document. Editing stays enabled.
+func (s *lspServer) explainLimit(msg string) {
+	s.mgr.post(lspEvent{kind: lspEvFunc, server: s, fn: func(context.Context) bool {
+		if s.explained {
+			return false
+		}
+
+		s.explained = true
+		s.mgr.app.showToast("info", s.cfg.Name+" limit", msg+" Editing still works.")
+
+		return true
+	}})
+}
+
+// explainFailure explains a failed request on a document over maxFileBytes,
+// the size servers commonly start refusing or timing out at. An unsupported
+// method is not a size problem.
+func (s *lspServer) explainFailure(sent *lspSent, err error) {
+	var re *lsp.ResponseError
+	if err == nil || sent == nil || sent.size <= maxFileBytes || (errors.As(err, &re) && re.Code == -32601) {
+		return
+	}
+
+	if errors.As(err, &re) || errors.Is(err, context.DeadlineExceeded) {
+		s.explainLimit("A request on this large file failed: " + err.Error() + ".")
+	}
+}
+
+// showMessage passes on a server warning or error while it holds a large
+// document, which is how servers announce their own size limits.
+func (s *lspServer) showMessage(params json.RawMessage) {
+	var p struct {
+		Type    int    `json:"type"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(params, &p) != nil || p.Type > 2 || p.Message == "" {
+		return
+	}
+
+	s.smu.Lock()
+	large := false
+	for _, sent := range s.sent {
+		large = large || sent.size > maxFileBytes
+	}
+	s.smu.Unlock()
+
+	if large {
+		s.explainLimit(p.Message)
 	}
 }
 
@@ -994,6 +1170,12 @@ func (s *lspServer) contentChanges(c *lsp.Client, op lspOp, text string) []lsp.C
 func (s *lspServer) onNotify(method string, params json.RawMessage) {
 	if method == "$/progress" {
 		s.onProgress(params)
+
+		return
+	}
+
+	if method == "window/showMessage" {
+		s.showMessage(params)
 
 		return
 	}

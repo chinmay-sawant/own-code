@@ -174,17 +174,18 @@ type openCodePanelProposalRow struct {
 }
 
 func (a *App) openCodePanelView() openCodePanelView {
+	agentDir, agentReady := a.agentRoot()
 	v := openCodePanelView{
 		Open:               a.openCode.panelOpen,
 		Busy:               a.openCode.operation >= openCodeOperationSessions,
-		WorkspaceAvailable: a.ws != nil && !a.ws.Sample,
+		WorkspaceAvailable: agentReady,
 		Connected:          a.anyOpenCodeConnected(),
 		Status:             a.openCode.panelStatus,
 		SelectedID:         a.openCode.selectedSessionID,
 		CanReview:          a.openCode.reviewable && a.openCode.selectedSessionID != "" && a.openCode.operation == openCodeOperationNone,
 	}
 	v.Isolated = a.openCode.reviewable
-	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && a.ws != nil && !a.ws.Sample
+	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && agentReady
 	v.Autopilot = !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals
 	v.ModeMenuOpen = a.openCode.modeMenuOpen
 	v.CanReviewChanges = v.SelectedID != "" && !v.Busy && (v.CanReview || len(a.agentProposalRows(v.SelectedID)) > 0)
@@ -202,7 +203,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 	}
 	v.TranscriptTop = -a.openCode.scroll.offset()
 	if !v.WorkspaceAvailable {
-		v.Status = "Open a project folder to use OpenCode sessions."
+		v.Status = a.agentUnavailable("Open a project folder to use OpenCode sessions.")
 	} else if v.Status == "" {
 		if v.SelectedID != "" {
 			v.Status = "Ready"
@@ -215,8 +216,12 @@ func (a *App) openCodePanelView() openCodePanelView {
 			v.Status = "Ready to chat"
 		}
 	}
+	if agentReady && a.ws.composite() {
+		// Keep the granted folder on screen.
+		v.Status = a.folderName(agentDir) + " · " + v.Status
+	}
 	for _, session := range a.openCode.sessions {
-		if a.ws.Sample || !sameOpenCodeWorkspace(session.Location.Directory, a.ws.Root) {
+		if !agentReady || !sameOpenCodeWorkspace(session.Location.Directory, agentDir) {
 			continue
 		}
 		title := strings.TrimSpace(session.Title)
@@ -369,14 +374,15 @@ func openCodeLineSpan(start, end int) string {
 }
 
 func (a *App) currentOpenCodeContext() (agentContextSnapshot, error) {
-	if a == nil || a.ws == nil || a.ws.Sample || !a.editing || a.edit == nil {
+	root, ok := a.agentRoot()
+	if !ok || !a.editing || a.edit == nil {
 		return agentContextSnapshot{}, errors.New("enter edit mode and select text or place the caret in a workspace file first")
 	}
-	path := a.editPath()
-	if path == "" {
+	path, ok := a.agentRel(a.editPath())
+	if !ok {
 		return agentContextSnapshot{}, errors.New("there is no active editor buffer to use as context")
 	}
-	return captureAgentContext(a.ws.Root, path, a.edit.Text(), a.editAnchor, a.editCaret)
+	return captureAgentContext(root, path, a.edit.Text(), a.editAnchor, a.editCaret)
 }
 
 func (a *App) opencodePanelAction(ctx context.Context, action string) error {
@@ -534,8 +540,8 @@ func (a *App) openOpenCodePanel(ctx context.Context) error {
 	}
 	a.termFocus = false
 	a.openCode.panelStatus = ""
-	if a.ws == nil || a.ws.Sample {
-		a.openCode.panelStatus = "Open a project folder to use OpenCode sessions."
+	if _, ok := a.agentRoot(); !ok {
+		a.openCode.panelStatus = a.agentUnavailable("Open a project folder to use OpenCode sessions.")
 		a.refresh()
 		return nil
 	}
@@ -610,11 +616,12 @@ func (a *App) loadOpenCodeSessions() error {
 	if a != nil && a.openCode.operation == openCodeOperationCheck {
 		return nil // never cancel an in-flight connection check
 	}
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		a.openCode.sessions = nil
 		a.openCode.selectedSessionID = ""
 		a.openCode.messages = nil
-		a.openCode.panelStatus = "Open a project folder to use OpenCode sessions."
+		a.openCode.panelStatus = a.agentUnavailable("Open a project folder to use OpenCode sessions.")
 		a.refresh()
 		return nil
 	}
@@ -624,7 +631,7 @@ func (a *App) loadOpenCodeSessions() error {
 		return nil
 	}
 	token, baseCtx := a.beginOpenCodeOperation(openCodeOperationSessions)
-	store, directory := a.openCode.store, a.ws.Root
+	store, directory := a.openCode.store, root
 	connected, result := a.anyOpenCodeConnected(), a.openCode.results
 	recovery := a.openCode.recoveryNote
 	a.openCode.panelStatus = "Loading local sessions…"
@@ -670,8 +677,8 @@ func (a *App) restorePendingOpenCodePrompt() {
 // message is sent. This keeps empty "New OpenCode session" rows out of the
 // history.
 func (a *App) startOpenCodeDraft(ctx context.Context) error {
-	if a.ws == nil || a.ws.Sample {
-		a.openCode.panelStatus = "Open a project folder to create an OpenCode session."
+	if _, ok := a.agentRoot(); !ok {
+		a.openCode.panelStatus = a.agentUnavailable("Open a project folder to create an OpenCode session.")
 		a.refresh()
 		return nil
 	}
@@ -692,9 +699,10 @@ func (a *App) startOpenCodeDraft(ctx context.Context) error {
 }
 
 func (a *App) createOpenCodeSession() error {
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		a.restorePendingOpenCodePrompt()
-		a.openCode.panelStatus = "Open a project folder to create an OpenCode session."
+		a.openCode.panelStatus = a.agentUnavailable("Open a project folder to create an OpenCode session.")
 		a.refresh()
 		return nil
 	}
@@ -729,7 +737,7 @@ func (a *App) createOpenCodeSession() error {
 		a.refresh()
 		return nil
 	}
-	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	directory, err := canonicalWorkspaceRoot(root)
 	if err != nil {
 		a.restorePendingOpenCodePrompt()
 		a.openCode.panelStatus = "Could not resolve the selected workspace for a local session."
@@ -803,7 +811,8 @@ func (a *App) createOpenCodeSession() error {
 }
 
 func (a *App) selectOpenCodeSession(sessionID string) error {
-	if a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
 		return nil
 	}
 	var selected opencode.Session
@@ -813,7 +822,7 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 			break
 		}
 	}
-	if selected.ID == "" || !sameOpenCodeWorkspace(selected.Location.Directory, a.ws.Root) {
+	if selected.ID == "" || !sameOpenCodeWorkspace(selected.Location.Directory, root) {
 		return nil
 	}
 	if err := a.ensureOpenCodeStore(); err != nil {
@@ -821,7 +830,7 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 		a.refresh()
 		return nil
 	}
-	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	directory, err := canonicalWorkspaceRoot(root)
 	if err != nil {
 		a.openCode.panelStatus = "Could not resolve the selected workspace for this local session."
 		a.refresh()
@@ -911,7 +920,8 @@ func (a *App) selectOpenCodeSession(sessionID string) error {
 }
 
 func (a *App) reviewOpenCodeProposal() error {
-	if a.ws == nil || a.ws.Sample || a.openCode.selectedSessionID == "" {
+	root, ok := a.agentRoot()
+	if !ok || a.openCode.selectedSessionID == "" {
 		a.openCode.panelStatus = "Start or select a chat to review changes."
 		a.refresh()
 		return nil
@@ -936,7 +946,7 @@ func (a *App) reviewOpenCodeProposal() error {
 		a.refresh()
 		return nil
 	}
-	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	directory, err := canonicalWorkspaceRoot(root)
 	if err != nil {
 		a.openCode.panelStatus = "Could not resolve the selected workspace for proposal review."
 		a.refresh()
@@ -1047,7 +1057,8 @@ func (a *App) receiveOpenCodePanelReply(reply openCodeReply) {
 		a.openCode.allSessions = reply.allSessions
 	}
 	if reply.sessions != nil {
-		a.openCode.sessions = openCodeWorkspaceSessions(reply.sessions, a.ws.Root)
+		agentDir, _ := a.agentRoot()
+		a.openCode.sessions = openCodeWorkspaceSessions(reply.sessions, agentDir)
 		selected := false
 		for _, session := range a.openCode.sessions {
 			if session.ID == a.openCode.selectedSessionID {
@@ -1096,7 +1107,8 @@ func (a *App) receiveOpenCodePanelReply(reply openCodeReply) {
 // isolateOpenCodeSession creates an isolated Git worktree for the selected
 // session. It only runs when the user clicks Isolate.
 func (a *App) isolateOpenCodeSession() error {
-	if a.ws == nil || a.ws.Sample || a.openCode.selectedSessionID == "" {
+	root, ok := a.agentRoot()
+	if !ok || a.openCode.selectedSessionID == "" {
 		return nil
 	}
 	if err := a.ensureOpenCodeStore(); err != nil {
@@ -1104,7 +1116,7 @@ func (a *App) isolateOpenCodeSession() error {
 		a.refresh()
 		return nil
 	}
-	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	directory, err := canonicalWorkspaceRoot(root)
 	if err != nil {
 		a.openCode.panelStatus = "Could not resolve the selected workspace."
 		a.refresh()

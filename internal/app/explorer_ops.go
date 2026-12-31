@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -153,6 +152,12 @@ func (a *App) createExplorerFile(dir, name string) (string, error) {
 		return "", errSampleReadOnly()
 	}
 
+	if strings.TrimSpace(dir) == "" && ws.composite() {
+		if dir = a.activeRoot(); dir == "" {
+			return "", errPickFolder
+		}
+	}
+
 	cleanDir := ""
 	if strings.TrimSpace(dir) != "" {
 		clean, ok := cleanExplorerRel(dir)
@@ -164,7 +169,7 @@ func (a *App) createExplorerFile(dir, name string) (string, error) {
 			if !isDir {
 				return "", fmt.Errorf("%s is a file, not a folder", clean)
 			}
-		} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
+		} else if info, err := remote.Stat(ws.Abs(clean)); err != nil || !info.IsDir() {
 			return "", fmt.Errorf("folder %q is not in this workspace", dir)
 		}
 
@@ -200,6 +205,12 @@ func (a *App) createExplorerDir(dir, name string) (string, error) {
 		return "", errSampleReadOnly()
 	}
 
+	if strings.TrimSpace(dir) == "" && ws.composite() {
+		if dir = a.activeRoot(); dir == "" {
+			return "", errPickFolder
+		}
+	}
+
 	cleanDir := ""
 	if strings.TrimSpace(dir) != "" {
 		clean, ok := cleanExplorerRel(dir)
@@ -211,7 +222,7 @@ func (a *App) createExplorerDir(dir, name string) (string, error) {
 			if !isDir {
 				return "", fmt.Errorf("%s is a file, not a folder", clean)
 			}
-		} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil || !info.IsDir() {
+		} else if info, err := remote.Stat(ws.Abs(clean)); err != nil || !info.IsDir() {
 			return "", fmt.Errorf("folder %q is not in this workspace", dir)
 		}
 
@@ -256,14 +267,16 @@ func (a *App) renameExplorerPath(oldRel, newName string) (string, error) {
 	next := explorerJoin(dirName(old), newName)
 
 	if _, found := a.lookupTreePath(old); !found {
-		if _, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(old))); err != nil {
+		if _, err := remote.Stat(ws.Abs(old)); err != nil {
 			return "", fmt.Errorf("no file %s", old)
 		}
 	}
 
+	a.checkpointUndo(a.editPath())
 	if err := ws.renamePath(old, next); err != nil {
 		return "", err
 	}
+	a.renamePersistUndo(old, next)
 
 	return next, nil
 }
@@ -291,12 +304,18 @@ func (a *App) deleteExplorerPaths(rels []string) ([]string, error) {
 			continue
 		}
 
+		if ws.holdsRoot(clean) {
+			firstErr = errRootFolder
+			continue
+		}
+
 		if _, found := a.lookupTreePath(clean); !found {
-			if _, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err != nil {
+			if _, err := remote.Stat(ws.Abs(clean)); err != nil {
 				continue
 			}
 		}
 
+		files := a.undoFiles(clean)
 		if err := ws.removePath(clean); err != nil {
 			if firstErr == nil {
 				firstErr = err
@@ -305,6 +324,9 @@ func (a *App) deleteExplorerPaths(rels []string) ([]string, error) {
 			continue
 		}
 
+		for _, path := range files {
+			a.dropParkedUndo(path)
+		}
 		deleted = append(deleted, clean)
 	}
 
@@ -332,10 +354,14 @@ func (a *App) duplicateExplorerPath(rel string) (string, error) {
 		return "", fmt.Errorf("%q is not in this workspace", rel)
 	}
 
+	if ws.composite() && !strings.Contains(clean, "/") {
+		return "", errRootFolder
+	}
+
 	isDir := false
 	if dir, found := a.lookupTreePath(clean); found {
 		isDir = dir
-	} else if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(clean))); err == nil {
+	} else if info, err := remote.Stat(ws.Abs(clean)); err == nil {
 		isDir = info.IsDir()
 	} else {
 		return "", fmt.Errorf("no file %s", clean)
@@ -350,14 +376,11 @@ func (a *App) duplicateExplorerPath(rel string) (string, error) {
 	}
 
 	if isDir {
-		dst := filepath.Join(ws.Root, filepath.FromSlash(next))
-		from := filepath.Join(ws.Root, filepath.FromSlash(clean))
-
-		if err := remote.MkdirAll(dst, workspaceDirMode); err != nil {
+		if err := ws.requireRoot(next); err != nil {
 			return "", fmt.Errorf("duplicate %s: %w", clean, err)
 		}
 
-		if err := os.CopyFS(dst, os.DirFS(from)); err != nil {
+		if err := copyTree(ws.Abs(clean), ws.Abs(next)); err != nil {
 			return "", fmt.Errorf("duplicate %s: %w", clean, err)
 		}
 
@@ -386,6 +409,33 @@ func (a *App) duplicateExplorerPath(rel string) (string, error) {
 // (finishing an edit on a deleted path), drop tabs, and prune recents,
 // selection, and expansion. Callers refresh after.
 func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
+	// In a composite a moved folder carries its open buffers, and history
+	// entries follow the files, so nothing stays keyed to the old root.
+	if a.ws.composite() && len(renames) > 0 {
+		open := map[string]bool{}
+		for path := range a.docs {
+			open[path] = true
+		}
+		for path := range a.dirty {
+			open[path] = true
+		}
+		all := map[string]string{}
+		for old, next := range renames {
+			all[old] = next
+			for path := range open {
+				if strings.HasPrefix(path, old+"/") {
+					all[path] = next + strings.TrimPrefix(path, old)
+				}
+			}
+			for i, path := range a.nav {
+				if path == old || strings.HasPrefix(path, old+"/") {
+					a.nav[i] = next + strings.TrimPrefix(path, old)
+				}
+			}
+		}
+		renames = all
+	}
+
 	gone := map[string]bool{}
 	for _, rel := range removed {
 		if clean, ok := cleanExplorerRel(rel); ok {
@@ -434,6 +484,15 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 		}
 
 		if a.isDirty(old) {
+			// Move the same slot so a rename cannot create a gap in draft coverage.
+			if p := a.recovery.files[old]; p != nil {
+				a.recovery.files[next] = p
+				delete(a.recovery.files, old)
+			}
+			if base, ok := a.diskBase[old]; ok {
+				a.diskBase[next] = base
+				delete(a.diskBase, old)
+			}
 			a.setDirty(next, true)
 			a.setDirty(old, false)
 		}
@@ -489,7 +548,7 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 		}
 
 		delete(a.docs, path)
-		delete(a.dirty, path)
+		a.setDirty(path, false)
 	}
 
 	// Docs can outlive their tabs, so sweep any remaining document for a
@@ -525,6 +584,13 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 
 	a.tabs = mapTabs(a.tabs)
 	a.tabs2 = mapTabs(a.tabs2)
+	for g := 2; g < len(a.groups); g++ { // panes three and up
+		a.groups[g].Tabs = mapTabs(a.groups[g].Tabs)
+		a.groups[g].Active = clampSessionIndex(a.groups[g].Active, len(a.groups[g].Tabs))
+		if next, ok := renameDir(a.groups[g].Path); ok {
+			a.groups[g].Path = next
+		}
+	}
 	a.active = clampSessionIndex(a.active, len(a.tabs))
 	a.active2 = clampSessionIndex(a.active2, len(a.tabs2))
 
@@ -573,6 +639,7 @@ func (a *App) forgetExplorerDocs(removed []string, renames map[string]string) {
 // inserts, stale-source drops) with a full rescan fallback. It ends in one
 // refresh; the caller redraws.
 func (a *App) refreshExplorerAfterMutation(minted, removed []string, renames map[string]string) {
+	a.testsPathsChanged(minted, removed, renames)
 	a.forgetExplorerDocs(removed, renames)
 
 	ws := a.ws
@@ -605,7 +672,7 @@ func (a *App) refreshExplorerAfterMutation(minted, removed []string, renames map
 		}
 
 		for _, rel := range minted {
-			if info, err := remote.Stat(filepath.Join(ws.Root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+			if info, err := remote.Stat(ws.Abs(rel)); err == nil && info.IsDir() {
 				_ = ws.addDiskDir(rel)
 				_ = ws.loadDir(rel)
 			} else {
@@ -652,14 +719,14 @@ func (a *App) explorerInputTitle() string {
 		if a.explorerInput.Dir == "" {
 			return "New folder"
 		}
-		return "New folder in " + a.explorerInput.Dir
+		return "New folder in " + a.displayPath(a.explorerInput.Dir)
 	case explorerInputRename:
-		return "Rename " + a.explorerInput.Target
+		return "Rename " + a.displayPath(a.explorerInput.Target)
 	default:
 		if a.explorerInput.Dir == "" {
 			return "New file"
 		}
-		return "New file in " + a.explorerInput.Dir
+		return "New file in " + a.displayPath(a.explorerInput.Dir)
 	}
 }
 
@@ -675,6 +742,20 @@ func (a *App) beginExplorerInput(ctx context.Context, mode, dir, target string) 
 		}
 
 		return a.page.Redraw(ctx)
+	}
+
+	if a.ws.composite() {
+		if mode == explorerInputRename && a.ws.holdsRoot(target) {
+			a.showToast("info", "Cannot rename", errRootFolder.Error())
+			a.refresh()
+			if a.page == nil {
+				return nil
+			}
+			return a.page.Redraw(ctx)
+		}
+		if mode != explorerInputRename && strings.TrimSpace(dir) == "" {
+			dir = a.activeRoot()
+		}
 	}
 
 	switch mode {
@@ -789,7 +870,7 @@ func (a *App) commitExplorerInput(ctx context.Context) error {
 
 		a.explorerInput = explorerInputState{}
 		a.refreshExplorerAfterMutation([]string{rel}, nil, nil)
-		a.showToast("success", "File created", rel)
+		a.showToast("success", "File created", a.displayPath(rel))
 		a.refresh()
 
 		if a.page == nil {
@@ -810,7 +891,7 @@ func (a *App) commitExplorerInput(ctx context.Context) error {
 		a.folders[rel] = true
 		a.explorerInput = explorerInputState{}
 		a.refreshExplorerAfterMutation([]string{rel}, nil, nil)
-		a.showToast("success", "Folder created", rel)
+		a.showToast("success", "Folder created", a.displayPath(rel))
 		a.refresh()
 
 		if a.page == nil {
@@ -830,7 +911,7 @@ func (a *App) commitExplorerInput(ctx context.Context) error {
 
 		a.explorerInput = explorerInputState{}
 		a.refreshExplorerAfterMutation([]string{next}, nil, map[string]string{target: next})
-		a.showToast("success", "Renamed", next)
+		a.showToast("success", "Renamed", a.displayPath(next))
 		a.refresh()
 
 		if a.page == nil {
@@ -974,8 +1055,15 @@ func (a *App) openExplorerDeleteConfirm(rels []string) {
 
 		seen[clean] = true
 
+		if a.ws.holdsRoot(clean) {
+			a.showToast("info", "Cannot delete", errRootFolder.Error())
+			a.refresh()
+
+			continue
+		}
+
 		if _, found := a.lookupTreePath(clean); !found {
-			if _, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err != nil {
+			if _, err := remote.Stat(a.ws.Abs(clean)); err != nil {
 				continue
 			}
 		}
@@ -1007,7 +1095,7 @@ func (a *App) deleteExplorerConfirmed(ctx context.Context, paths []string) error
 
 	switch {
 	case len(deleted) == 1:
-		a.showToast("success", "Deleted", deleted[0])
+		a.showToast("success", "Deleted", a.displayPath(deleted[0]))
 	case len(deleted) > 1:
 		a.showToast("success", fmt.Sprintf("%d files deleted", len(deleted)), strings.Join(deleted, ", "))
 	case err != nil:
@@ -1075,7 +1163,22 @@ func (a *App) isPaletteCommandMode() bool {
 // the paste precedence: the focused tree row, else the active document's
 // directory, else the root.
 func (a *App) runPaletteCommand(ctx context.Context, id string) error {
+	if strings.HasPrefix(id, historyPrefix) {
+		return a.historyCommand(ctx, strings.TrimPrefix(id, historyPrefix))
+	}
+	if strings.HasPrefix(id, workspacePrefix) {
+		return a.workspaceCommand(ctx, id)
+	}
 	a.notePaletteCommand(id)
+
+	if strings.HasPrefix(id, testCmdPrefix) {
+		return a.testCommand(ctx, id)
+	}
+
+	if id == paletteCmdClearUndo {
+		a.clearPersistUndo()
+		return a.page.Redraw(ctx)
+	}
 
 	if handled, err := a.runLSPPaletteCommand(ctx, id); handled {
 		return err
@@ -1155,7 +1258,7 @@ func (a *App) runPaletteCommand(ctx context.Context, id string) error {
 
 		closePalette()
 		a.refreshExplorerAfterMutation([]string{next}, nil, nil)
-		a.showToast("success", "Duplicated", next)
+		a.showToast("success", "Duplicated", a.displayPath(next))
 
 		return redraw()
 	case paletteCmdPinTab:

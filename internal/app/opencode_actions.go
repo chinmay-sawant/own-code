@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/multiroot"
 )
 
 // Palette and quick actions for the OpenCode panel. Every context action
@@ -90,18 +92,18 @@ func (a *App) openCodeActionProblem() (openCodeMentionCandidate, bool) {
 	if a.lspm == nil {
 		return openCodeMentionCandidate{}, false
 	}
-	a.lspm.rebuildProblems()
+	problems := a.agentProblems()
 	var inFile, atCaret, first *lspProblem
 	active := ""
 	if a.editing && a.edit != nil {
-		active = a.editPath()
+		active, _ = a.agentRel(a.editPath())
 	}
 	line := -1
 	if snap, err := a.currentOpenCodeContext(); err == nil {
 		line = snap.StartLine - 1
 	}
-	for i := range a.lspm.problems {
-		p := &a.lspm.problems[i]
+	for i := range problems {
+		p := &problems[i]
 		if isSensitiveAgentContextPath(p.Path) {
 			continue
 		}
@@ -129,8 +131,8 @@ func (a *App) openCodeActionProblem() (openCodeMentionCandidate, bool) {
 // sent yet: offline or missing key, no model, no session, a pending
 // permission, or a running turn. Empty means Send is available.
 func (a *App) openCodeActionNotice() string {
-	if a.ws == nil || a.ws.Sample {
-		return "Open a project folder to use OpenCode."
+	if _, ok := a.agentRoot(); !ok {
+		return a.agentUnavailable("Open a project folder to use OpenCode.")
 	}
 	if n := a.openCodeRequestNotice(); n != "" {
 		return n
@@ -149,6 +151,18 @@ func (a *App) openCodeActionNotice() string {
 
 // runOpenCodeAction runs one palette action through the panel's own state.
 func (a *App) runOpenCodeAction(ctx context.Context, cmd string) error {
+	if id, ok := strings.CutPrefix(cmd, paletteCmdOCFolderPrefix); ok {
+		a.openCode.panelOpen = true
+		if a.grantAgentFolder(multiroot.RootID(id)) {
+			status := a.openCode.panelStatus
+			if err := a.openOpenCodePanel(ctx); err != nil {
+				return err
+			}
+			a.openCode.panelStatus = status
+		}
+		a.refresh()
+		return nil
+	}
 	if !a.openCode.panelOpen {
 		if err := a.openOpenCodePanel(ctx); err != nil {
 			return err

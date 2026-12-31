@@ -30,7 +30,11 @@ func (a *App) recordAgentReview(sid string, p agenttools.Proposal) string {
 	if a.ws == nil || a.ws.Sample {
 		return ""
 	}
-	root, err := canonicalWorkspaceRoot(a.ws.Root)
+	dir, ok := a.agentRoot()
+	if !ok {
+		return ""
+	}
+	root, err := canonicalWorkspaceRoot(dir)
 	if err != nil {
 		return ""
 	}
@@ -126,6 +130,13 @@ func (a *App) dirtyRelPaths(root string) []string {
 			continue
 		}
 		k := filepath.Clean(filepath.FromSlash(key))
+		if a.ws != nil && a.ws.composite() {
+			// Only the files inside root count, whatever their names.
+			k = a.ws.Abs(key)
+			if real, err := remote.EvalSymlinks(k); err == nil {
+				k = real
+			}
+		}
 		if filepath.IsAbs(k) {
 			r, err := filepath.Rel(root, k)
 			if err != nil || strings.HasPrefix(r, "..") {
@@ -145,7 +156,8 @@ func (a *App) forgetAgentReview(sid, rel string) {
 // agentReviewText returns the user's current text for rel: the open editor
 // buffer when one exists (so unsaved edits are respected), else the file.
 func (a *App) agentReviewText(abs, rel string) (string, bool, error) {
-	if a.edit != nil && a.editing && (a.edit.Path == rel || filepath.Clean(a.edit.Path) == filepath.Clean(filepath.FromSlash(rel))) {
+	key := a.agentKey(rel)
+	if a.edit != nil && a.editing && (a.edit.Path == key || filepath.Clean(a.edit.Path) == filepath.Clean(filepath.FromSlash(key))) {
 		return a.edit.Text(), true, nil
 	}
 	data, err := remote.ReadFile(abs)
@@ -172,12 +184,16 @@ func (a *App) commitAgentHunkText(root, abs, rel, cur, next string, inBuffer boo
 	if st, err := remote.Stat(abs); err == nil {
 		mode = st.Mode().Perm()
 	}
+	key := a.agentKey(rel)
+	change := a.ws.beforeChange(key)
 	if err := remote.WriteFileAtomic(abs, []byte(next), mode); err != nil {
 		return err
 	}
+	change.finish("agent hunk", "")
+	a.dropParkedUndo(key)
 	if a.ws != nil {
-		if _, ok := a.docs[rel]; ok {
-			a.docs[rel] = a.ws.openDoc(rel)
+		if _, ok := a.docs[key]; ok {
+			a.docs[key] = a.ws.openDoc(key)
 		}
 	}
 	return nil
@@ -233,10 +249,11 @@ func (a *App) reviewOpenCodeHunk(op agentHunkOp, path, hunkID string) error {
 		}
 		return status("Rejected a hunk in " + path + ". Your files were not changed.")
 	}
-	if a.ws == nil || a.ws.Sample {
-		return status("Open a project folder before reviewing hunks.")
+	dir, ok := a.agentRoot()
+	if !ok {
+		return status(a.agentUnavailable("Open a project folder before reviewing hunks."))
 	}
-	root, err := canonicalWorkspaceRoot(a.ws.Root)
+	root, err := canonicalWorkspaceRoot(dir)
 	if err != nil {
 		return status("Refused: could not resolve the workspace.")
 	}

@@ -265,8 +265,9 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		a.refresh()
 		return nil
 	}
+	root, ready := a.agentRoot()
 	switch {
-	case a.ws == nil || a.ws.Sample:
+	case !ready:
 		return fail("Open a project folder to use OpenCode sessions.")
 	case !a.anyOpenCodeConnected():
 		return fail("Connect a provider in Settings to send a message.")
@@ -288,7 +289,7 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 	if err := a.ensureOpenCodeStore(); err != nil {
 		return fail("Local session history is unavailable.")
 	}
-	directory, err := canonicalWorkspaceRoot(a.ws.Root)
+	directory, err := canonicalWorkspaceRoot(root)
 	if err != nil {
 		return fail("Could not resolve the selected workspace.")
 	}
@@ -497,7 +498,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	approver := agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), ask)
-	var toolReg agent.ToolRegistry = baseTools
+	var toolReg = baseTools
 	systemPrompt := openCodeSystemPrompt
 	if p.subagentCfg.Enabled {
 		subMgr, serr := subagent.NewManager(subagent.Config{

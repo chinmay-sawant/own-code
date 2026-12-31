@@ -31,8 +31,9 @@ func (a *App) lspSettingsRows() []lspServerRow {
 			running[srv.cfg.Name] = true
 		}
 
-		for name, bad := range m.failed {
-			failed[name] = bad
+		for key, bad := range m.failed {
+			name, _, _ := strings.Cut(key, "\x00")
+			failed[name] = failed[name] || bad
 		}
 	}
 

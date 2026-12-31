@@ -232,6 +232,10 @@ func (a *App) setAutoSaveDelay(ms int) {
 
 // pollAutoSave is called from tickWatch on the loop.
 func (a *App) pollAutoSave(_ context.Context) {
+	// A write under an open restore preview would make it stale.
+	if a.confirmOpen && a.confirmKind == historyCompare {
+		return
+	}
 	if a.autosaveDueNow() {
 		a.fireAutoSave()
 	}

@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/chinmay-sawant/own-code/internal/search"
 )
 
 const searchWindowRows = 8
@@ -48,6 +51,7 @@ func (a *App) searchViewState() searchView {
 	if !s.Open {
 		return s
 	}
+	s.Root = a.rootBarFor(a.multiSearch.search)
 
 	if len(a.searchHits) > 0 {
 		replacement := a.searchReplacer()
@@ -235,6 +239,14 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 	filter := a.scanFilter
 	page := a.page
 
+	composite := ws.composite()
+	var roots []searchRoot
+	var missing []string
+	if composite {
+		roots, missing = ws.searchRoots(a.liveRootFilter(a.multiSearch.search))
+		a.searchProgressTotal = 0
+	}
+
 	go func() {
 		lastProgress := time.Now()
 		progressFiles := func(done, total int) {
@@ -254,8 +266,11 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 		var found workspaceSearchResult
 		// Lazy workspaces stream from disk (ripgrep) so unexpanded folders
 		// are covered; ws.Files is seen-so-far, not the search corpus.
-		if ws != nil && ws.Lazy && !ws.Sample && ws.Root != "" && !opts.Regex && !opts.WholeWord {
-			if rgResult, ok := searchRipgrepProgress(ctx, ws.Root, query, opts.Case, workspaceSearchLimit, progressMatches); ok {
+		if composite {
+			found = searchComposite(ctx, ws, roots, missing, query, opts, filter, true, progressFiles, progressMatches)
+		} else if ws != nil && ws.Lazy && !ws.Sample && ws.Root != "" && !opts.Regex && !opts.WholeWord {
+			if rgResult, ok := searchRipgrepProgress(ctx, ws.Root, query, opts.Case, workspaceSearchLimit, progressMatches,
+				func(rel string) bool { return filter.excludedBySearch(rel, false) }); ok {
 				found = rgResult
 			} else {
 				// No rg: loaded-files filtered pass with an honest scope note.
@@ -269,10 +284,7 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 			found = searchWorkspaceOptsFilteredProgress(ctx, ws, query, opts, workspaceSearchLimit, workspaceSearchFileHits, filter, progressFiles)
 		}
 
-		select {
-		case result <- searchReply{Token: token, TaskID: taskID, Result: found}:
-		default:
-		}
+		postSearchReply(result, searchReply{Token: token, TaskID: taskID, Result: found})
 
 		if page != nil {
 			page.WantFrameIn(0)
@@ -282,19 +294,44 @@ func (a *App) runWorkspaceSearch(ctx context.Context) {
 	a.refresh()
 }
 
+// postSearchReply never lets a superseded search, finishing late, take the one
+// slot from a newer one: the newer reply stays.
+func postSearchReply(result chan searchReply, reply searchReply) {
+	for {
+		select {
+		case result <- reply:
+			return
+		default:
+		}
+
+		select {
+		case queued := <-result:
+			if queued.Token > reply.Token {
+				reply = queued
+			}
+		default:
+		}
+	}
+}
+
 // workspaceReplaceNote labels the preview caps as preview-only: the stored
 // rows stop at the preview limits while Replace All runs its own uncapped
 // rescan.
 func workspaceReplaceNote(result workspaceSearchResult) string {
+	note := result.Note
 	if result.Capped {
-		return fmt.Sprintf("Showing the first %d of %d+ matches — Replace All scans everything.", len(result.Hits), workspaceReplaceCeil)
+		note = fmt.Sprintf("Showing the first %d of %d+ matches — Replace All scans everything.", len(result.Hits), workspaceReplaceCeil)
+	} else if result.Total > len(result.Hits) {
+		note = fmt.Sprintf("Showing the first %d of %d matches — Replace All scans everything.", len(result.Hits), result.Total)
 	}
 
-	if result.Total > len(result.Hits) {
-		return fmt.Sprintf("Showing the first %d of %d matches — Replace All scans everything.", len(result.Hits), result.Total)
+	// Skipped files are reported apart from the caps: they were never searched.
+	if result.Skipped.Large > 0 {
+		note = strings.TrimSpace(fmt.Sprintf("%s Skipped %d files %s", note, result.Skipped.Large, search.SkippedLargeNote))
 	}
 
-	return result.Note
+	// A missing folder must stay visible whatever else the footer says.
+	return strings.TrimSpace(result.Partial + " " + note)
 }
 
 // receiveSearch drains one finished search on the page loop.

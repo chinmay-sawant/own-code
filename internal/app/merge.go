@@ -65,7 +65,7 @@ func (a *App) openMergeConflict(ctx context.Context, path string) {
 
 	a.ws.ensureFileLoaded(clean)
 
-	full := filepath.Join(a.ws.Root, filepath.FromSlash(clean))
+	full := a.wsFull(clean)
 
 	var (
 		raw        []byte
@@ -162,7 +162,7 @@ func (a *App) openMergeConflict(ctx context.Context, path string) {
 // file is missing, as in a delete/modify conflict.
 func (a *App) recoverConflictText(ctx context.Context, path string) ([]byte, string) {
 	for _, stage := range []string{":2:", ":3:"} {
-		raw, truncated, err := gitBytesCapped(ctx, a.ws.Root, mergeReadLimit, "show", stage+path)
+		raw, truncated, err := gitBytesCapped(ctx, a.gitDir(), mergeReadLimit, "show", stage+a.repoRel(path))
 		if err == nil && len(raw) > 0 {
 			label := "current"
 			if stage == ":3:" {
@@ -191,7 +191,7 @@ func (a *App) loadMergeBase(ctx context.Context, path string, conflicts []merge.
 		}
 	}
 
-	raw, truncated, err := gitBytesCapped(ctx, a.ws.Root, mergeReadLimit, "show", ":1:"+path)
+	raw, truncated, err := gitBytesCapped(ctx, a.gitDir(), mergeReadLimit, "show", ":1:"+a.repoRel(path))
 	if err != nil || len(raw) == 0 {
 		return "", "none", 0
 	}
@@ -539,7 +539,7 @@ func (a *App) toggleMergeCompare() {
 // mergeChangedOnDisk reports whether the working file moved since the merge
 // editor captured its stamp.
 func (a *App) mergeChangedOnDisk(path string) bool {
-	info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path)))
+	info, err := remote.Stat(a.wsFull(path))
 	if err != nil {
 		return a.mergeStamp.exists
 	}
@@ -570,6 +570,7 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 
 	// The result holds the file's own bytes; encoding them again would double
 	// CRLF endings and the BOM.
+	change := a.ws.beforeChange(path)
 	if err := a.ws.writeFileRaw(path, []byte(a.mergeResult)); err != nil {
 		a.showToast("error", "Save failed", err.Error())
 		a.refresh()
@@ -577,10 +578,12 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 		return false
 	}
 
-	if info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(path))); err == nil {
+	if info, err := remote.Stat(a.wsFull(path)); err == nil {
 		a.mergeStamp = mergeFileStamp{exists: true, size: info.Size(), mod: info.ModTime().UnixNano()}
 	}
 
+	change.finish("merge", "")
+	a.dropParkedUndo(path)
 	a.mergeDirty = false
 	a.refreshMergeAfterWrite(ctx, path)
 	a.showToast("success", "Merge result saved", path)
@@ -593,7 +596,8 @@ func (a *App) saveMergeEditor(ctx context.Context) bool {
 // a merge save without resetting the merge editor's scroll position.
 func (a *App) refreshMergeAfterWrite(ctx context.Context, path string) {
 	if !a.ws.Sample && a.ws.Root != "" {
-		if next, err := loadLiveChanges(ctx, a.ws.Root); err == nil {
+		if next, err := loadLiveChanges(ctx, a.gitDir()); err == nil {
+			a.mapChanges(&next)
 			a.changes = next
 			a.statuses = statusMap(next)
 			a.syncFileNav()
@@ -633,7 +637,7 @@ func (a *App) stageMergeConflict(ctx context.Context) {
 	}
 
 	path := a.mergePath
-	if _, err := gitBytes(ctx, a.ws.Root, "add", "--", path); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), "add", "--", a.repoRel(path)); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refresh()
 
@@ -643,7 +647,7 @@ func (a *App) stageMergeConflict(ctx context.Context) {
 	a.leaveMergeMode()
 	a.mode = "changes"
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Conflict staged", path)
+	a.showToast("success", "Conflict staged", a.inRepo(path))
 	a.refresh()
 }
 
@@ -660,7 +664,7 @@ func (a *App) stageConflictPath(ctx context.Context, path string) {
 		return
 	}
 
-	full := filepath.Join(a.ws.Root, filepath.FromSlash(clean))
+	full := a.wsFull(clean)
 	if info, err := remote.Stat(full); err == nil && info.Size() <= mergeReadLimit {
 		if raw, err := remote.ReadFile(full); err == nil && !isBinary(raw) && merge.HasMarkers(string(raw)) { //nolint:gosec // path came from git status under the scanned root
 			a.showToast("error", "Unresolved conflicts", clean+" still contains conflict markers. Resolve it in the merge editor first.")
@@ -670,7 +674,7 @@ func (a *App) stageConflictPath(ctx context.Context, path string) {
 		}
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "add", "--", clean); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), "add", "--", a.repoRel(clean)); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refresh()
 
@@ -683,7 +687,7 @@ func (a *App) stageConflictPath(ctx context.Context, path string) {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Conflict staged", clean)
+	a.showToast("success", "Conflict staged", a.inRepo(clean))
 	a.refresh()
 }
 

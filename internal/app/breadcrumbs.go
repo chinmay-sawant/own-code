@@ -50,6 +50,10 @@ func (a *App) breadcrumbSegments(file string) []breadcrumbSegment {
 				open = findTreeNode(a.ws.Tree, path) != nil
 			}
 		}
+		// The first segment of a composite path is a root ID; show its name.
+		if i == 0 && a.ws != nil && a.ws.rootNode(path) != nil {
+			name = a.ws.rootName(path)
+		}
 		segments = append(segments, breadcrumbSegment{
 			Index:  i,
 			Name:   name,

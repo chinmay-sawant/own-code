@@ -60,6 +60,8 @@ func (a *App) stickyTreeRows() []treeRow {
 					ancestorParentIgnored := stackIgnored[i]
 					row := treeRow{
 						Path:        ancestor.Path,
+						Label:       a.displayPath(ancestor.Path),
+						Root:        depth == 0 && a.ws.composite(),
 						Name:        ancestor.Name,
 						Dir:         true,
 						Open:        true,
@@ -169,6 +171,8 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 		if pos >= start {
 			row := treeRow{
 				Path:        node.Path,
+				Label:       a.displayPath(node.Path),
+				Root:        depth == 0 && a.ws.composite(),
 				Name:        node.Name,
 				Dir:         node.Dir,
 				Ignored:     node.Ignored,
@@ -235,6 +239,7 @@ func (a *App) emitTreePlaceholder(rows *[]treeRow, index *int, start, end int, p
 	}
 	row := treeRow{
 		Path:      path,
+		Label:     a.displayPath(path),
 		Name:      display,
 		Dir:       false,
 		Indent:    a.zx(treePad) + depth*a.zx(treeIndent),
@@ -259,13 +264,19 @@ func (a *App) filteredRows() ([]treeRow, int, int, bool) {
 	all := make([]treeRow, 0, min(len(a.ws.Files), visible))
 
 	for _, file := range a.ws.Files {
-		if !strings.Contains(strings.ToLower(file.Path), query) {
+		if !strings.Contains(strings.ToLower(a.displayPath(file.Path)), query) {
 			continue
+		}
+
+		name := file.Name
+		if a.ws.composite() {
+			name += " — " + a.ws.rootName(rootOf(file.Path))
 		}
 
 		all = append(all, treeRow{
 			Path:        file.Path,
-			Name:        file.Name,
+			Label:       a.displayPath(file.Path),
+			Name:        name,
 			Indent:      a.zx(treePad),
 			Ignored:     file.Ignored,
 			IgnoredNote: file.Ignored,

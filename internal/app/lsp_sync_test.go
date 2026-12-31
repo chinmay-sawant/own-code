@@ -448,7 +448,7 @@ func TestLSPMissingBinaryToastsOnce(t *testing.T) {
 }
 
 func TestLSPSkipsLargeFilesAndDisabled(t *testing.T) {
-	big := strings.Repeat("// pad pad pad pad\n", maxFileBytes/10)
+	big := strings.Repeat("// pad pad pad pad\n", maxEditableBytes/10)
 	app, fake, _ := lspTestApp(t, map[string]string{"big.go": big, "ok.go": "package ok\n", "notes.txt": "hi\n"})
 
 	app.openFile("big.go")

@@ -3,9 +3,10 @@
   {{template "bottom-panel-grip" .}}
   <header class="term-head">
     {{template "bottom-panel-tabs" .}}
-    <span class="problem-summary" aria-live="polite" title="{{.LSP.Total}} problems in {{.LSP.Files}} files">
-      <b>{{.LSP.Total}} problems in {{.LSP.Files}} files</b>
-      <span>{{.LSP.Errors}} errors · {{.LSP.Warnings}} warnings · {{.LSP.Info}} info</span>
+    {{if .LSP.Root.Show}}<button class="root-filter" id="problems-root" data-action="problems-root" type="button" title="Problems of all folders or one folder" aria-label="Folder filter: {{.LSP.Root.Label}}"{{if .Modal}} tabindex="-1"{{end}}>{{.LSP.Root.Label}}</button>{{end}}
+    <span class="problem-summary" aria-live="polite" title="{{.LSP.Shown.Total}} problems in {{.LSP.Shown.Files}} files">
+      <b>{{.LSP.Shown.Total}} problems in {{.LSP.Shown.Files}} files</b>
+      <span>{{if .LSP.Root.Note}}{{.LSP.Root.Note}}{{else}}{{.LSP.Shown.Errors}} errors · {{.LSP.Shown.Warnings}} warnings · {{.LSP.Shown.Info}} info{{end}}</span>
     </span>
     <div class="term-tools">
       <button class="term-tool" id="problems-hide" data-action="problems-toggle" type="button" title="Hide panel" aria-label="Hide Problems panel"{{if .Modal}} tabindex="-1"{{end}}>×</button>
@@ -25,7 +26,7 @@
     {{end}}
   </div>
   <footer class="problem-pager">
-    <span>{{if .LSP.Total}}{{.LSP.First}}–{{.LSP.Last}} of {{.LSP.Total}}{{else}}0 reported{{end}}</span>
+    <span>{{if .LSP.Shown.Total}}{{.LSP.First}}–{{.LSP.Last}} of {{.LSP.Shown.Total}}{{else}}0 reported{{end}}</span>
     <button id="problems-prev" data-action="problems-prev" type="button" aria-label="Previous problems"{{if not .LSP.Prev}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Prev</button>
     <button id="problems-next" data-action="problems-next" type="button" aria-label="Next problems"{{if not .LSP.Next}} disabled{{end}}{{if .Modal}} tabindex="-1"{{end}}>Next</button>
   </footer>
