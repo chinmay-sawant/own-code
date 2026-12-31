@@ -2291,7 +2291,7 @@ func (a *App) onSubmit(ctx context.Context) error {
 		return a.page.Redraw(ctx)
 	}
 
-	if a.editing && !(a.paletteOpen && a.page.Form().FocusID() == "palette") {
+	if a.editing && (!a.paletteOpen || a.page.Form().FocusID() != "palette") {
 		return a.insertNewlineWithIndent(ctx)
 	}
 

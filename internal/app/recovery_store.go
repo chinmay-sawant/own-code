@@ -88,7 +88,7 @@ func readDraft(name, root string) (draftSnapshot, error) {
 	if err != nil {
 		return d, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	const limit = sha256.Size + maxDraftHeader + 1 + maxDraftBytes
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
@@ -119,7 +119,7 @@ var (
 		if err != nil {
 			return err
 		}
-		defer folder.Close()
+		defer func() { _ = folder.Close() }()
 		return folder.Sync()
 	}
 )
@@ -152,7 +152,7 @@ func (s *draftSlot) publish(d draftSnapshot) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	payload := append(append(header, '\n'), d.text...)
 	if err = syncDraft(f, payload); err != nil {
 		return err

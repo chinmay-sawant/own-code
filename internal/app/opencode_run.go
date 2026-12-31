@@ -498,7 +498,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	approver := agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), ask)
-	var toolReg agent.ToolRegistry = baseTools
+	var toolReg = baseTools
 	systemPrompt := openCodeSystemPrompt
 	if p.subagentCfg.Enabled {
 		subMgr, serr := subagent.NewManager(subagent.Config{

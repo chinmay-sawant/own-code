@@ -95,7 +95,7 @@ func (s *Store) transaction(fn func(*sql.Tx) error) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 	if _, err = db.Exec("PRAGMA busy_timeout=750; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;" + schema); err != nil {
 		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") {
@@ -107,7 +107,7 @@ func (s *Store) transaction(fn func(*sql.Tx) error) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = fn(tx); err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (s *Store) Lifetime(path string, end int64) ([]Revision, int64, error) {
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			var r Revision
 			var stamp int64

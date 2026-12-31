@@ -48,7 +48,7 @@ func foreign(name string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	head := make([]byte, headerSize)
 	_, err = io.ReadFull(f, head)
 	return err == nil && string(head[:len(magic)]) == magic && head[len(magic)] != version
@@ -91,7 +91,7 @@ func (s *Store) save(h History) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name()) // fails harmlessly after the rename
+	defer func() { _ = os.Remove(f.Name()) }() // fails harmlessly after the rename
 	_, err = f.Write(data)
 	if err == nil {
 		err = f.Sync()
@@ -170,7 +170,7 @@ func (s *Store) load(path string) (History, bool, error) {
 	if err != nil {
 		return History{}, false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, s.MaxFileBytes+1))
 	if err != nil {
 		return History{}, false, err

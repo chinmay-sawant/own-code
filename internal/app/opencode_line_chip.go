@@ -35,7 +35,7 @@ func (a *App) lineCardChip() (openCodeChip, error) {
 	// symlinks or binaries.
 	rel, ok := a.agentRel(doc.Path)
 	if !ok {
-		return openCodeChip{}, errors.New("Not attached: the file is outside the agent's folder.")
+		return openCodeChip{}, errors.New("Not attached: the file is outside the agent's folder.") //nolint:staticcheck // shown to the user as a sentence
 	}
 	col, err := collectSelectedAgentFiles(root, []string{rel}, a.agentIgnored())
 	if err != nil {

@@ -181,7 +181,7 @@ func TestDamagedStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = db.Exec("DELETE FROM content")
-	db.Close()
+	_ = db.Close()
 	if err != nil {
 		t.Fatal(err)
 	}

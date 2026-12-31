@@ -339,7 +339,7 @@ func (a *App) openCodeChipRoot() (string, error) {
 	root, ok := a.agentRoot()
 	if !ok {
 		if a != nil && a.ws != nil && a.ws.composite() {
-			return "", errors.New(openCodeChooseFolderStatus)
+			return "", errors.New(openCodeChooseFolderStatus) //nolint:staticcheck // shown to the user as a sentence
 		}
 		return "", errors.New("open a project folder first")
 	}

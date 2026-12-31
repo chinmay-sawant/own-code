@@ -227,7 +227,7 @@ func (a *App) exportRevision(ctx context.Context, path string) error {
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	f, err := root.OpenFile(filepath.FromSlash(rel), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())

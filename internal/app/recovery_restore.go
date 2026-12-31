@@ -289,7 +289,7 @@ func (a *App) writeEditorFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if err := root.WriteFile(filepath.FromSlash(rel), encoded, workspaceFileMode); err != nil {
 		return err
 	}

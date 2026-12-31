@@ -205,13 +205,12 @@ func TestLocalHistoryViews(t *testing.T) {
 	editDraft(t, a, long, "// héllo 世界 changed ✓\n")
 	historyAction(t, a, "browse")
 	historyShot(t, a, "history-long-dark")
-	start := time.Now()
 	for i := range 50 {
 		if err := a.ws.history.store.Record(long, "checkpoint", "UTF-8", "LF", []byte(strconv.Itoa(i))); err != nil {
 			t.Fatal(err)
 		}
 	}
-	start = time.Now()
+	start := time.Now()
 	historyAction(t, a, "browse")
 	t.Logf("open a list of %d revisions: %v", len(a.revisions.versions), time.Since(start))
 	historyAction(t, a, strconv.FormatInt(a.revisions.versions[49].ID, 10))

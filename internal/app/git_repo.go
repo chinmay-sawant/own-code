@@ -337,7 +337,7 @@ func (a *App) followFocusedRepo(ctx context.Context) {
 	if !a.ws.composite() || a.commitDialogOpen || a.confirmOpen {
 		return
 	}
-	if repo, ok := a.focusedRepo(); ok && repo.dir != a.gitDir() && !(a.scm.pinned && a.gitDir() != "") {
+	if repo, ok := a.focusedRepo(); ok && repo.dir != a.gitDir() && (!a.scm.pinned || a.gitDir() == "") {
 		a.useRepo(ctx, repo)
 		return
 	}

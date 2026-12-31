@@ -34,7 +34,7 @@ func TestMultiRootAcceptHelper(t *testing.T) {
 	}
 	a.folders["blinkless"] = false
 	a.persistSession()
-	os.Stdout.WriteString("ready\n")
+	_, _ = os.Stdout.WriteString("ready\n")
 	time.Sleep(time.Minute)
 }
 

@@ -89,7 +89,7 @@ func TestV005TwoPaneHelper(t *testing.T) {
 		t.Fatal(a.toast)
 	}
 	a.persistSession()
-	os.Stdout.WriteString("ready\n")
+	_, _ = os.Stdout.WriteString("ready\n")
 	time.Sleep(time.Minute)
 }
 
@@ -248,7 +248,7 @@ func TestV005LargeHelper(t *testing.T) {
 	if !a.flushDrafts() {
 		t.Fatal(a.toast)
 	}
-	os.Stdout.WriteString("ready\n")
+	_, _ = os.Stdout.WriteString("ready\n")
 	time.Sleep(time.Minute)
 }
 
