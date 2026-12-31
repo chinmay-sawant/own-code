@@ -955,6 +955,15 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.toggleSearchWholeWord(ctx)
 			return a.page.Form().Focus(ctx, "workspace-search")
 		}},
+		"search-root": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.cycleSearchRoot(ctx)
+			return a.page.Form().Focus(ctx, "workspace-search")
+		}},
+		"symbols-root": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.cycleSymbolRoot()
+			return a.page.Form().Focus(ctx, "palette")
+		}},
+		"problems-root":      {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.cycleProblemRoot(); return nil }},
 		"search-replace-all": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openReplaceConfirm(ctx) }},
 		"replace-undo":       {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.undoWorkspaceReplace(ctx) }},
 		"search-prev":        {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.searchStep(-1); return nil }},

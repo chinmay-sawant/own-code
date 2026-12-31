@@ -91,7 +91,7 @@ func (a *App) ResolvePasteDir(ctxPath string) string {
 		}
 	}
 
-	return ""
+	return a.activeRoot()
 }
 
 // resolvePasteCandidate maps one workspace path to its paste directory:
@@ -105,7 +105,7 @@ func (a *App) resolvePasteCandidate(path string) (string, bool) {
 	}
 
 	if clean == "" {
-		return "", true
+		return a.activeRoot(), true
 	}
 
 	if isDir, found := a.lookupTreePath(clean); found {
@@ -122,7 +122,7 @@ func (a *App) resolvePasteCandidate(path string) (string, bool) {
 		return "", false
 	}
 
-	if info, err := remote.Stat(filepath.Join(a.ws.Root, filepath.FromSlash(clean))); err == nil && info.IsDir() {
+	if info, err := remote.Stat(a.ws.Abs(clean)); err == nil && info.IsDir() {
 		return clean, true
 	}
 
@@ -202,12 +202,20 @@ func (a *App) PastePendingCopies(dstDir string) ([]string, error) {
 
 	var cut []string
 
+	var failure error
+
+	moved := map[string]string{}
+
 	for _, src := range staged.SrcPaths {
+		if staged.IsCut && !filepath.IsAbs(src) && ws.holdsRoot(src) {
+			failure = fmt.Errorf("move %s: %w", a.displayPath(src), errRootFolder)
+
+			break
+		}
+
 		rel, err := a.pasteOneSource(dir, src)
 		if err != nil {
-			if len(rels) == 0 {
-				return nil, err
-			}
+			failure = err
 
 			break
 		}
@@ -216,11 +224,27 @@ func (a *App) PastePendingCopies(dstDir string) ([]string, error) {
 
 		if staged.IsCut && !filepath.IsAbs(src) {
 			cut = append(cut, src)
+			moved[src] = rel
 		}
 	}
 
+	if failure != nil && len(rels) == 0 {
+		return nil, failure
+	}
+
 	if len(cut) > 0 {
-		a.removeCutSources(cut)
+		removed, err := a.removeCutSources(cut)
+		if failure == nil {
+			failure = err
+		}
+		// Open buffers, unsaved text included, follow the files that moved.
+		if ws.composite() && len(removed) > 0 {
+			renames := map[string]string{}
+			for _, src := range removed {
+				renames[src] = moved[src]
+			}
+			a.forgetExplorerDocs(nil, renames)
+		}
 	}
 
 	if staged.IsCut {
@@ -228,7 +252,7 @@ func (a *App) PastePendingCopies(dstDir string) ([]string, error) {
 		a.clearExplorerSel()
 	}
 
-	return rels, nil
+	return rels, failure
 }
 
 // pasteOneSource copies one staged source (file or folder) into dir and
@@ -247,17 +271,11 @@ func (a *App) pasteOneSource(dir, src string) (string, error) {
 			return "", fmt.Errorf("cannot paste %q: no folder name", src)
 		}
 
-		dst := filepath.Join(ws.Root, filepath.FromSlash(rel))
-		from := src
-		if !filepath.IsAbs(from) {
-			from = filepath.Join(ws.Root, filepath.FromSlash(from))
-		}
-
-		if err := remote.MkdirAll(dst, workspaceDirMode); err != nil {
+		if err := ws.requireRoot(rel); err != nil {
 			return "", fmt.Errorf("paste %s: %w", src, err)
 		}
 
-		if err := os.CopyFS(dst, os.DirFS(from)); err != nil {
+		if err := copyTree(ws.Abs(src), ws.Abs(rel)); err != nil {
 			return "", fmt.Errorf("paste %s: %w", src, err)
 		}
 
@@ -327,7 +345,7 @@ func isPasteSourceDir(ws *workspace, src string) bool {
 			return node.Dir
 		}
 
-		path = filepath.Join(ws.Root, filepath.FromSlash(src))
+		path = ws.Abs(src)
 	}
 
 	info, err := remote.Stat(path)
@@ -336,18 +354,24 @@ func isPasteSourceDir(ws *workspace, src string) bool {
 }
 
 // removeCutSources deletes moved workspace sources and rescans their
-// parents. Absolute host sources are never cut, so only relative paths
-// arrive here.
-func (a *App) removeCutSources(srcs []string) {
+// parents. It returns the sources that are gone; the first failed removal is
+// reported, since the file then exists in both places. Absolute host sources
+// are never cut, so only relative paths arrive here.
+func (a *App) removeCutSources(srcs []string) ([]string, error) {
 	ws := a.ws
 	if ws == nil {
-		return
+		return nil, nil
 	}
+
+	var (
+		removed []string
+		failure error
+	)
 
 	parents := map[string]bool{}
 
 	for _, src := range srcs {
-		full := filepath.Join(ws.Root, filepath.FromSlash(src))
+		full := ws.Abs(src)
 		changes := ws.beforeTree(src)
 		files := a.undoFiles(src)
 		var err error
@@ -357,31 +381,39 @@ func (a *App) removeCutSources(srcs []string) {
 			err = remote.Remove(full)
 		}
 		if err == nil {
+			removed = append(removed, src)
 			finishAll(changes, "deleted")
 			for _, path := range files {
 				a.dropParkedUndo(path)
 			}
+		} else if failure == nil {
+			failure = fmt.Errorf("copied, but the source %s was not removed: %w", a.displayPath(src), err)
 		}
 
 		parents[dirName(src)] = true
 	}
 
 	if ws.Lazy {
+		for _, src := range removed {
+			ws.dropPath(src)
+		}
 		for parent := range parents {
 			if parent != "" {
 				_ = ws.loadDir(parent)
 			}
 		}
 
-		return
+		return removed, failure
 	}
 
 	next, delta, err := rescanDiskWorkspace(ws.Root, ws, a.scanLimit)
 	if err != nil {
-		return
+		return removed, failure
 	}
 
 	a.installRescan(next, delta)
+
+	return removed, failure
 }
 
 // readPasteSource reads a staged copy source. Absolute paths come from the
@@ -432,9 +464,9 @@ const (
 	maxPasteNameTries = 1000
 )
 
-// pastePathExists reports whether a slash-relative path exists on disk.
-func pastePathExists(root, rel string) bool {
-	_, err := remote.Stat(filepath.Join(root, filepath.FromSlash(rel)))
+// pastePathExists reports whether a workspace path exists on disk.
+func pastePathExists(ws *workspace, rel string) bool {
+	_, err := remote.Stat(ws.Abs(rel))
 
 	return err == nil
 }
@@ -451,20 +483,20 @@ func uniquePasteCopyPath(ws *workspace, dir, base string) (string, error) {
 		return dir + "/" + name
 	}
 
-	if ws.ByPath[join(base)] == nil && !pastePathExists(ws.Root, join(base)) {
+	if ws.ByPath[join(base)] == nil && !pastePathExists(ws, join(base)) {
 		return join(base), nil
 	}
 
 	ext := filepath.Ext(base)
 	stem := strings.TrimSuffix(base, ext)
 
-	if candidate := join(stem + firstPasteCopySuffix + ext); ws.ByPath[candidate] == nil && !pastePathExists(ws.Root, candidate) {
+	if candidate := join(stem + firstPasteCopySuffix + ext); ws.ByPath[candidate] == nil && !pastePathExists(ws, candidate) {
 		return candidate, nil
 	}
 
 	for i := pasteCopyStart; i <= maxPasteNameTries; i++ {
 		candidate := join(fmt.Sprintf("%s (copy %d)%s", stem, i, ext))
-		if ws.ByPath[candidate] == nil && !pastePathExists(ws.Root, candidate) {
+		if ws.ByPath[candidate] == nil && !pastePathExists(ws, candidate) {
 			return candidate, nil
 		}
 	}

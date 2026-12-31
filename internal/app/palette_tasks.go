@@ -27,6 +27,8 @@ type taskDef struct {
 	ID    string
 	Label string
 	Line  string
+	// Dir is the folder a multi-root task runs in; empty otherwise.
+	Dir string
 }
 
 var (
@@ -181,19 +183,44 @@ func npmTasks(root string) []taskDef {
 	return out
 }
 
+// workspaceTasks lists the tasks of the open workspace. In a multi-root
+// workspace each readable folder is detected on its own and the task ID is
+// "<rootID>/<kind:name>", so the choice stays bound to that folder.
+func (a *App) workspaceTasks() []taskDef {
+	if a.ws == nil || a.ws.Sample || a.ws.Root == "" {
+		return nil
+	}
+	if !a.ws.composite() {
+		return detectTasks(a.ws.Root)
+	}
+	var out []taskDef
+	for _, r := range a.ws.Roots() {
+		if r.Err != "" {
+			continue
+		}
+		for _, t := range detectTasks(r.Dir) {
+			t.ID = string(r.ID) + "/" + t.ID
+			t.Label += " — " + r.Name
+			t.Dir = r.Dir
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // runTask types one detected task into the integrated terminal, opening it
-// when needed. The task is re-resolved by id from a fresh detection.
+// when needed. The task is re-resolved by id from a fresh detection. A
+// multi-root task always gets a new shell in its own folder: an existing one
+// may be elsewhere or busy.
 func (a *App) runTask(ctx context.Context, id string) {
 	var task *taskDef
 
-	if a.ws != nil && !a.ws.Sample && a.ws.Root != "" {
-		for _, t := range detectTasks(a.ws.Root) {
-			if t.ID == id {
-				t := t
-				task = &t
+	for _, t := range a.workspaceTasks() {
+		if t.ID == id {
+			t := t
+			task = &t
 
-				break
-			}
+			break
 		}
 	}
 
@@ -209,12 +236,20 @@ func (a *App) runTask(ctx context.Context, id string) {
 		return
 	}
 
-	if !a.termOpen || a.term == nil {
+	started := task.Line
+
+	switch {
+	case task.Dir != "":
+		if !a.startTerminalIn(ctx, a.terminalShell(), task.Dir) {
+			return
+		}
+		started += " in " + task.Dir
+	case !a.termOpen || a.term == nil:
 		a.toggleTerminal(ctx)
-	} else {
+	default:
 		a.focusTerminal(ctx)
 	}
 
 	a.writeTerminal([]byte(task.Line + "\r"))
-	a.showToast("info", "Task started", task.Line)
+	a.showToast("info", "Task started", started)
 }

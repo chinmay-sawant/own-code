@@ -358,6 +358,7 @@ func (a *App) buildGroupView(group int, rect paneRect, hasRect bool, originX, or
 	}
 
 	s.Active = doc.Path
+	s.ActiveTitle = a.displayPath(doc.Path)
 	s.Crumbs = a.crumbsWithSymbols(doc, group)
 	// Deferred: the row's labels are filled in below, on every return path.
 	defer func() { a.fitGroupBar(&s, doc) }()

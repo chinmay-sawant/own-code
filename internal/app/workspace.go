@@ -103,6 +103,8 @@ type workspace struct {
 	// adds the user scan layer. loadNode and walkIgnoredDir consult it so
 	// lazy expansion respects excludes; search consults it separately.
 	scanFilter *scanExcludes
+	// multi is set for a multi-root composite (workspace_multi.go).
+	multi *compositeState
 }
 
 // loadSampleWorkspace scans the embedded demo project.
@@ -276,6 +278,9 @@ func walkSSHTree(cur string, d fs.DirEntry, fn fs.WalkDirFunc) error {
 }
 
 func loadDiskWorkspaceLazyInner(root string, filter *scanExcludes) (*workspace, error) {
+	if isWorkspaceFile(root) {
+		return loadCompositeWorkspace(root, filter)
+	}
 	abs, err := resolveWorkspaceRoot(root)
 	if err != nil {
 		return nil, fmt.Errorf("workspace path: %w", err)
@@ -384,6 +389,10 @@ func loadDiskWorkspaceInner(root string, limit int, filter *scanExcludes) (*work
 }
 
 func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, filter *scanExcludes, progress func(files int)) (*workspace, error) {
+	// A composite is always lazy, so the file limit does not apply.
+	if isWorkspaceFile(root) {
+		return loadCompositeWorkspace(root, filter)
+	}
 	if limit <= 0 {
 		limit = MaxWorkspaceFiles
 	}
@@ -757,6 +766,10 @@ func (w *workspace) applyScanFilter() {
 	if w == nil || filter == nil || filter.scan == nil {
 		return
 	}
+	if w.composite() {
+		w.pruneExcluded()
+		return
+	}
 	kept := w.Files[:0]
 	for _, meta := range w.Files {
 		if meta == nil {
@@ -1028,6 +1041,11 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return nil, fmt.Errorf("path escapes workspace: %s", path)
 	}
+	if w.composite() {
+		if _, _, _, ok := w.Locate(path); !ok {
+			return nil, fmt.Errorf("path is not in a workspace folder: %s", path)
+		}
+	}
 
 	name := filepath.Base(clean)
 	var size int64
@@ -1046,7 +1064,7 @@ func (w *workspace) ensureFile(path string) (*fileMeta, error) {
 		}
 		size = info.Size()
 	} else {
-		abs := joinWorkspacePath(w.Root, clean)
+		abs := w.Abs(filepath.ToSlash(clean))
 		info, err := remote.Stat(abs)
 		if err != nil {
 			return nil, err
@@ -1276,7 +1294,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 	}
 
 	node.Loaded = true
-	dir := joinWorkspacePath(w.Root, node.Path)
+	dir := w.Abs(node.Path)
 	entries, err := remote.ReadDir(dir)
 	if err != nil {
 		return err
@@ -1290,12 +1308,12 @@ func (w *workspace) loadNode(node *fileNode) error {
 			if !node.Ignored && skipDir(name) {
 				continue
 			}
-			if strings.Count(rel, "/") >= maxTreeDepth {
+			if w.treeDepth(rel) >= maxTreeDepth {
 				continue
 			}
 			// Custom scan excludes hide the dir row entirely, even on
 			// lazy expansion.
-			if w.scanFilter != nil && w.scanFilter.excludedByScan(rel, true) {
+			if w.scanFilter != nil && w.scanFilter.excludedByScan(w.relInRoot(rel), true) {
 				continue
 			}
 			child := findChild(node.Children, name)
@@ -1316,7 +1334,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 			if skipExt(name) {
 				continue
 			}
-			if w.scanFilter != nil && w.scanFilter.excludedByScan(rel, false) {
+			if w.scanFilter != nil && w.scanFilter.excludedByScan(w.relInRoot(rel), false) {
 				continue
 			}
 			info, err := entry.Info()
@@ -1349,9 +1367,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 	}
 
 	sortTree(node.Children)
-	sort.Slice(w.Files, func(i, j int) bool {
-		return strings.ToLower(w.Files[i].Path) < strings.ToLower(w.Files[j].Path)
-	})
+	sortFiles(w.Files)
 
 	return nil
 }
@@ -1494,6 +1510,13 @@ func (w *workspace) diskPath(path string) (string, error) {
 	}
 	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path escapes workspace: %s", path)
+	}
+	if w.composite() {
+		// Locate sees the raw path: ".." must not cross into another root.
+		if _, _, _, ok := w.Locate(path); !ok {
+			return "", fmt.Errorf("path is not in a workspace folder: %s", path)
+		}
+		return w.Abs(path), nil
 	}
 
 	return joinWorkspacePath(w.Root, clean), nil

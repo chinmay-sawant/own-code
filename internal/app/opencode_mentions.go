@@ -177,8 +177,7 @@ func (a *App) openCodeMentionCandidates(query string) []openCodeMentionCandidate
 		}
 	}
 	if len(lq) >= 3 && strings.HasPrefix("problems", lq) && a != nil && a.lspm != nil {
-		a.lspm.rebuildProblems()
-		for _, p := range a.lspm.problems {
+		for _, p := range a.agentProblems() {
 			if len(out) >= 4+maxOpenCodeProblemPicks || isSensitiveAgentContextPath(p.Path) {
 				continue
 			}
@@ -194,13 +193,23 @@ func (a *App) openCodeMentionCandidates(query string) []openCodeMentionCandidate
 		score int
 	}
 	var hits []scored
+	ignored := a.agentIgnored()
 	for i, f := range a.ws.Files {
 		if i >= maxOpenCodeMentionScan {
 			break
 		}
-		if f == nil || f.Ignored || f.Big || isSensitiveAgentContextPath(f.Path) || pathIgnored(a.ws.ignored, f.Path) ||
-			containsAgentContextPathComponent(f.Path, ".git") {
+		if f == nil || f.Ignored || f.Big {
 			continue
+		}
+		rel, ok := a.agentRel(f.Path)
+		if !ok || isSensitiveAgentContextPath(rel) || pathIgnored(ignored, rel) ||
+			containsAgentContextPathComponent(rel, ".git") {
+			continue
+		}
+		if a.ws.composite() {
+			copied := *f
+			copied.Path, copied.Dir = rel, dirName(rel)
+			f = &copied
 		}
 		score, _, ok := fuzzyMatch(query, f.Path)
 		if !ok {
@@ -327,10 +336,20 @@ func (a *App) addOpenCodeChip(chip openCodeChip) error {
 }
 
 func (a *App) openCodeChipRoot() (string, error) {
-	if a == nil || a.ws == nil || a.ws.Sample {
+	root, ok := a.agentRoot()
+	if !ok {
+		if a != nil && a.ws != nil && a.ws.composite() {
+			return "", errors.New(openCodeChooseFolderStatus)
+		}
 		return "", errors.New("open a project folder first")
 	}
-	return canonicalWorkspaceRoot(a.ws.Root)
+	return canonicalWorkspaceRoot(root)
+}
+
+// editShows reports whether the edit buffer is the agent path rel.
+func (a *App) editShows(rel string) bool {
+	got, ok := a.agentRel(a.editPath())
+	return ok && got == rel
 }
 
 // captureOpenCodeChip reads only what the picked source names.
@@ -358,8 +377,8 @@ func (a *App) captureOpenCodeChip(cand openCodeMentionCandidate) (openCodeChip, 
 	case openCodeChipFile:
 		path := cand.Path
 		if path == "" {
-			path = a.editPath()
-			if path == "" {
+			var ok bool
+			if path, ok = a.agentRel(a.editPath()); !ok {
 				return openCodeChip{}, errors.New("there is no active file")
 			}
 		}
@@ -383,10 +402,10 @@ func boolNote(b bool, s string) string {
 }
 
 func (a *App) captureOpenCodeFileChip(root, path string) (openCodeChip, error) {
-	if a.editing && a.edit != nil && a.editPath() == path && a.dirty[path] {
+	if a.editing && a.edit != nil && a.editShows(path) && a.dirty[a.editPath()] {
 		return a.captureOpenCodeBufferChip(root, path)
 	}
-	col, err := collectSelectedAgentFiles(root, []string{path}, a.ws.ignored)
+	col, err := collectSelectedAgentFiles(root, []string{path}, a.agentIgnored())
 	if err != nil {
 		return openCodeChip{}, err
 	}
@@ -416,7 +435,7 @@ func (a *App) captureOpenCodeFileChip(root, path string) (openCodeChip, error) {
 // so the model sees what the user sees. The same path rules apply as for a
 // disk file; the chip is marked as a buffer snapshot.
 func (a *App) captureOpenCodeBufferChip(root, path string) (openCodeChip, error) {
-	col, err := collectSelectedAgentFiles(root, []string{path}, a.ws.ignored)
+	col, err := collectSelectedAgentFiles(root, []string{path}, a.agentIgnored())
 	if err != nil {
 		return openCodeChip{}, err
 	}
@@ -450,7 +469,7 @@ var sensitiveDiffExcludes = []string{
 }
 
 func (a *App) captureOpenCodeDiffChip(root string) (openCodeChip, error) {
-	return captureOpenCodeDiffChipFor(root, a.ws.ignored)
+	return captureOpenCodeDiffChipFor(root, a.agentIgnored())
 }
 
 // captureOpenCodeDiffChipFor touches no App state, so it may run off the UI
@@ -518,8 +537,7 @@ func (a *App) openCodeProblemsStale(root string, chip openCodeChip) string {
 		return "no language-server problems are available now"
 	}
 	if chip.Label == "problem" {
-		a.lspm.rebuildProblems()
-		for _, p := range a.lspm.problems {
+		for _, p := range a.agentProblems() {
 			if openCodeProblemLine(p) == chip.Text {
 				return ""
 			}
@@ -586,10 +604,9 @@ func (a *App) captureOpenCodeProblemsChip(root string) (openCodeChip, error) {
 	if a.lspm == nil {
 		return openCodeChip{}, errors.New("no language-server problems are available")
 	}
-	a.lspm.rebuildProblems()
 	var b strings.Builder
 	n, total := 0, 0
-	for _, p := range a.lspm.problems {
+	for _, p := range a.agentProblems() {
 		if isSensitiveAgentContextPath(p.Path) {
 			continue
 		}
@@ -624,7 +641,7 @@ func (a *App) openCodeChipStale(chip openCodeChip) string {
 	switch chip.Kind {
 	case openCodeChipFile:
 		if chip.FromBuffer {
-			if !a.editing || a.edit == nil || a.editPath() != chip.Path {
+			if !a.editing || a.edit == nil || !a.editShows(chip.Path) {
 				return "the editor no longer shows that file"
 			}
 			sum := sha256.Sum256([]byte(a.edit.Text()))
@@ -633,7 +650,7 @@ func (a *App) openCodeChipStale(chip openCodeChip) string {
 			}
 			return ""
 		}
-		col, err := collectSelectedAgentFiles(root, []string{chip.Path}, a.ws.ignored)
+		col, err := collectSelectedAgentFiles(root, []string{chip.Path}, a.agentIgnored())
 		if err != nil || len(col.Files) == 0 || col.Files[0].Version != chip.Version {
 			return "the file changed since it was attached"
 		}
@@ -647,7 +664,7 @@ func (a *App) openCodeChipStale(chip openCodeChip) string {
 	case openCodeChipLines:
 		return a.openCodeLinesStale(chip)
 	case openCodeChipSelection:
-		if !a.editing || a.edit == nil || a.editPath() != chip.Path {
+		if !a.editing || a.edit == nil || !a.editShows(chip.Path) {
 			return "the editor no longer shows that file"
 		}
 		sum := sha256.Sum256([]byte(a.edit.Text()))
@@ -774,10 +791,7 @@ func (a *App) composeOpenCodeUserTextAsync(prompt string) (string, func() string
 	}
 	var recheck func() string
 	if len(diffs) > 0 {
-		ignored := make(map[string]bool, len(a.ws.ignored))
-		for k, v := range a.ws.ignored {
-			ignored[k] = v
-		}
+		ignored := a.agentIgnored()
 		recheck = func() string {
 			for _, c := range diffs {
 				cur, err := captureOpenCodeDiffChipFor(c.Root, ignored)

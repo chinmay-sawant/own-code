@@ -26,14 +26,14 @@
       {{end}}
       {{range $t := .Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
-        <button class="tab-main" id="tab-{{$t.Index}}" data-action="tab:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Enter or Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
+        <button class="tab-main" id="tab-{{$t.Index}}" data-action="tab:{{$t.Index}}" type="button" title="{{$t.Label}}{{if $t.Preview}} (preview — Enter or Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
           {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab-dot-{{$t.Index}}"></span>{{end}}
           <span class="tab-status {{$t.StatusClass}}">{{$t.Status}}</span>
         </button>
-        <button class="tab-x" id="tab-close-{{$t.Index}}" data-action="tab-close:{{$t.Index}}" type="button" title="Close {{$t.Path}}" aria-label="Close {{$t.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>×</button>
+        <button class="tab-x" id="tab-close-{{$t.Index}}" data-action="tab-close:{{$t.Index}}" type="button" title="Close {{$t.Label}}" aria-label="Close {{$t.Name}}"{{if $.Modal}} tabindex="-1"{{end}}>×</button>
       </div>
       {{end}}
     </div>
@@ -308,14 +308,14 @@
     <div class="tabs">
       {{range $t := .Second.Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
-        <button class="tab-main" id="tab2-{{$t.Index}}" data-action="tab2:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
+        <button class="tab-main" id="tab2-{{$t.Index}}" data-action="tab2:{{$t.Index}}" type="button" title="{{$t.Label}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
           {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab2-dot-{{$t.Index}}"></span>{{end}}
           <span class="tab-status {{$t.StatusClass}}">{{$t.Status}}</span>
         </button>
-        <button class="tab-x" id="tab2-close-{{$t.Index}}" data-action="tab2-close:{{$t.Index}}" type="button" title="Close {{$t.Path}}" aria-label="Close {{$t.Name}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>×</button>
+        <button class="tab-x" id="tab2-close-{{$t.Index}}" data-action="tab2-close:{{$t.Index}}" type="button" title="Close {{$t.Label}}" aria-label="Close {{$t.Name}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>×</button>
       </div>
       {{end}}
     </div>
@@ -335,7 +335,7 @@
     {{if .Second.Active}}
     {{if not .Second.Hide.Status}}<span class="cstat {{.Second.StatusClass}}" id="crumb-status-2">{{.Second.Status}}</span>{{end}}
     {{if not .Second.Hide.Lang}}<span class="lang-pill lang-{{.Second.Lang}}" id="crumb-lang-2">{{.Second.LangLabel}}</span>{{end}}
-    {{if not .Second.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.Active}}">{{range .Second.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-2-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
+    {{if not .Second.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-2" title="{{.Second.ActiveTitle}}">{{range .Second.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-2-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-2-{{.Index}}" data-action="crumb-open:1:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
     {{if .Second.Find}}
     {{template "findbar" $}}
     {{else}}
@@ -418,14 +418,14 @@
     <div class="tabs">
       {{range $t := $pane.Tabs}}
       <div class="tab{{if $t.Active}} on{{end}}{{if $t.Preview}} preview-tab{{end}}{{if $t.Pinned}} pinned{{end}}{{if $t.Dragging}} dragging{{end}}{{if $t.DropBefore}} drop-before{{end}}{{if $t.DropAfter}} drop-after{{end}}">
-        <button class="tab-main" id="tab-{{$pane.Num}}-{{$t.Index}}" data-action="tab-{{$pane.Num}}:{{$t.Index}}" type="button" title="{{$t.Path}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
+        <button class="tab-main" id="tab-{{$pane.Num}}-{{$t.Index}}" data-action="tab-{{$pane.Num}}:{{$t.Index}}" type="button" title="{{$t.Label}}{{if $t.Preview}} (preview — Ctrl+K to pin){{end}}{{if $t.Pinned}} (pinned){{end}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>
           {{if $t.Pinned}}<svg class="tab-pin" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h6M6 2v5l-2.5 3h9L10 7V2M8 10v4.5"/></svg>{{end}}
           <span class="ficon sm lang-{{$t.Lang}}">{{$t.Badge}}</span>
           <span class="tab-name{{if $t.Preview}} preview-name{{end}}">{{$t.Name}}</span>
           {{if $t.Dirty}}<span class="tab-dot" id="tab-{{$pane.Num}}-dot-{{$t.Index}}"></span>{{end}}
           <span class="tab-status {{$t.StatusClass}}">{{$t.Status}}</span>
         </button>
-        <button class="tab-x" id="tab-{{$pane.Num}}-close-{{$t.Index}}" data-action="close-tab-{{$pane.Num}}:{{$t.Index}}" type="button" title="Close {{$t.Path}}" aria-label="Close {{$t.Name}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>×</button>
+        <button class="tab-x" id="tab-{{$pane.Num}}-close-{{$t.Index}}" data-action="close-tab-{{$pane.Num}}:{{$t.Index}}" type="button" title="Close {{$t.Label}}" aria-label="Close {{$t.Name}}"{{if $.Terminal.Focus}} tabindex="-1"{{end}}>×</button>
       </div>
       {{end}}
     </div>
@@ -440,7 +440,7 @@
     {{if $pane.Active}}
     {{if not $pane.Hide.Status}}<span class="cstat {{$pane.StatusClass}}">{{$pane.Status}}</span>{{end}}
     {{if not $pane.Hide.Lang}}<span class="lang-pill lang-{{$pane.Lang}}">{{$pane.LangLabel}}</span>{{end}}
-    {{if not $pane.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-{{$pane.Num}}" title="{{$pane.Active}}">{{range $pane.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{$pane.Num}}-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{$pane.Num}}-{{.Index}}" data-action="crumb-open:{{$pane.Group}}:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
+    {{if not $pane.Hide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path-{{$pane.Num}}" title="{{$pane.ActiveTitle}}">{{range $pane.Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{$pane.Num}}-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{$pane.Num}}-{{.Index}}" data-action="crumb-open:{{$pane.Group}}:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
     {{if $pane.Find}}
     {{template "findbar" $}}
     {{else}}
@@ -532,7 +532,7 @@
 {{define "code-crumbs"}}
       {{if not .CrumbHide.Status}}<span class="cstat {{.StatusClass}}" id="crumb-status">{{.Status}}</span>{{end}}
       {{if not .CrumbHide.Lang}}<span class="lang-pill lang-{{.Lang}}" id="crumb-lang">{{.LangLabel}}</span>{{end}}
-      {{if not .CrumbHide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.Active}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
+      {{if not .CrumbHide.Path}}<div class="crumb-path file-path crumb-breadcrumbs" id="crumb-path" title="{{.ActiveTitle}}">{{range .Crumbs}}{{if .Symbol}}<button class="crumb-segment symbol{{if .Last}} active{{end}}" id="crumb-symbol-{{.Index}}" data-action="outline:{{.Line}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="{{.Kind}} {{.Name}} · line {{.Line}}">{{.Name}}</button>{{else if .Open}}<button class="crumb-segment{{if .Active}} active{{end}}" id="crumb-segment-{{.Index}}" data-action="crumb-open:0:{{.Path}}" type="button"{{if $.Modal}} tabindex="-1"{{end}} title="Browse siblings of {{.Name}}">{{.Name}}</button>{{else}}<span class="crumb-segment{{if .Active}} active{{end}}">{{.Name}}</span>{{end}}{{if not .Last}}<span class="crumb-separator">›</span>{{end}}{{end}}</div>{{end}}
       {{if .Editing}}
       <span class="tabs-fill"></span>
       {{if .EditDirty}}{{if not .CrumbHide.Flag}}<span class="edit-flag" id="edit-flag">Changes made</span>{{end}}{{end}}

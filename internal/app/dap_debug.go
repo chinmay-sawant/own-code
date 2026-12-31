@@ -87,12 +87,6 @@ func (a *App) ensureDebug() *debugState {
 			status:      "idle",
 		}
 	}
-	if a.debug.breakpoints == nil {
-		a.debug.breakpoints = map[string]map[int]bool{}
-	}
-	if a.debug.status == "" {
-		a.debug.status = "idle"
-	}
 	return a.debug
 }
 
@@ -107,6 +101,13 @@ func (a *App) debugWorkspacePath(p string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {
 		return ""
+	}
+	if a != nil && a.ws != nil && a.ws.composite() {
+		// Adapter paths are absolute; breakpoints are keyed by workspace path.
+		if rel, ok := a.ws.PathFor(p); ok {
+			return rel
+		}
+		return filepath.ToSlash(p)
 	}
 	if a != nil && a.ws != nil && !a.ws.Sample && a.ws.Root != "" {
 		cleanRoot := filepath.Clean(a.ws.Root)
@@ -129,6 +130,9 @@ func (a *App) debugAdapterPath(relPath string) string {
 	if a != nil && a.ws != nil && !a.ws.Sample && a.ws.Root != "" {
 		if disk, err := a.ws.diskPath(relPath); err == nil && disk != "" {
 			return disk
+		}
+		if a.ws.composite() {
+			return ""
 		}
 		return filepath.Join(a.ws.Root, filepath.FromSlash(relPath))
 	}
@@ -301,10 +305,25 @@ func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterA
 		return errors.New("debug adapter command is required")
 	}
 
+	// The launch folder is resolved once; later focus changes cannot move it.
+	dir := a.debugWorkDir()
+	if a.ws != nil && a.ws.composite() {
+		if programPath == "" {
+			r, _ := a.commandRoot()
+			programPath = string(r.ID)
+		}
+		root, _, _, ok := a.ws.Locate(programPath)
+		if !ok || a.ws.requireRoot(programPath) != nil {
+			err := fmt.Errorf("%s is not in an available workspace folder", programPath)
+			a.setDebugError(err)
+			return err
+		}
+		dir = root
+	}
+
 	_ = a.debugStop(ctx)
 
 	ds := a.ensureDebug()
-	dir := a.debugWorkDir()
 
 	ds.mu.Lock()
 	ds.sessionSeq++
@@ -362,6 +381,9 @@ func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterA
 	ds.running = false
 	ds.paused = false
 	ds.status = "starting"
+	if a.ws != nil && a.ws.composite() {
+		appendDebugOutputLocked(ds, "Debugging in "+dir)
+	}
 	ds.mu.Unlock()
 
 	callCtx, cancel := context.WithTimeout(ctx, debugLaunchTimeout)
@@ -478,6 +500,15 @@ func (a *App) abortDebugSession(seq uint64, err error) {
 // debugStartDefault launches Delve (`dlv dap`) for the active Go package or workspace.
 func (a *App) debugStartDefault(ctx context.Context) error {
 	program := "."
+	if a.ws != nil && a.ws.composite() {
+		r, ok := a.commandRoot()
+		if !ok {
+			err := errors.New("the folder of the focused file is not available")
+			a.setDebugError(err)
+			return err
+		}
+		program = string(r.ID)
+	}
 	if doc := a.activeDoc(); doc != nil && doc.Path != "" {
 		if strings.HasSuffix(doc.Path, ".go") {
 			if dir := pathpkg.Dir(filepath.ToSlash(doc.Path)); dir != "" {

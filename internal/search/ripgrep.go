@@ -30,6 +30,7 @@ type RipgrepConfig struct {
 	Decode        func([]byte) (string, bool) // as ScanConfig.Decode
 	Skip          func(rel string) bool       // custom search excludes
 	Encoding      string                      // forced for the Latin-1 pass
+	Sorted        bool                        // walk paths in order, so a cut list repeats
 }
 
 // RipgrepSubmatch is one submatch inside a ripgrep JSON match record.
@@ -64,6 +65,9 @@ func ripgrepArgs(cfg RipgrepConfig, format string) []string {
 	args := RipgrepBaseArgs(cfg.Query, cfg.CaseSensitive)
 	if cfg.Encoding != "" {
 		args = append(args, "--encoding", cfg.Encoding)
+	}
+	if cfg.Sorted {
+		args = append(args, "--sort", "path")
 	}
 	return append(args, format, "--fixed-strings",
 		"--max-count", strconv.Itoa(cfg.PerFile+1),

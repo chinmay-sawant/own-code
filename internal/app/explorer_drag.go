@@ -49,7 +49,7 @@ func (a *App) startTreeDrag(box ownframe.Box) bool {
 		return false
 	}
 
-	if _, found := a.lookupTreePath(path); !found {
+	if _, found := a.lookupTreePath(path); !found || a.ws.rootNode(path) != nil {
 		return false
 	}
 
@@ -144,6 +144,11 @@ func (a *App) treeDropSources() []string {
 
 // treeDropAllowed rejects a folder inside one of the dragged folders.
 func (a *App) treeDropAllowed(dest string) bool {
+	// The top level of a composite is the folder list, not a folder.
+	if dest == "" && a.ws.composite() {
+		return false
+	}
+
 	for _, src := range a.treeDropSources() {
 		if dest == src || (dest != "" && strings.HasPrefix(dest, src+"/")) {
 			return false

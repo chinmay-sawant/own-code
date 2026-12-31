@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/multiroot"
 	"github.com/chinmay-sawant/own-code/internal/terminal"
 	"github.com/chinmay-sawant/own-code/internal/termui"
 	"github.com/chinmay-sawant/ownframe"
@@ -86,9 +88,51 @@ func (a *App) terminalShell() string {
 	return terminal.DefaultShell()
 }
 
-// terminalDir is the workspace root. The embedded sample has no directory on
+// commandRoot is the workspace folder a new shell, task or debug session
+// binds to: the folder of the focused file, else the first readable folder.
+// ok is false for a single-folder workspace, or when that folder cannot be
+// used; callers must then refuse rather than pick another folder.
+func (a *App) commandRoot() (multiroot.Root, bool) {
+	if a.ws == nil || !a.ws.composite() {
+		return multiroot.Root{}, false
+	}
+	if path := a.activeDocPath(); path != "" {
+		if _, _, id, ok := a.ws.Locate(path); ok {
+			r, _ := a.ws.multi.reg.Root(id)
+			return r, a.ws.multi.unavailable[id] == ""
+		}
+	}
+	for _, r := range a.ws.Roots() {
+		if r.Err == "" {
+			return r.Root, true
+		}
+	}
+	return multiroot.Root{}, false
+}
+
+// folderName is the display name of the workspace folder at dir.
+func (a *App) folderName(dir string) string {
+	if a.ws != nil && a.ws.composite() {
+		for _, r := range a.ws.multi.reg.Roots() {
+			if r.Dir == dir {
+				return r.Name
+			}
+		}
+	}
+	return baseName(dir)
+}
+
+// terminalDir is the workspace root, or in a multi-root workspace the folder
+// commandRoot picks ("" when it cannot be used). The embedded sample has no directory on
 // disk, so shell sessions start in the process working directory instead.
 func (a *App) terminalDir() string {
+	if a.ws != nil && a.ws.composite() {
+		if r, ok := a.commandRoot(); ok {
+			return r.Dir
+		}
+		return ""
+	}
+
 	if a.ws != nil && !a.ws.Sample && strings.TrimSpace(a.ws.Root) != "" {
 		return a.ws.Root
 	}
@@ -173,18 +217,31 @@ func (a *App) startTerminalSession(ctx context.Context) {
 }
 
 func (a *App) startTerminalShell(ctx context.Context, shell string) {
+	a.startTerminalIn(ctx, shell, a.terminalDir())
+}
+
+// startTerminalIn opens one shell bound to dir for its whole life. It reports
+// whether the shell started.
+func (a *App) startTerminalIn(ctx context.Context, shell, dir string) bool {
 	a.termOpen, a.problemsOpen = true, false
 
 	if a.term == nil {
 		a.term = a.newTerminalManager()
 	}
 
-	_, err := a.term.Open(terminal.Config{
-		Shell: shell,
-		Dir:   a.terminalDir(),
-		Cols:  a.termColsForWidth(),
-		Rows:  a.termVisibleRows(),
-	})
+	composite := a.ws != nil && a.ws.composite()
+	var err error
+	if composite && dir == "" {
+		// An empty directory would start the shell wherever the editor runs.
+		err = errors.New("the workspace folder is not available")
+	} else {
+		_, err = a.term.Open(terminal.Config{
+			Shell: shell,
+			Dir:   dir,
+			Cols:  a.termColsForWidth(),
+			Rows:  a.termVisibleRows(),
+		})
+	}
 	if err != nil {
 		a.termFocus = true
 		a.termRunning = false
@@ -195,7 +252,11 @@ func (a *App) startTerminalShell(ctx context.Context, shell string) {
 			_ = a.page.Form().Focus(ctx, "")
 		}
 
-		return
+		return false
+	}
+
+	if composite {
+		a.showToast("info", "Terminal in "+a.folderName(dir), dir)
 	}
 
 	a.termScroll = 0
@@ -213,6 +274,8 @@ func (a *App) startTerminalShell(ctx context.Context, shell string) {
 	if a.page != nil {
 		_ = a.page.Form().Focus(ctx, "")
 	}
+
+	return true
 }
 
 const terminalProfileMenuPrefix = "terminal-profile:"
@@ -579,6 +642,17 @@ func (a *App) terminalView() terminalView {
 		a.termVisibleRows(),
 		a.termScroll,
 	)
+
+	if a.ws != nil && a.ws.composite() {
+		// Name each tab's folder: the shells stay where they were started.
+		for i := range view.Sessions {
+			for _, info := range sessions {
+				if info.ID == view.Sessions[i].ID && info.Dir != "" {
+					view.Sessions[i].Title += " · " + a.folderName(info.Dir)
+				}
+			}
+		}
+	}
 
 	view.Shell = filepath.Base(a.terminalShell())
 	for _, session := range view.Sessions {

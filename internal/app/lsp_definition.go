@@ -264,7 +264,6 @@ func (m *lspManager) resolveDefinitionTargets(locs []lsp.Location) []resolvedDef
 		return nil
 	}
 
-	root := m.app.lspAbsPath(".")
 	out := make([]resolvedDefTarget, 0, len(locs))
 
 	for _, loc := range locs {
@@ -273,9 +272,9 @@ func (m *lspManager) resolveDefinitionTargets(locs []lsp.Location) []resolvedDef
 			continue
 		}
 
-		path := abs
-		if rel, err := filepath.Rel(root, abs); err == nil && rel != "." && filepath.IsLocal(rel) {
-			path = filepath.ToSlash(rel)
+		path, inside := m.app.lspPathFor(abs)
+		if inside {
+			// keep the workspace path
 		} else if info, err := remote.Stat(abs); err != nil || info.IsDir() {
 			continue
 		}

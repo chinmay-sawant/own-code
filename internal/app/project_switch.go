@@ -38,7 +38,7 @@ func (a *App) recentRootRows() []recentRootRow {
 	budget := max(3, int(float64(labelWidth)/fontSize))
 
 	for _, root := range a.recentRoots {
-		name := []rune(filepath.Base(root))
+		name := []rune(recentName(root))
 		label := string(name)
 		if len(name) > budget {
 			tail := (budget - 1) / 2
@@ -172,6 +172,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	}
 
 	sessionsEnabled := a.sessionPath != ""
+	a.persistSession()
 	a.flushUndo()
 	if !a.stopRecovery() {
 		return nil
@@ -201,13 +202,19 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.StopWatcher()
 	a.stopDirLoader()
 	a.lspReset()
-	a.closeTerminalSessions()
+	if !a.multiLife.converting {
+		a.closeTerminalSessions()
+	}
+	a.multiLife.away = [2][]string{}
 	a.revisions = revisionBrowser{}
 	a.resetPalette()
 	a.ws = ws
 	a.docs = map[string]*fileDoc{}
 	a.dirty = map[string]bool{}
 	a.folders = map[string]bool{}
+	for _, id := range ws.openRootIDs() {
+		a.folders[id] = true
+	}
 	a.tabs = nil
 	a.tabs2 = nil
 	a.active = 0
@@ -310,6 +317,10 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	if sessionsEnabled {
 		a.enableFileHistory()
 		a.enablePersistUndo()
+		// A workspace reopens with its saved layout.
+		if ws.composite() {
+			a.restoreSession(a.sessionPath)
+		}
 		a.enableRecovery()
 	}
 	a.refresh()

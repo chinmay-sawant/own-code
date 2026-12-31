@@ -360,6 +360,7 @@ func zoomFontTable() []zoomFont {
 		{".palette-go", 10},
 		{".palette-head", 8},
 		{".search-meta", 9},
+		{".root-filter", 11},
 		{".search-loc", 8.5},
 		{".search-line, .search-text", 9},
 		{".palette-foot", 9},

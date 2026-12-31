@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,6 +72,9 @@ type blameResult struct {
 type blameRequest struct {
 	Key  string
 	Path string
+	// Root and Rel address a file in its own repository (multi-root).
+	Root string
+	Rel  string
 }
 
 // blameJob carries the request context alongside the request.
@@ -123,6 +125,12 @@ func NewBlameLoader(root string) *blameLoader {
 // Request queues one blame load. It never blocks: a full queue or a closed
 // loader drops the request, and the caller can ask again on a later frame.
 func (l *blameLoader) Request(ctx context.Context, key, path string) {
+	l.request(ctx, blameRequest{Key: key, Path: path})
+}
+
+// request is Request with an optional repository of the file's own.
+func (l *blameLoader) request(ctx context.Context, req blameRequest) {
+	key, path := req.Key, req.Path
 	if l == nil || key == "" || path == "" || ctx == nil {
 		return
 	}
@@ -134,7 +142,7 @@ func (l *blameLoader) Request(ctx context.Context, key, path string) {
 	}
 
 	select {
-	case l.reqs <- blameJob{ctx: ctx, req: blameRequest{Key: key, Path: path}}:
+	case l.reqs <- blameJob{ctx: ctx, req: req}:
 	default:
 	}
 }
@@ -206,7 +214,12 @@ func (l *blameLoader) loadJob(job blameJob) {
 	stop := context.AfterFunc(job.ctx, cancel)
 	defer stop()
 
-	lines, err := l.load(ctx, job.req.Path)
+	load := l.load
+	if root, rel := job.req.Root, job.req.Rel; root != "" {
+		load = func(ctx context.Context, _ string) ([]blameLine, error) { return loadBlame(ctx, root, rel) }
+	}
+
+	lines, err := load(ctx, job.req.Path)
 	if err != nil {
 		l.emit(blameResult{Key: job.req.Key, Path: job.req.Path, Err: err})
 
@@ -535,7 +548,7 @@ func (a *App) blameStatKey(path string) (string, bool) {
 		return "", false
 	}
 
-	full := filepath.Join(a.ws.Root, filepath.FromSlash(path))
+	full := a.wsFull(path)
 	info, err := remote.Stat(full)
 	if err != nil || info.IsDir() {
 		return "", false
@@ -640,14 +653,24 @@ func (a *App) ensureBlame(path, key string) {
 	if a.blameLoader == nil {
 		// Fallback for an App built by a test without New: the worker lives
 		// for the app and Close cancels its in-flight read.
-		a.blameLoader = NewBlameLoader(a.ws.Root) //nolint:contextcheck // app-lifetime blame worker
+		a.blameLoader = NewBlameLoader(a.gitDir()) //nolint:contextcheck // app-lifetime blame worker
 	}
 
 	a.blamePending[key] = true
 
 	// The loader owns a process-lifetime context; this call is not tied to a
 	// request, and Close cancels an in-flight read.
-	a.blameLoader.Request(context.Background(), key, path) //nolint:contextcheck // app-lifetime blame worker
+	req := blameRequest{Key: key, Path: path}
+	if a.ws.composite() {
+		repo, ok := findRepo(a.ws, path)
+		if !ok {
+			repo.dir = a.ws.Abs(path) // not a directory: git reports the failure
+		}
+
+		req.Root, req.Rel = repo.dir, relToRepo(a.ws, repo.dir, path)
+	}
+
+	a.blameLoader.request(context.Background(), req) //nolint:contextcheck // app-lifetime blame worker
 }
 
 // pollBlame drains finished blame loads on the page loop. Results refresh
@@ -891,6 +914,11 @@ func (a *App) openBlameCommit(ctx context.Context, hash string) {
 		return
 	}
 
+	// The hash belongs to the focused file's repository.
+	if doc := a.activeDoc(); doc != nil && !a.useOwnerRepo(ctx, doc.Path) {
+		return
+	}
+
 	commit := a.findCommit(hash)
 	if commit == nil {
 		a.showToast("info", "Blame", "That commit is not in the loaded history. Open Source Control to load it.")
@@ -908,9 +936,10 @@ func (a *App) openBlameCommit(ctx context.Context, hash string) {
 
 	path := ""
 	if doc := a.activeDoc(); doc != nil {
+		rel := a.repoRel(doc.Path)
 		for _, file := range commit.Files {
-			if file.Path == doc.Path {
-				path = doc.Path
+			if file.Path == rel {
+				path = rel
 
 				break
 			}

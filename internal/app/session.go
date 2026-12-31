@@ -45,8 +45,10 @@ type sessionGroupState struct {
 type sessionState struct {
 	// Version is the session schema the file was written with. Zero means a
 	// file from before versioning, which loads like version 1.
-	Version       int                 `json:"version,omitempty"`
-	Root          string              `json:"root"`
+	Version int    `json:"version,omitempty"`
+	Root    string `json:"root"`
+	// Expanded lists the open explorer folders of a multi-root workspace.
+	Expanded      *[]string           `json:"expanded,omitempty"`
 	Mode          string              `json:"mode"`
 	Theme         string              `json:"theme,omitempty"`
 	Recents       []string            `json:"recents"`

@@ -320,6 +320,9 @@ func gitBytesCapped(ctx context.Context, root string, limit int, args ...string)
 // and in-distro git is what an editor's WSL mode uses. Every other root runs
 // plain git with -C.
 func gitCommand(ctx context.Context, root string, args []string) *remote.Cmd {
+	if root == "" {
+		root = os.DevNull // "git -C ''" would run in the process directory
+	}
 	env := []string{"GIT_PAGER=cat", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"}
 	if runtime.GOOS == "windows" && !remote.IsRemotePath(root) {
 		if distro, sub, ok := wsl.ParseWSLRoot(root); ok {

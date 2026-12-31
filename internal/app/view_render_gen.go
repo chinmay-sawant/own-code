@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(142452)
+	b.Grow(143131)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -324,6 +324,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				item2 := &v.StickyTree[i1]
 				_ = item2
 				b.WriteString("\n        <button class=\"trow dir open")
+				if item2.Root {
+					b.WriteString(" root")
+				}
 				if item2.Ignored {
 					b.WriteString(" ignored")
 				}
@@ -337,12 +340,12 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("px\" data-action=\"dir:")
 				b.WriteString(html.EscapeString(item2.Path))
 				b.WriteString("\" type=\"button\" title=\"Collapse ")
-				b.WriteString(html.EscapeString(item2.Path))
+				b.WriteString(html.EscapeString(item2.Label))
 				if item2.IgnoredNote {
 					b.WriteString(" (git ignored)")
 				}
 				b.WriteString("\" aria-label=\"Collapse ")
-				b.WriteString(html.EscapeString(item2.Path))
+				b.WriteString(html.EscapeString(item2.Label))
 				if item2.IgnoredNote {
 					b.WriteString(", git ignored")
 				}
@@ -440,7 +443,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("\" style=\"padding-left:")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item4.Indent), 10))
 				b.WriteString("px\" aria-label=\"Loading ")
-				b.WriteString(html.EscapeString(item4.Path))
+				b.WriteString(html.EscapeString(item4.Label))
 				b.WriteString("\" tabindex=\"-1\"><span class=\"tname\">Loading…</span></div>\n      ")
 			} else if item4.LoadErr != "" {
 				b.WriteString("<button class=\"trow load-err\" id=\"tree-")
@@ -450,11 +453,11 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("px\" data-action=\"dir:")
 				b.WriteString(html.EscapeString(item4.Path))
 				b.WriteString("\" type=\"button\" title=\"Retry ")
-				b.WriteString(html.EscapeString(item4.Path))
+				b.WriteString(html.EscapeString(item4.Label))
 				b.WriteString(": ")
 				b.WriteString(html.EscapeString(item4.LoadErr))
 				b.WriteString("\" aria-label=\"Retry ")
-				b.WriteString(html.EscapeString(item4.Path))
+				b.WriteString(html.EscapeString(item4.Label))
 				b.WriteString("\"")
 				if v.Modal {
 					b.WriteString(" tabindex=\"-1\"")
@@ -474,6 +477,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(" more…</span></div>\n      ")
 			} else {
 				b.WriteString("<button class=\"trow")
+				if item4.Root {
+					b.WriteString(" root")
+				}
 				if item4.Dir {
 					b.WriteString(" dir")
 				}
@@ -509,7 +515,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					}
 					b.WriteString(" ")
 				}
-				b.WriteString(html.EscapeString(item4.Path))
+				b.WriteString(html.EscapeString(item4.Label))
 				if item4.IgnoredNote {
 					b.WriteString(" (git ignored)")
 				}
@@ -521,10 +527,10 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 						b.WriteString("Expand")
 					}
 					b.WriteString(" ")
-					b.WriteString(html.EscapeString(item4.Path))
+					b.WriteString(html.EscapeString(item4.Label))
 				} else {
 					b.WriteString("Open ")
-					b.WriteString(html.EscapeString(item4.Path))
+					b.WriteString(html.EscapeString(item4.Label))
 				}
 				if item4.IgnoredNote {
 					b.WriteString(", git ignored")
@@ -1601,7 +1607,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\" data-action=\"tab:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" type=\"button\" title=\"")
-		b.WriteString(html.EscapeString(item26.Path))
+		b.WriteString(html.EscapeString(item26.Label))
 		if item26.Preview {
 			b.WriteString(" (preview — Enter or Ctrl+K to pin)")
 		}
@@ -1641,7 +1647,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\" data-action=\"tab-close:")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(item26.Index), 10))
 		b.WriteString("\" type=\"button\" title=\"Close ")
-		b.WriteString(html.EscapeString(item26.Path))
+		b.WriteString(html.EscapeString(item26.Label))
 		b.WriteString("\" aria-label=\"Close ")
 		b.WriteString(html.EscapeString(item26.Name))
 		b.WriteString("\"")
@@ -3096,7 +3102,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" data-action=\"tab2:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Index), 10))
 			b.WriteString("\" type=\"button\" title=\"")
-			b.WriteString(html.EscapeString(item60.Path))
+			b.WriteString(html.EscapeString(item60.Label))
 			if item60.Preview {
 				b.WriteString(" (preview — Ctrl+K to pin)")
 			}
@@ -3136,7 +3142,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\" data-action=\"tab2-close:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(item60.Index), 10))
 			b.WriteString("\" type=\"button\" title=\"Close ")
-			b.WriteString(html.EscapeString(item60.Path))
+			b.WriteString(html.EscapeString(item60.Label))
 			b.WriteString("\" aria-label=\"Close ")
 			b.WriteString(html.EscapeString(item60.Name))
 			b.WriteString("\"")
@@ -3193,7 +3199,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("\n    ")
 			if !(v.Second.Hide.Path) {
 				b.WriteString("<div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-2\" title=\"")
-				b.WriteString(html.EscapeString(v.Second.Active))
+				b.WriteString(html.EscapeString(v.Second.ActiveTitle))
 				b.WriteString("\">")
 				for i61 := range v.Second.Crumbs {
 					item62 := &v.Second.Crumbs[i61]
@@ -3728,7 +3734,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(":")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item84.Index), 10))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item84.Path))
+				b.WriteString(html.EscapeString(item84.Label))
 				if item84.Preview {
 					b.WriteString(" (preview — Ctrl+K to pin)")
 				}
@@ -3774,7 +3780,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString(":")
 				b.Write(strconv.AppendInt(numBuf[:0], int64(item84.Index), 10))
 				b.WriteString("\" type=\"button\" title=\"Close ")
-				b.WriteString(html.EscapeString(item84.Path))
+				b.WriteString(html.EscapeString(item84.Label))
 				b.WriteString("\" aria-label=\"Close ")
 				b.WriteString(html.EscapeString(item84.Name))
 				b.WriteString("\"")
@@ -3845,7 +3851,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("<div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path-")
 					b.Write(strconv.AppendInt(numBuf[:0], int64(item82.Num), 10))
 					b.WriteString("\" title=\"")
-					b.WriteString(html.EscapeString(item82.Active))
+					b.WriteString(html.EscapeString(item82.ActiveTitle))
 					b.WriteString("\">")
 					for i85 := range item82.Crumbs {
 						item86 := &item82.Crumbs[i85]
@@ -5207,7 +5213,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(html.EscapeString(v.Search.Error))
 			b.WriteString("</div>")
 		}
-		b.WriteString("\n    <div class=\"search-meta\">\n      <span>")
+		b.WriteString("\n    <div class=\"search-meta\">\n      ")
+		if v.Search.Root.Show {
+			b.WriteString("<button class=\"root-filter\" id=\"search-root\" data-action=\"search-root\" type=\"button\" title=\"Search all folders or one folder\" aria-label=\"Folder filter: ")
+			b.WriteString(html.EscapeString(v.Search.Root.Label))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(v.Search.Root.Label))
+			b.WriteString("</button>")
+		}
+		b.WriteString("\n      <span>")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.Files), 10))
 		b.WriteString(" files · ")
 		b.Write(strconv.AppendInt(numBuf[:0], int64(v.Search.Total), 10))
@@ -5420,6 +5434,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n<div class=\"palette-layer\" id=\"palette-layer\">\n  <div class=\"palette-back\" id=\"palette-back\" data-action=\"palette-close\" aria-hidden=\"true\"></div>\n  <div class=\"palette\" id=\"palette-panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"")
 		if v.Palette.Mode == "local-history" {
 			b.WriteString("Local history")
+		} else if v.Palette.Mode == "workspace" {
+			b.WriteString("Workspace")
 		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols")
 		} else if v.Palette.Mode == "goto" {
@@ -5432,6 +5448,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\">\n    <div class=\"palette-search\">\n      <svg width=\"13\" height=\"13\" viewBox=\"0 0 14 14\" fill=\"none\" stroke-width=\"1.5\" stroke-linecap=\"round\">\n        <circle cx=\"6\" cy=\"6\" r=\"4.1\"/><path d=\"m9.2 9.2 3 3\"/>\n      </svg>\n      <input id=\"palette\" class=\"palette-input\" type=\"text\" data-bind=\"PaletteQuery\" placeholder=\"")
 		if v.Palette.Mode == "local-history" {
 			b.WriteString("Local history")
+		} else if v.Palette.Mode == "workspace" {
+			b.WriteString("Type a path or filter")
 		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols in this file")
 		} else if v.Palette.Mode == "goto" {
@@ -5444,6 +5462,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"")
 		if v.Palette.Mode == "local-history" {
 			b.WriteString("Local history")
+		} else if v.Palette.Mode == "workspace" {
+			b.WriteString("Workspace")
 		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("Search symbols in this file")
 		} else if v.Palette.Mode == "goto" {
@@ -5459,7 +5479,23 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		} else {
 			b.WriteString("maxlength=\"255\"")
 		}
-		b.WriteString(">\n      <button class=\"palette-close\" id=\"palette-close\" data-action=\"palette-close\" type=\"button\" title=\"Close search\" aria-label=\"Close search\">×</button>\n    </div>\n    <div class=\"palette-results\">\n    <div class=\"palette-list\"")
+		b.WriteString(">\n      <button class=\"palette-close\" id=\"palette-close\" data-action=\"palette-close\" type=\"button\" title=\"Close search\" aria-label=\"Close search\">×</button>\n    </div>\n    ")
+		if v.LSP.Symbols.Show {
+			b.WriteString("<div class=\"search-meta\">\n      <button class=\"root-filter\" id=\"symbols-root\" data-action=\"symbols-root\" type=\"button\" title=\"Symbols of all folders or one folder\" aria-label=\"Folder filter: ")
+			b.WriteString(html.EscapeString(v.LSP.Symbols.Label))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(v.LSP.Symbols.Label))
+			b.WriteString("</button>\n      ")
+			if v.LSP.Symbols.Note != "" {
+				b.WriteString("<span class=\"search-note\" title=\"")
+				b.WriteString(html.EscapeString(v.LSP.Symbols.Note))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(v.LSP.Symbols.Note))
+				b.WriteString("</span>")
+			}
+			b.WriteString("\n    </div>")
+		}
+		b.WriteString("\n    <div class=\"palette-results\">\n    <div class=\"palette-list\"")
 		if v.Palette.Scroll {
 			b.WriteString(" style=\"height:")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.Palette.ListHeight), 10))
@@ -6865,21 +6901,38 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		renderRenderAppBodySub_BottomPanelGrip(b, v)
 		b.WriteString("\n  <header class=\"term-head\">\n    ")
 		renderRenderAppBodySub_BottomPanelTabs(b, v)
+		b.WriteString("\n    ")
+		if v.LSP.Root.Show {
+			b.WriteString("<button class=\"root-filter\" id=\"problems-root\" data-action=\"problems-root\" type=\"button\" title=\"Problems of all folders or one folder\" aria-label=\"Folder filter: ")
+			b.WriteString(html.EscapeString(v.LSP.Root.Label))
+			b.WriteString("\"")
+			if v.Modal {
+				b.WriteString(" tabindex=\"-1\"")
+			}
+			b.WriteString(">")
+			b.WriteString(html.EscapeString(v.LSP.Root.Label))
+			b.WriteString("</button>")
+		}
 		b.WriteString("\n    <span class=\"problem-summary\" aria-live=\"polite\" title=\"")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Total), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Total), 10))
 		b.WriteString(" problems in ")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Files), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Files), 10))
 		b.WriteString(" files\">\n      <b>")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Total), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Total), 10))
 		b.WriteString(" problems in ")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Files), 10))
+		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Files), 10))
 		b.WriteString(" files</b>\n      <span>")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Errors), 10))
-		b.WriteString(" errors · ")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Warnings), 10))
-		b.WriteString(" warnings · ")
-		b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Info), 10))
-		b.WriteString(" info</span>\n    </span>\n    <div class=\"term-tools\">\n      <button class=\"term-tool\" id=\"problems-hide\" data-action=\"problems-toggle\" type=\"button\" title=\"Hide panel\" aria-label=\"Hide Problems panel\"")
+		if v.LSP.Root.Note != "" {
+			b.WriteString(html.EscapeString(v.LSP.Root.Note))
+		} else {
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Errors), 10))
+			b.WriteString(" errors · ")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Warnings), 10))
+			b.WriteString(" warnings · ")
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Info), 10))
+			b.WriteString(" info")
+		}
+		b.WriteString("</span>\n    </span>\n    <div class=\"term-tools\">\n      <button class=\"term-tool\" id=\"problems-hide\" data-action=\"problems-toggle\" type=\"button\" title=\"Hide panel\" aria-label=\"Hide Problems panel\"")
 		if v.Modal {
 			b.WriteString(" tabindex=\"-1\"")
 		}
@@ -6926,12 +6979,12 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString("</div>\n    ")
 		}
 		b.WriteString("\n  </div>\n  <footer class=\"problem-pager\">\n    <span>")
-		if v.LSP.Total != 0 {
+		if v.LSP.Shown.Total != 0 {
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.First), 10))
 			b.WriteString("–")
 			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Last), 10))
 			b.WriteString(" of ")
-			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Total), 10))
+			b.Write(strconv.AppendInt(numBuf[:0], int64(v.LSP.Shown.Total), 10))
 		} else {
 			b.WriteString("0 reported")
 		}
@@ -7859,7 +7912,7 @@ func renderRenderAppBodySub_CodeCrumbs(b *bytes.Buffer, v *View) {
 	b.WriteString("\n      ")
 	if !(v.CrumbHide.Path) {
 		b.WriteString("<div class=\"crumb-path file-path crumb-breadcrumbs\" id=\"crumb-path\" title=\"")
-		b.WriteString(html.EscapeString(v.Active))
+		b.WriteString(html.EscapeString(v.ActiveTitle))
 		b.WriteString("\">")
 		for i209 := range v.Crumbs {
 			item210 := &v.Crumbs[i209]
@@ -8469,6 +8522,8 @@ func renderRenderAppBodySub_PaletteFoot(b *bytes.Buffer, v *View) {
 	b.WriteString("<span>")
 	if v.Palette.Mode == "local-history" {
 		b.WriteString("Local history")
+	} else if v.Palette.Mode == "workspace" {
+		b.WriteString("Workspace")
 	} else if v.Palette.Mode == "symbols" {
 		if v.Palette.Count == 1 {
 			b.WriteString("1 symbol")
@@ -8634,6 +8689,8 @@ func renderRenderAppBodySub_PaletteList(b *bytes.Buffer, v *View) {
 		b.WriteString("\n      <div class=\"palette-empty\">")
 		if v.Palette.Mode == "local-history" {
 			b.WriteString("No matching revisions.")
+		} else if v.Palette.Mode == "workspace" {
+			b.WriteString("No matching folder or project.")
 		} else if v.Palette.Mode == "symbols" {
 			b.WriteString("No symbol matches this search.")
 		} else if v.Palette.Mode == "goto" {

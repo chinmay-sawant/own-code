@@ -77,8 +77,11 @@ type lspManager struct {
 	docs    map[string]*lspDoc    // by workspace path
 	byURI   map[string]*lspDoc
 	// failed holds server names that could not start; they are not retried
-	// until settings change or the project switches.
-	failed         map[string]bool
+	// until settings change or the project switches. A multi-root workspace
+	// also keys a crash by server and folder, so other folders keep theirs.
+	failed map[string]bool
+	// rootSig is the multi-root folder set the servers were routed for.
+	rootSig        string
 	diags          map[string][]lspDiag
 	diagOwners     map[string]*lspServer
 	problemSummary problemCounts
@@ -89,6 +92,8 @@ type lspManager struct {
 	// problems is the flattened list the Details drawer shows, indexed by
 	// the problem:N click action.
 	problems []lspProblem
+	// shown is problems narrowed by the folder filter.
+	shown []lspProblem
 
 	timer *time.Timer
 	log   *lspLog
@@ -208,6 +213,10 @@ func (a *App) pollLSP(ctx context.Context) error {
 	hoverWasShown := m.hv.shown
 	changed := m.drain(ctx)
 
+	if m.syncFolders() {
+		changed = true
+	}
+
 	if !lspSettingsEqual(m.cfg, a.settings.LSP) {
 		m.shutdownAll(false)
 		m.failed = map[string]bool{}
@@ -276,7 +285,7 @@ func (m *lspManager) eligible(path string) (lsp.ServerConfig, bool) {
 
 	// A dirty buffer is what gets sent, so the size on disk does not count;
 	// lspFits checks the live text before it goes out.
-	if meta := a.ws.ByPath[path]; meta == nil || (meta.Large && !a.isDirty(path)) {
+	if meta := a.ws.ByPath[path]; meta == nil || (meta.Large && !a.isDirty(path)) || !a.lspRootLive(path) {
 		return lsp.ServerConfig{}, false
 	}
 
@@ -293,6 +302,10 @@ func (m *lspManager) eligible(path string) (lsp.ServerConfig, bool) {
 }
 
 func (a *App) lspAbsPath(path string) string {
+	if a.ws.composite() {
+		return a.ws.Abs(path)
+	}
+
 	p := filepath.FromSlash(path)
 	if filepath.IsAbs(p) {
 		return p
@@ -401,7 +414,26 @@ func (m *lspManager) openDoc(path string, cfg lsp.ServerConfig) bool {
 	}
 
 	abs := a.lspAbsPath(path)
-	srv := m.serverFor(cfg, m.rootFor(abs, cfg))
+	if abs == "" {
+		return false
+	}
+
+	root := m.rootFor(abs, cfg)
+	if m.failed[serverKey(cfg, root)] {
+		m.docs[path] = &lspDoc{path: path, skipped: true}
+
+		return false
+	}
+
+	// Two paths for one file (a nested root seen from its parent) sync once.
+	if a.ws.composite() && m.byURI[lsp.URIFromPath(abs)] != nil {
+		return false
+	}
+
+	srv := m.serverFor(cfg, root)
+	if srv == nil {
+		return false // waiting to learn whether a running server can take it
+	}
 
 	doc := &lspDoc{
 		path:     path,
@@ -430,6 +462,16 @@ func (m *lspManager) rootFor(abs string, cfg lsp.ServerConfig) string {
 	a := m.app
 	wsRoot := a.ws.Root
 
+	if a.ws.composite() {
+		// The folder that owns the file bounds the marker search.
+		owner, ok := a.ws.PathFor(abs)
+		if !ok {
+			return filepath.Dir(abs)
+		}
+
+		wsRoot, _, _, _ = a.ws.Locate(owner)
+	}
+
 	if r, err := filepath.Abs(wsRoot); err == nil {
 		wsRoot = r
 	}
@@ -449,7 +491,7 @@ func (m *lspManager) rootFor(abs string, cfg lsp.ServerConfig) string {
 }
 
 func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
-	key := cfg.Name + "\x00" + root
+	key := serverKey(cfg, root)
 
 	if srv := m.servers[key]; srv != nil {
 		srv.idleSince = time.Time{}
@@ -457,7 +499,16 @@ func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
 		return srv
 	}
 
+	if m.app.ws.composite() {
+		if srv, wait := m.sharedServer(cfg, root); srv != nil || wait {
+			return srv
+		}
+	}
+
 	srv := &lspServer{mgr: m, key: key, cfg: cfg, root: root, sent: map[string]*lspSent{}, wakeCh: make(chan struct{}, 1)}
+	if m.app.ws.composite() {
+		srv.modules = map[string]string{root: m.folderOf(root)}
+	}
 	m.servers[key] = srv
 	m.wg.Add(1)
 
@@ -465,6 +516,8 @@ func (m *lspManager) serverFor(cfg lsp.ServerConfig, root string) *lspServer {
 
 	return srv
 }
+
+func serverKey(cfg lsp.ServerConfig, root string) string { return cfg.Name + "\x00" + root }
 
 func (m *lspManager) closeDoc(doc *lspDoc) {
 	delete(m.docs, doc.path)
@@ -605,11 +658,17 @@ func (m *lspManager) drain(ctx context.Context) bool {
 				changed = true
 			}
 		case lspEvFailed:
-			if m.servers[ev.server.key] == ev.server && !m.failed[ev.server.cfg.Name] {
+			var missing *lspMissingError
+			// A missing binary fails everywhere; anything else is one folder's.
+			everywhere := !m.app.ws.composite() || errors.As(ev.err, &missing)
+			if m.servers[ev.server.key] == ev.server && !m.failed[ev.server.cfg.Name] && !m.failed[ev.server.key] {
 				m.reportFailure(ev)
 			}
 
-			m.serverGone(ev.server, true)
+			m.serverGone(ev.server, everywhere)
+			if !everywhere {
+				m.failed[ev.server.key] = true
+			}
 
 			changed = true
 		case lspEvExited:
@@ -645,13 +704,8 @@ func (m *lspManager) applyDiag(ev lspEvent) bool {
 		return false
 	}
 
-	root := m.app.lspAbsPath(".")
-	rel, err := filepath.Rel(root, path)
-	if err != nil || rel == "." || !filepath.IsLocal(rel) {
-		return false
-	}
-	serverRel, err := filepath.Rel(ev.server.root, path)
-	if err != nil || !filepath.IsLocal(serverRel) {
+	rel, inside := m.app.lspPathFor(path)
+	if !inside || !ev.server.covers(path) {
 		return false
 	}
 
@@ -660,7 +714,6 @@ func (m *lspManager) applyDiag(ev lspEvent) bool {
 		return false
 	}
 
-	rel = filepath.ToSlash(rel)
 	if doc := m.docs[rel]; doc != nil && doc.oversize {
 		return false // a late batch for a document closed for size
 	}
@@ -760,7 +813,7 @@ func (m *lspManager) shutdownAll(wait bool) {
 	clear(m.diags)
 	clear(m.diagOwners)
 	m.problemSummary = problemCounts{}
-	m.problems = nil
+	m.problems, m.shown = nil, nil
 	m.problemsDirty = false
 
 	if m.timer != nil {
@@ -843,7 +896,10 @@ type lspServer struct {
 	cfg  lsp.ServerConfig
 	root string
 
-	// Loop-side only.
+	// Loop-side only. modules maps each directory a multi-root server serves
+	// to its workspace folder; sharing says whether it can take more.
+	modules   map[string]string
+	sharing   lspSharing
 	docCount  int
 	idleSince time.Time
 	explained bool // a limit was already reported for this server
@@ -921,6 +977,8 @@ func (s *lspServer) run() {
 	s.smu.Lock()
 	s.client = client
 	s.smu.Unlock()
+
+	s.postSharing(client.SupportsWorkspaceFolderChanges())
 
 	stopping := make(chan struct{})
 

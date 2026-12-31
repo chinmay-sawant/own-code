@@ -228,19 +228,25 @@ func (a *App) ensureTimeline(path string) *timelineFile {
 
 	if !t.loading && (t.at.IsZero() || time.Since(t.at) > timelineTTL) {
 		t.loading = true
-		go loadTimeline(a.ws.Root, path, a.sideSec.results)
+		root, rel := a.ws.Root, path
+		if a.ws.composite() {
+			repo, _ := findRepo(a.ws, path)
+			root, rel = repo.dir, relToRepo(a.ws, repo.dir, path)
+		}
+
+		go loadTimeline(root, rel, path, a.sideSec.results)
 	}
 
 	return t
 }
 
 // loadTimeline reads the file's commit list off the UI loop.
-func loadTimeline(root, path string, out chan<- timelineResult) {
+func loadTimeline(root, rel, path string, out chan<- timelineResult) {
 	ctx, cancel := context.WithTimeout(context.Background(), timelineTimeout)
 	defer cancel()
 
 	raw, err := gitBytes(ctx, root, "log", "--follow", "-n", "30", "--date=relative",
-		"--format=%H%x00%h%x00%s%x00%an%x00%ar", "--", path)
+		"--format=%H%x00%h%x00%s%x00%an%x00%ar", "--", rel)
 
 	res := timelineResult{path: path}
 
@@ -320,6 +326,10 @@ func (a *App) invalidateTimeline(path string) {
 // openTimelineCommit shows one commit's diff in Source Control.
 func (a *App) openTimelineCommit(ctx context.Context, hash string) {
 	if !validRefArg(hash) {
+		return
+	}
+
+	if doc := a.activeDoc(); doc != nil && !a.useOwnerRepo(ctx, doc.Path) {
 		return
 	}
 

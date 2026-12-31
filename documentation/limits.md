@@ -57,3 +57,13 @@ Use **Local History** from a file tab's context menu or type `>Local History` in
 - The limits are 50 versions per path, 30 days and 256 MiB of unique content per workspace. Metadata, SQLite pages and reusable free space add to disk usage. Expired entries are pruned on capture and listing. Consecutive identical saves share a version. Within a minute, an autosave can replace the preceding autosave while keeping the version before the burst. Explicit checkpoints remain distinct. File and workspace purge actions require confirmation and leave crash drafts alone.
 - Capture covers local workspace text up to 4 MiB. It skips sample and remote roots, absolute external paths, symlinks, known ignored files, scan exclusions, recognized sensitive names, binary and image files, minified JS and CSS, and files with a Code generated marker in the first 2 KiB. Filename filters cannot identify every secret. History is local to this machine and subject to eviction. Keep an independent backup.
 - The comparison view takes 4 MiB and 100,000 lines per side. Larger retained revisions can still be exported. A history storage error is reported separately so ordinary saves can continue.
+
+## Multi-root workspaces
+
+- **Manifest** (`*.own-workspace.json`) lists folder IDs, names and paths, relative to the manifest where possible, so it can be moved or shared with the folders. It holds no sessions, history or credentials. A newer version is rejected and left untouched.
+- **Precedence**: an absolute path belongs to the deepest folder containing it. Nested folders are allowed, so the outer tree also lists the inner one. A duplicate folder shows as unavailable.
+- **Remote folders** get no file events, undo history or local history, and load before the window is ready, so a slow host delays opening. SSH and WSL were not tested against a real host.
+- **Lifecycle** commands are in the palette only. Turning one folder into a workspace reopens it: the language server restarts and agent runs are cancelled. Removing a folder does not stop its running terminals or tasks.
+- **Search**: regex and whole-word search, and the local symbol index, cover loaded files only; replace scans everything.
+- **Git**: one repository is active at a time. Commits and edits made outside the app show after Refresh or re-entering Source Control. The chosen repository is not saved across restarts.
+- **Agent**: no folder is accessible until you run `OpenCode: Use Folder`. Granting a folder includes workspace folders inside it.

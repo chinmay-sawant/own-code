@@ -68,7 +68,7 @@ func (a *App) stageHunk(ctx context.Context, hunkIdx int, selection ...hunk) err
 		return nil
 	}
 
-	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--cached", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+	if _, err := gitBytesStdin(ctx, a.gitDir(), patch, "apply", "--cached", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -87,7 +87,7 @@ func (a *App) stageHunk(ctx context.Context, hunkIdx int, selection ...hunk) err
 // index range overlaps one displayed hunk. It returns false when the index
 // already holds the hunk (nothing unstaged overlaps it).
 func (a *App) unstagedHunkPatch(ctx context.Context, path string, oldStart, oldCount int) (string, bool) {
-	raw, err := gitBytes(ctx, a.ws.Root, "diff", "--no-color", "--no-ext-diff", "-U0", "--", path)
+	raw, err := gitBytes(ctx, a.gitDir(), "diff", "--no-color", "--no-ext-diff", "-U0", "--", a.repoRel(path))
 	if err != nil || len(raw) == 0 {
 		return "", false
 	}
@@ -332,19 +332,29 @@ func (a *App) submitCommitDialog(ctx context.Context) error {
 		}
 	}
 
+	commit := a.doCommit
 	if a.commitDialogAmend {
-		if a.gateUnsavedDirty(pending, func(ctx context.Context) error { return a.doAmend(ctx) }) {
-			return a.page.Redraw(ctx)
-		}
-
-		return a.doAmend(ctx)
+		commit = a.doAmend
 	}
 
-	if a.gateUnsavedDirty(pending, func(ctx context.Context) error { return a.doCommit(ctx) }) {
+	// The unsaved dialog may run the commit later; it must still go to the
+	// repository this dialog named.
+	dir := a.gitDir()
+	bound := func(ctx context.Context) error {
+		if a.gitDir() != dir {
+			a.showToast("error", "Commit cancelled", "The active repository changed.")
+
+			return nil
+		}
+
+		return commit(ctx)
+	}
+
+	if a.gateUnsavedDirty(pending, bound) {
 		return a.page.Redraw(ctx)
 	}
 
-	return a.doCommit(ctx)
+	return bound(ctx)
 }
 
 // doCommit runs git commit with the dialog message. An empty message is
@@ -371,6 +381,10 @@ func (a *App) doCommit(ctx context.Context) error {
 		return nil
 	}
 
+	if a.outsideStaged() {
+		return nil
+	}
+
 	subject, body := splitCommitMessage(msg)
 
 	args := []string{"commit", "-m", subject}
@@ -378,7 +392,7 @@ func (a *App) doCommit(ctx context.Context) error {
 		args = append(args, "-m", body)
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.commitDialogErr = err.Error()
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -390,7 +404,7 @@ func (a *App) doCommit(ctx context.Context) error {
 	a.commitDialogMsg = ""
 	a.commitDialogErr = ""
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Committed", subject)
+	a.showToast("success", "Committed", a.inRepo(subject))
 	a.refresh()
 
 	return nil
@@ -472,12 +486,17 @@ func (a *App) commitDialogViewState() commitDialogView {
 		})
 	}
 
+	summary := stagedShortstat(a.changes.Staged)
+	if name := a.gitDestination(); name != "" {
+		summary = "Repository " + name + " · " + summary
+	}
+
 	return commitDialogView{
 		Show:      true,
 		Message:   a.commitDialogMsg,
 		Files:     rows,
 		FileCount: len(rows),
-		Shortstat: stagedShortstat(a.changes.Staged),
+		Shortstat: summary,
 		Error:     a.commitDialogErr,
 		Amend:     a.commitDialogAmend,
 		Note:      a.commitDialogNote,

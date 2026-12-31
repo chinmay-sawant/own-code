@@ -142,5 +142,5 @@ func (a *App) fitStatusBar(v *View) {
 
 	w, _ := a.page.Size()
 	v.StatusBar = statusBar(int(float64(w)/a.uiZoom()), a.barFont(), in)
-	v.HoverPath = clipPathHead(a.hoverPath, v.StatusBar.PathRunes)
+	v.HoverPath = clipPathHead(a.displayPath(a.hoverPath), v.StatusBar.PathRunes)
 }

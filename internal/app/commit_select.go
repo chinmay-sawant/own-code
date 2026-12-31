@@ -133,7 +133,7 @@ func (a *App) ensureCommitFile(_ context.Context, hash, path string) {
 	if a.patchLoader == nil {
 		// This fallback exists for an App built by a test without New. The
 		// worker lives for the app and Close cancels its in-flight read.
-		a.patchLoader = NewCommitPatchLoader(a.ws.Root, maxCommitPatchCache) //nolint:contextcheck // app-lifetime patch worker
+		a.patchLoader = NewCommitPatchLoader(a.gitDir(), maxCommitPatchCache) //nolint:contextcheck // app-lifetime patch worker
 	}
 
 	// The loader owns a process-lifetime context; this call is not tied to a

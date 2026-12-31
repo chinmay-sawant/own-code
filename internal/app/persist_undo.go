@@ -11,6 +11,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/edit"
 	"github.com/chinmay-sawant/own-code/internal/localhistory"
+	"github.com/chinmay-sawant/own-code/internal/multiroot"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/undolog"
 )
@@ -39,6 +40,51 @@ type persistUndo struct {
 	written map[string]uint64 // newest capture applied per path
 	cleared uint64            // captures up to here were purged
 	tooBig  map[string]bool   // UI thread only; paths already warned about
+
+	// reg is set for a composite: each folder then uses its own store.
+	reg   *multiroot.Registry
+	subMu sync.Mutex
+	subs  map[multiroot.RootID]undoRoot
+}
+
+type undoRoot struct {
+	store *undolog.Store
+	root  string
+}
+
+// at splits path into its folder's store and the path below that folder.
+func (p *persistUndo) at(path string) (undoRoot, string, bool) {
+	if p.reg == nil {
+		return undoRoot{p.store, p.root}, path, true
+	}
+	ref, ok := multiroot.ParseRef(path)
+	if !ok {
+		return undoRoot{}, "", false
+	}
+	p.subMu.Lock()
+	defer p.subMu.Unlock()
+	sub, ok := p.subs[ref.Root]
+	if !ok {
+		root, found := p.reg.Root(ref.Root)
+		if !found || root.Duplicate != "" {
+			return undoRoot{}, "", false
+		}
+		real, session, readable := privateHome(root.Dir)
+		if !readable {
+			return undoRoot{}, "", false
+		}
+		sub = undoRoot{undolog.New(session + ".undo"), real}
+		p.subs[ref.Root] = sub
+	}
+	return sub, ref.Path, true
+}
+
+func (p *persistUndo) remove(path string) error {
+	s, _, ok := p.at(path)
+	if !ok {
+		return nil
+	}
+	return s.store.Delete(p.key(path))
 }
 
 type undoLoad struct {
@@ -59,22 +105,22 @@ func (a *App) enablePersistUndo() {
 	if w.Sample || a.sessionPath == "" || remote.IsSSHPath(w.Root) || remote.IsRemotePath(w.Root) {
 		return
 	}
-	root, err := filepath.EvalSymlinks(w.Root)
-	if err != nil {
-		return
-	}
-	session, err := defaultSessionPath(root)
-	if err != nil {
-		return
-	}
-	w.undo = &persistUndo{
-		store:    undolog.New(session + ".undo"),
-		root:     root,
+	p := &persistUndo{
 		off:      os.Getenv("OWN_CODE_DISABLE_PERSISTENT_UNDO") == "1",
 		failures: make(chan error, 1),
 		written:  map[string]uint64{},
 		tooBig:   map[string]bool{},
 	}
+	if w.composite() {
+		p.reg, p.subs = w.multi.reg, map[multiroot.RootID]undoRoot{}
+	} else {
+		real, session, ok := privateHome(w.Root)
+		if !ok {
+			return
+		}
+		p.store, p.root = undolog.New(session+".undo"), real
+	}
+	w.undo = p
 }
 
 func (a *App) persistUndo() *persistUndo {
@@ -95,7 +141,10 @@ func (p *persistUndo) report(err error) {
 
 // key is the store path. It includes the root, so an entry copied into another
 // workspace's store does not apply there.
-func (p *persistUndo) key(path string) string { return filepath.ToSlash(p.root) + "/" + path }
+func (p *persistUndo) key(path string) string {
+	s, rel, _ := p.at(path)
+	return filepath.ToSlash(s.root) + "/" + rel
+}
 
 // apply runs one store write unless a newer one for path already ran.
 func (p *persistUndo) apply(path string, n uint64, write func() error) {
@@ -113,7 +162,11 @@ func (p *persistUndo) eligible(w *workspace, path string) bool {
 	if !w.privacyEligible(path) {
 		return false
 	}
-	target := filepath.Join(p.root, filepath.FromSlash(path))
+	s, rel, ok := p.at(path)
+	if !ok {
+		return false
+	}
+	target := filepath.Join(s.root, filepath.FromSlash(rel))
 	real, err := filepath.EvalSymlinks(target)
 	return errors.Is(err, fs.ErrNotExist) || err == nil && real == target
 }
@@ -162,7 +215,7 @@ func (a *App) undoJob(path string) func() {
 		a.refresh()
 	}
 	if !p.eligible(a.ws, path) || privateText(text) {
-		return func() { p.apply(path, n, func() error { return p.store.Delete(p.key(path)) }) }
+		return func() { p.apply(path, n, func() error { return p.remove(path) }) }
 	}
 	var generation uint64
 	if d := a.recovery.files[path]; d != nil {
@@ -203,7 +256,12 @@ func (a *App) undoJob(path string) func() {
 		if keep {
 			h.Undo = append(h.Undo, at)
 		}
-		p.apply(path, n, func() error { return p.store.Save(h) })
+		p.apply(path, n, func() error {
+			if s, _, ok := p.at(path); ok {
+				return s.store.Save(h)
+			}
+			return nil
+		})
 	}
 }
 
@@ -241,7 +299,7 @@ func (a *App) deletePersistUndo(path string) {
 	}
 	if p := a.persistUndo(); p != nil {
 		p.seq++
-		p.apply(path, p.seq, func() error { return p.store.Delete(p.key(path)) })
+		p.apply(path, p.seq, func() error { return p.remove(path) })
 	}
 }
 
@@ -252,8 +310,9 @@ func (a *App) hydrateUndo() bool {
 	if p == nil || p.off || a.edit == nil || !p.eligible(a.ws, a.edit.Path) {
 		return false
 	}
-	path, text, store := a.edit.Path, a.edit.Text(), p.store
-	key := p.key(path)
+	path, text := a.edit.Path, a.edit.Text()
+	sub, _, _ := p.at(path) // eligible checked it
+	store, key := sub.store, p.key(path)
 	load := func() (r undoLoaded) {
 		r.history, r.found, r.err = store.Load(key)
 		if r.found && r.err == nil {
@@ -358,7 +417,15 @@ func (a *App) clearPersistUndo() {
 	if p := a.persistUndo(); p != nil {
 		p.mu.Lock()
 		p.cleared = p.seq
-		err = p.store.Purge()
+		if p.reg == nil {
+			err = p.store.Purge()
+		} else {
+			for _, r := range p.reg.Roots() {
+				if s, _, ok := p.at(string(r.ID)); ok {
+					err = errors.Join(err, s.store.Purge())
+				}
+			}
+		}
 		p.mu.Unlock()
 	}
 	if err != nil {
@@ -375,8 +442,16 @@ func (a *App) undoFiles(rel string) []string {
 	if p == nil {
 		return nil
 	}
+	sub, inner, ok := p.at(rel)
+	if !ok {
+		return nil
+	}
+	prefix := strings.TrimSuffix(rel, inner) // "<rootID>/" in a composite
+	if p.reg != nil && inner == "" {
+		prefix = rel + "/"
+	}
 	var out []string
-	_ = filepath.WalkDir(filepath.Join(p.root, filepath.FromSlash(rel)), func(full string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(sub.root, filepath.FromSlash(inner)), func(full string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -386,8 +461,8 @@ func (a *App) undoFiles(rel string) []string {
 			}
 			return nil
 		}
-		if path, err := filepath.Rel(p.root, full); err == nil {
-			out = append(out, filepath.ToSlash(path))
+		if path, err := filepath.Rel(sub.root, full); err == nil {
+			out = append(out, prefix+filepath.ToSlash(path))
 		}
 		return nil
 	})
@@ -408,6 +483,27 @@ func (a *App) renamePersistUndo(from, to string) {
 			continue
 		}
 		p.seq++
-		p.apply(old, p.seq, func() error { return p.store.Rename(p.key(old), p.key(next)) })
+		p.apply(old, p.seq, func() error { return p.move(old, next) })
 	}
+}
+
+// move renames one entry, which may cross into another folder's store.
+func (p *persistUndo) move(old, next string) error {
+	from, _, ok := p.at(old)
+	to, _, found := p.at(next)
+	if !ok || !found {
+		return nil
+	}
+	if from.store == to.store {
+		return from.store.Rename(p.key(old), p.key(next))
+	}
+	h, stored, err := from.store.Load(p.key(old))
+	if err != nil || !stored {
+		return err
+	}
+	h.Path = p.key(next)
+	if err := to.store.Save(h); err != nil {
+		return err
+	}
+	return from.store.Delete(p.key(old))
 }

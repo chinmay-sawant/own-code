@@ -112,6 +112,11 @@ func canonicalWorkspaceRoot(root string) (string, error) {
 	if resolved, err := remote.EvalSymlinks(absolute); err == nil {
 		absolute = filepath.Clean(resolved)
 	}
+	// A file is never a root: a multi-root manifest path must not scope tools
+	// or history.
+	if info, err := remote.Stat(absolute); err == nil && !info.IsDir() {
+		return "", errors.New("the OpenCode workspace root is not a folder")
+	}
 	canonicalRoots.Lock()
 	if len(canonicalRoots.byInput) >= canonicalRootMax {
 		clear(canonicalRoots.byInput)

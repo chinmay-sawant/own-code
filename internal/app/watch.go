@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chinmay-sawant/own-code/internal/multiroot"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/wsl"
 
@@ -43,7 +44,9 @@ type watchUpdate struct {
 	Branches  []branchRow
 	Commits   *commitLog
 	Dirs      []string
-	Err       *AppError
+	// Files are changed workspace paths; only the composite watcher sets it.
+	Files []string
+	Err   *AppError
 }
 
 // fullWalkCounter counts full-tree walks after startup for the perf gate.
@@ -61,6 +64,9 @@ func noteFullWalk() { fullWalkCounter++ }
 func (a *App) StartWatcher(ctx context.Context) error {
 	if a.ws.Sample || a.watch != nil || a.watchCancel != nil {
 		return nil
+	}
+	if a.ws.composite() {
+		return a.startMultiWatcher(ctx)
 	}
 
 	root := ""
@@ -770,6 +776,9 @@ func (a *App) applyWatchUpdate(ctx context.Context, update watchUpdate) {
 	if len(update.Dirs) > 0 {
 		a.applyTargetedDirs(update.Dirs)
 	}
+	if len(update.Files) > 0 {
+		a.reloadChangedDocs(update.Files)
+	}
 
 	if update.Changes.Branch != "" || len(update.Changes.Files) > 0 || update.Changes.Note != "" {
 		a.applyWatchChanges(ctx, update.Changes)
@@ -856,7 +865,15 @@ func (a *App) installRescan(next *workspace, delta workspaceDelta) {
 			}
 		}
 	}
-	next.history = a.ws.history
+	// A folder that is unreachable right now keeps its files, so its tabs stay.
+	if next.composite() {
+		for path, meta := range a.ws.ByPath {
+			if next.multi.unavailable[multiroot.RootID(rootOf(path))] != "" && next.ByPath[path] == nil {
+				next.ByPath[path] = meta
+			}
+		}
+	}
+	next.history, next.undo = a.ws.history, a.ws.undo
 	a.ws = next
 	a.scanLimit = next.Limit
 	// A rescan retires in-flight directory loads; stale replies drop.
@@ -1260,7 +1277,7 @@ func pollChangedDirs(prev, next changeSet) []string {
 // the desktop frame loop (especially over WSL interop). Falls back to the
 // synchronous path when no watcher loop is active (e.g. headless tests).
 func (a *App) requestAsyncReloadChanges(ctx context.Context, announce bool) {
-	if a.ws == nil || a.ws.Sample || a.watchUpdates == nil {
+	if a.ws == nil || a.ws.Sample || a.watchUpdates == nil || a.ws.composite() {
 		a.ReloadChanges(ctx, announce)
 
 		return

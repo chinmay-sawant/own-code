@@ -395,6 +395,7 @@ type App struct {
 	commits       commitLog
 	branches      []branchRow
 	headBranch    string
+	scm           scmState // active repository of a multi-root workspace
 	historyRef    string
 	historyLabel  string
 	branchOpen    bool
@@ -721,8 +722,9 @@ type App struct {
 	// comparison, and cached task/stash discovery (see palette_commands.go).
 	palx paletteExtra
 
-	lspm  *lspManager
-	debug *debugState
+	lspm        *lspManager
+	multiSearch multiSearchState
+	debug       *debugState
 
 	// startupGit carries the git read StartReloadChanges began; nil once the
 	// first tick has applied it.
@@ -730,6 +732,7 @@ type App struct {
 	startupApplied func()
 
 	recovery     recoveryState
+	multiLife    multiLifecycle // multiroot_lifecycle.go
 	sessionPath  string
 	sessionLast  string
 	sessionReady bool
@@ -830,6 +833,9 @@ func NewWithLimit(root string, limit int) (*App, error) {
 	if ws.Sample {
 		a.folders["backend"] = true
 		a.folders["web"] = true
+	}
+	for _, id := range ws.openRootIDs() {
+		a.folders[id] = true
 	}
 
 	if ws.Sample {

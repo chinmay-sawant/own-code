@@ -34,6 +34,8 @@ type replaceApplyReply struct {
 	Applied    int
 	Replaced   int
 	Cancelled  bool
+	// Unavailable lists files left alone because their folder is gone.
+	Unavailable []string
 }
 
 // replaceApplyWork owns the disk side of a confirmed replace. Each target is
@@ -53,6 +55,10 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 		if ctx.Err() != nil {
 			reply.Cancelled = true
 			break
+		}
+		if ws.composite() && ws.requireRoot(path) != nil {
+			reply.Unavailable = append(reply.Unavailable, path)
+			continue
 		}
 		raw, ok := readReplaceable(ws, path, &reply.Skipped)
 		if want, previewed := hashes[path]; ok && previewed && sha256.Sum256(raw) != want {
@@ -82,7 +88,7 @@ func replaceApplyWork(ctx context.Context, ws *workspace, files []string, query 
 						reply.JournalOK = false
 						reply.Journal = nil // a partial journal is never offered
 					} else {
-						reply.Journal = append(reply.Journal, appliedFile{Path: path, Old: raw, New: next, Count: count})
+						reply.Journal = append(reply.Journal, appliedFile{Path: path, Old: raw, New: next, Count: count, Target: target})
 						journalBytes += len(raw) + len(next)
 					}
 					reply.Applied++
@@ -232,6 +238,10 @@ func (a *App) completeReplaceApply(ctx context.Context, reply replaceApplyReply)
 	if reply.Skipped.Total() > 0 {
 		msg += " (" + reply.Skipped.String() + ")"
 	}
+	if len(reply.Unavailable) > 0 {
+		kind = "info"
+		msg += ". Folder unavailable, not changed: " + strings.Join(reply.Unavailable, ", ")
+	}
 	if reply.JournalMsg != "" {
 		msg += ". " + reply.JournalMsg
 	}
@@ -306,15 +316,39 @@ func (a *App) startReplaceScan(ctx context.Context) error {
 	filter := a.scanFilter
 	opts := a.workspaceSearchOpts()
 	replacement := a.searchReplace
-	limit := a.scanLimit
-	if limit <= 0 {
-		limit = MaxWorkspaceFiles
+	limit := a.replaceScanLimit()
+	var roots []searchRoot
+	var missing []string
+	composite := a.ws.composite()
+	if composite {
+		roots, missing = a.ws.searchRoots(a.liveRootFilter(a.multiSearch.search))
 	}
 	results := a.replaceScanResult
 	page := a.page
 
 	go func() {
 		reply := replaceScanReply{Token: token, TaskID: taskID, Root: root, Base: base, Query: query, Replacement: replacement}
+		send := func() {
+			select {
+			case results <- reply:
+			default:
+			}
+			if page != nil {
+				page.WantFrameIn(0)
+			}
+		}
+		if composite {
+			plan, err := scanCompositeReplace(scanCtx, roots, missing, limit, filter, query, opts, replacement, func(done, total int) {
+				a.publishActivityProgress(taskID, done, total, "Scanning replacement matches…")
+			})
+			reply.Cancelled = scanCtx.Err() != nil
+			if err != nil && !reply.Cancelled {
+				reply.Err = err.Error()
+			}
+			reply.Plan = plan
+			send()
+			return
+		}
 		snapshot, err := loadDiskWorkspaceWithLimitProgress(scanCtx, root, limit, filter, func(files int) {
 			a.publishActivityProgress(taskID, files, 0, fmt.Sprintf("Indexed %d files…", files))
 		})
@@ -347,17 +381,20 @@ func (a *App) startReplaceScan(ctx context.Context) error {
 				reply.Cancelled = scanCtx.Err() != nil
 			}
 		}
-		select {
-		case results <- reply:
-		default:
-		}
-		if page != nil {
-			page.WantFrameIn(0)
-		}
+		send()
 	}()
 
 	a.refresh()
 	return a.page.Redraw(ctx)
+}
+
+// replaceScanLimit is the per-folder file budget of a replace scan.
+func (a *App) replaceScanLimit() int {
+	if a.scanLimit > 0 {
+		return a.scanLimit
+	}
+
+	return MaxWorkspaceFiles
 }
 
 func (a *App) receiveReplaceScan(ctx context.Context) bool {
@@ -393,10 +430,15 @@ func (a *App) receiveReplaceScan(ctx context.Context) bool {
 				continue
 			}
 
-			a.finishActivityTask(reply.TaskID, fmt.Sprintf("Scanned %d files for replacement.", len(reply.Plan.Workspace.Files)))
-			next := reply.Plan.Workspace
-			next.Lazy = a.ws.Lazy
-			a.installRescan(next, diffWorkspace(a.ws, next))
+			if a.ws.composite() {
+				a.finishActivityTask(reply.TaskID, fmt.Sprintf("Found %d files for replacement.", len(reply.Plan.Files)))
+				a.ws.loadPlanFiles(reply.Plan.Files)
+			} else {
+				a.finishActivityTask(reply.TaskID, fmt.Sprintf("Scanned %d files for replacement.", len(reply.Plan.Workspace.Files)))
+				next := reply.Plan.Workspace
+				next.Lazy = a.ws.Lazy
+				a.installRescan(next, diffWorkspace(a.ws, next))
+			}
 			reply.Plan.Workspace = a.ws
 			a.replacePlan = reply.Plan
 
@@ -415,7 +457,7 @@ func (a *App) receiveReplaceScan(ctx context.Context) bool {
 				if skipped := reply.Plan.ScanSkipped; skipped.Total() > 0 {
 					msg += " (" + skipped.String() + ")"
 				}
-				a.showToast("info", "Replace", msg)
+				a.showToast("info", "Replace", strings.TrimSpace(msg+" "+reply.Plan.Partial))
 				changed = true
 				continue
 			}
@@ -434,6 +476,9 @@ func (a *App) receiveReplaceScan(ctx context.Context) bool {
 			if undoBytes > replaceJournalCapBytes {
 				a.confirmMsg = fmt.Sprintf("This replaces %s with %q across %d files. %s",
 					pluralOccurrences(total), reply.Replacement, len(files), replaceUndoTooLarge)
+			}
+			if partial := reply.Plan.Partial; partial != "" {
+				a.confirmMsg = partial + " " + a.confirmMsg
 			}
 			changed = true
 		default:

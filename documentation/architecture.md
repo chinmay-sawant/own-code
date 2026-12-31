@@ -175,3 +175,18 @@ watching) to the host that owns the path; local paths pass straight to `os`.
 If the Linux companion binary is missing, the folder opens through the plain
 share as before. Known gaps: OpenCode worktrees still live under the Windows
 config dir, and the OpenCode server itself is not moved into the distro.
+
+## Multi-root workspaces
+
+`internal/multiroot` holds the manifest, stable root IDs, canonical roots and longest-match lookup. In the app a workspace of several folders is one `workspace` whose paths are `<rootID>/<relative path>`, so every path-keyed map stays distinct. `ws.Root` is then the manifest file, not a directory; code reaches disk through `ws.Abs`, `ws.Locate` and `ws.requireRoot`. A single folder has no prefix and behaves as before.
+
+Where the old single-root assumption went:
+
+| State | Scope | Handling |
+|---|---|---|
+| Theme, settings, window layout, panes, focus | window | unchanged |
+| Manifest, tabs, expansion, search filters | workspace | session keyed by the manifest path |
+| File scan, watchers, lazy loading, ignore rules, `.editorconfig` | root | resolved from the path prefix |
+| Git repository, language server, terminal, tasks, debugger, agent grant | root or repository | bound when the operation starts and named to the user |
+| `docs`, `dirty`, `diskBase`, undo, history, drafts | file | composite path; private stores are the folder's own |
+| Scroll, selection, preview tab | pane | unchanged |

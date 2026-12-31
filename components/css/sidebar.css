@@ -201,6 +201,8 @@ no position:sticky is used inside this list. */
 .chev { width: 10px; height: 10px; flex: 0 0 10px; margin-right: 8px; color: var(--muted); }
 .trow.dir .chev { color: var(--muted); }
 .trow.open { color: var(--text); }
+/* A workspace folder heads its own section. */
+.trow.root { background-color: var(--panel-2); color: var(--text); font-weight: 600; }
 .trow.ignored { background-color: var(--panel-2); color: var(--dim); }
 .trow.ignored .tname { color: var(--muted); }
 .trow.ignored .ficon, .trow.ignored .chev, .trow.ignored .fstat { color: var(--dim); }

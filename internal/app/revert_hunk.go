@@ -24,6 +24,8 @@ type revertUndoEntry struct {
 	StagedPatch   string
 	DeletedBytes  []byte
 	DeletedMode   os.FileMode
+	// Repo is the work tree the patches apply to.
+	Repo string
 }
 
 // revertHunk restores a hunk, or the selected block within it, to HEAD in
@@ -62,7 +64,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 	}
 
 	if file.Status == "U" {
-		full := filepath.Join(a.ws.Root, filepath.FromSlash(file.Path))
+		full := a.wsFull(file.Path)
 		raw, readErr := remote.ReadFile(full) //nolint:gosec // path came from the scanned change list under ws.Root
 		var mode os.FileMode
 		if info, statErr := remote.Stat(full); statErr == nil {
@@ -75,7 +77,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 		if readErr == nil {
 			a.pushRevertUndo(revertUndoEntry{Path: file.Path, Status: file.Status, DeletedBytes: raw, DeletedMode: mode})
 		}
-		a.showToast("success", "Hunk reverted", file.Path+" (Ctrl+Z restores)")
+		a.showToast("success", "Hunk reverted", a.inRepo(file.Path)+" (Ctrl+Z restores)")
 		a.refresh()
 
 		return nil
@@ -98,7 +100,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 	// the index first so a worktree failure stays retryable as unstaged.
 	stagedPatch, hasStaged := a.stagedHunkPatch(ctx, file.Path, uiHunk.OldStart, uiHunk.OldCount)
 	if hasStaged {
-		if _, err := gitBytesStdin(ctx, a.ws.Root, stagedPatch, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+		if _, err := gitBytesStdin(ctx, a.gitDir(), stagedPatch, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 			a.showToast("error", "Hunk revert failed", err.Error())
 			a.refresh()
 
@@ -115,7 +117,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 	}
 
 	change := a.ws.beforeChange(file.Path)
-	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+	if _, err := gitBytesStdin(ctx, a.gitDir(), patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Hunk revert failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -127,7 +129,7 @@ func (a *App) revertHunk(ctx context.Context, hunkIdx int, selection ...hunk) er
 	a.pushRevertUndo(revertUndoEntry{Path: file.Path, Status: file.Status, WorktreePatch: patch, StagedPatch: stagedPatch})
 	a.forgetSCMDoc(file.Path)
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Hunk reverted", file.Path+" (Ctrl+Z restores)")
+	a.showToast("success", "Hunk reverted", a.inRepo(file.Path)+" (Ctrl+Z restores)")
 	a.refresh()
 
 	return nil
@@ -145,7 +147,7 @@ func (a *App) revertAddedHunk(ctx context.Context, file *changedFile, uiHunk hun
 	}
 
 	change := a.ws.beforeChange(file.Path)
-	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+	if _, err := gitBytesStdin(ctx, a.gitDir(), patch, "apply", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Hunk revert failed", err.Error())
 		a.refresh()
 
@@ -155,7 +157,7 @@ func (a *App) revertAddedHunk(ctx context.Context, file *changedFile, uiHunk hun
 
 	staged, hasStaged := a.stagedHunkPatch(ctx, file.Path, uiHunk.OldStart, uiHunk.OldCount)
 	if hasStaged {
-		if _, err := gitBytesStdin(ctx, a.ws.Root, staged, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+		if _, err := gitBytesStdin(ctx, a.gitDir(), staged, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 			a.showToast("error", "Hunk revert failed", err.Error())
 			a.refreshAfterSCMMutation(ctx)
 			a.refresh()
@@ -167,7 +169,7 @@ func (a *App) revertAddedHunk(ctx context.Context, file *changedFile, uiHunk hun
 	a.pushRevertUndo(revertUndoEntry{Path: file.Path, Status: file.Status, WorktreePatch: patch, StagedPatch: staged})
 	a.forgetSCMDoc(file.Path)
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Hunk reverted", file.Path+" (Ctrl+Z restores)")
+	a.showToast("success", "Hunk reverted", a.inRepo(file.Path)+" (Ctrl+Z restores)")
 	a.refresh()
 
 	return nil
@@ -177,7 +179,7 @@ func (a *App) revertAddedHunk(ctx context.Context, file *changedFile, uiHunk hun
 // HEAD range overlaps one combined hunk. It returns false when the index
 // has no overlapping hunk.
 func (a *App) stagedHunkPatch(ctx context.Context, path string, oldStart, oldCount int) (string, bool) {
-	raw, err := gitBytes(ctx, a.ws.Root, "diff", "--cached", "--no-color", "--no-ext-diff", "-U0", "--", path)
+	raw, err := gitBytes(ctx, a.gitDir(), "diff", "--cached", "--no-color", "--no-ext-diff", "-U0", "--", a.repoRel(path))
 	if err != nil || len(raw) == 0 {
 		return "", false
 	}
@@ -194,7 +196,7 @@ func (a *App) stagedHunkPatch(ctx context.Context, path string, oldStart, oldCou
 // whose HEAD range overlaps one displayed hunk. Raw git text keeps tabs and
 // line endings intact, which the parsed view expands.
 func (a *App) worktreeHunkPatch(ctx context.Context, path string, oldStart, oldCount int) (string, bool) {
-	raw, err := gitBytes(ctx, a.ws.Root, "diff", "HEAD", "--no-color", "--no-ext-diff", "-U0", "--", path)
+	raw, err := gitBytes(ctx, a.gitDir(), "diff", "HEAD", "--no-color", "--no-ext-diff", "-U0", "--", a.repoRel(path))
 	if err != nil || len(raw) == 0 {
 		return "", false
 	}
@@ -323,6 +325,7 @@ func hunkRangesOverlap(aStart, aCount, bStart, bCount int) bool {
 // pushRevertUndo records one successful revert and clears the redo stack.
 // It never touches the text edit stacks.
 func (a *App) pushRevertUndo(e revertUndoEntry) {
+	e.Repo = a.gitDir()
 	a.revertUndo = append(a.revertUndo, e)
 	if len(a.revertUndo) > revertUndoLimit {
 		a.revertUndo = append([]revertUndoEntry(nil), a.revertUndo[len(a.revertUndo)-revertUndoLimit:]...)
@@ -355,7 +358,7 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 	defer finishChanged(a.ws.beforeFiles([]string{entry.Path}), "revert undo")
 
 	if entry.Status == "U" {
-		full := filepath.Join(a.ws.Root, filepath.FromSlash(entry.Path))
+		full := a.wsFull(entry.Path)
 		mode := entry.DeletedMode
 		if mode == 0 {
 			mode = workspaceFileMode
@@ -377,14 +380,14 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 		a.revertRedo = append(a.revertRedo, entry)
 		a.forgetSCMDoc(entry.Path)
 		a.refreshAfterSCMMutation(ctx)
-		a.showToast("success", "Hunk restored", entry.Path)
+		a.showToast("success", "Hunk restored", a.inRepo(entry.Path))
 		a.refresh()
 
 		return nil
 	}
 
 	if entry.StagedPatch != "" {
-		if _, err := gitBytesStdin(ctx, a.ws.Root, entry.StagedPatch, "apply", "--cached", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+		if _, err := gitBytesStdin(ctx, a.revertDir(entry), entry.StagedPatch, "apply", "--cached", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 			a.showToast("error", "Restore failed", err.Error())
 			a.refresh()
 
@@ -393,7 +396,7 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 	}
 
 	if entry.WorktreePatch != "" {
-		if _, err := gitBytesStdin(ctx, a.ws.Root, entry.WorktreePatch, "apply", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+		if _, err := gitBytesStdin(ctx, a.revertDir(entry), entry.WorktreePatch, "apply", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 			a.showToast("error", "Restore failed", err.Error())
 			a.refreshAfterSCMMutation(ctx)
 			a.refresh()
@@ -406,7 +409,7 @@ func (a *App) undoRevertHunk(ctx context.Context) error {
 	a.revertRedo = append(a.revertRedo, entry)
 	a.forgetSCMDoc(entry.Path)
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Hunk restored", entry.Path)
+	a.showToast("success", "Hunk restored", a.inRepo(entry.Path))
 	a.refresh()
 
 	return nil
@@ -432,12 +435,12 @@ func (a *App) redoRevertHunk(ctx context.Context) error {
 		if scope == "cached" {
 			args = []string{"apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"}
 		}
-		_, err := gitBytesStdin(ctx, a.ws.Root, patch, args...)
+		_, err := gitBytesStdin(ctx, a.revertDir(entry), patch, args...)
 		return err
 	}
 
 	if entry.Status == "U" {
-		full := filepath.Join(a.ws.Root, filepath.FromSlash(entry.Path))
+		full := a.wsFull(entry.Path)
 		if err := remote.Remove(full); err != nil && !os.IsNotExist(err) {
 			a.showToast("error", "Re-revert failed", err.Error())
 			a.refresh()
@@ -449,7 +452,7 @@ func (a *App) redoRevertHunk(ctx context.Context) error {
 		a.revertUndo = append(a.revertUndo, entry)
 		a.forgetSCMDoc(entry.Path)
 		a.refreshAfterSCMMutation(ctx)
-		a.showToast("success", "Hunk re-reverted", entry.Path)
+		a.showToast("success", "Hunk re-reverted", a.inRepo(entry.Path))
 		a.refresh()
 
 		return nil
@@ -489,8 +492,18 @@ func (a *App) redoRevertHunk(ctx context.Context) error {
 	a.revertUndo = append(a.revertUndo, entry)
 	a.forgetSCMDoc(entry.Path)
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Hunk re-reverted", entry.Path)
+	a.showToast("success", "Hunk re-reverted", a.inRepo(entry.Path))
 	a.refresh()
 
 	return nil
+}
+
+// revertDir is the repository a recorded revert belongs to, so switching the
+// active repository cannot redirect its undo.
+func (a *App) revertDir(entry revertUndoEntry) string {
+	if entry.Repo != "" {
+		return entry.Repo
+	}
+
+	return a.gitDir()
 }

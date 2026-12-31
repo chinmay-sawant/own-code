@@ -19,6 +19,10 @@ var diskFileSearcher func(ctx context.Context, root string) ([]string, error) //
 
 // diskSearchFiles runs a fast disk search across root using ripgrep or git ls-files.
 func diskSearchFiles(ctx context.Context, root string) ([]string, error) {
+	if isWorkspaceFile(root) {
+		return compositeDiskFiles(ctx, root)
+	}
+
 	if diskFileSearcher != nil {
 		return diskFileSearcher(ctx, root)
 	}

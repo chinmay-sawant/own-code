@@ -50,7 +50,10 @@ func (w *workspace) createFile(path string, data []byte) error {
 		return fmt.Errorf("file exists %s", path)
 	}
 
-	target := filepath.Join(w.Root, clean)
+	if err := w.requireRoot(path); err != nil {
+		return fmt.Errorf("create %s: %w", path, err)
+	}
+	target := w.Abs(rel)
 	if _, err := remote.Stat(target); err == nil {
 		return fmt.Errorf("file exists %s", path)
 	}
@@ -100,6 +103,9 @@ func (w *workspace) writeFileRaw(path string, data []byte) error {
 	target, err := w.diskPath(path)
 	if err != nil {
 		return err
+	}
+	if err := w.requireRoot(path); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := remote.MkdirAll(filepath.Dir(target), workspaceDirMode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)

@@ -15,6 +15,21 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 	owned := false
 
 	switch {
+	case id == paletteCmdRepoFollow || strings.HasPrefix(id, paletteCmdRepoPfx):
+		a.paletteOpen, a.paletteQuery, a.paletteIndex = false, "", 0
+		if id == paletteCmdRepoFollow {
+			a.scm.pinned = false
+			a.followFocusedRepo(ctx)
+		} else {
+			a.pickRepo(ctx, strings.TrimPrefix(id, paletteCmdRepoPfx))
+		}
+		a.refresh()
+
+		if a.page == nil {
+			return true, nil
+		}
+
+		return true, a.page.Redraw(ctx)
 	case id == paletteCmdTaskPick:
 		return true, a.setPaletteQuery(ctx, ">Task: ")
 	case id == paletteCmdStashPick:
@@ -207,7 +222,7 @@ func (a *App) unstageHunk(ctx context.Context, hunkIdx int, selection ...hunk) e
 		return nil
 	}
 
-	if _, err := gitBytesStdin(ctx, a.ws.Root, patch, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
+	if _, err := gitBytesStdin(ctx, a.gitDir(), patch, "apply", "--cached", "--reverse", "--whitespace=nowarn", "--unidiff-zero"); err != nil {
 		a.showToast("error", "Unstage failed", err.Error())
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -216,7 +231,7 @@ func (a *App) unstageHunk(ctx context.Context, hunkIdx int, selection ...hunk) e
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Hunk unstaged", file.Path)
+	a.showToast("success", "Hunk unstaged", a.inRepo(file.Path))
 	a.refresh()
 
 	return nil
@@ -257,13 +272,13 @@ func (a *App) stashPush(ctx context.Context) {
 
 	var changes []historyChange
 	if a.ws.history != nil {
-		raw, err := gitBytes(ctx, a.ws.Root, "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD")
+		raw, err := gitBytes(ctx, a.gitDir(), "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD")
 		if err != nil {
 			a.ws.history.report(err)
 		}
-		changes = a.ws.beforeFiles(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 }))
+		changes = a.ws.beforeFiles(a.repoPaths(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 })))
 	}
-	_, err := gitBytes(ctx, a.ws.Root, "stash", "push", "--message", "own-code stash")
+	_, err := gitBytes(ctx, a.gitDir(), "stash", "push", "--message", "own-code stash")
 	finishChanged(changes, "stash push")
 	if err != nil {
 		a.showToast("error", "Stash failed", err.Error())
@@ -272,7 +287,7 @@ func (a *App) stashPush(ctx context.Context) {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Changes stashed", "Apply them again from Git: Apply Stash.")
+	a.showToast("success", "Changes stashed", a.inRepo("Apply them again from Git: Apply Stash."))
 }
 
 // stashApply applies one stash entry and keeps it (never drops).
@@ -285,13 +300,13 @@ func (a *App) stashApply(ctx context.Context, index int) {
 
 	var changes []historyChange
 	if a.ws.history != nil {
-		raw, err := gitBytes(ctx, a.ws.Root, "stash", "show", "--include-untracked", "--name-only", "-z", "--no-renames", "--relative", ref)
+		raw, err := gitBytes(ctx, a.gitDir(), "stash", "show", "--include-untracked", "--name-only", "-z", "--no-renames", "--relative", ref)
 		if err != nil {
 			a.ws.history.report(err)
 		}
-		changes = a.ws.beforeFiles(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 }))
+		changes = a.ws.beforeFiles(a.repoPaths(strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 })))
 	}
-	_, err := gitBytes(ctx, a.ws.Root, "stash", "apply", ref)
+	_, err := gitBytes(ctx, a.gitDir(), "stash", "apply", ref)
 	// A conflicted apply fails after rewriting files, so check them either way.
 	finishChanged(changes, "stash apply")
 	if err != nil {
@@ -302,7 +317,7 @@ func (a *App) stashApply(ctx context.Context, index int) {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Stash applied", ref+" kept in the stash list")
+	a.showToast("success", "Stash applied", a.inRepo(ref+" kept in the stash list"))
 }
 
 // loadRefsChanges diffs two refs (left to right) for the review view.
@@ -350,7 +365,7 @@ func (a *App) compareRefs(ctx context.Context, left, right string) {
 		return
 	}
 
-	if _, err := loadRefsChanges(ctx, a.ws.Root, left, right); err != nil {
+	if _, err := loadRefsChanges(ctx, a.gitDir(), left, right); err != nil {
 		a.showToast("error", "Cannot compare", err.Error())
 
 		return
@@ -378,6 +393,10 @@ func (a *App) compareWorkspaceFiles(ctx context.Context, left, right string) {
 func (a *App) compareHeadWorktree(ctx context.Context, file string) {
 	if a.ws == nil || a.ws.Sample || a.ws.Root == "" {
 		a.showToast("info", "Git workspace required", "Open a Git workspace to compare HEAD with the working tree.")
+		return
+	}
+
+	if file != "" && !a.useOwnerRepo(ctx, file) {
 		return
 	}
 

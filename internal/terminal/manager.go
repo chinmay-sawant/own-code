@@ -44,8 +44,10 @@ type Config struct {
 
 // SessionInfo is the cheap, copyable state of one session.
 type SessionInfo struct {
-	ID       int
-	Title    string
+	ID    int
+	Title string
+	// Dir is the directory the shell was started in. It never changes.
+	Dir      string
 	Running  bool
 	ExitCode int
 	Note     string
@@ -58,6 +60,7 @@ type SessionInfo struct {
 // are safe for concurrent use through a Manager or the exported methods.
 type Session struct {
 	id     int
+	dir    string
 	title  string
 	note   string
 	proc   procHandle
@@ -160,6 +163,7 @@ func (m *Manager) Open(cfg Config) (int, error) {
 	session := &Session{
 		id:      id,
 		title:   title,
+		dir:     cfg.Dir,
 		note:    note,
 		proc:    proc,
 		term:    term,
@@ -356,6 +360,7 @@ func (s *Session) Info() SessionInfo {
 	return SessionInfo{
 		ID:       s.id,
 		Title:    s.title,
+		Dir:      s.dir,
 		Running:  s.running,
 		ExitCode: s.exitCode,
 		Note:     s.note,

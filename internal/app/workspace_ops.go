@@ -27,7 +27,10 @@ func (w *workspace) createDir(path string) error {
 		return fmt.Errorf("file exists %s", path)
 	}
 
-	target := filepath.Join(w.Root, clean)
+	if err := w.requireRoot(path); err != nil {
+		return fmt.Errorf("create %s: %w", path, err)
+	}
+	target := w.Abs(rel)
 	if _, err := remote.Stat(target); err == nil {
 		return fmt.Errorf("file exists %s", path)
 	}
@@ -61,12 +64,25 @@ func (w *workspace) renamePath(oldRel, newRel string) error {
 		return fmt.Errorf("rename %s: same name", oldRel)
 	}
 
-	oldTarget := filepath.Join(w.Root, oldClean)
+	from, to := filepath.ToSlash(oldClean), filepath.ToSlash(newClean)
+	if w.composite() {
+		if w.holdsRoot(from) || !strings.Contains(to, "/") {
+			return fmt.Errorf("rename %s: %w", oldRel, errRootFolder)
+		}
+		if rootOf(from) != rootOf(to) {
+			return fmt.Errorf("rename %s: the new name is in another workspace folder", oldRel)
+		}
+		if err := w.requireRoot(to); err != nil {
+			return fmt.Errorf("rename %s: %w", oldRel, err)
+		}
+	}
+
+	oldTarget := w.Abs(from)
 	if _, err := remote.Stat(oldTarget); err != nil {
 		return fmt.Errorf("rename %s: %w", oldRel, err)
 	}
 
-	newTarget := filepath.Join(w.Root, newClean)
+	newTarget := w.Abs(to)
 	if _, err := remote.Stat(newTarget); err == nil {
 		return fmt.Errorf("file exists %s", newRel)
 	}
@@ -79,7 +95,6 @@ func (w *workspace) renamePath(oldRel, newRel string) error {
 	if err := remote.Rename(oldTarget, newTarget); err != nil {
 		return fmt.Errorf("rename %s: %w", oldRel, err)
 	}
-	from, to := filepath.ToSlash(oldClean), filepath.ToSlash(newClean)
 	finishEach(changes, func(c historyChange) {
 		if next := to + strings.TrimPrefix(c.path, from); w.historyEligible(next) {
 			c.finish("rename", next)
@@ -104,7 +119,10 @@ func (w *workspace) removePath(rel string) error {
 		return fmt.Errorf("path escapes workspace: %s", rel)
 	}
 
-	target := filepath.Join(w.Root, clean)
+	if w.holdsRoot(filepath.ToSlash(clean)) {
+		return fmt.Errorf("remove %s: %w", rel, errRootFolder)
+	}
+	target := w.Abs(filepath.ToSlash(clean))
 	if _, err := remote.Stat(target); err != nil {
 		return fmt.Errorf("remove %s: %w", rel, err)
 	}
@@ -126,7 +144,7 @@ func (w *workspace) addDiskDir(candidate string) error {
 		return fmt.Errorf("path escapes workspace: %s", candidate)
 	}
 
-	info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
+	info, err := remote.Stat(w.Abs(clean))
 	if err != nil {
 		return err
 	}

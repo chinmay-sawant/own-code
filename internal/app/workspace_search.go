@@ -33,6 +33,8 @@ type workspaceSearchResult struct {
 	Capped    bool
 	// Skipped counts the files the scan refused without reading fully.
 	Skipped replaceSkipped
+	// Partial names the workspace folders that could not be searched.
+	Partial string
 }
 
 func fromSearchResult(r search.Result) workspaceSearchResult {
@@ -113,7 +115,7 @@ func searchWorkspaceOptsFilteredProgress(ctx context.Context, ws *workspace, que
 		}
 		excluded := meta.Ignored
 		if filter != nil {
-			excluded = filter.excludedBySearch(meta.Path, meta.Ignored)
+			excluded = filter.excludedBySearch(ws.relInRoot(meta.Path), meta.Ignored)
 		}
 		candidates[i] = search.FileCandidate{
 			Path:      meta.Path,

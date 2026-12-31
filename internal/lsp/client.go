@@ -42,6 +42,8 @@ type Client struct {
 	readErr error
 
 	Result InitializeResult
+
+	folders []WorkspaceFolder // guarded by mu
 }
 
 // Options configures a Client.
@@ -151,6 +153,10 @@ func (c *Client) readLoop() {
 func (c *Client) handleServerRequest(m *Message) {
 	resp := &Message{ID: m.ID}
 	switch m.Method {
+	case "workspace/workspaceFolders":
+		c.mu.Lock()
+		resp.Result, _ = json.Marshal(c.folders)
+		c.mu.Unlock()
 	case "workspace/configuration":
 		var p struct {
 			Items []json.RawMessage `json:"items"`
@@ -235,12 +241,16 @@ func (c *Client) Notify(method string, params any) error {
 
 // Initialize performs the initialize/initialized handshake.
 func (c *Client) Initialize(ctx context.Context, rootDir string) error {
-	root := URIFromPath(rootDir)
+	folder := workspaceFolder(rootDir)
+	root := folder.URI
+	c.mu.Lock()
+	c.folders = []WorkspaceFolder{folder}
+	c.mu.Unlock()
 	p := InitializeParams{
 		ProcessID:        os.Getpid(),
 		ClientInfo:       &Info{Name: "own-code"},
 		RootURI:          root,
-		WorkspaceFolders: []WorkspaceFolder{{URI: root, Name: filepath.Base(rootDir)}},
+		WorkspaceFolders: []WorkspaceFolder{folder},
 		InitOptions:      c.initOpt,
 		Capabilities: ClientCapabilities{
 			TextDocument: map[string]any{
@@ -280,8 +290,9 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 			},
 			Window: map[string]any{"workDoneProgress": true},
 			Workspace: map[string]any{
-				"workspaceEdit": map[string]any{"documentChanges": true},
-				"symbol":        map[string]any{},
+				"workspaceEdit":    map[string]any{"documentChanges": true},
+				"symbol":           map[string]any{},
+				"workspaceFolders": true,
 			},
 			General: map[string]any{"positionEncodings": []string{"utf-16"}},
 		},
@@ -290,6 +301,10 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 		return err
 	}
 	return c.Notify("initialized", struct{}{})
+}
+
+func workspaceFolder(dir string) WorkspaceFolder {
+	return WorkspaceFolder{URI: URIFromPath(dir), Name: filepath.Base(dir)}
 }
 
 // Shutdown performs shutdown/exit and releases the process. It is bounded by

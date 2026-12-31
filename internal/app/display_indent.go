@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -309,6 +310,15 @@ func (a *App) editorConfigFor(path string) editorConfig {
 		return out
 	}
 
+	// Each composite root has its own chain and never inherits a sibling's.
+	root := a.ws.Root
+	if a.ws.composite() {
+		var ok bool
+		if root, rel, _, ok = a.ws.Locate(rel); !ok {
+			return out
+		}
+	}
+
 	dir := filepath.ToSlash(filepath.Dir(rel))
 	var chain []string
 	depth := 0
@@ -323,7 +333,7 @@ func (a *App) editorConfigFor(path string) editorConfig {
 
 	// Walk root-most first so closer files win per key.
 	for i := len(chain) - 1; i >= 0; i-- {
-		cfgPath := filepath.Join(a.ws.Root, filepath.FromSlash(chain[i]), ".editorconfig")
+		cfgPath := joinWorkspacePath(root, pathpkg.Join(chain[i], ".editorconfig"))
 		parsed, ok := a.loadEditorConfig(cfgPath)
 		if !ok {
 			continue

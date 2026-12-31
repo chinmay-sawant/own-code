@@ -82,7 +82,7 @@ func (a *App) branchExtraRows(query string) []paletteRow {
 		return []paletteRow{{
 			Cmd:  paletteCmdBranchCreatePfx + arg,
 			Name: "Git: Create Branch " + arg,
-			Dir:  "git switch -c " + arg + " (from HEAD)",
+			Dir:  a.inRepo("git switch -c " + arg + " (from HEAD)"),
 		}}
 	}
 
@@ -93,7 +93,8 @@ func (a *App) branchExtraRows(query string) []paletteRow {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
 
-	rows, _, err := loadBranches(ctx, a.ws.Root)
+	a.ensureRepo()
+	rows, _, err := loadBranches(ctx, a.gitDir())
 	if err != nil {
 		return nil
 	}
@@ -108,7 +109,7 @@ func (a *App) branchExtraRows(query string) []paletteRow {
 		out = append(out, paletteRow{
 			Cmd:  paletteCmdBranchDeletePfx + row.Name,
 			Name: "Git: Delete Branch " + row.Name,
-			Dir:  "Delete the local branch after you confirm",
+			Dir:  a.inRepo("Delete the local branch after you confirm"),
 		})
 	}
 
@@ -128,14 +129,14 @@ func (a *App) createBranch(ctx context.Context, name string) {
 		return
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "switch", "-c", name); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), "switch", "-c", name); err != nil {
 		a.showToast("error", "Create branch failed", err.Error())
 
 		return
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Branch created", name)
+	a.showToast("success", "Branch created", a.inRepo(name))
 }
 
 // requestDeleteBranch opens the confirm dialog for one local branch.
@@ -153,7 +154,7 @@ func (a *App) requestDeleteBranch(name string) {
 	a.confirmOpen = true
 	a.confirmKind = confirmBranchDelete
 	a.confirmPaths = []string{name}
-	a.confirmTitle = "Delete branch " + name + "?"
+	a.confirmTitle = a.inRepo("Delete branch " + name + "?")
 	a.confirmMsg = "Git refuses when the branch has commits that are not merged. The checked-out branch cannot be deleted."
 	a.refresh()
 }
@@ -161,14 +162,14 @@ func (a *App) requestDeleteBranch(name string) {
 // deleteBranchConfirmed runs a safe delete (git branch -d), never -D.
 func (a *App) deleteBranchConfirmed(ctx context.Context, names []string) error {
 	for _, name := range names {
-		if _, err := gitBytes(ctx, a.ws.Root, "branch", "-d", name); err != nil {
+		if _, err := gitBytes(ctx, a.gitDir(), "branch", "-d", name); err != nil {
 			a.showToast("error", "Delete branch failed", err.Error())
 			a.refresh()
 
 			return nil
 		}
 
-		a.showToast("success", "Branch deleted", name)
+		a.showToast("success", "Branch deleted", a.inRepo(name))
 	}
 
 	a.refreshAfterSCMMutation(ctx)
@@ -184,7 +185,7 @@ func (a *App) openAmendDialog(ctx context.Context) error {
 		return nil
 	}
 
-	msg, err := gitText(ctx, a.ws.Root, "log", "-1", "--format=%B")
+	msg, err := gitText(ctx, a.gitDir(), "log", "-1", "--format=%B")
 	if err != nil || msg == "" {
 		a.showToast("info", "Nothing to amend", "This repository has no commit yet.")
 		a.refresh()
@@ -200,7 +201,7 @@ func (a *App) openAmendDialog(ctx context.Context) error {
 	a.commitDialogMsg = msg
 	a.commitDialogNote = ""
 
-	if pushed, _ := gitText(ctx, a.ws.Root, "branch", "-r", "--contains", "HEAD"); pushed != "" {
+	if pushed, _ := gitText(ctx, a.gitDir(), "branch", "-r", "--contains", "HEAD"); pushed != "" {
 		a.commitDialogNote = "This commit is already on a remote branch. Amending it rewrites history."
 	}
 
@@ -253,7 +254,11 @@ func (a *App) doAmend(ctx context.Context) error {
 		return nil
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, amendArgs(msg)...); err != nil {
+	if a.outsideStaged() {
+		return nil
+	}
+
+	if _, err := gitBytes(ctx, a.gitDir(), amendArgs(msg)...); err != nil {
 		a.commitDialogErr = err.Error()
 		a.refreshAfterSCMMutation(ctx)
 		a.refresh()
@@ -267,7 +272,7 @@ func (a *App) doAmend(ctx context.Context) error {
 	a.endAmend(false)
 	a.commitDialogErr = ""
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Commit amended", fmt.Sprint(subject))
+	a.showToast("success", "Commit amended", a.inRepo(fmt.Sprint(subject)))
 	a.refresh()
 
 	return nil

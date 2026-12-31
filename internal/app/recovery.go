@@ -50,7 +50,8 @@ func (a *App) markDraft(path string) {
 	}
 	p := r.files[path]
 	if p == nil {
-		p = &pendingDraft{slot: newDraftSlot(r.dir)}
+		dir, _, _ := a.draftHome(path)
+		p = &pendingDraft{slot: newDraftSlot(dir)}
 		r.files[path] = p
 	}
 	p.generation++
@@ -88,10 +89,11 @@ func (a *App) recoveryError(err error) {
 
 func (a *App) snapshot(path string, p *pendingDraft) draftSnapshot {
 	base, ok := a.diskBase[path]
+	_, root, rel := a.draftHome(path)
 	d := draftSnapshot{draftHeader: draftHeader{
 		Version:    draftVersion,
-		Root:       a.recovery.root,
-		Path:       path,
+		Root:       root,
+		Path:       rel,
 		Generation: p.generation,
 		Captured:   time.Now().UnixNano(),
 		Original:   base.sum,
@@ -148,6 +150,11 @@ func (a *App) pollDrafts(now time.Time) {
 		return
 	}
 	d := a.snapshot(path, next)
+	// A file moved to another folder gets a slot there.
+	var old *draftSlot
+	if dir, _, _ := a.draftHome(path); filepath.Dir(next.slot.name) != dir {
+		old, next.slot = next.slot, newDraftSlot(dir)
+	}
 	undo := a.undoJob(path)
 	next.first, next.due = time.Time{}, time.Time{}
 	done := make(chan draftResult, 1)
@@ -155,6 +162,9 @@ func (a *App) pollDrafts(now time.Time) {
 	page := a.page
 	go func() {
 		err := next.slot.publish(d)
+		if old != nil && err == nil {
+			err = old.retire()
+		}
 		if undo != nil {
 			undo()
 		}
@@ -231,7 +241,22 @@ func (a *App) enableRecovery() {
 		}
 	}
 	a.recovery = recoveryState{root: root, dir: session + ".drafts", files: make(map[string]*pendingDraft)}
-	a.loadDrafts()
+	a.loadDrafts(nil)
+}
+
+// draftHome is where path's draft lives and how the draft names itself. A
+// composite uses the owning folder's own draft store, so drafts move with the
+// folder between single-folder and workspace windows.
+func (a *App) draftHome(path string) (dir, root, rel string) {
+	r := &a.recovery
+	if a.ws.composite() {
+		if rootDir, inner, _, ok := a.ws.Locate(path); ok && inner != "" {
+			if real, session, _ := privateHome(rootDir); session != "" {
+				return session + ".drafts", real, inner
+			}
+		}
+	}
+	return r.dir, r.root, path
 }
 
 func (a *App) wakeDrafts(due time.Time) {

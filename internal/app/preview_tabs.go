@@ -689,6 +689,8 @@ func (a *App) openFileAtMode(group int, path string, record, pinnedOpen bool) {
 		}
 	}
 
+	path = a.canonicalPath(path)
+
 	if a.ws.ByPath[path] == nil {
 		a.ws.ensureFileLoaded(path)
 	}

@@ -21,3 +21,7 @@ Undo and redo survive a restart, including caret and selections. Stacks are stor
 ## Local file history
 
 own-code keeps earlier saved versions of files on this machine, with or without Git. Choose **Local History…** from a tab or Explorer file, compare a version with the editor, the saved file or another version, then restore it into the editor or export it. Deleted files stay listed under **Deleted Files**. Limits and privacy: [limits](limits.md#local-file-history).
+
+## Multi-root workspaces
+
+Open several folders together from the palette (`Workspace: Open`, `Add Folder`, `Remove Folder`, `Save Workspace As`, `Reopen Recent`) or with `-root name.own-workspace.json`. Tabs with the same name show their folder. Search, Problems and symbols can be filtered by folder; Git, language servers, terminals, tasks and debugging run in the folder that owns the file.

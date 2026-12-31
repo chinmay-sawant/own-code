@@ -24,7 +24,7 @@ func (a *App) requestRevertHunk(ctx context.Context, hunkIdx int, selection ...h
 	a.confirmOpen = true
 	a.confirmKind = confirmRevertHunk
 	a.confirmPaths = []string{filepath.ToSlash(path)}
-	a.confirmTitle = "Revert this change?"
+	a.confirmTitle = a.inRepo("Revert this change?")
 	a.confirmMsg = "The change goes back to HEAD in the working tree and the index. Ctrl+Z restores it."
 	a.confirmProceed = func(ctx context.Context) error {
 		return a.revertHunk(ctx, hunkIdx, selection...)

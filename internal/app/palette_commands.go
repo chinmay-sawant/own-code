@@ -75,6 +75,8 @@ func paletteExtraCatalog() []paletteRow {
 	rows = append(rows, paletteRow{Cmd: paletteCmdMinimap, Name: "View: Toggle Minimap", Dir: "Show an overview strip of the file beside the editor (off by default)"})
 	rows = append(rows, paletteRow{Cmd: paletteCmdInlayToggle, Name: "LSP: Toggle Inlay Hints", Dir: "Show parameter names and inferred types at the end of lines (off by default)"})
 
+	rows = append(rows, workspaceCommandCatalog()...)
+
 	return append(rows, openCodeActionRows()...)
 }
 
@@ -257,6 +259,7 @@ func (a *App) notePaletteCommand(id string) {
 func (a *App) rankedCommandRows(query string) []paletteRow {
 	all := append(paletteCommandCatalog(), paletteExtraCatalog()...)
 	all = append(all, a.dynamicCommandRows(query)...)
+	all = append(all, a.agentFolderRows()...)
 	searchQuery := query
 	if words, ok := paletteCommandWords(query); ok {
 		searchQuery = strings.Join(words, "")
@@ -424,6 +427,7 @@ func (a *App) dynamicCommandRows(query string) []paletteRow {
 	}
 
 	rows = append(rows, a.branchExtraRows(query)...)
+	rows = append(rows, a.repoPaletteRows()...)
 
 	if query == "" {
 		return rows
@@ -435,7 +439,7 @@ func (a *App) dynamicCommandRows(query string) []paletteRow {
 		rows = append(rows, paletteRow{
 			Cmd:  paletteCmdTaskPrefix + task.ID,
 			Name: "Task: " + task.Label,
-			Dir:  "Run in the terminal: " + task.Line,
+			Dir:  taskRowHint(task),
 		})
 	}
 
@@ -448,6 +452,14 @@ func (a *App) dynamicCommandRows(query string) []paletteRow {
 	}
 
 	return rows
+}
+
+// taskRowHint says what a task row runs and, across folders, where.
+func taskRowHint(t taskDef) string {
+	if t.Dir != "" {
+		return "Run in " + t.Dir + ": " + t.Line
+	}
+	return "Run in the terminal: " + t.Line
 }
 
 // refreshPaletteDiscovery reloads tasks and stashes at most once per TTL.
@@ -463,12 +475,12 @@ func (a *App) refreshPaletteDiscovery() {
 	}
 
 	a.palx.dynRoot, a.palx.dynAt = a.ws.Root, time.Now()
-	a.palx.tasks = detectTasks(a.ws.Root)
+	a.palx.tasks = a.workspaceTasks()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	defer cancel()
 
-	a.palx.stashes = listStashes(ctx, a.ws.Root)
+	a.palx.stashes = listStashes(ctx, a.gitDir())
 }
 
 // listStashes reads `git stash list`; any failure yields no rows.

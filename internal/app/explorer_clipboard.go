@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -161,6 +162,13 @@ func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 		{ID: contextMenuRenameID + rel, Label: "Rename", Hint: "F2", Enabled: true},
 		{ID: contextMenuDeleteID + rel, Label: "Delete", Hint: "Del", Enabled: true},
 	}
+	// A workspace folder itself is only a destination and a path to copy.
+	if a.ws.rootNode(rel) != nil {
+		drop := []string{contextMenuCutID, contextMenuCopyID, contextMenuDuplicateID, contextMenuRenameID, contextMenuDeleteID}
+		rows = slices.DeleteFunc(rows, func(row contextMenuRow) bool {
+			return slices.ContainsFunc(drop, func(id string) bool { return row.ID == id+rel })
+		})
+	}
 	if !isDir && a.ws.historyEligible(rel) {
 		rows = append(rows, contextMenuRow{ID: historyMenu + rel, Label: "Local History…", Enabled: true})
 	}
@@ -275,6 +283,17 @@ func (a *App) copyTreePath(path string) {
 		return
 	}
 
+	// A relative path is relative to the file's own workspace folder.
+	if a.ws.composite() {
+		for i, path := range kept {
+			if strings.Contains(path, "/") {
+				kept[i] = a.ws.relInRoot(path)
+			} else {
+				kept[i] = a.ws.rootName(path)
+			}
+		}
+	}
+
 	text := strings.Join(kept, "\n")
 	if err := ownframe.Write(text); err != nil {
 		a.showToast("error", "Cannot copy path", err.Error())
@@ -301,7 +320,12 @@ func (a *App) copyTreePath(path string) {
 // seen from Windows maps back to the drive letter.
 func (a *App) explorerAbsPath(rel string) string {
 	abs := rel
-	if !filepath.IsAbs(rel) {
+	if a.ws.composite() {
+		abs = a.ws.Abs(rel)
+		if remote.IsSSHPath(abs) {
+			return abs
+		}
+	} else if !filepath.IsAbs(rel) {
 		root := a.ws.Root
 		if root == "" {
 			root = "."
@@ -574,7 +598,11 @@ func (a *App) pasteTreeCopy(ctx context.Context, destDir string) error {
 
 	rels, err := a.PastePendingCopies(dest)
 	if err != nil {
-		a.showToast("error", "Cannot paste", err.Error())
+		title := "Cannot paste"
+		if len(rels) > 0 {
+			title = "Paste incomplete"
+		}
+		a.showToast("error", title, err.Error())
 		a.refresh()
 
 		return a.redrawTreeMenu(ctx)
@@ -631,7 +659,7 @@ func (w *workspace) addDiskFile(candidate string) error {
 		return fmt.Errorf("path escapes workspace: %s", candidate)
 	}
 
-	info, err := remote.Stat(filepath.Join(w.Root, filepath.FromSlash(clean)))
+	info, err := remote.Stat(w.Abs(clean))
 	if err != nil {
 		return err
 	}

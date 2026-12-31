@@ -169,6 +169,13 @@ func (a *App) dirtyBufferFor(root, rel string) bool {
 			continue
 		}
 		k := filepath.Clean(filepath.FromSlash(key))
+		if a.ws != nil && a.ws.composite() {
+			// Equal names in other folders are other files.
+			if a.agentDirty(key, want) {
+				return true
+			}
+			continue
+		}
 		if !filepath.IsAbs(k) {
 			if a.ws != nil {
 				if k == rel || filepath.Join(a.ws.Root, k) == want {
@@ -215,13 +222,14 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 	if e == nil {
 		return fail("That proposal is no longer pending.")
 	}
-	if a.ws == nil || a.ws.Sample {
-		return fail("Open a project folder before accepting a proposal.")
+	dir, ok := a.agentRoot()
+	if !ok {
+		return fail(a.agentUnavailable("Open a project folder before accepting a proposal."))
 	}
 	if a.openCodeRunFor(sid) != nil {
 		return fail("Wait for the agent turn to finish before accepting.")
 	}
-	root, err := canonicalWorkspaceRoot(a.ws.Root)
+	root, err := canonicalWorkspaceRoot(dir)
 	if err != nil {
 		return fail("Refused: could not resolve the workspace.")
 	}
@@ -249,12 +257,12 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 	var change historyChange
 	var newPath string
 	if e.Proposal.RenamedFrom != "" {
-		if a.ws.historyEligible(e.Proposal.Path) {
-			change = a.ws.beforeChange(e.Proposal.RenamedFrom)
-			newPath = e.Proposal.Path
+		if a.ws.historyEligible(a.agentKey(e.Proposal.Path)) {
+			change = a.ws.beforeChange(a.agentKey(e.Proposal.RenamedFrom))
+			newPath = a.agentKey(e.Proposal.Path)
 		}
 	} else {
-		change = a.ws.beforeChange(e.Proposal.Path)
+		change = a.ws.beforeChange(a.agentKey(e.Proposal.Path))
 	}
 	if err := agenttools.ApplyProposal(e.Proposal, root); err != nil {
 		switch {
@@ -272,14 +280,14 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 	} else {
 		change.finish("agent proposal", newPath)
 	}
-	a.dropParkedUndo(e.Proposal.Path)
+	a.dropParkedUndo(a.agentKey(e.Proposal.Path))
 	if e.Proposal.RenamedFrom != "" {
-		a.dropParkedUndo(e.Proposal.RenamedFrom)
+		a.dropParkedUndo(a.agentKey(e.Proposal.RenamedFrom))
 	}
 	stateErr := a.dropAgentProposal(sid, i)
 	switch {
 	case e.Proposal.Deleted:
-		a.forgetExplorerDocs([]string{e.Proposal.Path}, nil) // closes any open tab/buffer (never dirty here)
+		a.forgetExplorerDocs([]string{a.agentKey(e.Proposal.Path)}, nil) // closes any open tab/buffer (never dirty here)
 		a.openCode.panelStatus = "Deleted " + e.Proposal.Path + " from your checkout."
 		if stateErr != nil {
 			a.openCode.panelStatus += " Its review record could not be cleared for restart."
@@ -287,7 +295,7 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 		a.refresh()
 		return nil
 	case e.Proposal.RenamedFrom != "":
-		a.forgetExplorerDocs(nil, map[string]string{e.Proposal.RenamedFrom: e.Proposal.Path})
+		a.forgetExplorerDocs(nil, map[string]string{a.agentKey(e.Proposal.RenamedFrom): a.agentKey(e.Proposal.Path)})
 		a.openCode.panelStatus = "Moved " + e.Proposal.RenamedFrom + " to " + e.Proposal.Path + "."
 		if stateErr != nil {
 			a.openCode.panelStatus += " Its review record could not be cleared for restart."
@@ -295,8 +303,9 @@ func (a *App) acceptOpenCodeProposal(id string) error {
 		a.refresh()
 		return nil
 	}
-	if doc := a.docs[e.Proposal.Path]; doc != nil {
-		a.docs[e.Proposal.Path] = a.ws.openDoc(e.Proposal.Path)
+	key := a.agentKey(e.Proposal.Path)
+	if doc := a.docs[key]; doc != nil {
+		a.docs[key] = a.ws.openDoc(key)
 	}
 	a.openCode.panelStatus = "Applied " + e.Proposal.Path + " to your checkout."
 	if stateErr != nil {

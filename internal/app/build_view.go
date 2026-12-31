@@ -65,7 +65,7 @@ func (a *App) publishPreviewImages() {
 func (a *App) buildView() View {
 	a.syncFind()
 	winW, _ := a.page.Size()
-	workspace := baseName(a.ws.Root)
+	workspace := a.ws.label()
 	opencodeSettings := a.openCodeSettingsView()
 	subagentMaxConc := opencodeSettings.SubagentMaxConcurrent
 	if subagentMaxConc <= 0 {
@@ -127,7 +127,7 @@ func (a *App) buildView() View {
 		WatchNote:                     a.watchNote,
 		FilterNote:                    a.filterNote(),
 		DirLoadNote:                   a.dirLoadNote,
-		HoverPath:                     a.hoverPath,
+		HoverPath:                     a.displayPath(a.hoverPath),
 		Dirty:                         a.dirtyCount(),
 		Toast:                         a.toast,
 		Notifications:                 a.notificationCenterView(),
@@ -364,8 +364,9 @@ func (a *App) buildView() View {
 			v.CmdTitle = "Working tree"
 		}
 	case v.Active != "":
-		v.CmdTitle = v.Active
+		v.CmdTitle = a.displayPath(v.Active)
 	}
+	v.ActiveTitle = a.displayPath(v.Active)
 
 	winW, _ = a.page.Size()
 	v.CmdText = clipCmdbarText(winW, v.CmdTitle)

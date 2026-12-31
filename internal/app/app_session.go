@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 )
 
@@ -45,6 +47,11 @@ func (a *App) EnableSession() {
 	a.enablePersistUndo()
 	defer a.enableRecovery()
 
+	a.restoreSession(path)
+}
+
+// restoreSession applies the state saved at path and turns persisting on.
+func (a *App) restoreSession(path string) {
 	state, err := loadSession(path)
 	if err != nil {
 		a.recoverSession(path, err)
@@ -76,6 +83,18 @@ func (a *App) EnableSession() {
 	}
 
 	a.restoreStateWithFallback(state, raw)
+	if a.ws.composite() && state.Expanded != nil {
+		a.folders = map[string]bool{}
+		for _, path := range *state.Expanded { // sorted, so parents load first
+			if a.ws.LoadDir(path) == nil {
+				a.folders[path] = true
+			}
+		}
+	}
+	a.multiLife.away = [2][]string{a.ws.awayTabs(state.Tabs), a.ws.awayTabs(state.Tabs2)}
+	for _, g := range state.ExtraGroups {
+		a.multiLife.away[0] = append(a.multiLife.away[0], a.ws.awayTabs(g.Tabs)...)
+	}
 	a.sessionReady = true
 	a.sessionRestored = true
 	a.persistSession()
@@ -433,6 +452,20 @@ func (a *App) sessionState() sessionState {
 		PreviewTab2:     a.previewTab[1],
 	}
 
+	// Tabs of an unavailable root stay saved until it returns or is removed.
+	for g, tabs := range []*[]string{&state.Tabs, &state.Tabs2} {
+		for _, path := range a.multiLife.away[g] {
+			if !slices.Contains(*tabs, path) {
+				*tabs = append(*tabs, path)
+				if g == 0 {
+					state.Pinned = append(state.Pinned, path)
+				} else {
+					state.Pinned2 = append(state.Pinned2, path)
+				}
+			}
+		}
+	}
+
 	if a.split && a.groupCount() > 2 {
 		n := a.groupCount()
 		extra := make([]sessionGroupState, 0, n-2)
@@ -453,6 +486,17 @@ func (a *App) sessionState() sessionState {
 	branches := a.branchLogs.Snapshot()
 	if len(branches) > 0 {
 		state.BranchLogs = branches
+	}
+
+	if a.ws.composite() {
+		open := []string{}
+		for path, expanded := range a.folders {
+			if expanded {
+				open = append(open, path)
+			}
+		}
+		sort.Strings(open)
+		state.Expanded = &open
 	}
 
 	return state

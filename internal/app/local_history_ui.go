@@ -71,7 +71,7 @@ func (a *App) browseLifetime(ctx context.Context, path string, end int64) error 
 	if upTo == 0 {
 		upTo = math.MaxInt64
 	}
-	rows, size, err := a.ws.history.store.Lifetime(path, upTo)
+	rows, size, err := a.ws.history.lifetime(path, upTo)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
@@ -97,7 +97,7 @@ func (b *revisionBrowser) rows(query string) []paletteRow {
 	case "export":
 		return []paletteRow{{Cmd: historyPrefix + "create", Name: "Export as a new file", Dir: "Type a workspace-relative destination · existing files are protected"}}
 	default:
-		for _, v := range b.versions {
+		for i, v := range b.versions {
 			if b.stage == "other" && v.ID == b.selected.ID {
 				continue
 			}
@@ -109,7 +109,12 @@ func (b *revisionBrowser) rows(query string) []paletteRow {
 			if b.path == "" {
 				name = v.Path + " · " + v.When.Local().Format("02 Jan 2006 15:04:05")
 			}
-			add(strconv.FormatInt(v.ID, 10), name, fmt.Sprintf("%s · %s · %s · %s", v.Path, humanSize(int64(v.Size)), v.Encoding, v.EOL))
+			cmd := strconv.FormatInt(v.ID, 10)
+			if b.path == "" && b.owner.reg != nil {
+				// Revision IDs repeat between the folders of a workspace.
+				cmd = "deleted:" + strconv.Itoa(i)
+			}
+			add(cmd, name, fmt.Sprintf("%s · %s · %s · %s", v.Path, humanSize(int64(v.Size)), v.Encoding, v.EOL))
 		}
 		if b.stage == "list" {
 			if len(b.versions) == 0 && b.path != "" {
@@ -166,6 +171,9 @@ func (a *App) historyCommand(ctx context.Context, cmd string) error {
 		if cmd == "clear-all" {
 			b.path = ""
 			a.confirmMsg = "Permanently delete all saved revisions for this workspace?"
+			if a.ws.composite() {
+				a.confirmMsg = "Permanently delete all saved revisions of every folder here, including those made with a folder opened on its own?"
+			}
 		}
 		a.refresh()
 		return a.page.Redraw(ctx)
@@ -175,6 +183,12 @@ func (a *App) historyCommand(ctx context.Context, cmd string) error {
 		return a.historyPalette(ctx, cmd)
 	case "create":
 		return a.exportRevision(ctx, strings.TrimSpace(a.paletteQuery))
+	}
+	if n, ok := strings.CutPrefix(cmd, "deleted:"); ok {
+		if i, err := strconv.Atoi(n); err == nil && i >= 0 && i < len(b.versions) {
+			return a.browseLifetime(ctx, b.versions[i].Path, b.versions[i].ID)
+		}
+		return nil
 	}
 	id, err := strconv.ParseInt(cmd, 10, 64)
 	if err != nil {
@@ -201,16 +215,20 @@ func (a *App) exportRevision(ctx context.Context, path string) error {
 	if b.stage != "export" || !validCompareFileArg(path) || !filepath.IsLocal(path) || strings.Contains(path, "\\") {
 		return a.historyNotice(ctx, "Choose a relative path inside an existing workspace folder.")
 	}
-	data, err := b.owner.store.Read(b.selected)
+	data, err := b.owner.readRevision(b.selected)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
-	root, err := os.OpenRoot(b.owner.root)
+	owner, rel := b.owner.at(path)
+	if owner == nil || rel == "" {
+		return a.historyNotice(ctx, "Start the path with a workspace folder, for example <folder-id>/name.")
+	}
+	root, err := os.OpenRoot(owner.root)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
 	defer root.Close()
-	f, err := root.OpenFile(filepath.FromSlash(path), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := root.OpenFile(filepath.FromSlash(rel), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
@@ -222,7 +240,7 @@ func (a *App) exportRevision(ctx context.Context, path string) error {
 	}
 	if err != nil {
 		// This call created the file, so a partial copy is safe to remove.
-		_ = root.Remove(filepath.FromSlash(path))
+		_ = root.Remove(filepath.FromSlash(rel))
 		return a.historyNotice(ctx, err.Error())
 	}
 	a.resetPalette()
@@ -247,7 +265,7 @@ func (a *App) historyTarget(path string) (string, [32]byte, error) {
 
 func (a *App) previewHistory(ctx context.Context, mode string, other localhistory.Revision) error {
 	b := &a.revisions
-	raw, err := b.owner.store.Read(b.selected)
+	raw, err := b.owner.readRevision(b.selected)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}
@@ -269,7 +287,7 @@ func (a *App) previewHistory(ctx context.Context, mode string, other localhistor
 		right, _, _, _ = decodeText(raw)
 	default:
 		b.right = fmt.Sprintf("Revision %d", other.ID)
-		raw, err = b.owner.store.Read(other)
+		raw, err = b.owner.readRevision(other)
 		right, _, _, _ = decodeText(raw)
 	}
 	if err != nil {
@@ -333,7 +351,7 @@ func (a *App) confirmHistory(ctx context.Context) error {
 		return nil
 	}
 	if kind == historyPurge {
-		if err := b.owner.store.Purge(b.path); err != nil {
+		if err := b.owner.purge(b.path); err != nil {
 			return a.historyNotice(ctx, err.Error())
 		}
 		a.revisions = revisionBrowser{}
@@ -346,7 +364,7 @@ func (a *App) confirmHistory(ctx context.Context) error {
 	if err != nil || disk != b.disk || sha256.Sum256([]byte(cur)) != b.current || a.mergeOpen || !a.ws.historyEligible(b.path) {
 		return a.historyNotice(ctx, "The file or workspace changed. Reopen local history to compare again.")
 	}
-	raw, err := b.owner.store.Read(b.selected)
+	raw, err := b.owner.readRevision(b.selected)
 	if err != nil {
 		return a.historyNotice(ctx, err.Error())
 	}

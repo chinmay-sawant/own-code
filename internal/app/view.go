@@ -68,12 +68,14 @@ type View struct {
 	DrawerResizeTop  int
 	DrawerResizeH    int
 
-	Tabs            []tabRow
-	TabsPrev        bool
-	TabsNext        bool
-	TabsDropAppend  bool
-	ActiveTab       int
-	Active          string
+	Tabs           []tabRow
+	TabsPrev       bool
+	TabsNext       bool
+	TabsDropAppend bool
+	ActiveTab      int
+	Active         string
+	// ActiveTitle is Active with a composite root ID shown as its name.
+	ActiveTitle     string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
@@ -403,25 +405,27 @@ type splitDividerView struct {
 // secondaryView is the right-hand (or bottom / grid) editor group. It carries
 // only the fields that pane draws; the first group keeps the top-level View fields.
 type secondaryView struct {
-	EditorScroll    editorScrollView
-	Minimap         minimapView
-	Open            bool
-	Group           int
-	Num             int
-	Left            int
-	Top             int
-	Width           int
-	Height          int
-	Vertical        bool
-	Grid            bool
-	BorderLeft      bool
-	BorderTop       bool
-	Tabs            []tabRow
-	TabsPrev        bool
-	TabsNext        bool
-	TabsDropAppend  bool
-	ActiveTab       int
-	Active          string
+	EditorScroll   editorScrollView
+	Minimap        minimapView
+	Open           bool
+	Group          int
+	Num            int
+	Left           int
+	Top            int
+	Width          int
+	Height         int
+	Vertical       bool
+	Grid           bool
+	BorderLeft     bool
+	BorderTop      bool
+	Tabs           []tabRow
+	TabsPrev       bool
+	TabsNext       bool
+	TabsDropAppend bool
+	ActiveTab      int
+	Active         string
+	// ActiveTitle is Active with a composite root ID shown as its name.
+	ActiveTitle     string
 	ActiveDir       string
 	ActiveName      string
 	ActiveDirShort  string
@@ -489,6 +493,7 @@ type imageView struct {
 // searchView is the workspace content search panel.
 type searchView struct {
 	Open          bool
+	Root          rootBar
 	Query         string
 	Case          bool
 	Index         int
@@ -560,7 +565,11 @@ type treeRow struct {
 	// spaces onto a second row instead of truncating it, so the row clips
 	// the name in Go and marks the cut with an ellipsis. The button title
 	// keeps the full path.
-	Short   string
+	Short string
+	// Label is the path as the user reads it: in a multi-root workspace the
+	// folder's name replaces its root ID. Root marks a folder's own row.
+	Label   string
+	Root    bool
 	Dir     bool
 	Open    bool
 	Ignored bool
@@ -600,6 +609,7 @@ type treeRow struct {
 type tabRow struct {
 	Index       int
 	Path        string
+	Label       string
 	Name        string
 	Lang        string
 	Badge       string

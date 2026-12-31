@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"path/filepath"
-	"strings"
 
 	"github.com/chinmay-sawant/own-code/internal/remote"
 
@@ -43,10 +42,11 @@ func verifyOpenCodeSessionWorktree(ctx context.Context, manager *openCodeWorktre
 // (proposals, review state, and worktrees the user asks for). It lives inside
 // the project, is created on first use, and ignores itself in Git.
 func (a *App) openCodeStateDir() string {
-	if a.ws == nil || a.ws.Sample || strings.TrimSpace(a.ws.Root) == "" {
+	root, ok := a.agentRoot()
+	if !ok {
 		return ""
 	}
-	return filepath.Join(a.ws.Root, ".own-code")
+	return filepath.Join(root, ".own-code")
 }
 
 // ensureOpenCodeStateDir creates dir with a .gitignore that hides everything

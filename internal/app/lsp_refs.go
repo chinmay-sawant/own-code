@@ -135,7 +135,6 @@ func (a *App) findReferencesAtCaret(ctx context.Context) error {
 // line. Files outside the workspace keep their absolute path.
 func (m *lspManager) referenceHits(locs []lsp.Location) []workspaceHit {
 	a := m.app
-	root := a.lspAbsPath(".")
 	cache := map[string][]string{}
 	hits := make([]workspaceHit, 0, len(locs))
 
@@ -145,10 +144,7 @@ func (m *lspManager) referenceHits(locs []lsp.Location) []workspaceHit {
 			continue
 		}
 
-		path := abs
-		if rel, err := filepath.Rel(root, abs); err == nil && rel != "." && filepath.IsLocal(rel) {
-			path = filepath.ToSlash(rel)
-		}
+		path, _ := a.lspPathFor(abs)
 
 		lines, ok := cache[path]
 		if !ok {
@@ -479,7 +475,6 @@ func (a *App) stageRename(ctx context.Context, word, name string, we *lsp.Worksp
 		return
 	}
 
-	root := a.lspAbsPath(".")
 	plan := &renamePlan{word: word, name: name, oldText: map[string]string{}, newText: map[string]string{}}
 
 	var dirty []string
@@ -492,14 +487,13 @@ func (a *App) stageRename(ctx context.Context, word, name string, we *lsp.Worksp
 			return
 		}
 
-		rel, err := filepath.Rel(root, abs)
-		if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		path, inside := a.lspPathFor(abs)
+		if !inside {
 			fail("The rename touches files outside the workspace (" + abs + "); nothing was changed.")
 
 			return
 		}
 
-		path := filepath.ToSlash(rel)
 		editing := a.editing && a.edit != nil && a.edit.Path == path
 
 		var old string
@@ -507,7 +501,7 @@ func (a *App) stageRename(ctx context.Context, word, name string, we *lsp.Worksp
 		switch {
 		case editing:
 			old = a.edit.Text()
-		case a.isDirty(path):
+		case a.isDirty(path) || a.unsavedUnderOtherName(path):
 			dirty = append(dirty, path)
 
 			continue
@@ -596,7 +590,7 @@ func (a *App) applyLSPRename(ctx context.Context) error {
 			continue
 		}
 
-		if a.isDirty(path) {
+		if a.isDirty(path) || a.unsavedUnderOtherName(path) {
 			failed = append(failed, path)
 
 			continue
@@ -608,7 +602,7 @@ func (a *App) applyLSPRename(ctx context.Context) error {
 			continue
 		}
 
-		journal = append(journal, appliedFile{Path: path, Old: []byte(plan.oldText[path]), New: []byte(next)})
+		journal = append(journal, appliedFile{Path: path, Old: []byte(plan.oldText[path]), New: []byte(next), Target: a.lspAbsPath(path)})
 
 		if _, open := a.docs[path]; open {
 			a.docs[path] = a.ws.openDoc(path)
@@ -620,6 +614,7 @@ func (a *App) applyLSPRename(ctx context.Context) error {
 
 	if len(journal) > 0 {
 		a.replaceJournal = journal
+		a.replaceJournalRoot = a.ws.Root
 		a.replaceJournalOK = true
 		a.replaceJournalMsg = ""
 	}

@@ -39,6 +39,14 @@ func (a *App) scmGuard() bool {
 		return true
 	}
 
+	a.ensureRepo()
+	if a.gitDir() == "" {
+		a.showToast("info", "No Git repository", "No workspace folder is in a Git repository.")
+		a.refresh()
+
+		return true
+	}
+
 	return false
 }
 
@@ -277,7 +285,7 @@ func (a *App) discardPaths(ctx context.Context, paths []string) error {
 		}
 
 		if file.Status == "U" {
-			full := filepath.Join(a.ws.Root, filepath.FromSlash(file.Path))
+			full := a.wsFull(file.Path)
 			changes := a.ws.beforeTree(file.Path)
 			if err := remote.Remove(full); err != nil && !os.IsNotExist(err) {
 				failed = append(failed, file.Path)
@@ -299,16 +307,16 @@ func (a *App) discardPaths(ctx context.Context, paths []string) error {
 		// through checkout of HEAD instead.
 		var args []string
 		if file.Unmerged {
-			args = append([]string{"checkout", "HEAD", "--"}, restore...)
+			args = append([]string{"checkout", "HEAD", "--"}, a.repoRels(restore)...)
 		} else {
-			args = append([]string{"restore", "--source=HEAD", "--staged", "--worktree", "--"}, restore...)
+			args = append([]string{"restore", "--source=HEAD", "--staged", "--worktree", "--"}, a.repoRels(restore)...)
 		}
 
 		var changes []historyChange
 		for _, p := range restore {
 			changes = append(changes, a.ws.beforeTree(p)...)
 		}
-		if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
+		if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 			failed = append(failed, file.Path)
 		} else {
 			finishAll(changes, "discard")
@@ -340,7 +348,7 @@ func (a *App) stageFile(ctx context.Context, path string) error {
 		return nil
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "add", "--", file.Path); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), "add", "--", a.repoRel(file.Path)); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refresh()
 
@@ -348,7 +356,7 @@ func (a *App) stageFile(ctx context.Context, path string) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Changes staged", file.Path)
+	a.showToast("success", "Changes staged", a.inRepo(file.Path))
 	a.refresh()
 
 	return nil
@@ -365,7 +373,7 @@ func (a *App) unstageFile(ctx context.Context, path string) error {
 		return nil
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "restore", "--staged", "--", file.Path); err != nil {
+	if _, err := gitBytes(ctx, a.gitDir(), "restore", "--staged", "--", a.repoRel(file.Path)); err != nil {
 		a.showToast("error", "Unstage failed", err.Error())
 		a.refresh()
 
@@ -373,7 +381,7 @@ func (a *App) unstageFile(ctx context.Context, path string) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Changes unstaged", file.Path)
+	a.showToast("success", "Changes unstaged", a.inRepo(file.Path))
 	a.refresh()
 
 	return nil
@@ -392,8 +400,8 @@ func (a *App) stageAll(ctx context.Context) error {
 
 	// Stage explicit paths rather than `git add --all .` so an unresolved
 	// conflict can never be staged by the bulk action.
-	args := append([]string{"add", "--"}, paths...)
-	if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
+	args := append([]string{"add", "--"}, a.repoRels(paths)...)
+	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refresh()
 
@@ -401,7 +409,7 @@ func (a *App) stageAll(ctx context.Context) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "All changes staged", fmt.Sprintf("%d files", len(a.changes.Files)))
+	a.showToast("success", "All changes staged", a.inRepo(fmt.Sprintf("%d files", len(a.changes.Files))))
 	a.refresh()
 
 	return nil
@@ -417,7 +425,19 @@ func (a *App) unstageAll(ctx context.Context) error {
 		return nil
 	}
 
-	if _, err := gitBytes(ctx, a.ws.Root, "restore", "--staged", "--", "."); err != nil {
+	args := []string{"restore", "--staged", "--", "."}
+	if a.ws.composite() && a.scm.hiddenStaged > 0 {
+		// Leave files outside the workspace folders staged.
+		args = args[:3]
+		for _, file := range a.changes.Staged {
+			args = append(args, a.repoRel(file.Path))
+			if file.OldPath != "" && file.OldPath != file.Path {
+				args = append(args, a.repoRel(file.OldPath))
+			}
+		}
+	}
+
+	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.showToast("error", "Unstage failed", err.Error())
 		a.refresh()
 
@@ -425,7 +445,7 @@ func (a *App) unstageAll(ctx context.Context) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "All staged changes unstaged", fmt.Sprintf("%d files", len(a.changes.Staged)))
+	a.showToast("success", "All staged changes unstaged", a.inRepo(fmt.Sprintf("%d files", len(a.changes.Staged))))
 	a.refresh()
 
 	return nil
@@ -442,8 +462,8 @@ func (a *App) stageSelected(ctx context.Context) error {
 		return nil
 	}
 
-	args := append([]string{"add", "--"}, paths...)
-	if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
+	args := append([]string{"add", "--"}, a.repoRels(paths)...)
+	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.showToast("error", "Stage failed", err.Error())
 		a.refresh()
 
@@ -451,7 +471,7 @@ func (a *App) stageSelected(ctx context.Context) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Selected changes staged", fmt.Sprintf("%d files", len(paths)))
+	a.showToast("success", "Selected changes staged", a.inRepo(fmt.Sprintf("%d files", len(paths))))
 	a.refresh()
 
 	return nil
@@ -468,8 +488,8 @@ func (a *App) unstageSelected(ctx context.Context) error {
 		return nil
 	}
 
-	args := append([]string{"restore", "--staged", "--"}, paths...)
-	if _, err := gitBytes(ctx, a.ws.Root, args...); err != nil {
+	args := append([]string{"restore", "--staged", "--"}, a.repoRels(paths)...)
+	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.showToast("error", "Unstage failed", err.Error())
 		a.refresh()
 
@@ -477,7 +497,7 @@ func (a *App) unstageSelected(ctx context.Context) error {
 	}
 
 	a.refreshAfterSCMMutation(ctx)
-	a.showToast("success", "Selected changes unstaged", fmt.Sprintf("%d files", len(paths)))
+	a.showToast("success", "Selected changes unstaged", a.inRepo(fmt.Sprintf("%d files", len(paths))))
 	a.refresh()
 
 	return nil
@@ -524,6 +544,7 @@ func (a *App) openDiscardConfirm(kind string, paths []string) {
 		a.confirmTitle = "Discard changes?"
 	}
 
+	a.confirmTitle = a.inRepo(a.confirmTitle)
 	a.confirmMsg = "Do you really want to discard these changes? This cannot be undone."
 	a.refresh()
 }

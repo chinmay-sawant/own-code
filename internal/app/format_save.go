@@ -216,8 +216,8 @@ func (a *App) formatEditForSave(path string) {
 	dir, file := "", path
 
 	if a.ws != nil {
-		dir = a.ws.Root
-		file = filepath.Join(a.ws.Root, filepath.FromSlash(path))
+		dir, _, _, _ = a.ws.Locate(path)
+		file = a.ws.Abs(path)
 	}
 
 	text := a.edit.Text()
