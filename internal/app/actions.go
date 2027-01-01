@@ -1272,6 +1272,14 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.editorPressClaimed = false
 	a.editorPressHandled = false
 	a.thumbDy = 0
+	if a.termSel.text != "" && !a.menuOpen && !keepsTerminalSelection(box.ID) {
+		// A press anywhere else drops the terminal highlight.
+		a.clearTerminalSelection()
+		a.refresh()
+		if err := a.page.Redraw(ctx); err != nil {
+			return false, err
+		}
+	}
 	if a.graphShowing() {
 		return false, nil // nothing behind the overlay drags
 	}
@@ -1292,6 +1300,10 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	}
 	if box.ID == openCodeDockGripID && a.openCode.panelOpen {
 		a.startOpenCodeDockDrag()
+		return true, nil
+	}
+	if box.ID == "term-body" && a.termOpen && !a.dialogOpen() {
+		a.termSel = termSelection{dragging: true}
 		return true, nil
 	}
 	if box.ID == "term-resize" && (a.termOpen || a.problemsOpen) {
@@ -1564,6 +1576,9 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 		return a.page.Redraw(ctx)
 	}
+	if a.termSel.dragging {
+		return a.dragTerminalSelection(ctx, dx, dy)
+	}
 	if a.termDrag {
 		a.termDragDy += dy
 		maxBase := max(termMinHeight, int(float64(a.termMaxHeight())/a.uiZoom()))
@@ -1753,6 +1768,11 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 // onDragEnd releases the history divider.
 func (a *App) onDragEnd(ctx context.Context) error {
 	a.thumbDy = 0
+	if a.termSel.dragging {
+		a.termSel.dragging = false
+		a.focusTerminal(ctx)
+		return a.page.Redraw(ctx)
+	}
 	if a.explDrag != nil {
 		return a.finishTreeDrag(ctx)
 	}
@@ -1929,6 +1949,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 	if a.page != nil && a.page.Form().FocusID() == "opencode-prompt" && a.openCodeMentionKey(key) {
 		return a.page.Redraw(ctx)
+	}
+
+	// Ctrl+Enter sends the chat prompt, or queues it while a turn runs.
+	if a.page != nil && a.page.Form().FocusID() == "opencode-prompt" && (strings.HasPrefix(key, "ctrl+") || a.ctrl) &&
+		strings.HasSuffix(key, "enter") {
+		return a.opencodePanelAction(ctx, "opencode-session-prompt")
 	}
 
 	if handled, err := a.dispatchKeyStage(ctx, keyStagePreTerminal, key); handled || err != nil {

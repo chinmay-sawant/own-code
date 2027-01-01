@@ -240,11 +240,11 @@ func (a *App) onCopy(context.Context) (string, bool, error) {
 	if a.terminalOwnsKeys() {
 		// Ctrl+C interrupts the shell. The window's copy chord must not also
 		// put the screen on the clipboard; Ctrl+Shift+C does that instead.
-		if a.ctrl && !a.shift {
+		if a.ctrl && !a.shift && a.termSel.text == "" {
 			return "", false, nil
 		}
 
-		return terminalCopyText(a.view.Terminal), true, nil
+		return a.terminalClipboardText(), true, nil
 	}
 
 	if a.settingsOpen || !a.editing || a.edit == nil {

@@ -711,11 +711,14 @@ type App struct {
 
 	// Embedded terminal panel. Hiding the panel keeps its shells running;
 	// project switches close them and leave the panel empty.
-	term               *terminal.Manager
-	termOpen           bool
-	termFocus          bool
-	termHeight         int
-	termDrag           bool
+	term       *terminal.Manager
+	termOpen   bool
+	termFocus  bool
+	termHeight int
+	termDrag   bool
+	termSel    termSelection
+	// menuField is the text field the context menu was opened on.
+	menuField          string
 	termDragStartH     int
 	termDragDy         float64
 	termScroll         int

@@ -49,6 +49,9 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 	if a.graphShowing() {
 		return false, nil // the press is the overlay's; Click handles it
 	}
+	if box.ID == "term-body" && a.termOpen && !a.dialogOpen() {
+		return a.pressTerminal(ctx, x, y)
+	}
 	if a.captureTabDragPress(box, x, y) {
 		return true, nil
 	}

@@ -194,6 +194,8 @@
   white-space: pre;
 }
 
+.term-row .sel { background-color: var(--accent-strong); color: var(--text); }
+
 .term-space { display: inline-block; }
 
 .term-empty {

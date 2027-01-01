@@ -405,7 +405,7 @@ func (a *App) closeTerminal(ctx context.Context, id int) {
 
 // copyTerminal puts the visible output on the clipboard.
 func (a *App) copyTerminal(ctx context.Context) error {
-	text := terminalCopyText(a.view.Terminal)
+	text := a.terminalClipboardText()
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
@@ -413,7 +413,11 @@ func (a *App) copyTerminal(ctx context.Context) error {
 	if err := ownframe.Write(text); err != nil {
 		a.showToast("error", "Cannot copy terminal output", err.Error())
 	} else {
-		a.showToast("success", "Terminal output copied", "The visible terminal text is on the clipboard.")
+		what := "The visible terminal text"
+		if a.termSel.text != "" {
+			what = "The selected text"
+		}
+		a.showToast("success", "Terminal output copied", what+" is on the clipboard.")
 	}
 	a.refresh()
 
@@ -447,6 +451,14 @@ func (a *App) scrollTerminal(ctx context.Context, delta int) error {
 	a.refresh()
 
 	return a.page.Redraw(ctx)
+}
+
+// terminalClipboardText is the selection, or else the visible output.
+func (a *App) terminalClipboardText() string {
+	if a.termSel.text != "" {
+		return a.termSel.text
+	}
+	return terminalCopyText(a.view.Terminal)
 }
 
 // writeTerminal sends bytes only to a live active shell.
@@ -507,6 +519,18 @@ func (a *App) handleTerminalKey(ctx context.Context, key string) (bool, error) {
 		return true, nil
 	}
 
+	// Ctrl+A selects the terminal text; the shell does not get it.
+	if a.ctrl && !a.shift && key == "a" {
+		a.selectAllTerminal()
+		a.refresh()
+		return true, a.page.Redraw(ctx)
+	}
+
+	// With text selected, Ctrl+C copies it instead of interrupting the shell.
+	if a.ctrl && key == "c" && a.termSel.text != "" {
+		return true, nil
+	}
+
 	// Backspace has its own window event; sending it here would delete twice.
 	if key == "backspace" {
 		return true, nil
@@ -531,6 +555,7 @@ func (a *App) handleTerminalKey(ctx context.Context, key string) (bool, error) {
 	}
 
 	if seq, ok := termui.KeyBytesFor(key, a.ctrl, a.shift, false, a.termAppCursor); ok {
+		a.clearTerminalSelection()
 		a.writeTerminal(seq)
 
 		return true, nil
@@ -674,5 +699,12 @@ func (a *App) terminalView() terminalView {
 		view.Note = a.termNote
 	}
 
+	if a.termSel.text != "" {
+		if a.termSel.textOf(view.Rows) != a.termSel.text {
+			a.clearTerminalSelection() // the output under it moved
+		} else {
+			view.Rows = a.termSel.mark(view.Rows)
+		}
+	}
 	return view
 }

@@ -153,6 +153,9 @@ func (a *App) dismissOpenMenu(id, action string) bool {
 func (a *App) runMenuItem(ctx context.Context, id string) error {
 	crumbMenu := a.crumbMenu
 	a.closeMenu()
+	if handled, err := a.fieldMenuAction(ctx, id); handled {
+		return err
+	}
 	if strings.HasPrefix(id, "breadcrumb-") {
 		a.crumbMenu = crumbMenu
 	} else {
@@ -240,6 +243,9 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 		return rows
 	}
 	a.editorMenu = editorMenu{}
+	if rows, ok := a.terminalContextMenu(id); ok {
+		return rows
+	}
 	if rows, ok := a.editorContextMenu(id); ok {
 		return rows
 	}
@@ -599,6 +605,10 @@ func (a *App) historyContextMenu(id string) ([]contextMenuRow, bool) {
 // MenuAction handles tab-closing, working-tree, and history actions.
 func (a *App) MenuAction(ctx context.Context, id string) error {
 	if handled, err := a.gutterMenuAction(ctx, id); handled {
+		return err
+	}
+
+	if handled, err := a.terminalMenuAction(ctx, id); handled {
 		return err
 	}
 
