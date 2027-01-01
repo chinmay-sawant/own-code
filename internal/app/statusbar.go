@@ -29,7 +29,7 @@ type statusHidden struct {
 type statusInput struct {
 	Branch, Workspace, Changes, Lines, Lang, Zoom     string
 	Encoding, EOL, Indent, Dev, Watch, Scan, Progress string
-	Dirty, Problems, Notifications                    string
+	Dirty, Problems, Notifications, Approval          string
 }
 
 // statusBar fits the status bar into width. Items go in this order: indent,
@@ -62,6 +62,7 @@ func statusBar(width int, font float64, in statusInput) statusHidden {
 		item(in.Dirty, 0, &h.Dirty),
 		item(in.Problems, sbIcon, nil),
 		item(in.Notifications, sbIcon, nil),
+		item(in.Approval, 0, nil),
 		// The branch's padding and icon, beyond what fitRow allows a row.
 		{w: sbPad + 17 + sbSlack - barPad},
 	}
@@ -115,6 +116,10 @@ func (a *App) fitStatusBar(v *View) {
 	in.Notifications = " "
 	if v.Notifications.Count > 0 {
 		in.Notifications = fmt.Sprintf("%d", v.Notifications.Count)
+	}
+
+	if w := v.OpenCodePanel.Waiting; w != nil && w.Offscreen {
+		in.Approval = "Approval waiting"
 	}
 
 	switch {

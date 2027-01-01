@@ -25,7 +25,11 @@
 .opencode-model-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 .opencode-model-caret { flex: 0 0 auto; color: var(--muted); font-size: var(--fs-sm); line-height: 1; }
 .opencode-model-note { padding: 3px 2px 0; color: var(--amber); font-size: var(--fs-sm); line-height: 1.4; }
-.opencode-model-menu { width: 100%; max-height: 240px; overflow: hidden; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); box-shadow: none; }
+.opencode-model-pop { width: 100%; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); }
+.opencode-model-tools { display: flex; align-items: center; gap: 6px; padding: 4px; border-bottom: 1px solid var(--line); }
+.opencode-model-filter { flex: 1 1 auto; min-width: 0; height: 26px; line-height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); outline: 0; background-color: var(--panel); color: var(--text); font-size: var(--fs-md); white-space: pre; overflow: hidden; }
+.opencode-model-filter:focus { border-color: var(--accent-strong); }
+.opencode-model-menu { width: 100%; max-height: 240px; overflow: hidden; }
 .opencode-model-inner { position: relative; padding: 4px; }
 .opencode-model-inner.has-scroll { padding-right: 14px; }
 .opencode-model-group { padding: 7px 8px 3px; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.04em; line-height: 1.2; text-transform: uppercase; }
@@ -70,6 +74,10 @@
 .opencode-context-tools > span { overflow: hidden; color: var(--muted); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .opencode-context-tools .opencode-context-error { color: var(--amber); }
 .opencode-context-preview { max-height: 88px; overflow: auto; margin: 0 0 4px; padding: 5px 7px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel); color: var(--muted); font: 9px/1.35 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.opencode-queue { margin-bottom: 4px; }
+.opencode-queued { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 3px; padding: 3px 5px 3px 8px; border: 1px solid var(--line); border-radius: 5px; background-color: var(--panel); color: var(--text); font-size: var(--fs-md); }
+.opencode-queued-text { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.opencode-queued-text b { display: block; color: var(--muted); }
 .opencode-prompt { width: 100%; min-height: 43px; max-height: 90px; resize: vertical; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background-color: var(--panel); color: var(--text); font: 11px/1.4 var(--mono); }
 .opencode-prompt:focus { border-color: var(--accent); outline: 0; box-shadow: none; }
 .opencode-prompt-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); padding-top: 5px; }
@@ -106,7 +114,8 @@
 .opencode-continue.ok { color: var(--muted); }
 .opencode-banner { flex: 0 0 auto; display: flex; align-items: center; gap: var(--sp-4); padding: 5px 10px; border-bottom: 1px solid var(--line-soft); background-color: var(--panel-2); color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
 .opencode-banner > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.opencode-banner.offline { color: var(--amber); }
+.opencode-banner.offline, .opencode-banner.waiting, .sb-approval { color: var(--amber); }
+.opencode-banner.waiting > span { overflow-wrap: break-word; }
 .opencode-banner button { flex: 0 0 auto; min-height: 22px; padding: 0 8px; font-size: var(--fs-md); }
 .opencode-message.role-turn > b { color: var(--muted); font-weight: 500; }
 .opencode-message.role-turn pre, .opencode-message.role-turn .md-p { color: var(--muted); font-size: var(--fs-sm); }

@@ -276,6 +276,7 @@ type View struct {
 	OpenCodeConnected             bool
 	OpenCodePanel                 openCodePanelView
 	OpenCodePrompt                string
+	ModelFilter                   string
 	Review                        reviewView
 	FontLabel                     string
 	EditorZoom                    float64

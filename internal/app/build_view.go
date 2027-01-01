@@ -109,6 +109,7 @@ func (a *App) buildView() View {
 		OpenCodePanel:                 a.openCodePanelView(),
 		Review:                        a.reviewViewState(),
 		OpenCodePrompt:                a.openCode.composer.text,
+		ModelFilter:                   a.openCodeModelFilter(),
 		OpenCodeConnected:             a.anyOpenCodeConnected(),
 		OpenCodeStatus:                a.openCode.status,
 		OpenCodeAutopilot:             !opencodeSettings.ManualApprovals,

@@ -48,8 +48,8 @@ var textFieldIDs = map[string]bool{
 	"drawer-path": true, "browse-filter": true, "explorer-input": true, "test-filter": true,
 	"commit-message": true, "excludes-scan": true, "excludes-search": true,
 	"opencode-prompt": true, "opencode-inline-instruction": true, "opencode-rename": true,
-	"inline-card-input": true,
-	"opencode-api-key":  true, "mcp-name": true, "mcp-command": true, "debug-eval-input": true,
+	"inline-card-input": true, "opencode-model-filter": true,
+	"opencode-api-key": true, "mcp-name": true, "mcp-command": true, "debug-eval-input": true,
 }
 
 // textFieldFocused reports whether id names a text field.

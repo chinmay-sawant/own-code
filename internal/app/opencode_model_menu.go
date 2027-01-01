@@ -160,6 +160,13 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 		v.SubagentState = openCodeModelUnavailable
 		v.SubagentLabel = subM + " (unavailable)"
 	}
+	// Filtering comes last: the labels and states above describe the whole list.
+	if v.ModelMenuOpen {
+		all := len(v.ModelGroups)
+		v.ModelGroups = filterOpenCodeModelGroups(v.ModelGroups, a.openCode.modelFilter)
+		v.ModelNoMatch = all > 0 && len(v.ModelGroups) == 0
+		v.ModelReloading = a.openCodeModelsReloading()
+	}
 }
 
 func sameOpenCodeModelGroups(a, b []openCodeModelGroupRow) bool {
@@ -195,6 +202,7 @@ func (a *App) dismissOpenCodeDropdowns(box ownframe.Box) {
 		return
 	}
 	if box.ID == openCodeModelRailID || box.ID == openCodeModelThumbID ||
+		box.ID == openCodeModelFilterID || box.ID == "opencode-model-tools" ||
 		strings.HasPrefix(box.Action, "opencode-panel-model-") || strings.HasPrefix(box.Action, "opencode-panel-subagent-") ||
 		strings.HasPrefix(box.Action, "opencode-panel-history-") || strings.HasPrefix(box.Action, "opencode-session-pick:") {
 		return
@@ -229,6 +237,7 @@ func (a *App) openCodeChromeAction(action string) error {
 		a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
 		a.openCode.modelMenuDrag = false
 		a.openCode.modelMenuX, a.openCode.modelMenuY, a.openCode.modelMenuW, a.openCode.modelMenuH = 0, 0, 0, 0
+		a.focusOpenCodeModelFilter()
 		a.refresh()
 		return nil
 	case action == "opencode-panel-subagent-toggle":
@@ -242,7 +251,11 @@ func (a *App) openCodeChromeAction(action string) error {
 		a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
 		a.openCode.modelMenuDrag = false
 		a.openCode.modelMenuX, a.openCode.modelMenuY, a.openCode.modelMenuW, a.openCode.modelMenuH = 0, 0, 0, 0
+		a.focusOpenCodeModelFilter()
 		a.refresh()
+		return nil
+	case action == "opencode-panel-model-refresh":
+		a.reloadOpenCodeModels()
 		return nil
 	case action == "opencode-panel-history-toggle":
 		a.openCode.historyOpen = !a.openCode.historyOpen
