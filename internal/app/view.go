@@ -229,6 +229,8 @@ type View struct {
 	CardNote       string
 	CardDraft      string
 	Popup          popupView
+	Nav            navView
+	Graph          graphView
 	FileMenu       bool
 	ProjectOpen    bool
 	ProjectQuery   string
@@ -682,6 +684,8 @@ type codeRow struct {
 	DiagClass string
 	DiagMark  string
 	DiagHint  string
+	// Act is the gutter button of the row's first cell: "fix", "test" or "".
+	Act string
 	// Fold is "open" or "closed" on a row that opens a foldable region.
 	Fold string
 	// Breakpoint marks a source row with an active debugger breakpoint.

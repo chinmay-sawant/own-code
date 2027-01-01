@@ -23,6 +23,7 @@ type contextMenuRow struct {
 const (
 	menuWindowControlWidth = 196
 	menuWindowControlRow   = 26
+	menuWindowSepRow       = 9
 	menuWindowControlPad   = 8
 
 	contextMenuIDPrefix     = "code-view:"
@@ -56,6 +57,7 @@ const (
 	contextMenuPasteID       = contextMenuIDPrefix + "paste:"
 	contextMenuSplitCloseID  = contextMenuIDPrefix + "split-close:"
 	contextMenuSplitSwapID   = contextMenuIDPrefix + "split-swap"
+	contextMenuSplitEditorID = contextMenuIDPrefix + "split-editor:"
 
 	// Merge conflict rows in Source Control and merge-editor actions.
 	contextMenuMergeOpenID    = contextMenuIDPrefix + "merge-open:"
@@ -85,7 +87,14 @@ func (a *App) presentMenu(x, y int, items []ownframe.MenuItem) bool {
 	}
 
 	w, h := a.page.Size()
-	menuH := a.zx(menuWindowControlPad) + len(rows)*a.zx(menuWindowControlRow)
+	menuH := a.zx(menuWindowControlPad) + 2 // plus the 1 px borders
+	for _, row := range rows {
+		if row.Label == "-" {
+			menuH += a.zx(menuWindowSepRow)
+		} else {
+			menuH += a.zx(menuWindowControlRow)
+		}
+	}
 	if x+a.zx(menuWindowControlWidth) > w {
 		x = w - a.zx(menuWindowControlWidth)
 	}
@@ -157,6 +166,11 @@ func (a *App) runMenuItem(ctx context.Context, id string) error {
 		return a.finishMenuAction(ctx)
 	}
 
+	// Clipboard rows of the editor menu act where the user right-clicked.
+	if (id == "cut" || id == "copy" || id == "paste") && a.editorMenu.path != "" {
+		a.placeEditorCaret()
+	}
+
 	switch id {
 	case "cut":
 		text, ok, err := a.onCut(ctx)
@@ -222,6 +236,13 @@ func (a *App) runMenuItem(ctx context.Context, id string) error {
 // ContextMenuFor returns actions for the editor, the tab, the working tree,
 // or the history rail under the pointer.
 func (a *App) ContextMenuFor(id string) []contextMenuRow {
+	if rows, ok := a.gutterContextMenu(id); ok {
+		return rows
+	}
+	a.editorMenu = editorMenu{}
+	if rows, ok := a.editorContextMenu(id); ok {
+		return rows
+	}
 	if id == "code-body" && a.editing && a.edit != nil {
 		selected := a.editCaret != a.editAnchor
 		return []contextMenuRow{
@@ -268,7 +289,7 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 	path := tabs[index]
 	pinned := a.isPinned(group, path)
 
-	rows := make([]contextMenuRow, 0, 9)
+	rows := make([]contextMenuRow, 0, 11)
 	if pinned {
 		rows = append(rows, contextMenuRow{ID: contextMenuUnpinID + contextMenuTabTarget(group, index), Label: "Unpin Tab", Hint: "Ctrl+K", Enabled: true})
 	} else {
@@ -286,6 +307,7 @@ func (a *App) ContextMenuFor(id string) []contextMenuRow {
 		},
 		contextMenuRow{ID: contextMenuCloseAllID + strconv.Itoa(group), Label: "Close All", Enabled: len(tabs) > 0},
 		contextMenuRow{ID: contextMenuReopenID, Label: "Reopen Closed Tab", Hint: "Ctrl+Shift+T", Enabled: len(a.closedTabs) > 0},
+		contextMenuRow{ID: contextMenuSplitEditorID + contextMenuTabTarget(group, index), Label: "Split Editor", Enabled: a.mode == "explorer"},
 		contextMenuRow{ID: contextMenuCopyPathID + path, Label: "Copy Path", Enabled: true},
 		contextMenuRow{ID: contextMenuRevealID + path, Label: revealMenuLabel(), Enabled: true},
 	)
@@ -576,7 +598,15 @@ func (a *App) historyContextMenu(id string) ([]contextMenuRow, bool) {
 
 // MenuAction handles tab-closing, working-tree, and history actions.
 func (a *App) MenuAction(ctx context.Context, id string) error {
+	if handled, err := a.gutterMenuAction(ctx, id); handled {
+		return err
+	}
+
 	if handled, err := a.breadcrumbMenuAction(ctx, id); handled {
+		return err
+	}
+
+	if handled, err := a.editorMenuAction(ctx, id); handled {
 		return err
 	}
 
@@ -812,6 +842,13 @@ func (a *App) MenuAction(ctx context.Context, id string) error {
 		a.openExplorerDeleteConfirm(a.copyTargets(strings.TrimPrefix(id, contextMenuDeleteID)))
 
 		return a.redrawTreeMenu(ctx)
+	case strings.HasPrefix(id, contextMenuSplitEditorID):
+		if group, index, ok := contextMenuTarget(strings.TrimPrefix(id, contextMenuSplitEditorID)); ok {
+			if tabs := a.groupTabs(group); index < len(tabs) {
+				a.splitFromTab(ctx, group, tabs[index])
+			}
+		}
+		return a.redrawMenuAction(ctx)
 	case id == contextMenuSplitSwapID:
 		a.swapSplitGroups()
 		if a.page == nil {

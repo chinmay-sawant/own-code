@@ -695,6 +695,8 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollPatches(ctx)
 	a.pollBlame(ctx)
 	a.pollTimeline(ctx)
+	a.pollLineHistory(ctx)
+	a.pollCodeGraph(ctx)
 	a.receiveSearch(ctx)
 	a.receiveReplaceScan(ctx)
 	a.receiveReplaceApply(ctx)
@@ -706,6 +708,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollPersistUndo()
 	a.pollExternalChanges(ctx)
 	a.pollToast()
+	a.blinkCaret(ctx, time.Now())
 	a.receiveActivityEvents(ctx)
 	a.pollOSTheme()
 	if err := a.pollLSP(ctx); err != nil {

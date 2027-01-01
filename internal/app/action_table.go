@@ -1258,6 +1258,18 @@ func buildPrefixClickActions() []clickPrefixSpec {
 			}
 			return a.pickOpenCodeModel(val)
 		}},
+		{Prefix: "gfix:", KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			if line, ok := actionIndex(s, ""); ok {
+				return a.quickFixLine(ctx, line+1)
+			}
+			return nil
+		}},
+		{Prefix: "grun:", Handler: func(a *App, _ context.Context, box ownframe.Box, s string) error {
+			if line, ok := actionIndex(s, ""); ok {
+				a.gutterTestMenu(box, line+1)
+			}
+			return nil
+		}},
 		{Prefix: "inline-card:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
 			if line, ok := actionIndex(s, ""); ok {
 				a.showInlineCard(line)

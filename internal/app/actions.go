@@ -70,6 +70,14 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		return nil
 	}
 
+	if handled, err := a.graphClick(ctx, box); handled || err != nil {
+		return err
+	}
+
+	if handled, err := a.navClick(ctx, box); handled || err != nil {
+		return err
+	}
+
 	if a.confirmOpen {
 		switch box.Action {
 		case "confirm-ok", "confirm-cancel", "confirm-save", "confirm-dont-save", "test-run-saved", "external-keep", "external-reload", "external-compare", "external-compare-back":
@@ -727,6 +735,10 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		return true, a.zoomOut(ctx)
 	}
 
+	if a.graphWheel(dy) {
+		return true, a.page.Redraw(ctx)
+	}
+
 	if a.searchOpen {
 		sx, sy := a.page.Scroll().ScrollOffset()
 		x -= float64(sx)
@@ -758,6 +770,10 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 	}
 	if a.paletteOpen || a.branchOpen {
 		return false, nil
+	}
+
+	if a.navWheel(x, y, dy) {
+		return true, a.page.Redraw(ctx)
 	}
 
 	scrollX, scrollY := a.page.Scroll().ScrollOffset()
@@ -1243,7 +1259,7 @@ func (a *App) treeKeyDown(ctx context.Context, key string) (bool, error) {
 // the workspace.
 func (a *App) dialogOpen() bool {
 	return a.paletteOpen || a.branchOpen || a.searchOpen || a.settingsOpen || a.confirmOpen ||
-		a.commitDialogOpen || a.fileMenu || a.browseOpen
+		a.commitDialogOpen || a.fileMenu || a.browseOpen || a.graphShowing()
 }
 
 // onDragStart claims the history divider or the explorer thumb.
@@ -1251,6 +1267,9 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.editorPressClaimed = false
 	a.editorPressHandled = false
 	a.thumbDy = 0
+	if a.graphShowing() {
+		return false, nil // nothing behind the overlay drags
+	}
 	// The inline card roams by its header in every direction. Buttons inside
 	// carry their own ids, so they never reach this branch.
 	if box.ID == "inline-card" && a.inlineCard.Show {
@@ -1871,7 +1890,15 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		return a.page.Redraw(ctx)
 	}
 
+	if a.graphKeyDown(key) {
+		return a.page.Redraw(ctx)
+	}
+
 	if a.popupKeyDown(key) {
+		return a.page.Redraw(ctx)
+	}
+
+	if a.navKeyDown(key) {
 		return a.page.Redraw(ctx)
 	}
 
@@ -2256,6 +2283,10 @@ func (a *App) onKeyUp(ctx context.Context, key string) error {
 // onSubmit opens the selected palette row or advances find. Enter and
 // NumpadEnter arrive here.
 func (a *App) onSubmit(ctx context.Context) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.commitDialogOpen && !a.confirmOpen {
 		if a.ctrl {
 			return a.submitCommitDialog(ctx)

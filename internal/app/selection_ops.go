@@ -46,6 +46,9 @@ func (a *App) onPress(ctx context.Context, box ownframe.Box, x, y float64) (bool
 		a.editorPressClaimed = false
 		return true, nil
 	}
+	if a.graphShowing() {
+		return false, nil // the press is the overlay's; Click handles it
+	}
 	if a.captureTabDragPress(box, x, y) {
 		return true, nil
 	}

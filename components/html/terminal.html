@@ -48,7 +48,19 @@
 
   {{if .Terminal.Note}}<div class="term-note" title="{{.Terminal.Note}}">{{.Terminal.Note}}</div>{{end}}
 
-  <div class="term-body{{if .Terminal.Focus}} focus{{end}}" id="term-body" data-action="term-focus" role="log" tabindex="0" aria-label="Terminal output and input">
+  <div class="term-body{{if .Terminal.Focus}} focus{{end}}" id="term-body" data-action="term-focus" role="log" tabindex="0" aria-label="Terminal output and input">{{template "term-body" .}}</div>
+
+  <footer class="term-foot">
+    <span class="term-foot-shell" title="{{.Terminal.Shell}}">{{.Terminal.Shell}}</span>
+    <span class="term-foot-fill"></span>
+    {{if .Terminal.Scroll}}<button class="term-tail" id="term-tail" data-action="term-scroll-end" type="button" tabindex="-1">Jump to latest ↓</button>{{end}}
+    {{if .Terminal.Sessions}}<span class="term-foot-state{{if .Terminal.Running}} live{{end}}" role="status" aria-live="polite">{{if .Terminal.Running}}Running{{else}}Exited{{end}}</span>{{end}}
+  </footer>
+</section>
+{{end}}
+
+{{/* Inner HTML of #term-body, also patched in when PTY output arrives. */}}
+{{define "term-body"}}
     {{- if .Terminal.Sessions -}}
       {{- range $ri, $row := .Terminal.Rows -}}
         <div class="term-row">
@@ -64,13 +76,4 @@
     {{- else -}}
       <span class="term-empty">Open a session with +</span>
     {{- end -}}
-  </div>
-
-  <footer class="term-foot">
-    <span class="term-foot-shell" title="{{.Terminal.Shell}}">{{.Terminal.Shell}}</span>
-    <span class="term-foot-fill"></span>
-    {{if .Terminal.Scroll}}<button class="term-tail" id="term-tail" data-action="term-scroll-end" type="button" tabindex="-1">Jump to latest ↓</button>{{end}}
-    {{if .Terminal.Sessions}}<span class="term-foot-state{{if .Terminal.Running}} live{{end}}" role="status" aria-live="polite">{{if .Terminal.Running}}Running{{else}}Exited{{end}}</span>{{end}}
-  </footer>
-</section>
-{{end}}
+{{- end}}

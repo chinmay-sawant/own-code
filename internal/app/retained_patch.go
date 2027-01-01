@@ -1,11 +1,9 @@
 package app
 
 import (
+	"bytes"
 	"context"
-	"html"
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/chinmay-sawant/ownframe"
 )
@@ -98,73 +96,14 @@ func sameTerminalSessions(a, b []terminalTabRow) bool {
 	return true
 }
 
-// renderTerminalBodyHTML produces the exact inner HTML of #term-body matching
-// components/html/terminal.html.
+// renderTerminalBodyHTML is the markup inside #term-body, generated from
+// {{define "term-body"}} in terminal.html.
 func renderTerminalBodyHTML(v terminalView) string {
-	if len(v.Sessions) == 0 {
-		return `<span class="term-empty">Open a session with +</span>`
-	}
+	var b bytes.Buffer
+	b.Grow(len(v.Rows)*96 + 64)
+	renderRenderAppBodySub_TermBody(&b, &View{Terminal: v})
 
-	var b strings.Builder
-	b.Grow(len(v.Rows) * 96)
-	for ri, row := range v.Rows {
-		b.WriteString(`<div class="term-row">`)
-		for si, seg := range row.Segments {
-			if seg.LinkPath != "" {
-				b.WriteString(`<button class="term-link t-`)
-				b.WriteString(html.EscapeString(seg.Class))
-				b.WriteByte('"')
-				writeTerminalSegmentStyle(&b, seg.Foreground, seg.Background)
-				b.WriteString(` id="term-link-`)
-				b.WriteString(strconv.Itoa(ri))
-				b.WriteByte('-')
-				b.WriteString(strconv.Itoa(si))
-				b.WriteString(`" data-action="term-link:`)
-				b.WriteString(strconv.Itoa(ri))
-				b.WriteByte(':')
-				b.WriteString(strconv.Itoa(si))
-				b.WriteString(`" type="button" tabindex="-1" title="`)
-				b.WriteString(html.EscapeString(seg.LinkPath))
-				b.WriteByte(':')
-				b.WriteString(strconv.Itoa(seg.LinkLine))
-				if seg.LinkCol != 0 {
-					b.WriteByte(':')
-					b.WriteString(strconv.Itoa(seg.LinkCol))
-				}
-				b.WriteString(`">`)
-				b.WriteString(html.EscapeString(seg.Text))
-				b.WriteString(`</button>`)
-			} else {
-				b.WriteString(`<span class="t-`)
-				b.WriteString(html.EscapeString(seg.Class))
-				b.WriteByte('"')
-				writeTerminalSegmentStyle(&b, seg.Foreground, seg.Background)
-				b.WriteByte('>')
-				b.WriteString(html.EscapeString(seg.Text))
-				b.WriteString(`</span>`)
-			}
-		}
-		b.WriteString(`</div>`)
-	}
 	return b.String()
-}
-
-func writeTerminalSegmentStyle(b *strings.Builder, fg, bg string) {
-	if fg == "" && bg == "" {
-		return
-	}
-	b.WriteString(` style="`)
-	if fg != "" {
-		b.WriteString(`color:`)
-		b.WriteString(html.EscapeString(fg))
-		b.WriteByte(';')
-	}
-	if bg != "" {
-		b.WriteString(`background-color:`)
-		b.WriteString(html.EscapeString(bg))
-		b.WriteByte(';')
-	}
-	b.WriteByte('"')
 }
 
 // patchOpenCodePanel applies a batched PatchElements update for streaming
@@ -316,84 +255,11 @@ func sameOpenCodeProposals(a, b []openCodePanelProposalRow) bool {
 	return true
 }
 
-// renderOpenCodeTranscriptHTML produces the exact inner HTML of
-// #opencode-transcript matching components/html/opencode_panel.html.
+// renderOpenCodeTranscriptHTML is the markup inside #opencode-transcript-inner,
+// generated from {{define "opencode-transcript"}} in opencode_panel.html.
 func renderOpenCodeTranscriptHTML(v openCodePanelView) string {
-	var b strings.Builder
-	if len(v.Messages) == 0 {
-		b.WriteString(`<div class="opencode-transcript-empty">`)
-		if v.SelectedID != "" {
-			b.WriteString(`No saved messages yet. Send a message to start.`)
-		} else {
-			b.WriteString(`Choose or create a local session.`)
-		}
-		b.WriteString(`</div>`)
-	} else {
-		for _, m := range v.Messages {
-			b.WriteString(`<article class="opencode-message role-`)
-			b.WriteString(html.EscapeString(m.Role))
-			b.WriteString(`" id="opencode-message-`)
-			b.WriteString(html.EscapeString(m.ID))
-			b.WriteString(`"><b>`)
-			switch m.Role {
-			case "assistant":
-				b.WriteString(`Assistant`)
-			case "tool":
-				b.WriteString(`Tool`)
-			case "system":
-				b.WriteString(`Notice`)
-			case "turn":
-				b.WriteString(`Turn`)
-			default:
-				b.WriteString(`You`)
-			}
-			b.WriteString(`</b>`)
-			b.WriteString(string(m.Body))
-			if m.Note != "" {
-				b.WriteString(`<span class="opencode-message-note">`)
-				b.WriteString(html.EscapeString(m.Note))
-				b.WriteString(`</span>`)
-			}
-			if m.Role == "assistant" {
-				id := html.EscapeString(m.ID)
-				b.WriteString(`<button class="opencode-mini opencode-copy" id="opencode-copy-` + id + `" data-action="opencode-panel-copy:` + id + `" type="button" title="Copy this reply">Copy</button>`)
-			}
-			b.WriteString(`</article>`)
-		}
-		b.WriteString(`<div class="opencode-copy-chat"><button class="btn" id="opencode-copy-chat" data-action="opencode-panel-copy-chat" type="button" title="Copy the whole chat as Markdown, to share it">Copy chat</button></div>`)
-	}
-	if len(v.Proposals) > 0 {
-		b.WriteString(`<section class="opencode-proposals" aria-label="Isolated proposal snapshot"><header><b>Isolated proposal snapshot</b><span>Read-only</span></header>`)
-		for _, p := range v.Proposals {
-			b.WriteString(`<article class="opencode-proposal-file"><h3><span>`)
-			b.WriteString(html.EscapeString(p.Change))
-			b.WriteString(`</span>`)
-			b.WriteString(html.EscapeString(p.Path))
-			b.WriteString(`</h3><pre>`)
-			b.WriteString(html.EscapeString(p.Diff))
-			b.WriteString(`</pre></article>`)
-		}
-		b.WriteString(`</section>`)
-	}
-	if len(v.AgentProposals) > 0 {
-		b.WriteString(`<section class="opencode-proposals opencode-agent-proposals" aria-label="Agent proposals"><header><b>Agent proposals</b><span>Not applied until you accept</span></header>`)
-		for _, p := range v.AgentProposals {
-			id := html.EscapeString(p.ID)
-			b.WriteString(`<article class="opencode-proposal-file" id="` + id + `"><h3><span>`)
-			b.WriteString(html.EscapeString(p.Change))
-			b.WriteString(`</span>`)
-			b.WriteString(html.EscapeString(p.Path))
-			b.WriteString(`</h3><pre>`)
-			b.WriteString(html.EscapeString(p.Diff))
-			b.WriteString(`</pre>`)
-			if p.Note != "" {
-				b.WriteString(`<span class="opencode-message-note">`)
-				b.WriteString(html.EscapeString(p.Note))
-				b.WriteString(`</span>`)
-			}
-			b.WriteString(`<div class="opencode-prompt-tools"><button class="btn" id="` + id + `-review" data-action="opencode-proposal-review:` + id + `" type="button">Review hunks</button><button class="btn" id="` + id + `-reject" data-action="opencode-proposal-reject:` + id + `" type="button">Reject</button><button class="btn primary" id="` + id + `-accept" data-action="opencode-proposal-accept:` + id + `" type="button">Accept</button></div></article>`)
-		}
-		b.WriteString(`</section>`)
-	}
+	var b bytes.Buffer
+	renderRenderAppBodySub_OpencodeTranscript(&b, &View{OpenCodePanel: v})
+
 	return b.String()
 }

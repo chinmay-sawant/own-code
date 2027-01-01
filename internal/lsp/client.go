@@ -260,6 +260,8 @@ func (c *Client) Initialize(ctx context.Context, rootDir string) error {
 				"definition":         map[string]any{"linkSupport": true},
 				"declaration":        map[string]any{"linkSupport": true},
 				"typeDefinition":     map[string]any{"linkSupport": true},
+				"implementation":     map[string]any{"linkSupport": true},
+				"callHierarchy":      map[string]any{},
 				"references":         map[string]any{},
 				"rename":             map[string]any{"prepareSupport": true},
 				"signatureHelp": map[string]any{

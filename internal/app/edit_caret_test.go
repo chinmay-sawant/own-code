@@ -14,35 +14,12 @@ import (
 func TestEditCaretBlinks(t *testing.T) {
 	ctx := context.Background()
 	app := editCaretEditor(t, ctx)
-	var id uint64
-	for _, box := range app.Page().Boxes() {
-		for _, animation := range box.Animations {
-			if animation.Name == "edit-blink" && len(box.OperationIDs) > 0 {
-				id = box.OperationIDs[0]
-			}
+	start := time.Now()
+	for i, wantOff := range []bool{false, true, false} {
+		app.blinkCaret(ctx, start.Add(time.Duration(i)*caretBlinkEvery))
+		if app.caretOff != wantOff {
+			t.Fatalf("step %d: caret off = %v, want %v", i, app.caretOff, wantOff)
 		}
-	}
-	if id == 0 {
-		t.Fatal("missing animated caret")
-	}
-	visible, hidden := false, false
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && (!visible || !hidden) {
-		if err := app.Page().Testing().Tick(ctx); err != nil {
-			t.Fatal(err)
-		}
-		for _, op := range app.Page().Probe().Display().Ops {
-			if op.ID == id {
-				visible = visible || op.Opacity() > 0.8
-				hidden = hidden || op.Opacity() < 0.2
-			}
-		}
-		if !visible || !hidden {
-			time.Sleep(50 * time.Millisecond)
-		}
-	}
-	if !visible || !hidden {
-		t.Fatalf("caret blink visible=%v hidden=%v", visible, hidden)
 	}
 }
 

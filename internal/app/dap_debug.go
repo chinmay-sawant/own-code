@@ -298,6 +298,12 @@ func (a *App) syncBreakpointsForFile(ctx context.Context, relPath string) error 
 // startDebugSession launches a DAP debug adapter, runs initialize + launch +
 // initial breakpoint sync + configurationDone, and begins tracking events.
 func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterArgs []string, programPath string) error {
+	return a.launchDebug(ctx, adapterCmd, adapterArgs, programPath, "", nil)
+}
+
+// launchDebug is startDebugSession with the launch mode ("" picks "debug" for
+// Delve) and the arguments of the debugged program.
+func (a *App) launchDebug(ctx context.Context, adapterCmd string, adapterArgs []string, programPath, mode string, progArgs []string) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -409,14 +415,15 @@ func (a *App) startDebugSession(ctx context.Context, adapterCmd string, adapterA
 		launchProg = a.debugAdapterPath(launchProg)
 	}
 
-	launchMode := ""
-	if baseName(adapterCmd) == "dlv" {
+	launchMode := mode
+	if launchMode == "" && baseName(adapterCmd) == "dlv" {
 		launchMode = "debug"
 	}
 	if err := client.Launch(callCtx, dap.LaunchRequestArguments{
 		Program: launchProg,
 		Mode:    launchMode,
 		Cwd:     dir,
+		Args:    progArgs,
 	}); err != nil {
 		a.abortDebugSession(seq, err)
 		return err

@@ -365,6 +365,11 @@ const (
 	paletteCmdLSPRename     = "lsp-rename"
 	paletteCmdLSPWorkspace  = "lsp-workspace-symbols"
 	paletteCmdLSPDocSymbols = "lsp-document-symbols"
+	paletteCmdLSPPeek       = "lsp-peek-definition"
+	paletteCmdLSPCalls      = "lsp-call-hierarchy"
+	paletteCmdLSPImpls      = "lsp-implementations"
+	paletteCmdCodeGraph     = "code-graph"
+	paletteCmdPackageGraph  = "package-graph"
 )
 
 // lspCommandCatalog lists the `>` commands of this file.
@@ -372,6 +377,11 @@ func lspCommandCatalog() []paletteRow {
 	return []paletteRow{
 		{Cmd: paletteCmdLSPCompletion, Name: "LSP: Trigger Completion", Dir: "Complete at the caret (Ctrl+Space)"},
 		{Cmd: paletteCmdLSPReferences, Name: "LSP: Find References", Dir: "List references of the symbol at the caret (Shift+F12)"},
+		{Cmd: paletteCmdLSPPeek, Name: "LSP: Peek Definition", Dir: "Show the definition of the symbol at the caret without leaving the file"},
+		{Cmd: paletteCmdLSPCalls, Name: "LSP: Show Call Hierarchy", Dir: "Who calls the function at the caret, and what it calls"},
+		{Cmd: paletteCmdCodeGraph, Name: "Show Code Graph", Dir: "Draw the callers and callees of the function at the caret"},
+		{Cmd: paletteCmdPackageGraph, Name: "Show Package Graph", Dir: "Draw which packages of this Go module import which"},
+		{Cmd: paletteCmdLSPImpls, Name: "LSP: Find Implementations", Dir: "Types implementing an interface, or interfaces a type implements"},
 		{Cmd: paletteCmdLSPRename, Name: "LSP: Rename Symbol", Dir: "Rename the symbol at the caret in every file (F2)"},
 		{Cmd: paletteCmdLSPCodeAction, Name: "LSP: Code Actions (Quick Fix)", Dir: "List fixes and refactors at the caret (Ctrl+.)"},
 		{Cmd: paletteCmdLSPFormat, Name: "LSP: Format Document", Dir: "Format the whole file with the language server"},
@@ -406,6 +416,26 @@ func (a *App) runLSPPaletteCommand(ctx context.Context, id string) (bool, error)
 		closeIt()
 
 		return true, a.findReferencesAtCaret(ctx)
+	case paletteCmdLSPPeek:
+		closeIt()
+
+		return true, a.peekDefinition(ctx)
+	case paletteCmdLSPCalls:
+		closeIt()
+
+		return true, a.showCallHierarchy(ctx)
+	case paletteCmdCodeGraph:
+		closeIt()
+
+		return true, a.showCodeGraph(ctx)
+	case paletteCmdPackageGraph:
+		closeIt()
+
+		return true, a.showPackageGraph(ctx)
+	case paletteCmdLSPImpls:
+		closeIt()
+
+		return true, a.findImplementations(ctx)
 	case paletteCmdLSPRename:
 		closeIt()
 

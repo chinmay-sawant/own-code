@@ -15,7 +15,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-card { animation: none; }
-  .edit-caret { animation: none; }
+  .code-body.caret-off .edit-caret { opacity: 1; }
   .details, .toast, .chev, .tab, .act, .trow, .change, .orow, .quick-row, .seg-btn, .crumb-btn, .title-btn, .branch-pill, .side-btn, .filter, .btn, .settings-btn, .confirm-btn {
     transition: none;
   }

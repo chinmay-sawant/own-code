@@ -373,17 +373,6 @@ func TestMultiCursorOccurrencesAndRender(t *testing.T) {
 	if len(ops) == 0 {
 		t.Fatal("expected display ops after multi-cursor redraw")
 	}
-	caretAnimBoxes := 0
-	for _, box := range app.Page().Boxes() {
-		for _, anim := range box.Animations {
-			if anim.Name == "edit-blink" {
-				caretAnimBoxes++
-			}
-		}
-	}
-	if caretAnimBoxes != 3 {
-		t.Fatalf("edit-blink caret boxes = %d, want 3", caretAnimBoxes)
-	}
 	if _, err := png.Decode(bytes.NewReader(app.Page().Probe().PNG())); err != nil {
 		t.Fatalf("decode multi-cursor PNG: %v", err)
 	}

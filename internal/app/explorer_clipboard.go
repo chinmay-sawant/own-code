@@ -109,12 +109,12 @@ func shortcutHint(win string) string {
 func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 	switch id {
 	case "tree-pane", "sidebar", "":
-		return []contextMenuRow{
+		return append([]contextMenuRow{
 			{ID: contextMenuNewFileID, Label: "New File", Enabled: true},
 			{ID: contextMenuNewFolderID, Label: "New Folder", Enabled: true},
 			{ID: "", Label: "-", Enabled: false},
 			{ID: contextMenuPasteID, Label: "Paste", Hint: shortcutHint("Ctrl+V"), Enabled: stagedCopy() != nil},
-		}, true
+		}, a.explorerToolRows("", true)...), true
 	}
 
 	if !strings.HasPrefix(id, "tree-") {
@@ -153,7 +153,7 @@ func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 		{ID: "", Label: "-", Enabled: false},
 		{ID: contextMenuCutID + rel, Label: "Cut", Hint: shortcutHint("Ctrl+X"), Enabled: true},
 		{ID: contextMenuCopyID + rel, Label: "Copy", Hint: shortcutHint("Ctrl+C"), Enabled: true},
-		{ID: contextMenuCopyPathID + rel, Label: "Copy Path", Enabled: true},
+		{ID: contextMenuCopyPathID + rel, Label: "Copy Relative Path", Enabled: true},
 		{ID: contextMenuCopyAbsID + rel, Label: "Copy Absolute Path", Enabled: true},
 		{ID: contextMenuRevealID + rel, Label: revealMenuLabel(), Enabled: true},
 		{ID: contextMenuPasteID + rel, Label: "Paste", Hint: shortcutHint("Ctrl+V"), Enabled: pasteEnabled},
@@ -172,7 +172,7 @@ func (a *App) contextMenuForExplorer(id string) ([]contextMenuRow, bool) {
 	if !isDir && a.ws.historyEligible(rel) {
 		rows = append(rows, contextMenuRow{ID: historyMenu + rel, Label: "Local History…", Enabled: true})
 	}
-	return rows, true
+	return append(rows, a.explorerToolRows(rel, isDir)...), true
 }
 
 // lookupTreePath validates a slash-relative tree path and reports whether it
