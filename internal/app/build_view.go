@@ -345,6 +345,9 @@ func (a *App) buildView() View {
 		v.LSPFormatOnSave = a.settings.Format != nil && a.settings.Format.LSP
 		v.LSPRows = a.lspSettingsRows()
 	}
+	if a.settingsOpen && a.settingsTabName() == "mcp" {
+		v.MCPRows = a.mcpSettingsRows()
+	}
 	if a.settingsOpen {
 		v.LineNumbersOn = !a.lineNumbersOff
 		v.WhitespaceOn = a.whitespaceOn

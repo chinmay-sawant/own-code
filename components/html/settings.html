@@ -10,6 +10,7 @@
         <button class="btn nav{{if eq .SettingsTab "files"}} on{{end}}" id="settings-tab-files" data-action="settings-tab:files" type="button" role="tab" aria-selected="{{if eq .SettingsTab "files"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.4 10.4 3.4 3.4"/></svg><span>Files &amp; Search</span></button>
         <button class="btn nav{{if eq .SettingsTab "lsp"}} on{{end}}" id="settings-tab-lsp" data-action="settings-tab:lsp" type="button" role="tab" aria-selected="{{if eq .SettingsTab "lsp"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.2 3 6.8 13"/></svg><span>Language servers</span></button>
         <button class="btn nav{{if eq .SettingsTab "opencode"}} on{{end}}" id="settings-tab-opencode" data-action="settings-tab:opencode" type="button" role="tab" aria-selected="{{if eq .SettingsTab "opencode"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h12v7.5H7l-3.5 2.5V11H2Z"/></svg><span>AI &amp; Agents</span></button>
+        <button class="btn nav{{if eq .SettingsTab "mcp"}} on{{end}}" id="settings-tab-mcp" data-action="settings-tab:mcp" type="button" role="tab" aria-selected="{{if eq .SettingsTab "mcp"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v3M10.5 1.5v3M3.5 4.5h9V7a4.5 4.5 0 0 1-9 0ZM8 11.5v3"/></svg><span>MCP</span></button>
         <button class="btn nav{{if eq .SettingsTab "help"}} on{{end}}" id="settings-tab-help" data-action="settings-tab:help" type="button" role="tab" aria-selected="{{if eq .SettingsTab "help"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.2c0-2.3 3.6-2.3 3.6 0 0 1.4-1.8 1.4-1.8 2.9M8 11.4h.1"/></svg><span>Help</span></button>
         <button class="btn nav{{if eq .SettingsTab "about"}} on{{end}}" id="settings-tab-about" data-action="settings-tab:about" type="button" role="tab" aria-selected="{{if eq .SettingsTab "about"}}true{{else}}false{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.7M8 4.9h.1"/></svg><span>About</span></button>
       </div>
@@ -95,6 +96,31 @@
 <div class="settings-sub">Autopilot</div>
 <div class="settings-desc">The agent runs without asking for each tool call. File changes are still only proposals until you accept them, and shell commands run in a sandbox: read-only system, writable project folder only, no network. Deleting files (rm, find -delete, git clean/reset --hard), sudo, force-push and running scripts are refused. If the sandbox (bubblewrap) is missing, shell commands are refused. Turn autopilot off to approve every call yourself.</div>
 <button class="set-row set-toggle" id="opencode-autopilot" data-action="opencode-autopilot-toggle" type="button" aria-pressed="{{if .OpenCodeAutopilot}}true{{else}}false{{end}}"><span class="set-text"><b>Autopilot (sandboxed)</b><span>On by default.</span></span><span class="settings-check">{{if .OpenCodeAutopilot}}✓{{end}}</span></button>
+        {{else if eq .SettingsTab "mcp"}}
+<div class="settings-title">MCP servers</div>
+<div class="settings-caption">Model Context Protocol servers give the agent more tools. A server is a program that runs on your computer with your permissions; only the ones listed here or in your settings.json run, and files in a project cannot add one. The agent asks before each tool call, also on Autopilot, unless you allow that tool.</div>
+{{range .MCPRows}}
+<div class="mcp-server" id="mcp-row-{{.Index}}">
+<div class="mcp-head"><button class="set-row set-toggle" id="mcp-toggle-{{.Index}}" data-action="mcp-toggle:{{.Key}}" type="button" aria-pressed="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enable {{.Name}}"><span class="set-text"><b>{{.Name}}</b><span class="mcp-command">{{.Command}}</span></span><span class="settings-check">{{if .Enabled}}✓{{end}}</span></button><button class="btn" id="mcp-remove-{{.Index}}" data-action="mcp-remove:{{.Key}}" type="button" aria-label="Remove {{.Name}}">Remove</button></div>
+<div class="mcp-state mcp-{{.State}}" id="mcp-state-{{.Index}}" role="status">{{.Status}}</div>
+{{if .HasTools}}{{$server := .Index}}{{$key := .Key}}
+<div class="mcp-tool mcp-tool-head"><span class="mcp-tool-name">Tool</span><span class="mcp-col">Use</span><span class="mcp-col-wide">Allow without asking</span></div>
+{{range .Tools}}<div class="mcp-tool"><span class="mcp-tool-name">{{.Name}}</span><span class="mcp-col"><button class="mcp-check{{if .On}} on{{end}}" id="mcp-tool-{{$server}}-{{.Index}}" data-action="mcp-tool:{{$key}}:{{.Name}}" type="button" aria-pressed="{{if .On}}true{{else}}false{{end}}" aria-label="Use {{.Name}}">{{if .On}}✓{{end}}</button></span><span class="mcp-col-wide"><button class="mcp-check{{if .Allowed}} on{{end}}" id="mcp-allow-{{$server}}-{{.Index}}" data-action="mcp-allow:{{$key}}:{{.Name}}" type="button" aria-pressed="{{if .Allowed}}true{{else}}false{{end}}" aria-label="Allow {{.Name}} without asking">{{if .Allowed}}✓{{end}}</button></span></div>
+{{end}}{{end}}
+</div>
+{{else}}
+<div class="settings-desc" id="mcp-empty">No servers yet. Add a preset or your own below.</div>
+{{end}}
+{{if .MCPRows}}<div class="settings-foot"><button class="btn" id="mcp-reconnect" data-action="mcp-reconnect" type="button">Reconnect</button><span class="settings-foot-note">Restarts the servers that are switched on.</span></div>{{end}}
+<div class="settings-sub">Add a preset</div>
+<div class="settings-desc">Presets are added switched off. Playwright and Context7 need Node.js (npx downloads the package when first started); GitHub needs github-mcp-server on PATH and a token in its env.</div>
+<div class="settings-foot"><button class="btn" id="mcp-preset-playwright" data-action="mcp-preset:playwright" type="button">Playwright</button><button class="btn" id="mcp-preset-context7" data-action="mcp-preset:context7" type="button">Context7</button><button class="btn" id="mcp-preset-github" data-action="mcp-preset:github" type="button">GitHub</button><button class="btn" id="mcp-preset-own-code" data-action="mcp-preset:own-code" type="button">own-code</button></div>
+<div class="settings-sub">Add your own</div>
+<label class="settings-field" for="mcp-name"><span>Name</span><input class="settings-input" id="mcp-name" type="text" maxlength="32" autocomplete="off" spellcheck="false" aria-label="MCP server name" placeholder="my-server" /></label>
+<label class="settings-field" for="mcp-command"><span>Command line</span><input class="settings-input" id="mcp-command" type="text" maxlength="4096" autocomplete="off" spellcheck="false" aria-label="MCP server command line" placeholder="npx -y package-name" /></label>
+<div class="settings-desc">No shell runs: quotes group words, nothing is expanded. Set environment variables under opencode.mcpServers in settings.json.</div>
+{{if .SettingsNote}}<div class="settings-note" id="settings-note" role="status">{{.SettingsNote}}</div>{{end}}
+<div class="settings-foot"><button class="btn primary" id="mcp-add" data-action="mcp-add" type="button">Add server</button></div>
         {{else if eq .SettingsTab "help"}}
 <div class="settings-title">Help</div>
 <div class="settings-caption">All shortcuts, including your changes. Change them in the Keyboard tab.</div>
@@ -137,7 +163,7 @@
 <button class="set-row set-toggle" id="settings-toggle-whitespace" data-action="settings-toggle-whitespace" type="button" aria-pressed="{{if .WhitespaceOn}}true{{else}}false{{end}}"><span class="set-text"><b>Show whitespace</b><span>Same switch as in the command palette.</span></span><span class="settings-check">{{if .WhitespaceOn}}✓{{end}}</span></button>
 <button class="set-row set-toggle" id="settings-toggle-wrapfile" data-action="settings-toggle-wrapfile" type="button" aria-pressed="{{if .WrapFileOn}}true{{else}}false{{end}}"{{if not .WrapFileAvail}} disabled{{end}}><span class="set-text"><b>Wrap this file</b><span>Only the file in the focused editor.</span></span><span class="settings-check">{{if .WrapFileOn}}✓{{end}}</span></button>
         {{end}}
-        {{if .SettingsNote}}<div class="settings-note" id="settings-note" role="status">{{.SettingsNote}}</div>{{end}}
+        {{if and .SettingsNote (ne .SettingsTab "mcp")}}<div class="settings-note" id="settings-note" role="status">{{.SettingsNote}}</div>{{end}}
         </div>
       </div>
     </div>

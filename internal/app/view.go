@@ -293,6 +293,7 @@ type View struct {
 	WhitespaceOn                  bool
 	WrapFileAvail                 bool
 	WrapFileOn                    bool
+	MCPRows                       []mcpServerRow
 	LSPRows                       []lspServerRow
 	AppName                       string
 	AppVersion                    string

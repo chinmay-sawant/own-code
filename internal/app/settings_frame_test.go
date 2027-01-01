@@ -7,7 +7,7 @@ import (
 	"github.com/chinmay-sawant/ownframe"
 )
 
-var settingsTabs = []string{"appearance", "keyboard", "files", "lsp", "opencode", "help", "about"}
+var settingsTabs = []string{"appearance", "keyboard", "files", "lsp", "opencode", "mcp", "help", "about"}
 
 func showSettingsTab(t *testing.T, a *App, tab string) {
 	t.Helper()

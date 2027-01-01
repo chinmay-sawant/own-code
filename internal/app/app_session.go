@@ -35,6 +35,7 @@ func (a *App) EnableSession() {
 			a.applyScanExcludesToWorkspace()
 		}
 		_ = a.page.SetTheme(a.activeThemeCSS())
+		a.mcpApply()
 	}
 
 	path, err := defaultSessionPath(a.ws.Root)

@@ -85,3 +85,10 @@ See [Test explorer](features/test-explorer.md) and [Code coverage](features/cove
 - **Step limits.** Parent turns and subagents each default to **1,000 steps** (`0` in `settings.json` uses default, `-1` is Unlimited; Settings steppers offer `50, 100, 200, 300, 500, 1000, 2000, 5000, Unlimited`). The subagent manager has no default wall-clock deadline.
 - **Subagent concurrency and scope.** Default **4 concurrent subagents** per turn (configurable **1–8**), bounded queue (default **24**, bounds **1–64**). Delegation is one level deep (children receive no subagent tools). Built-in child roles (`explore`, `plan`, `general`) have no shell tool; `general` tasks serialize writes behind a single writer lock and only stage proposals (capped at 64 files / 256 KiB per file).
 - **Permissions.** Autopilot (sandboxed) is on by default (`manualApprovals: false`), running shell commands inside bubblewrap with dangerous commands refused. Turn it off in **Settings → AI & Agents** for per-call approval prompts. See [AI providers and agents](opencode-agent.md).
+
+## MCP
+
+- **Client**: stdio servers only, no resources or prompts, no subagent access, and nothing on SSH or WSL folders. MCP calls ask for approval even on Autopilot unless the tool is allowed. Servers are not sandboxed.
+- **Server** (`own-code mcp`): read-only, one project folder per process.
+
+See [MCP](mcp.md).

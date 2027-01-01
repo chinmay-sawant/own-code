@@ -1200,7 +1200,7 @@ func chordFromEvent(ctrl, shift bool, key string) string {
 // appearance for unknown or empty values.
 func (a *App) settingsTabName() string {
 	switch a.settingsTab {
-	case "keyboard", "files", "lsp", "opencode", "help", "about":
+	case "keyboard", "files", "lsp", "opencode", "mcp", "help", "about":
 		return a.settingsTab
 	default:
 		return "appearance"

@@ -548,6 +548,7 @@ type App struct {
 	settingsTab           string
 	settingsNote          string
 	openCode              openCodeRuntime
+	mcp                   mcpRuntime
 	review                codeReviewState
 	keymapCapture         string
 	keymapPendingAction   string

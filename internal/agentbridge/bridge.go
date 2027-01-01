@@ -10,6 +10,7 @@ import (
 
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
+	"github.com/chinmay-sawant/own-code/internal/mcptools"
 )
 
 // NewRegistry returns the default agenttools registry for worktreeRoot
@@ -70,7 +71,9 @@ func BindContext(ctx context.Context, a agent.ToolApproval) context.Context {
 
 // NewPolicyApprover returns an agent.Approver that consults policy before
 // ever calling ask. A tool the policy denies (including a nil policy or an
-// unlisted tool) is refused without asking. Otherwise ask is called, because
+// unlisted tool) is refused without asking. MCP tools are named by the user's
+// servers, so no policy can list them: any non-nil policy asks for them, and
+// they are never granted without ask. Otherwise ask is called, because
 // the loop only requests approval for calls that need it, and a policy "allow"
 // is raised to "ask" for those. A nil ask, an ask error, or a done context is a
 // denial. A grant is bound to exactly the request's session, turn, call,
@@ -90,7 +93,9 @@ func (a approver) Decide(ctx context.Context, req agent.ApprovalRequest) (agent.
 	if err := ctx.Err(); err != nil {
 		return agent.ToolApproval{}, err
 	}
-	if a.policy.Authorize(agenttools.Prepared{Name: req.Name, NeedsApproval: true}) != agenttools.DecisionAsk || a.ask == nil {
+	askable := a.policy.Authorize(agenttools.Prepared{Name: req.Name, NeedsApproval: true}) == agenttools.DecisionAsk ||
+		(a.policy != nil && mcptools.IsMCPTool(req.Name))
+	if !askable || a.ask == nil {
 		return agent.ToolApproval{}, errDenied
 	}
 	granted, err := a.ask(ctx, req)

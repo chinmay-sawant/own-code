@@ -149,3 +149,23 @@ func TestPolicyApprover(t *testing.T) {
 		t.Fatalf("canceled during ask: %+v %v", got, err)
 	}
 }
+
+func TestPolicyApproverMCPToolsReachAsk(t *testing.T) {
+	asked := 0
+	grant := func(context.Context, agent.ApprovalRequest) (bool, error) { asked++; return true, nil }
+	got, err := NewPolicyApprover(agenttools.DefaultPolicy(), grant).Decide(context.Background(), req("mcp__gh__create_issue"))
+	if err != nil || !got.Granted || got.ArgsHash != "h" || asked != 1 {
+		t.Fatalf("%+v %v asked=%d", got, err, asked)
+	}
+	for name, ap := range map[string]agent.Approver{
+		"nil policy": NewPolicyApprover(nil, grant),
+		"nil ask":    NewPolicyApprover(agenttools.DefaultPolicy(), nil),
+	} {
+		if got, err := ap.Decide(context.Background(), req("mcp__gh__create_issue")); err == nil || got.Granted {
+			t.Fatalf("%s: %+v %v", name, got, err)
+		}
+	}
+	if asked != 1 {
+		t.Fatalf("asked %d times", asked)
+	}
+}
