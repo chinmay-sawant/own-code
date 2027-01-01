@@ -313,6 +313,7 @@ func (a *App) restoreState(state sessionState) {
 	a.preview = state.Preview
 	a.diffSplit = state.DiffSplit
 	a.historyManual = state.HistoryManual
+	a.review.ratio = state.ReviewRatio
 	if state.HistoryRatio > 0 {
 		a.historyRatio = state.HistoryRatio
 	}
@@ -441,6 +442,7 @@ func (a *App) sessionState() sessionState {
 		DiffSplit:       a.diffSplit,
 		HistoryRatio:    a.historyRatio,
 		HistoryManual:   a.historyManual,
+		ReviewRatio:     a.review.ratio,
 		DrawerExtra:     a.drawerExtra,
 		Zoom:            a.uiZoom(),
 		FontSize:        a.baseFontSize(),

@@ -36,6 +36,9 @@ const (
 	BackendClaude        = "claude"
 	BackendAntigravity   = "antigravity"
 	DefaultDeepSeekModel = "deepseek-v4-flash"
+	// DefaultModelProvider and DefaultModelID name the default model.
+	DefaultModelProvider = "opencode-go"
+	DefaultModelID       = "muse-ember-1.1"
 )
 
 // AuthKind describes how a backend authenticates.

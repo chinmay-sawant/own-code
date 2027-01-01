@@ -70,20 +70,20 @@
         {{end}}
         <div class="settings-foot"><button class="btn" id="opencode-providers-detect" data-action="opencode-providers-detect" type="button">Detect CLI providers</button><span class="settings-foot-note">Checks claude, codex, and agy on PATH.</span></div>
         <div class="settings-sub">Parent &amp; Subagent Models</div>
-        <div class="settings-desc">Pick any connected provider for the parent model (for example Claude Code) and a separate model for spawned subagents (defaults to DeepSeek when available).</div>
-        <label class="settings-field" for="opencode-model"><span>Parent model<small>{{if .OpenCodeModelSelection}}{{.OpenCodeModelSelection}}{{else}}Auto (DeepSeek default){{end}}</small></span><select class="settings-input" id="opencode-model" data-bind="OpenCodeModelSelection" aria-label="Parent AI model">
-          <option value="">{{if .OpenCodeModels}}Auto (DeepSeek default){{else}}Connect a provider to load available models{{end}}</option>
+        <div class="settings-desc">Pick any connected provider for the parent model (for example Claude Code) and a separate model for spawned subagents (defaults to Ember 1.1 when available).</div>
+        <label class="settings-field" for="opencode-model"><span>Parent model<small>{{if .OpenCodeModelSelection}}{{.OpenCodeModelSelection}}{{else}}Auto (Ember 1.1 default){{end}}</small></span><select class="settings-input" id="opencode-model" data-bind="OpenCodeModelSelection" aria-label="Parent AI model">
+          <option value="">{{if .OpenCodeModels}}Auto (Ember 1.1 default){{else}}Connect a provider to load available models{{end}}</option>
           {{range .OpenCodeModels}}<option value="{{.Value}}"{{if eq .Value $.OpenCodeModelSelection}} selected{{end}}>{{.Label}} — {{.Details}}</option>{{end}}
         </select></label>
         <div class="settings-foot"><button class="btn" id="opencode-model-save" data-action="opencode-model-save" type="button"{{if not .OpenCodeModels}} disabled{{end}}>Save model</button><span class="settings-foot-note">Click the selector to cycle eligible models across all connected providers.</span></div>
         <button class="set-row set-toggle" id="opencode-subagents-toggle" data-action="opencode-subagents-toggle" type="button" aria-pressed="{{if .OpenCodeSubagentsOn}}true{{else}}false{{end}}"><span class="set-text"><b>Enable subagent orchestration</b><span>Lets the parent model spawn parallel subagents (explore, plan, general).</span></span><span class="settings-check">{{if .OpenCodeSubagentsOn}}✓{{end}}</span></button>
-        <label class="settings-field" for="opencode-subagent-model"><span>Subagent model<small>{{if .OpenCodeSubagentSelection}}{{.OpenCodeSubagentSelection}}{{else}}Auto (DeepSeek default){{end}}</small></span><select class="settings-input" id="opencode-subagent-model" data-bind="OpenCodeSubagentSelection" aria-label="Subagent model">
-          <option value="">Auto (DeepSeek default)</option>
+        <label class="settings-field" for="opencode-subagent-model"><span>Subagent model<small>{{if .OpenCodeSubagentSelection}}{{.OpenCodeSubagentSelection}}{{else}}Auto (Ember 1.1 default){{end}}</small></span><select class="settings-input" id="opencode-subagent-model" data-bind="OpenCodeSubagentSelection" aria-label="Subagent model">
+          <option value="">Auto (Ember 1.1 default)</option>
           {{range .OpenCodeModels}}<option value="{{.Value}}"{{if eq .Value $.OpenCodeSubagentSelection}} selected{{end}}>{{.Label}} — {{.Details}}</option>{{end}}
         </select></label>
-        <div class="settings-foot"><button class="btn" id="opencode-subagent-save" data-action="opencode-subagent-save" type="button">Save subagent model</button><span class="settings-foot-note">Used when the parent spawns subagents (defaults to DeepSeek).</span></div>
-        <label class="settings-field" for="opencode-explore-model"><span>Explore subagent model (read-only)<small>{{if .OpenCodeExploreSelection}}{{.OpenCodeExploreSelection}}{{else}}Same as subagent (DeepSeek default){{end}}</small></span><select class="settings-input" id="opencode-explore-model" data-bind="OpenCodeExploreSelection" aria-label="Explore subagent model">
-          <option value="">Same as subagent (DeepSeek default)</option>
+        <div class="settings-foot"><button class="btn" id="opencode-subagent-save" data-action="opencode-subagent-save" type="button">Save subagent model</button><span class="settings-foot-note">Used when the parent spawns subagents (defaults to Ember 1.1).</span></div>
+        <label class="settings-field" for="opencode-explore-model"><span>Explore subagent model (read-only)<small>{{if .OpenCodeExploreSelection}}{{.OpenCodeExploreSelection}}{{else}}Same as subagent (Ember 1.1 default){{end}}</small></span><select class="settings-input" id="opencode-explore-model" data-bind="OpenCodeExploreSelection" aria-label="Explore subagent model">
+          <option value="">Same as subagent (Ember 1.1 default)</option>
           {{range .OpenCodeModels}}<option value="{{.Value}}"{{if eq .Value $.OpenCodeExploreSelection}} selected{{end}}>{{.Label}} — {{.Details}}</option>{{end}}
         </select></label>
         <div class="settings-foot"><button class="btn" id="opencode-explore-save" data-action="opencode-explore-save" type="button">Save explore model</button><span class="settings-foot-note">Optional fast model for read-only explore subagents.</span></div>

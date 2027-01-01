@@ -107,6 +107,7 @@ func (a *App) buildView() View {
 		SearchIgnored:                 a.scanFilterAllowsSearchIgnored(),
 		SettingsNote:                  a.settingsNote,
 		OpenCodePanel:                 a.openCodePanelView(),
+		Review:                        a.reviewViewState(),
 		OpenCodePrompt:                a.openCode.composer.text,
 		OpenCodeConnected:             a.anyOpenCodeConnected(),
 		OpenCodeStatus:                a.openCode.status,

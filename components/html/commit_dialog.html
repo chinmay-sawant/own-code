@@ -17,6 +17,7 @@
       {{if .CommitDialog.Error}}<div class="commit-error" id="commit-error" role="alert">{{.CommitDialog.Error}}</div>{{end}}
       <span class="confirm-actions">
         <button class="btn" id="commit-cancel" data-action="commit-cancel" type="button">Cancel</button>
+        <button class="btn" id="commit-review" data-action="review-start" type="button">Review changes</button>
         <button class="btn primary" id="commit-confirm" data-action="commit-confirm" type="button">{{if .CommitDialog.Amend}}Amend{{else}}Commit{{end}}</button>
       </span>
     </div>

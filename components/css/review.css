@@ -1,0 +1,64 @@
+/* Code review card in the chat panel, and the "not reviewed" reminder. */
+
+.review-head-btn { width: auto; padding: 0 6px; font-size: var(--fs-sm); }
+
+.review-card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: var(--sp-4) var(--sp-5);
+  background-color: var(--panel-2);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.review-hsplit { width: 100%; }
+.review-hsplit.dragging { background-color: var(--accent-soft); }
+.review-hsplit.dragging .hsplit-grip { color: var(--accent); }
+.review-body { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.review-inner { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); }
+.review-past { display: flex; flex-direction: column; padding: 4px 6px; border-radius: var(--radius-md); cursor: pointer; }
+.review-past b { font-weight: 400; }
+.review-past span { color: var(--muted); font-size: var(--fs-sm); }
+.review-past:hover, .review-past:focus-visible { background-color: var(--accent-soft); }
+.review-head { display: flex; align-items: center; gap: var(--sp-4); }
+.review-title { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.review-title span, .review-meta, .review-note, .review-agent span { color: var(--muted); font-size: var(--fs-sm); }
+.review-note, .review-problem { overflow-wrap: break-word; }
+.review-problem { color: var(--red); }
+.review-agents, .review-counts { display: flex; flex-direction: column; gap: var(--sp-1); }
+.review-agent { display: flex; gap: var(--sp-4); }
+.review-agent b { min-width: 0; flex: 1; font-weight: 400; }
+.review-agent.running span { color: var(--accent); }
+.review-agent.completed span { color: var(--green); }
+.review-agent.failed span { color: var(--red); }
+.review-count { padding: 2px 6px; border-radius: var(--radius-md); cursor: pointer; }
+.review-count:hover, .review-count:focus-visible { background-color: var(--accent-soft); }
+.review-finding { display: flex; flex-direction: column; gap: var(--sp-2); }
+.review-finding-title { font-weight: 700; overflow-wrap: break-word; }
+.review-link { color: var(--accent); font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: break-word; cursor: pointer; }
+.review-reason { display: flex; flex-direction: column; gap: var(--sp-2); overflow-wrap: break-word; }
+.review-label { color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; text-transform: uppercase; }
+.review-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+
+.review-reminder-row { display: flex; flex-direction: column; gap: var(--sp-3); padding: 4px 0; }
+.review-reminder-copy { display: flex; flex-direction: column; gap: var(--sp-1); overflow-wrap: break-word; }
+.review-reminder-copy b { color: var(--text); font-size: var(--fs-md); }
+.review-reminder-copy span { color: var(--muted); font-size: var(--fs-sm); }
+
+.review-popup {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--status-h) + 76px);
+  z-index: 69;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background-color: var(--panel);
+}

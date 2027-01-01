@@ -22,6 +22,8 @@ const (
 	RolePlan Role = "plan"
 	// RoleGeneral performs research and stages file change proposals.
 	RoleGeneral Role = "general"
+	// RoleReview performs a critical, read-only code review.
+	RoleReview Role = "review"
 )
 
 // RoleSpec describes a built-in subagent role.
@@ -59,7 +61,18 @@ var builtinRoles = []RoleSpec{
 		SingleWriter: true,
 		SystemPrompt: "You are a focused implementation subagent. Read the relevant files first and make minimal, well-scoped changes using your file tools (which stage proposals for user review without touching the user's checkout directly). Report the exact files changed and any caveats. Do not spawn further subagents.",
 	},
+	{
+		ID:           RoleReview,
+		Label:        "Review",
+		Description:  "Critical read-only review of a change before it is committed.",
+		AllowedTools: []string{"read_file", "list_files", "search_files"},
+		SingleWriter: false,
+		SystemPrompt: ReviewSystemPrompt,
+	},
 }
+
+// ReviewSystemPrompt makes a reviewer a critic rather than a helper.
+const ReviewSystemPrompt = "You are the most senior engineer on this team and the last reviewer before this change is committed. Your job is to criticise it, not to praise it. First understand what the change is meant to do, then try to break it: look for the inputs, states, interleavings and failures the author did not think about. Read the surrounding code with your read-only tools before you claim something, including callers and tests. Report only problems you can explain with a concrete failure scenario; never invent one to have something to say, and do not report style preferences. Do not edit files or spawn further subagents."
 
 // LookupRole returns the built-in RoleSpec matching id (case-insensitive).
 func LookupRole(id string) (RoleSpec, bool) {

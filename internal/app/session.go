@@ -79,6 +79,7 @@ type sessionState struct {
 	Whitespace    bool            `json:"whitespace,omitempty"`
 	HistoryRatio  float64         `json:"historyRatio"`
 	HistoryManual bool            `json:"historyManual"`
+	ReviewRatio   float64         `json:"reviewRatio,omitempty"`
 	// Match toggles for the find/replace bar and the workspace search.
 	// Queries are never persisted; only the sticky toggles survive.
 	FindCase        bool    `json:"findCase,omitempty"`

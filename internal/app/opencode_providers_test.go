@@ -30,6 +30,18 @@ func cliTestModel(backend, providerID, providerName, modelID, name, protocol str
 	}
 }
 
+func TestDefaultModelIsPaidEmber(t *testing.T) {
+	free := menuModel("opencode", "OpenCode", "muse-ember-1.1-free", true)
+	paid := menuModel("opencode-go", "OpenCode Go", "muse-ember-1.1", true)
+	ds := menuModel("deepseek", "DeepSeek", "deepseek-v4-flash", true)
+	if m, ok := agent.PreferredDefaultModel([]opencode.ConsoleModel{ds, free, paid}); !ok || m.ProviderID != "opencode-go" {
+		t.Fatalf("default = %s/%s", m.ProviderID, m.ID)
+	}
+	if m, ok := agent.PreferredDefaultModel([]opencode.ConsoleModel{free, ds}); !ok || m.ID != "deepseek-v4-flash" {
+		t.Fatalf("fallback = %s/%s", m.ProviderID, m.ID)
+	}
+}
+
 func TestOpenCodeProvidersAggregateAndAutoSelectDeepSeek(t *testing.T) {
 	a := newRunTestApp(t)
 	a.ensureOpenCodeBackends()

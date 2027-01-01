@@ -155,7 +155,7 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	case subAuto && v.SubagentLabel != "":
 		v.SubagentLabel = "Auto · " + v.SubagentLabel
 	case subAuto:
-		v.SubagentLabel = "Auto (DeepSeek)"
+		v.SubagentLabel = "Auto (Ember 1.1)"
 	case v.SubagentLabel == "" && subM != "":
 		v.SubagentState = openCodeModelUnavailable
 		v.SubagentLabel = subM + " (unavailable)"
@@ -258,7 +258,7 @@ func (a *App) openCodeChromeAction(action string) error {
 	return nil
 }
 
-// pickOpenCodeSubagentModel updates the subagent model setting ("auto" = DeepSeek
+// pickOpenCodeSubagentModel updates the subagent model setting ("auto" = Ember 1.1
 // default, "off" = disable subagents, or "provider/model" from the connected catalog).
 func (a *App) pickOpenCodeSubagentModel(choice string) error {
 	st := openCodeSettingsValue(a.settings.OpenCode)
@@ -267,7 +267,7 @@ func (a *App) pickOpenCodeSubagentModel(choice string) error {
 		st.SubagentsDisabled = false
 		st.SubagentProviderID = ""
 		st.SubagentModelID = ""
-		a.openCode.panelStatus = "Subagent: Auto (DeepSeek)"
+		a.openCode.panelStatus = "Subagent: Auto (Ember 1.1)"
 	case "off":
 		st.SubagentsDisabled = true
 		a.openCode.panelStatus = "Subagents disabled."
@@ -305,7 +305,7 @@ func (a *App) fillInlineCardModels(card *inlineCard) {
 	if !a.anyOpenCodeConnected() {
 		card.ParentLabel = "Connect in Settings"
 		if subOn {
-			card.SubagentLabel = "Auto (DeepSeek)"
+			card.SubagentLabel = "Auto (Ember 1.1)"
 		} else {
 			card.SubagentLabel = "Off"
 		}
@@ -313,7 +313,7 @@ func (a *App) fillInlineCardModels(card *inlineCard) {
 	}
 	if curP != "" && curM != "" {
 		card.ParentLabel = a.openCodeModelDisplayName(curP, curM)
-	} else if m, ok := agent.PreferredDeepSeekModel(a.allOpenCodeModels()); ok {
+	} else if m, ok := agent.PreferredDefaultModel(a.allOpenCodeModels()); ok {
 		card.ParentLabel = a.openCodeModelDisplayName(m.ProviderID, m.ID)
 	} else {
 		card.ParentLabel = "Select model"
@@ -324,7 +324,7 @@ func (a *App) fillInlineCardModels(card *inlineCard) {
 	case subAuto && subM != "":
 		card.SubagentLabel = "Auto · " + a.openCodeModelDisplayName(subP, subM)
 	case subAuto:
-		card.SubagentLabel = "Auto (DeepSeek)"
+		card.SubagentLabel = "Auto (Ember 1.1)"
 	default:
 		card.SubagentLabel = a.openCodeModelDisplayName(subP, subM)
 	}

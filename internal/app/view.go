@@ -276,6 +276,7 @@ type View struct {
 	OpenCodeConnected             bool
 	OpenCodePanel                 openCodePanelView
 	OpenCodePrompt                string
+	Review                        reviewView
 	FontLabel                     string
 	EditorZoom                    float64
 	TerminalZoom                  float64
@@ -986,10 +987,11 @@ type toastView struct {
 
 // notificationCenterView publishes recent notices and active background work.
 type notificationCenterView struct {
-	Open   bool
-	Count  int
-	Tasks  []activityTaskRow
-	Recent []notificationRow
+	Open     bool
+	Count    int
+	Tasks    []activityTaskRow
+	Recent   []notificationRow
+	Reminder reviewReminderView
 }
 
 type activityTaskRow struct {

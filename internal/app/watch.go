@@ -710,6 +710,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 	a.pollToast()
 	a.blinkCaret(ctx, time.Now())
 	a.receiveActivityEvents(ctx)
+	a.receiveCodeReview(ctx)
 	a.pollOSTheme()
 	if err := a.pollLSP(ctx); err != nil {
 		return err
@@ -731,6 +732,9 @@ func (a *App) tickWatch(ctx context.Context) error {
 		}
 	}
 
+	if a.openCode.panelOpen && a.review.open && a.clampReviewScroll() {
+		_ = a.page.Redraw(ctx)
+	}
 	if a.openCode.panelOpen && a.updateOpenCodeTranscriptMetrics() {
 		a.refresh()
 	}

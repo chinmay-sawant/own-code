@@ -274,8 +274,10 @@ Add real captures here as they come up. Put images under `documentation/images/`
 - [ ] Every property and value is in matrix 2.1 (or you said it is unverified).
 - [ ] You looked at a screenshot of the result (headless or `/debug/frame.png`), not only at CSS.
 - [ ] HTML templates changed, so `go generate ./internal/app` was run and `view_render_gen.go` updated.
-- [ ] `go test -p 1 ./internal/app` passes (`TestSettingsThemesAndSelection` was already failing
-      before this work; do not count it against your change, and say so).
+- [ ] The tests for what you changed pass. This machine is low on RAM: do **not** run `make test`,
+      `go test ./...` or all of `./internal/app`. Run only your tests, serially and capped:
+      `GOMAXPROCS=4 GOMEMLIMIT=2GiB go test -p 1 -parallel 2 -run '^(TestYourChange)$' ./internal/app`
+      (see "Testing on low RAM" in `AGENTS.md`). Say which tests you ran and that the rest were not.
 - [ ] You did not start a second copy of the app while the user's was running.
 - [ ] You said what you verified and what you did not (for example "headless render only; not
       checked in the real GPU window").

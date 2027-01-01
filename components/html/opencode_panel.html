@@ -4,6 +4,7 @@
   <header class="opencode-head">
     <div class="opencode-panel-heading" id="opencode-panel-heading" data-action="opencode-panel-history-toggle" role="button" title="Show earlier chats" aria-label="Show earlier chats"><b title="{{.OpenCodePanel.SessionTitle}}">{{.OpenCodePanel.SessionTitle}}</b><span id="opencode-panel-status">{{.OpenCodePanel.Status}}</span></div>
     <div class="term-tools">
+      <button class="term-tool review-head-btn{{if .Review.Show}} on{{end}}" id="review-start" data-action="review-start" type="button" title="Review staged or uncommitted changes (or type /review)" aria-label="Review changes">Review</button>
       <button class="term-tool term-add" id="opencode-session-new" data-action="opencode-session-new" type="button" title="New chat in this workspace" aria-label="New chat"{{if or (not .OpenCodeConnected) .OpenCodePanel.Busy (not .OpenCodePanel.WorkspaceAvailable)}} disabled{{end}}>+</button>
       <button class="term-tool{{if .OpenCodePanel.HistoryOpen}} on{{end}}" id="opencode-history-toggle" data-action="opencode-panel-history-toggle" type="button" title="Session history" aria-label="Session history" aria-expanded="{{if .OpenCodePanel.HistoryOpen}}true{{else}}false{{end}}">&#9662;</button>
       <button class="term-tool" id="opencode-session-refresh" data-action="opencode-panel-refresh" type="button" title="Refresh local sessions" aria-label="Refresh sessions"{{if not .OpenCodePanel.WorkspaceAvailable}} disabled{{end}}>&#8635;</button>
@@ -62,6 +63,66 @@
      <div class="opencode-transcript-inner" id="opencode-transcript-inner" style="top:{{.OpenCodePanel.TranscriptTop}}px">{{template "opencode-transcript" .}}</div>
     </div>
   </div>
+  {{if .Review.Show}}
+  <button class="hsplit review-hsplit{{if .Review.Dragging}} dragging{{end}}" id="review-divider" type="button" title="Drag to resize the review" aria-label="Drag or use Up and Down to resize the review"><span class="hsplit-grip">⇕</span></button>
+  <section class="review-card" id="review-card" aria-label="Code review" style="height:{{.Review.Height}}px">
+    <div class="review-head">
+      <span class="review-title"><b>{{.Review.Title}}</b><span>{{.Review.Status}}</span></span>
+      {{if .Review.HasHistory}}<button class="term-tool review-head-btn" id="review-history" data-action="review-history" type="button" title="All reviews" aria-label="All reviews">History</button>{{end}}
+      <button class="term-tool" id="review-close" data-action="review-close" type="button" title="Hide the review" aria-label="Hide the review">&times;</button>
+    </div>
+    {{if .Review.Inspecting}}{{with .Review.Finding}}
+    <div class="review-actions">
+      <button class="btn" id="review-prev" data-action="review-prev" type="button"{{if not .HasPrev}} disabled{{end}}>Prev</button>
+      <button class="btn" id="review-next" data-action="review-next" type="button"{{if not .HasNext}} disabled{{end}}>Next</button>
+      <button class="btn" id="review-summary" data-action="review-summary" type="button">Summary</button>
+    </div>
+    {{end}}{{end}}
+    <div class="review-body" id="review-body">
+     <div class="review-inner" id="review-inner" style="top:{{.Review.Top}}px">
+    {{if .Review.Listing}}
+      <div class="review-actions"><button class="btn primary" id="review-new" data-action="review-start" type="button">Review changes</button></div>
+      {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
+    {{end}}
+    {{if .Review.Problem}}<p class="review-problem" id="review-problem" role="alert">{{.Review.Problem}}</p>{{end}}
+    {{if .Review.Agents}}
+    <div class="review-agents" id="review-agents">
+      {{range .Review.Agents}}<div class="review-agent {{.Class}}"><b>{{.Name}}</b><span>{{.State}}</span></div>{{end}}
+    </div>
+    {{end}}
+    {{if .Review.Running}}
+    <div class="review-actions"><button class="btn" id="review-cancel" data-action="review-cancel" type="button">Cancel review</button></div>
+    {{end}}
+    {{range .Review.Notes}}<p class="review-note">{{.}}</p>{{end}}
+    {{if .Review.Done}}
+      {{if .Review.Inspecting}}{{with .Review.Finding}}
+      <div class="review-finding" id="review-finding">
+        <span class="review-meta">{{.Position}} · {{.Severity}} · {{.Category}} · {{.Reviewer}}</span>
+        <p class="review-finding-title">{{.Title}}</p>
+        {{if .Linkable}}<div class="review-link" id="review-open" data-action="review-open" role="button" title="Show the code">{{.Location}}</div>{{end}}
+        <p class="review-note">{{if .FixStale}}The file changed since this review, so the recommended code is not shown.{{else}}{{if .HasCode}}The recommended code is in the editor tab.{{else}}No code was recommended for this one.{{end}}{{end}}</p>
+        <div class="review-reason">
+          {{range .Reasoning}}<p>{{.}}</p>{{end}}
+          {{if .Suggestion}}<p class="review-label">Suggested fix</p>{{range .Suggestion}}<p>{{.}}</p>{{end}}{{end}}
+        </div>
+      </div>
+      {{end}}{{else}}
+      <div class="review-counts" id="review-counts">
+        {{range .Review.Counts}}<div class="review-count" id="review-count-{{.Index}}" data-action="review-count:{{.Index}}" role="button">{{.Label}}</div>{{else}}<p class="review-note">No problems found.</p>{{end}}
+      </div>
+      {{end}}
+    {{end}}
+     </div>
+    </div>
+    {{if .Review.Done}}{{if .Review.Counts}}
+    <div class="review-actions">
+      {{if not .Review.Inspecting}}<button class="btn primary" id="review-inspect" data-action="review-inspect" type="button">Inspect Findings</button>{{end}}
+      <button class="btn" id="review-tests" data-action="review-tests" type="button">Generate Tests</button>
+      <button class="btn" id="review-fix" data-action="review-fix" type="button">Propose Fixes</button>
+    </div>
+    {{end}}{{end}}
+  </section>
+  {{end}}
   {{if .OpenCodePanel.Approval}}
   <section class="opencode-approval" id="opencode-approval" role="alertdialog" aria-label="Approve command">
     <b>Approve {{.OpenCodePanel.Approval.Tool}}?</b>
@@ -96,14 +157,14 @@
     <textarea class="opencode-prompt" id="opencode-prompt" data-bind="OpenCodePrompt" rows="2" maxlength="12000" aria-label="Message the agent" placeholder="Ask the agent"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>{{.OpenCodePrompt}}</textarea>
     <div class="opencode-model-row">
       <button class="opencode-model-btn{{if .OpenCodePanel.ModelState}} state-{{.OpenCodePanel.ModelState}}{{end}}" id="opencode-model-btn" data-action="opencode-panel-model-toggle" type="button" title="Choose the parent model for this chat" aria-haspopup="listbox" aria-expanded="{{if and .OpenCodePanel.ModelMenuOpen (ne .OpenCodePanel.ModelMenuTarget "subagent")}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}><span class="opencode-model-name">{{.OpenCodePanel.ModelLabel}}</span><span class="opencode-model-caret" aria-hidden="true">&#9662;</span></button>
-      <button class="opencode-model-btn opencode-subagent-btn{{if .OpenCodePanel.SubagentState}} state-{{.OpenCodePanel.SubagentState}}{{end}}{{if not .OpenCodePanel.SubagentEnabled}} off{{end}}" id="opencode-subagent-btn" data-action="opencode-panel-subagent-toggle" type="button" title="Choose the subagent model (defaults to DeepSeek)" aria-haspopup="listbox" aria-expanded="{{if and .OpenCodePanel.ModelMenuOpen (eq .OpenCodePanel.ModelMenuTarget "subagent")}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}><span class="opencode-subagent-tag">Sub</span><span class="opencode-model-name">{{.OpenCodePanel.SubagentLabel}}</span><span class="opencode-model-caret" aria-hidden="true">&#9662;</span></button>
+      <button class="opencode-model-btn opencode-subagent-btn{{if .OpenCodePanel.SubagentState}} state-{{.OpenCodePanel.SubagentState}}{{end}}{{if not .OpenCodePanel.SubagentEnabled}} off{{end}}" id="opencode-subagent-btn" data-action="opencode-panel-subagent-toggle" type="button" title="Choose the subagent model (defaults to Ember 1.1)" aria-haspopup="listbox" aria-expanded="{{if and .OpenCodePanel.ModelMenuOpen (eq .OpenCodePanel.ModelMenuTarget "subagent")}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}><span class="opencode-subagent-tag">Sub</span><span class="opencode-model-name">{{.OpenCodePanel.SubagentLabel}}</span><span class="opencode-model-caret" aria-hidden="true">&#9662;</span></button>
     </div>
     {{if .OpenCodePanel.ModelMenuOpen}}
       <div class="opencode-model-menu" id="opencode-model-menu" role="listbox" aria-label="{{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}Subagent models{{else}}Parent models{{end}}">
         <div class="opencode-model-inner{{if .OpenCodePanel.ModelScroll}} has-scroll{{end}}" id="opencode-model-menu-inner" style="top:{{.OpenCodePanel.ModelMenuTop}}px">
           {{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}
           <div class="opencode-model-menu-head">Subagent model</div>
-          <button class="opencode-model-item{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}} active{{end}}" id="opencode-subagent-auto" data-action="opencode-panel-subagent-pick:auto" type="button" role="option" aria-selected="{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}}true{{else}}false{{end}}"><span class="opencode-model-check" aria-hidden="true">{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}}&#10003;{{end}}</span><span class="opencode-model-item-label">Auto (DeepSeek default)</span></button>
+          <button class="opencode-model-item{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}} active{{end}}" id="opencode-subagent-auto" data-action="opencode-panel-subagent-pick:auto" type="button" role="option" aria-selected="{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}}true{{else}}false{{end}}"><span class="opencode-model-check" aria-hidden="true">{{if and .OpenCodePanel.SubagentEnabled .OpenCodePanel.SubagentAuto}}&#10003;{{end}}</span><span class="opencode-model-item-label">Auto (Ember 1.1 default)</span></button>
           <button class="opencode-model-item{{if not .OpenCodePanel.SubagentEnabled}} active{{end}}" id="opencode-subagent-off" data-action="opencode-panel-subagent-pick:off" type="button" role="option" aria-selected="{{if not .OpenCodePanel.SubagentEnabled}}true{{else}}false{{end}}"><span class="opencode-model-check" aria-hidden="true">{{if not .OpenCodePanel.SubagentEnabled}}&#10003;{{end}}</span><span class="opencode-model-item-label">Off (disable subagents)</span></button>
           {{range .OpenCodePanel.ModelGroups}}
           <div class="opencode-model-group">{{.Name}}</div>

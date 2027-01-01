@@ -90,7 +90,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 
 	if a.commitDialogOpen && !a.confirmOpen {
 		switch box.Action {
-		case "commit-dialog", "commit-confirm", "commit-cancel":
+		case "commit-dialog", "commit-confirm", "commit-cancel",
+			"review-start", "review-reminder-run", "review-reminder-dismiss":
 		default:
 			if box.ID != "commit-backdrop" && box.ID != "commit-message" {
 				return nil
@@ -795,7 +796,7 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		return handled, err
 	}
 
-	if a.openCodeWheelAt(x, y, dy) {
+	if a.reviewWheelAt(x, y, dy) || a.openCodeWheelAt(x, y, dy) {
 		return true, a.page.Redraw(ctx)
 	}
 
@@ -1449,6 +1450,15 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		}
 	}
 
+	if box.ID == reviewDividerID {
+		a.startReviewDrag()
+		if err := a.page.Form().Focus(ctx, reviewDividerID); err != nil {
+			return false, err
+		}
+
+		return true, nil
+	}
+
 	if box.ID == "drawer-resize" {
 		a.drawerDrag = true
 		a.drawerDragExtra = a.drawerExtra
@@ -1699,6 +1709,13 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		return a.page.Redraw(ctx)
 	}
 
+	if a.review.dragging {
+		if !a.dragReview(dy) {
+			return nil
+		}
+		return a.page.Redraw(ctx)
+	}
+
 	if !a.historyDrag {
 		return nil
 	}
@@ -1794,6 +1811,10 @@ func (a *App) onDragEnd(ctx context.Context) error {
 	a.palDrag = false
 	a.historyDrag = false
 	a.historyDy = 0
+	if a.review.dragging {
+		a.review.dragging = false
+		a.refresh() // drops the highlight and saves the new height
+	}
 	a.treeDrag = false
 	a.treeScale = 0
 	a.changesDrag = false

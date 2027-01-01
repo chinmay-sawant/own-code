@@ -181,6 +181,17 @@ func FilterEligible(models []opencode.ConsoleModel) []opencode.ConsoleModel {
 	return out
 }
 
+// PreferredDefaultModel picks the model used when none is saved: the paid
+// Ember 1.1 on OpenCode Go (never its free variant), else a DeepSeek model.
+func PreferredDefaultModel(models []opencode.ConsoleModel) (opencode.ConsoleModel, bool) {
+	for _, m := range FilterEligible(models) {
+		if strings.EqualFold(m.ProviderID, DefaultModelProvider) && strings.EqualFold(m.ID, DefaultModelID) {
+			return m, true
+		}
+	}
+	return PreferredDeepSeekModel(models)
+}
+
 // PreferredDeepSeekModel searches FilterEligible(models) for the highest-priority
 // DeepSeek model:
 //  1. Exact case-insensitive ID match in priority order:

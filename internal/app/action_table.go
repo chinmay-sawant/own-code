@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/chinmay-sawant/ownframe"
@@ -740,6 +741,10 @@ func (a *App) dispatchOverlayAndFocusKeys(ctx context.Context, key string) (bool
 		return a.handleHistoryDividerKey(ctx, key)
 	}
 
+	if focus == reviewDividerID && a.review.open {
+		return a.handleReviewDividerKey(ctx, key)
+	}
+
 	if focus == "split-divider" && a.split && a.mode == "explorer" {
 		return a.handleSplitDividerKey(ctx, key)
 	}
@@ -1072,11 +1077,42 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.openDiscardConfirm("discard-all", a.workingAllPaths())
 			return nil
 		}},
-		"commit-dialog":    {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
-		"commit-cancel":    {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeCommitDialog(); return nil }},
-		"commit-confirm":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.submitCommitDialog(ctx) }},
-		"stage-selected":   {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.stageSelected(ctx) }},
-		"unstage-selected": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.unstageSelected(ctx) }},
+		"commit-dialog":  {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
+		"review-start":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.startCodeReview(ctx, "", "") }},
+		"reviews-toggle": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
+		"review-history": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.review.listing, a.review.scroll = true, 0
+			a.refresh()
+			return nil
+		}},
+		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.review.open = false; a.refresh(); return nil }},
+		"review-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.cancelActivityTask(a.review.taskID)
+			return nil
+		}},
+		"review-inspect": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index) }},
+		"review-summary": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.review.inspecting, a.review.scroll = false, 0
+			a.refresh()
+			return nil
+		}},
+		"review-prev":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index-1) }},
+		"review-next":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index+1) }},
+		"review-open":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.showReviewCode(ctx) }},
+		"review-tests": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(true) }},
+		"review-fix":   {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(false) }},
+		"review-reminder-run": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.closeNotificationCenter()
+			if m := a.review.reminder; m != nil {
+				return a.startCodeReview(ctx, "", m.base)
+			}
+			return nil
+		}},
+		"review-reminder-dismiss": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.dismissReviewReminder(); return nil }},
+		"commit-cancel":           {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeCommitDialog(); return nil }},
+		"commit-confirm":          {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.submitCommitDialog(ctx) }},
+		"stage-selected":          {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.stageSelected(ctx) }},
+		"unstage-selected":        {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.unstageSelected(ctx) }},
 		"discard-selected": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.openDiscardConfirm("discard-selected", a.selectedList())
 			return nil
@@ -1296,6 +1332,19 @@ func buildPrefixClickActions() []clickPrefixSpec {
 		}},
 		{Prefix: "blame-commit:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			a.openBlameCommit(ctx, s)
+			return nil
+		}},
+		{Prefix: "review-past:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			index, err := strconv.Atoi(s)
+			if err == nil {
+				a.openPastReview(index)
+			}
+			return nil
+		}},
+		{Prefix: "review-count:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			if idx, ok := actionIndex(s, ""); ok {
+				return a.inspectReview(ctx, idx)
+			}
 			return nil
 		}},
 		{Prefix: "task-cancel:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
