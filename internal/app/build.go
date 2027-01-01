@@ -1,6 +1,6 @@
 package app
 
-//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/test_explorer.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/context_menu.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/nav_panel.html,../../components/html/graph_panel.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html
+//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/test_explorer.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/nav_panel.html,../../components/html/graph_panel.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html,../../components/html/context_menu.html
 
 import (
 	"bytes"
@@ -109,7 +109,6 @@ func buildHTML() string {
 	b.WriteString(file("components/html/inline_card.html"))
 	b.WriteString(file("components/html/palette.html"))
 	b.WriteString(file("components/html/settings.html"))
-	b.WriteString(file("components/html/context_menu.html"))
 	b.WriteString(file("components/html/confirm.html"))
 	b.WriteString(file("components/html/popup.html"))
 	b.WriteString(file("components/html/nav_panel.html"))
@@ -120,6 +119,9 @@ func buildHTML() string {
 	b.WriteString(file("components/html/problems.html"))
 	b.WriteString(file("components/html/opencode_panel.html"))
 	b.WriteString(file("components/html/notifications.html"))
+	// Last: a click goes to the last box in the document, and the menu opens
+	// over the terminal and the chat panel.
+	b.WriteString(file("components/html/context_menu.html"))
 	b.WriteString(`</div></body></html>`)
 
 	return b.String()
