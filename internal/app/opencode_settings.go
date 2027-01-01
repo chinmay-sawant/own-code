@@ -23,6 +23,9 @@ type opencodeSettings struct {
 	// ManualApprovals turns autopilot off. Autopilot is the default: tool calls
 	// run without prompts, shell commands are screened and sandboxed.
 	ManualApprovals bool `json:"manualApprovals,omitempty"`
+	// BypassApprovals also runs MCP tools without asking. The shell stays
+	// screened and sandboxed. It has no effect with ManualApprovals.
+	BypassApprovals bool `json:"bypassApprovals,omitempty"`
 	// PanelStartHidden keeps the chat sidebar closed at launch. The default is
 	// to open it, so a zero value means "open at startup".
 	PanelStartHidden bool `json:"panelStartHidden,omitempty"`

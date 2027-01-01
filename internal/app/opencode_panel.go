@@ -64,6 +64,7 @@ type openCodePanelView struct {
 	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
 	// its two choices inline (no popover, no shadow).
 	Autopilot       bool
+	Bypass          bool
 	ModeMenuOpen    bool
 	ModelMenuTop    int
 	ModelScroll     bool
@@ -187,6 +188,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 	v.Isolated = a.openCode.reviewable
 	v.CanIsolate = a.openCode.selectedSessionID != "" && !v.Isolated && !v.Busy && a.openCodeRunFor(a.openCode.selectedSessionID) == nil && agentReady
 	v.Autopilot = !openCodeSettingsValue(a.settings.OpenCode).ManualApprovals
+	v.Bypass = v.Autopilot && openCodeSettingsValue(a.settings.OpenCode).BypassApprovals
 	v.ModeMenuOpen = a.openCode.modeMenuOpen
 	v.CanReviewChanges = v.SelectedID != "" && !v.Busy && (v.CanReview || len(a.agentProposalRows(v.SelectedID)) > 0)
 	v.HasActions = v.SelectedID != "" && (v.CanReviewChanges || v.CanIsolate)
@@ -415,7 +417,8 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		return nil
 	case strings.HasPrefix(action, "opencode-panel-mode-pick:"):
 		settings := openCodeSettingsValue(a.settings.OpenCode)
-		settings.ManualApprovals = strings.TrimPrefix(action, "opencode-panel-mode-pick:") == "ask"
+		mode := strings.TrimPrefix(action, "opencode-panel-mode-pick:")
+		settings.ManualApprovals, settings.BypassApprovals = mode == "ask", mode == "bypass"
 		a.settings.OpenCode = &settings
 		a.persistSettings()
 		a.openCode.modeMenuOpen = false

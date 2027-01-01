@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(154673)
+	b.Grow(155036)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -8131,6 +8131,8 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("\n    <div class=\"opencode-guidance\">")
 		if (v.OpenCodePanel.Busy) || (v.OpenCodePanel.Running) {
 			b.WriteString("Working&hellip;")
+		} else if v.OpenCodePanel.Bypass {
+			b.WriteString("Bypass: MCP tools run without asking, outside the sandbox. Shell stays sandboxed.")
 		} else if v.OpenCodePanel.Autopilot {
 			b.WriteString("Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.")
 		} else {
@@ -8139,16 +8141,26 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString("</div>\n    ")
 		if v.OpenCodePanel.ModeMenuOpen {
 			b.WriteString("\n    <div class=\"opencode-mode-menu\" id=\"opencode-mode-menu\" role=\"listbox\" aria-label=\"Approval mode\">\n      <button class=\"opencode-mode-item")
-			if v.OpenCodePanel.Autopilot {
+			if (v.OpenCodePanel.Autopilot) && (!(v.OpenCodePanel.Bypass)) {
 				b.WriteString(" active")
 			}
 			b.WriteString("\" id=\"opencode-mode-autopilot\" data-action=\"opencode-panel-mode-pick:autopilot\" type=\"button\" role=\"option\" aria-selected=\"")
-			if v.OpenCodePanel.Autopilot {
+			if (v.OpenCodePanel.Autopilot) && (!(v.OpenCodePanel.Bypass)) {
 				b.WriteString("true")
 			} else {
 				b.WriteString("false")
 			}
-			b.WriteString("\"><b>Autopilot</b><span>Runs tools without asking. Shell is sandboxed; deletes and scripts are refused.</span></button>\n      <button class=\"opencode-mode-item")
+			b.WriteString("\"><b>Autopilot</b><span>Runs built-in tools without asking; MCP tools still ask. Shell is sandboxed.</span></button>\n      <button class=\"opencode-mode-item")
+			if v.OpenCodePanel.Bypass {
+				b.WriteString(" active")
+			}
+			b.WriteString("\" id=\"opencode-mode-bypass\" data-action=\"opencode-panel-mode-pick:bypass\" type=\"button\" role=\"option\" aria-selected=\"")
+			if v.OpenCodePanel.Bypass {
+				b.WriteString("true")
+			} else {
+				b.WriteString("false")
+			}
+			b.WriteString("\"><b>Bypass approvals</b><span>Also runs MCP tools without asking. They are not sandboxed.</span></button>\n      <button class=\"opencode-mode-item")
 			if !(v.OpenCodePanel.Autopilot) {
 				b.WriteString(" active")
 			}
@@ -8171,7 +8183,9 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 			b.WriteString(" disabled")
 		}
 		b.WriteString(">")
-		if v.OpenCodePanel.Autopilot {
+		if v.OpenCodePanel.Bypass {
+			b.WriteString("Bypass")
+		} else if v.OpenCodePanel.Autopilot {
 			b.WriteString("Autopilot")
 		} else {
 			b.WriteString("Ask each time")

@@ -32,7 +32,11 @@ func (f *fakeMCP) Call(_ context.Context, server, tool string, _ json.RawMessage
 	return mcp.Result{Text: "ok"}, nil
 }
 
-func TestMCPToolApprovalUnderAutopilot(t *testing.T) {
+func TestMCPToolApprovalUnderAutopilot(t *testing.T) { testMCPTurn(t, false) }
+
+func TestMCPTurnBypassAsksNothing(t *testing.T) { testMCPTurn(t, true) }
+
+func testMCPTurn(t *testing.T, bypass bool) {
 	ctx := context.Background()
 	dir, err := canonicalWorkspaceRoot(t.TempDir())
 	if err != nil {
@@ -72,7 +76,7 @@ func TestMCPToolApprovalUnderAutopilot(t *testing.T) {
 	results := make(chan openCodeReply, 32)
 	params := openCodeTurnParams{
 		store: store, results: results, lifeCtx: ctx, sessionID: "s", turnID: "t1",
-		directory: dir, autopilot: true, prompt: "go", client: parent, subagentClient: sub,
+		directory: dir, autopilot: true, bypass: bypass, prompt: "go", client: parent, subagentClient: sub,
 		configDir:   configDir,
 		models:      []opencode.ConsoleModel{menuModel("p", "Prov", "m", true)},
 		subagentCfg: openCodeSubagentTurnConfig{Enabled: true, MaxConcurrent: 2, MaxSteps: 2},
@@ -87,10 +91,14 @@ func TestMCPToolApprovalUnderAutopilot(t *testing.T) {
 	if !strings.Contains(done.status, "completed") {
 		t.Fatalf("status = %q", done.status)
 	}
-	if want := []string{"mcp__srv__echo", "mcp__srv__echo"}; !slices.Equal(asked, want) {
+	wantAsked, wantCalls := []string{"mcp__srv__echo", "mcp__srv__echo"}, []string{"srv/echo", "srv/ping"}
+	if bypass {
+		wantAsked, wantCalls = nil, []string{"srv/echo", "srv/ping", "srv/echo"}
+	}
+	if want := wantAsked; !slices.Equal(asked, want) {
 		t.Fatalf("asked = %v", asked)
 	}
-	if want := []string{"srv/echo", "srv/ping"}; !slices.Equal(fake.calls, want) {
+	if want := wantCalls; !slices.Equal(fake.calls, want) {
 		t.Fatalf("calls = %v", fake.calls)
 	}
 	if len(subTools) == 0 || slices.ContainsFunc(subTools, func(n string) bool { return strings.HasPrefix(n, "mcp__") }) {
@@ -103,7 +111,7 @@ func TestMCPToolApprovalUnderAutopilot(t *testing.T) {
 		}
 	}
 	if joined := strings.Join(rows, "\n"); !strings.Contains(joined, "read_file [succeeded]") ||
-		!strings.Contains(joined, "mcp__srv__echo [denied]") {
+		strings.Contains(joined, "mcp__srv__echo [denied]") == bypass {
 		t.Fatalf("rows = %s", joined)
 	}
 }
