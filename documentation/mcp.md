@@ -53,7 +53,9 @@ The value is stored as plain text. Press **Reconnect** after editing.
   sandboxed, and it inherits own-code's environment variables plus its own `env`. Add only servers
   you trust.
 - Only `settings.json` and the Settings tab add servers. Files in an opened project cannot.
-- Every MCP tool call asks first, **also on Autopilot**, unless you allowed that tool.
+- Every MCP tool call asks first, **also on Autopilot**, unless you allowed that tool or chose
+  **Bypass approvals** in the chat sidebar's mode menu. Bypass runs every MCP tool without asking.
+  Shell commands stay screened and sandboxed. It applies from your next message.
 - Tool names, descriptions and results come from the server and are treated as untrusted data.
 
 ### Where it applies

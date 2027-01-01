@@ -236,7 +236,9 @@ type openCodeTurnParams struct {
 	// autopilot runs tools without prompts: shell commands are screened and
 	// sandboxed instead.
 	autopilot bool
-	prompt    string
+	// bypass, with autopilot, also runs MCP tools without prompts.
+	bypass bool
+	prompt string
 	// client, when set, replaces the provider built for the target model.
 	client agent.Provider
 	// subagentClient, when set, overrides provider creation for subagents in tests.
@@ -355,6 +357,7 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		results: a.openCode.results, lifeCtx: a.openCode.lifeCtx,
 		sessionID: sessionID, turnID: turnID, directory: directory, prompt: prompt,
 		autopilot:      !st.ManualApprovals,
+		bypass:         st.BypassApprovals,
 		maxSteps:       st.MaxSteps,
 		client:         a.openCode.testProvider,
 		subagentClient: a.openCode.testSubagentProvider,
@@ -487,11 +490,12 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	ask := func(actx context.Context, req agent.ApprovalRequest) (bool, error) {
-		if p.autopilot && !mcptools.IsMCPTool(req.Name) {
+		if p.autopilot && (p.bypass || !mcptools.IsMCPTool(req.Name)) {
 			// Autopilot: no prompts. File tools only stage proposals for the
 			// user's Accept, and run_shell is screened and sandboxed inside
 			// the registry (it refuses anything unsafe on its own).
-			// MCP tools have no such guard, so they are always asked.
+			// MCP tools have no such guard, so they are asked unless the user
+			// chose Bypass.
 			return true, nil
 		}
 		ap := &openCodeApproval{req: req, decide: make(chan bool, 1)}
