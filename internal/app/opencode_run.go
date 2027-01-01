@@ -16,6 +16,8 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agentreview"
 	"github.com/chinmay-sawant/own-code/internal/agentstore"
 	"github.com/chinmay-sawant/own-code/internal/agenttools"
+	"github.com/chinmay-sawant/own-code/internal/mcp"
+	"github.com/chinmay-sawant/own-code/internal/mcptools"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 	"github.com/chinmay-sawant/own-code/internal/remote"
 	"github.com/chinmay-sawant/own-code/internal/subagent"
@@ -241,6 +243,9 @@ type openCodeTurnParams struct {
 	subagentClient agent.Provider
 	// subagentCfg configures parent-to-subagent orchestration for this turn.
 	subagentCfg openCodeSubagentTurnConfig
+	// mcp, when set, offers its servers' tools to the parent agent only.
+	mcp        mcpServers
+	mcpConfigs []mcp.ServerConfig
 	// maxSteps overrides the parent runner's step cap (0 = default 1000, -1 = unlimited).
 	maxSteps int
 	// backend builds the default request provider and resolves routing.
@@ -366,6 +371,11 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		dirty:     a.dirtyRelPaths(directory),
 		recheck:   recheck, typedPrompt: typed,
 	}
+	// A multi-root folder grant can arrive after the project opened.
+	a.mcpApply()
+	if a.mcp.mgr != nil {
+		params.mcp, params.mcpConfigs = a.mcp.mgr, a.mcpConfigs()
+	}
 	go executeOpenCodeTurn(runCtx, params)
 	return nil
 }
@@ -477,10 +487,11 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 		}
 	}
 	ask := func(actx context.Context, req agent.ApprovalRequest) (bool, error) {
-		if p.autopilot {
+		if p.autopilot && !mcptools.IsMCPTool(req.Name) {
 			// Autopilot: no prompts. File tools only stage proposals for the
 			// user's Accept, and run_shell is screened and sandboxed inside
 			// the registry (it refuses anything unsafe on its own).
+			// MCP tools have no such guard, so they are always asked.
 			return true, nil
 		}
 		ap := &openCodeApproval{req: req, decide: make(chan bool, 1)}
@@ -539,6 +550,14 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 			toolReg = subagent.WrapRegistry(baseTools, subMgr)
 			systemPrompt += "\n\n" + subagent.SystemPromptAddon(subMgr.DefaultModelLabel(), subMgr.MaxConcurrent())
 		}
+	}
+	// Wrapped after the subagent tools, so subagents never see MCP tools.
+	if p.mcp != nil {
+		wctx, wcancel := context.WithTimeout(ctx, mcpTurnWait)
+		p.mcp.Wait(wctx)
+		wcancel()
+		toolReg = mcptools.Wrap(toolReg, p.mcp, p.mcpConfigs)
+		systemPrompt += "\n\n" + mcpSystemPrompt
 	}
 	runner, err := agent.NewRunner(agent.Config{
 		Store: p.store, Provider: provider, Tools: toolReg,
@@ -678,6 +697,9 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 				a.openCode.messages = ev.messages
 			}
 			a.openCode.panelStatus = "Approval required before a command runs."
+			if ev.approval != nil && mcptools.IsMCPTool(ev.approval.req.Name) {
+				a.openCode.panelStatus = mcpApprovalPending
+			}
 		}
 	case openCodeRunDone:
 		run.cancel()
@@ -967,7 +989,7 @@ func openCodeToolArgHint(input string) string {
 	if json.Unmarshal([]byte(input), &args) != nil {
 		return ""
 	}
-	for _, key := range []string{"path", "pattern", "query", "command"} {
+	for _, key := range []string{"path", "pattern", "query", "command", "url"} {
 		if v, ok := args[key].(string); ok && strings.TrimSpace(v) != "" {
 			v = strings.Join(strings.Fields(v), " ")
 			return truncateOpenCodeText(v, 80)
@@ -993,10 +1015,14 @@ func openCodePanelApprovalFor(run *openCodeRun) *openCodePanelApproval {
 		return nil
 	}
 	req := run.approval.req
-	return &openCodePanelApproval{
+	view := &openCodePanelApproval{
 		CallID: req.CallID, Tool: req.Name, Command: req.Summary,
 		Directory: req.WorktreeRoot, Notice: openCodeApprovalNotice,
 	}
+	if mcptools.IsMCPTool(req.Name) {
+		view.Tool, view.Notice = mcpApprovalTitle(req.Name), mcpApprovalNotice
+	}
+	return view
 }
 
 const openCodeDefaultTitle = "New OpenCode session"

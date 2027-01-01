@@ -302,6 +302,7 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.selectFirstDiff()
 	a.openInitial()
 	a.resetScroll()
+	a.mcpApply() // restarts MCP servers in the new folder
 	a.sessionPath, _ = defaultSessionPath(ws.Root)
 	a.sessionReady = false
 	a.sessionLast = ""

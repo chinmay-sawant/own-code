@@ -382,6 +382,11 @@ func (s *scanner) scanPackage(key moduleKey, dir string, entries []fs.DirEntry) 
 
 func (s *scanner) scanFile(pkg *Package, file, name string) {
 	incomplete := func(err error) { pkg.Incomplete = append(pkg.Incomplete, err.Error()) }
+	// Opening a FIFO blocks for good.
+	if info, err := os.Stat(file); err == nil && !info.Mode().IsRegular() {
+		incomplete(errors.New(file + ": not a regular file"))
+		return
+	}
 	data, err := remote.ReadFileCapped(file, maxTestFile+1)
 	if err != nil {
 		incomplete(err)

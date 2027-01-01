@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/chinmay-sawant/own-code/internal/agent"
+	"github.com/chinmay-sawant/own-code/internal/mcp"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 	"github.com/chinmay-sawant/own-code/internal/secretstore"
 	"github.com/chinmay-sawant/own-code/internal/subagent"
@@ -36,6 +37,8 @@ type opencodeSettings struct {
 	SubagentMaxConcurrent int    `json:"subagentMaxConcurrent,omitempty"`
 	// SubagentMaxSteps caps steps per subagent (0 = default 1000, -1 = unlimited).
 	SubagentMaxSteps int `json:"subagentMaxSteps,omitempty"`
+	// MCPServers are the Model Context Protocol servers the user added.
+	MCPServers []mcp.ServerConfig `json:"mcpServers,omitempty"`
 }
 
 // stepLimitPresets are the stepper values offered in Settings (ending with
@@ -120,6 +123,7 @@ func (s *opencodeSettings) sanitize() *opencodeSettings {
 	}
 	out.MaxSteps = sanitizeStepLimit(out.MaxSteps)
 	out.SubagentMaxSteps = sanitizeStepLimit(out.SubagentMaxSteps)
+	out.MCPServers = mcpSanitize(out.MCPServers)
 	return &out
 }
 

@@ -17,6 +17,7 @@ own-code is a reader, editor, and code reviewer. Each page covers one area.
 - [Embedded terminal](terminal.md): session tabs, a resizable bottom panel and a shell picker.
 - [Merge conflict resolver](merge-conflicts.md): conflict badges, Current/Incoming/Both/Compare actions and explicit staging.
 - [AI providers and agents](opencode-agent.md): OpenCode Console, OpenAI Codex, Claude Code, Antigravity, subagent orchestration, permissions and proposals review.
+- [MCP](mcp.md): Settings → MCP adds tool servers to the agent; `own-code mcp` serves read-only project tools to other clients.
 
 ## Crash recovery
 

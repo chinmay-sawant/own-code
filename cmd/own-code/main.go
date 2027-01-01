@@ -18,6 +18,11 @@ import (
 )
 
 func main() {
+	// A subcommand with its own flags; it never opens a window.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(runMCP(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+
 	webMode := flag.Bool("web", false, "serve the picture in a browser on -addr")
 	detach := flag.Bool("d", false, "run detached from this terminal and return immediately")
 	flag.BoolVar(detach, "detach", false, "same as -d")

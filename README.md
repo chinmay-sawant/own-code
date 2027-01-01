@@ -14,6 +14,7 @@ A quick tour: explorer, editor, Source Control diff, and history.
 - [Keys](documentation/keys.md) and [Limits](documentation/limits.md)
 - [Embedded terminal](documentation/terminal.md) and [merge conflict resolver](documentation/merge-conflicts.md)
 - [AI providers and agents](documentation/opencode-agent.md): OpenCode Console, Codex, Claude Code, Antigravity, and subagent orchestration
+- [MCP](documentation/mcp.md): add MCP servers to the agent, or run `own-code mcp` as a read-only server
 - [Versus VS Code](documentation/comparison-vscode.md)
 - [Development and tests](documentation/development.md), [architecture](documentation/architecture.md), [UI rendering and debugging](documentation/ui-rendering-and-debugging.md)
 - [Changelog](CHANGELOG.md) and [contributing](CONTRIBUTING.md)

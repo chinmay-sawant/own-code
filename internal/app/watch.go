@@ -726,6 +726,8 @@ func (a *App) tickWatch(ctx context.Context) error {
 	// leaves it stale for a frame. Reconcile here: the next layout already
 	// refreshed the boxes, so one refresh republishes the correct thumb and
 	// offset without waiting for the next wheel or drag.
+	a.pollMCPSettings()
+
 	if a.settingsOpen {
 		if a.updateSettingsScrollMetrics() {
 			a.refresh()

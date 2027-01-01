@@ -85,7 +85,7 @@
 .opencode-message-note { display: block; margin-top: 3px; color: var(--warn, var(--muted)); font-size: var(--fs-md); }
 .opencode-approval { flex: 0 0 auto; padding: 8px 10px; border-top: 1px solid var(--line-soft); background-color: var(--panel-2); font-size: var(--fs-lg); }
 .opencode-approval > b { display: block; margin-bottom: 4px; }
-.opencode-approval pre { margin: 0 0 4px; font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
+.opencode-approval pre { margin: 0 0 4px; font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 250px; overflow: hidden; }
 .opencode-approval-notice { margin: 4px 0; color: var(--muted); }
 
 .opencode-transcript-inner { position: relative; min-width: 0; max-width: 100%; padding: 10px 14px; box-sizing: border-box; }

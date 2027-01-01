@@ -38,6 +38,7 @@ func (a *App) Close() {
 	a.flushUndo()
 	a.stopRecovery()
 	a.closeOpenCodeRuntime()
+	a.mcpClose()
 	a.cancelAllActivityTasks()
 	a.closeTests()
 	a.stopDirLoader()

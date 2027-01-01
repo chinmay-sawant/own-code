@@ -437,6 +437,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 	case action == "lsp-master-toggle" || strings.HasPrefix(action, "lsp-server-toggle:"):
 		_, err := a.lspSettingsAction(ctx, action)
 		return err
+	case strings.HasPrefix(action, "mcp-"):
+		return a.mcpSettingsAction(ctx, action)
 	case strings.HasPrefix(action, "opencode-panel-") ||
 		strings.HasPrefix(action, "opencode-session-") ||
 		strings.HasPrefix(action, "opencode-switch-") ||

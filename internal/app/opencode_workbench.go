@@ -133,6 +133,7 @@ type openCodeReply struct {
 	retryText         string
 	allSessions       []agentstore.Session
 	setAllSessions    bool
+	mcpChanged        bool // MCP servers finished starting
 }
 
 type openCodeModelRow struct {
@@ -223,6 +224,11 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 				changed = true
 				deltaOnly = false
 				panelOnly = false
+				a.refresh()
+				continue
+			}
+			if reply.mcpChanged {
+				changed, deltaOnly, panelOnly = true, false, false
 				a.refresh()
 				continue
 			}
