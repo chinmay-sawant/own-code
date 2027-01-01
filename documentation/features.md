@@ -8,6 +8,7 @@ own-code is a reader, editor, and code reviewer. Each page covers one area.
 - [Multi-root workspaces](features/multi-root-workspaces.md): Multiple folders in one window, `*.own-workspace.json` manifests, and folder-scoped tools.
 - [Diffs and Source Control](features/diff-and-git.md): Change marks, unified and split diffs, diff search, history and branches.
 - [Search and navigation](features/search-and-navigation.md): Quick open, find, replace, workspace search, and symbol navigation.
+- [Context menus, gutter actions and tests](features/context-menus.md): the click-aware editor menu, line-number actions, and running Python, JavaScript/TypeScript and Rust tests.
 - [Markdown preview and images](features/markdown-and-images.md): Preview rendering, Mermaid diagrams, and the image viewer.
 - [Test explorer](features/test-explorer.md) and [code coverage](features/coverage.md): run Go tests, see what ran and jump to missed blocks.
 - [Language servers](features/language-servers.md): Optional LSP support, defaults and configuration.

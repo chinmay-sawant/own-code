@@ -630,7 +630,6 @@
   width: 2px;
   height: 13px;
   background-color: var(--accent);
-  animation: edit-blink 500ms linear infinite alternate;
 }
 .edit-caret.secondary {
   background-color: var(--accent);
@@ -677,7 +676,8 @@
 .ctx-sep { height: 1px; margin: 4px 10px; background-color: var(--line); }
 .ctx-label { flex: 1; align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: normal; }
 .ctx-hint { flex: 0 0 auto; align-self: center; margin-left: 24px; color: var(--dim); font-size: 10px; line-height: normal; }
-@keyframes edit-blink { from { opacity: 1; } to { opacity: 0; } }
+/* Blinked by a timer (caret_blink.go): an endless animation redraws every frame. */
+.code-body.caret-off .edit-caret { opacity: 0; }
 .crow.line-add, .crow.line-mod { background-color: var(--green-bg); }
 .crow.line-del { background-color: var(--red-bg); }
 .crow.current.line-add, .crow.current.line-mod { background-color: var(--green-active); }
@@ -707,6 +707,8 @@ button.gutter-mark:hover { color: var(--text); }
 .gutter-add { color: var(--green); }
 .gutter-mod { color: var(--amber); }
 .gutter-del { color: var(--red); }
+.gutter-test { color: var(--green); }
+button.gutter-test:hover { color: var(--accent); }
 
 .ln {
   position: relative;

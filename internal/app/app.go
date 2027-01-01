@@ -175,6 +175,7 @@ type App struct {
 	tabDrag  *tabDragState
 	explDrag *treeDragState
 	sideSec  sideSectionState
+	lineHist lineHistoryState
 	// minimapOn draws the overview strip beside the editor (off by default).
 	minimapOn bool
 
@@ -207,9 +208,15 @@ type App struct {
 	edit      *edit.Buffer
 	dirty     map[string]bool
 	editCaret int
+	// Caret blink state, see caret_blink.go.
+	caretOff  bool
+	caretSeen int
+	caretDue  time.Time
 	// viewPointerHook is a test seam for the pointer position (line, col) used by read-only Go to Definition.
 	viewPointerHook func() (int, int, bool)
-	editAnchor      int
+	// editorMenu is what the last editor right-click landed on.
+	editorMenu editorMenu
+	editAnchor int
 	// bracketOn flashes the match of the bracket at the caret; BracketLine
 	// and BracketFrom/To locate it in source coordinates.
 	bracketOn    bool
@@ -723,6 +730,10 @@ type App struct {
 	// palx holds command palette extras: recently used commands, the ref
 	// comparison, and cached task/stash discovery (see palette_commands.go).
 	palx paletteExtra
+	// peek is the peek / call hierarchy / implementations panel.
+	peek navState
+	// graph is the code / package graph overlay.
+	graph graphState
 
 	lspm        *lspManager
 	multiSearch multiSearchState

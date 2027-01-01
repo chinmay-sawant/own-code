@@ -81,7 +81,7 @@ func (a *App) fieldOwnsKeys() bool {
 
 // onType inserts printable text at the edit caret.
 func (a *App) onType(ctx context.Context, text string) error {
-	if a.settingsOpen || a.menuOpen || text == "" {
+	if a.settingsOpen || a.menuOpen || a.graphShowing() || text == "" {
 		return nil
 	}
 
@@ -139,6 +139,10 @@ func (a *App) onType(ctx context.Context, text string) error {
 
 // onBackspace deletes the selection or the rune before the caret.
 func (a *App) onBackspace(ctx context.Context) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.settingsOpen {
 		return nil
 	}
@@ -188,6 +192,10 @@ func (a *App) onBackspace(ctx context.Context) error {
 
 // onDeleteWord deletes the word behind the caret.
 func (a *App) onDeleteWord(ctx context.Context) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.settingsOpen {
 		return nil
 	}
@@ -257,6 +265,10 @@ func (a *App) onCopy(context.Context) (string, bool, error) {
 
 // onCut returns and removes the selected edit text.
 func (a *App) onCut(ctx context.Context) (string, bool, error) {
+	if a.graphShowing() {
+		return "", false, nil
+	}
+
 	if a.terminalOwnsKeys() {
 		return "", false, nil
 	}
@@ -305,6 +317,10 @@ func (a *App) onCut(ctx context.Context) (string, bool, error) {
 // files into the explorer through the shared Ctrl+V helper, so the chord and
 // the menu row behave the same way.
 func (a *App) onPaste(ctx context.Context, text string) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.settingsOpen || text == "" {
 		return nil
 	}
@@ -364,6 +380,10 @@ func (a *App) onSelectAll(ctx context.Context) error {
 // editor is closed. Hunk undo lives on its own stack so text and hunk
 // histories never clobber each other.
 func (a *App) onUndo(ctx context.Context) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.terminalOwnsKeys() {
 		return nil
 	}
@@ -408,6 +428,10 @@ func (a *App) onUndo(ctx context.Context) error {
 // onRedo restores a snapshot taken by Undo, or re-applies an undone hunk
 // revert when the editor is closed.
 func (a *App) onRedo(ctx context.Context) error {
+	if a.graphShowing() {
+		return nil
+	}
+
 	if a.terminalOwnsKeys() {
 		return nil
 	}

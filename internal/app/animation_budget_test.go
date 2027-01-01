@@ -39,8 +39,7 @@ func TestAnimationBudget(t *testing.T) {
 				continue
 			}
 
-			// The caret blink is the one infinite animation; its period is not a
-			// duration the 260 ms limit applies to (checked separately below).
+			// Collected so the check below can reject them.
 			if m[1] == "animation" && strings.Contains(value, "infinite") {
 				infinite = append(infinite, strings.TrimSpace(value))
 
@@ -60,8 +59,8 @@ func TestAnimationBudget(t *testing.T) {
 		}
 	}
 
-	if len(infinite) != 1 || !strings.HasPrefix(infinite[0], "edit-blink") {
-		t.Errorf("exactly one infinite animation (edit-blink) is allowed, found %v", infinite)
+	if len(infinite) != 0 {
+		t.Errorf("no infinite animation is allowed (it redraws every frame), found %v", infinite)
 	}
 
 	reduced := all[strings.Index(all, "prefers-reduced-motion"):]

@@ -67,6 +67,8 @@ type testExplorer struct {
 	// queued is a command asked for before the first discovery finished.
 	queued      string
 	queuedCover bool
+	// queuedRun is a gutter or explorer run waiting for discovery.
+	queuedRun func()
 
 	runner   testexplorer.Runner
 	run      *testexplorer.Run
@@ -293,7 +295,7 @@ func (a *App) resetTests() {
 	a.resetCoverage()
 	t.open, t.expanded, t.filter, t.tags = false, nil, "", ""
 	t.roots, t.catalog, t.discovering = nil, testexplorer.Catalog{}, false
-	t.queued = ""
+	t.queued, t.queuedRun = "", nil
 	t.results, t.learned, t.targets, t.touched = nil, nil, nil, nil
 	t.last, t.pending, t.rows, t.selected, t.offset, t.topKey = testexplorer.Snapshot{}, testPlan{}, nil, "", 0, ""
 }
@@ -328,6 +330,10 @@ func (a *App) pollTests(ctx context.Context) {
 		a.applyTestCatalog(catalog)
 		changed = true
 	default:
+	}
+	if run := t.queuedRun; run != nil && !t.discovering {
+		t.queuedRun, changed = nil, true
+		run()
 	}
 	if name := t.queued; name != "" && !t.discovering {
 		t.queued = ""

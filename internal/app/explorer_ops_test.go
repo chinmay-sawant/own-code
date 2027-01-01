@@ -359,7 +359,7 @@ func TestExplorerMenuFileOpRows(t *testing.T) {
 
 	app := newTestApp(t)
 
-	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete"}
+	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Relative Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete", "-", openInTerminalRowLabel}
 	rows := wantExplorerRows(t, app, "tree-backend/probe.go", labels)
 
 	for i, row := range rows {
@@ -395,7 +395,7 @@ func TestExplorerMenuEmptySpaceFileOpRows(t *testing.T) {
 
 	app := newTestApp(t)
 
-	labels := []string{"New File", "New Folder", "-", "Paste"}
+	labels := []string{"New File", "New Folder", "-", "Paste", "-", openInTerminalRowLabel}
 	rows := wantExplorerRows(t, app, "tree-pane", labels)
 
 	if rows[0].ID != "code-view:new-file:" || rows[1].ID != "code-view:new-folder:" {

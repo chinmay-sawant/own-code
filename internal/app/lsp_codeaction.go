@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/chinmay-sawant/own-code/internal/lsp"
@@ -32,6 +33,12 @@ type codeActionState struct {
 
 // codeActionsAtCaret requests and lists the code actions for the caret.
 func (a *App) codeActionsAtCaret(ctx context.Context) error {
+	return a.codeActionsOfKind(ctx, "")
+}
+
+// codeActionsOfKind lists the actions whose kind starts with only, over the
+// selection when there is one. A single organize-imports answer runs at once.
+func (a *App) codeActionsOfKind(ctx context.Context, only string) error {
 	toast := func(msg string) error {
 		a.showToast("info", "Code actions", msg)
 		a.refresh()
@@ -56,12 +63,26 @@ func (a *App) codeActionsAtCaret(ctx context.Context) error {
 
 	diags := m.caretDiagnostics(ld.path, line, col)
 
+	// A refactoring such as extract function needs the selected range.
+	endLine, endCol := line, col
+	if only == "refactor" {
+		if text, start, end := a.editSelection(); start != end {
+			line, col = offsetLineCol(text, start)
+			endLine, endCol = offsetLineCol(text, end)
+		}
+	}
+
+	text := a.edit.Text()
+
 	m.callDoc(ld, line, col, func(ctx context.Context, c *lsp.Client, uri string, pos lsp.Position) (any, error) {
 		if !c.SupportsCodeActions() {
 			return []lsp.CodeAction(nil), nil
 		}
 
 		r := lsp.Range{Start: pos, End: pos}
+		if endLine != line || endCol != col {
+			r.End = lsp.PositionFromRunes(lineTextAt(text, endLine), endLine, endCol)
+		}
 		for i := range diags {
 			diags[i].Range.Start.Line, diags[i].Range.End.Line = pos.Line, pos.Line
 		}
@@ -74,6 +95,9 @@ func (a *App) codeActionsAtCaret(ctx context.Context) error {
 
 		st.pending = 0
 		acts, _ := res.([]lsp.CodeAction)
+		if only != "" {
+			acts = slices.DeleteFunc(acts, func(ca lsp.CodeAction) bool { return !strings.HasPrefix(ca.Kind, only) || ca.Disabled })
+		}
 
 		switch {
 		case err != nil:
@@ -81,6 +105,8 @@ func (a *App) codeActionsAtCaret(ctx context.Context) error {
 		case !fresh || !a.editing || a.edit == nil || a.edit.Path != ld.path:
 		case len(acts) == 0:
 			a.showToast("info", "Code actions", "No code actions available here.")
+		case only == "source.organizeImports" && len(acts) == 1:
+			m.runCodeAction(ld, popupItem{Data: acts[0]})
 		default:
 			m.showCodeActions(ld, acts)
 		}

@@ -224,6 +224,12 @@ func (a *App) startTerminalShell(ctx context.Context, shell string) {
 // startTerminalIn opens one shell bound to dir for its whole life. It reports
 // whether the shell started.
 func (a *App) startTerminalIn(ctx context.Context, shell, dir string) bool {
+	return a.startTerminalCommand(ctx, shell, nil, dir)
+}
+
+// startTerminalCommand is startTerminalIn for a program with arguments, run
+// without a shell. Nil args start an interactive shell.
+func (a *App) startTerminalCommand(ctx context.Context, shell string, args []string, dir string) bool {
 	a.termOpen, a.problemsOpen = true, false
 
 	if a.term == nil {
@@ -238,6 +244,7 @@ func (a *App) startTerminalIn(ctx context.Context, shell, dir string) bool {
 	} else {
 		_, err = a.term.Open(terminal.Config{
 			Shell: shell,
+			Args:  args,
 			Dir:   dir,
 			Cols:  a.termColsForWidth(),
 			Rows:  a.termVisibleRows(),

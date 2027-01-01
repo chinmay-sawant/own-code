@@ -1,0 +1,17 @@
+{{if .Nav.Show}}
+<div class="nav-panel" id="nav-panel" role="dialog" aria-label="{{.Nav.Label}}" style="left:{{.Nav.Left}}px;top:{{.Nav.Top}}px;width:{{.Nav.Width}}px;height:{{.Nav.Height}}px">
+  <header class="nav-head" id="nav-head">
+    <b class="nav-title">{{.Nav.Title}}</b>
+    <span class="nav-sub" title="{{.Nav.Sub}}">{{.Nav.Sub}}</span>
+    {{if .Nav.Pager}}<button class="nav-btn" id="nav-prev" data-action="nav-prev" type="button" title="Previous definition" aria-label="Previous definition">↑</button><span class="nav-count">{{.Nav.Count}}</span><button class="nav-btn" id="nav-next" data-action="nav-next" type="button" title="Next definition" aria-label="Next definition">↓</button>{{end}}
+    {{if .Nav.Open}}<button class="nav-btn" id="nav-jump" data-action="nav-jump" type="button" title="Open the file at the definition">Open</button>{{end}}
+    {{if .Nav.Graph}}<button class="nav-btn" id="nav-graph" data-action="nav-graph" type="button" title="Show the calls as a graph">Graph</button>{{end}}
+    <button class="nav-btn" id="nav-close" data-action="nav-close" type="button" title="Close (Escape)" aria-label="Close {{.Nav.Label}}">×</button>
+  </header>
+  {{if .Nav.Note}}<div class="nav-note{{if .Nav.Busy}} busy{{end}}" id="nav-note" role="status">{{.Nav.Note}}</div>{{end}}
+  <div class="nav-body" id="nav-body">
+    {{range .Nav.Rows}}{{if .Code}}<div class="nav-code{{if .Target}} target{{end}}" id="nav-line-{{.Num}}"><span class="nav-num">{{.Num}}</span><span class="nav-text">{{range .Segments}}<span class="t-{{.Class}}">{{.Text}}</span>{{end}}</span></div>{{else if .Head}}<div class="nav-row nav-section" id="nav-row-{{.Index}}">{{.Label}}</div>{{else if .Note}}<div class="nav-row nav-empty" id="nav-row-{{.Index}}" style="padding-left:{{.Indent}}px">{{.Label}}</div>{{else}}<div class="nav-row" id="nav-row-{{.Index}}" style="padding-left:{{.Indent}}px">{{if .Toggle}}<button class="nav-toggle" id="nav-toggle-{{.Index}}" data-action="nav-toggle:{{.Index}}" type="button" aria-label="Expand or collapse {{.Label}}">{{.Toggle}}</button>{{else}}<span class="nav-toggle"></span>{{end}}<button class="nav-open" id="nav-open-{{.Index}}" data-action="nav-open:{{.Index}}" type="button" title="{{.Title}}"><span class="nav-label">{{.Label}}</span><span class="nav-loc">{{.Loc}}</span></button></div>{{end}}{{end}}
+  </div>
+  {{if .Nav.More}}<footer class="nav-foot" id="nav-foot">{{.Nav.More}}</footer>{{end}}
+</div>
+{{end}}

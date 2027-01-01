@@ -20,6 +20,7 @@ type fakeDAPAdapter struct {
 	mu          sync.Mutex
 	calls       []string
 	breakpoints map[string][]int
+	launch      map[string]any
 	seq         int64
 	conn        *dap.Conn
 	stepLine    int
@@ -139,6 +140,9 @@ func (f *fakeDAPAdapter) serve(ctx context.Context, sw *io.PipeWriter) {
 				SupportsConfigurationDoneRequest: true,
 			})
 		case "launch":
+			f.mu.Lock()
+			_ = json.Unmarshal(req.Arguments, &f.launch)
+			f.mu.Unlock()
 			f.writeResponse(req, true, "", nil)
 		case "setBreakpoints":
 			var args dap.SetBreakpointsArguments

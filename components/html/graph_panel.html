@@ -1,0 +1,16 @@
+{{if .Graph.Show}}
+<div class="graph-backdrop" id="graph-backdrop" data-action="graph-close"></div>
+<div class="graph-panel" id="graph-panel" role="dialog" aria-label="{{.Graph.Label}}" style="left:{{.Graph.Left}}px;top:{{.Graph.Top}}px;width:{{.Graph.Width}}px;height:{{.Graph.Height}}px">
+  <header class="graph-head" id="graph-head" style="height:{{.Graph.HeadH}}px">
+    <b class="graph-title">{{.Graph.Title}}</b>
+    <span class="graph-help">{{.Graph.Help}}</span>
+    <button class="graph-close" id="graph-close" data-action="graph-close" type="button" title="Close (Escape)" aria-label="Close {{.Graph.Label}}">×</button>
+  </header>
+  <div class="graph-note" id="graph-note" role="status" style="height:{{.Graph.NoteH}}px">{{.Graph.Note}}</div>
+  <div class="graph-body" id="graph-body" style="width:{{.Graph.BodyW}}px;height:{{.Graph.BodyH}}px">
+    {{range .Graph.Lines}}<div class="graph-line{{if .On}} on{{end}}" style="left:{{.X}}px;top:{{.Y}}px;width:{{.W}}px;height:{{.H}}px"></div>{{end}}
+    {{range .Graph.Arrows}}<div class="graph-arrow{{if .On}} on{{end}}" style="left:{{.X}}px;top:{{.Y}}px;width:{{.W}}px;height:{{.H}}px">▼</div>{{end}}
+    {{range .Graph.Nodes}}<div class="graph-node{{if .Main}} main{{end}}{{if .On}} on{{end}}" id="graph-node-{{.Index}}" style="left:{{.X}}px;top:{{.Y}}px;width:{{.W}}px;height:{{.H}}px"><button class="graph-open" id="graph-open-{{.Index}}" data-action="graph-open:{{.Key}}" type="button" title="{{.Title}}" style="width:{{.OpenW}}px;height:{{.OpenH}}px"><span class="graph-label">{{.Label}}</span><span class="graph-sub">{{.Sub}}</span></button>{{if .More}}<button class="graph-more" id="graph-more-{{.Index}}" data-action="graph-more:{{.Key}}" type="button" title="{{.MoreTitle}}" aria-label="{{.MoreTitle}}: {{.Label}}" style="width:{{.MoreW}}px;height:{{.OpenH}}px">{{.More}}</button>{{end}}</div>{{end}}
+  </div>
+</div>
+{{end}}

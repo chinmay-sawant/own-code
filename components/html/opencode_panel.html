@@ -59,29 +59,7 @@
   {{if .OpenCodePanel.Notice}}<div class="opencode-banner opencode-notice{{if .OpenCodePanel.Offline}} offline{{end}}" id="opencode-notice" role="status">{{.OpenCodePanel.Notice}}</div>{{end}}
   <div class="opencode-panel-main">
     <div class="opencode-transcript" id="opencode-transcript" role="log" aria-label="Chat transcript" aria-live="polite">
-     <div class="opencode-transcript-inner" id="opencode-transcript-inner" style="top:{{.OpenCodePanel.TranscriptTop}}px">
-      {{range .OpenCodePanel.Messages}}
-      <article class="opencode-message role-{{.Role}}" id="opencode-message-{{.ID}}"><b>{{if eq .Role "assistant"}}Assistant{{else if eq .Role "tool"}}Tool{{else if eq .Role "system"}}Notice{{else if eq .Role "turn"}}Turn{{else}}You{{end}}</b>{{.Body}}{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}{{if eq .Role "assistant"}}<button class="opencode-mini opencode-copy" id="opencode-copy-{{.ID}}" data-action="opencode-panel-copy:{{.ID}}" type="button" title="Copy this reply">Copy</button>{{end}}</article>
-      {{else}}
-      <div class="opencode-transcript-empty">{{if .OpenCodePanel.SelectedID}}No saved messages yet. Send a message to start.{{else}}Choose or create a local session.{{end}}</div>
-      {{end}}
-      {{if .OpenCodePanel.Messages}}<div class="opencode-copy-chat"><button class="btn" id="opencode-copy-chat" data-action="opencode-panel-copy-chat" type="button" title="Copy the whole chat as Markdown, to share it">Copy chat</button></div>{{end}}
-      {{if .OpenCodePanel.Proposals}}
-      <section class="opencode-proposals" aria-label="Isolated proposal snapshot">
-        <header><b>Isolated proposal snapshot</b><span>Read-only</span></header>
-        {{range .OpenCodePanel.Proposals}}
-        <article class="opencode-proposal-file"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre></article>
-        {{end}}
-      </section>
-      {{end}}
-      {{if .OpenCodePanel.AgentProposals}}
-      <section class="opencode-proposals opencode-agent-proposals" aria-label="Agent proposals"><header><b>Agent proposals</b><span>Not applied until you accept</span></header>
-        {{range .OpenCodePanel.AgentProposals}}
-        <article class="opencode-proposal-file" id="{{.ID}}"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre>{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}<div class="opencode-prompt-tools"><button class="btn" id="{{.ID}}-review" data-action="opencode-proposal-review:{{.ID}}" type="button">Review hunks</button><button class="btn" id="{{.ID}}-reject" data-action="opencode-proposal-reject:{{.ID}}" type="button">Reject</button><button class="btn primary" id="{{.ID}}-accept" data-action="opencode-proposal-accept:{{.ID}}" type="button">Accept</button></div></article>
-        {{end}}
-      </section>
-      {{end}}
-     </div>
+     <div class="opencode-transcript-inner" id="opencode-transcript-inner" style="top:{{.OpenCodePanel.TranscriptTop}}px">{{template "opencode-transcript" .}}</div>
     </div>
   </div>
   {{if .OpenCodePanel.Approval}}
@@ -175,3 +153,30 @@
 </button>
 {{end}}
 {{end}}
+
+{{/* Inner HTML of #opencode-transcript-inner, also patched in while streaming.
+     The trim markers keep whitespace out of the patched fragment. */}}
+{{define "opencode-transcript"}}
+  {{- range .OpenCodePanel.Messages -}}
+    <article class="opencode-message role-{{.Role}}" id="opencode-message-{{.ID}}"><b>{{if eq .Role "assistant"}}Assistant{{else if eq .Role "tool"}}Tool{{else if eq .Role "system"}}Notice{{else if eq .Role "turn"}}Turn{{else}}You{{end}}</b>{{.Body}}{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}{{if eq .Role "assistant"}}<button class="opencode-mini opencode-copy" id="opencode-copy-{{.ID}}" data-action="opencode-panel-copy:{{.ID}}" type="button" title="Copy this reply">Copy</button>{{end}}</article>
+  {{- else -}}
+    <div class="opencode-transcript-empty">{{if .OpenCodePanel.SelectedID}}No saved messages yet. Send a message to start.{{else}}Choose or create a local session.{{end}}</div>
+  {{- end -}}
+  {{- if .OpenCodePanel.Messages -}}
+    <div class="opencode-copy-chat"><button class="btn" id="opencode-copy-chat" data-action="opencode-panel-copy-chat" type="button" title="Copy the whole chat as Markdown, to share it">Copy chat</button></div>
+  {{- end -}}
+  {{- if .OpenCodePanel.Proposals -}}
+    <section class="opencode-proposals" aria-label="Isolated proposal snapshot"><header><b>Isolated proposal snapshot</b><span>Read-only</span></header>
+    {{- range .OpenCodePanel.Proposals -}}
+      <article class="opencode-proposal-file"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre></article>
+    {{- end -}}
+    </section>
+  {{- end -}}
+  {{- if .OpenCodePanel.AgentProposals -}}
+    <section class="opencode-proposals opencode-agent-proposals" aria-label="Agent proposals"><header><b>Agent proposals</b><span>Not applied until you accept</span></header>
+    {{- range .OpenCodePanel.AgentProposals -}}
+      <article class="opencode-proposal-file" id="{{.ID}}"><h3><span>{{.Change}}</span>{{.Path}}</h3><pre>{{.Diff}}</pre>{{if .Note}}<span class="opencode-message-note">{{.Note}}</span>{{end}}<div class="opencode-prompt-tools"><button class="btn" id="{{.ID}}-review" data-action="opencode-proposal-review:{{.ID}}" type="button">Review hunks</button><button class="btn" id="{{.ID}}-reject" data-action="opencode-proposal-reject:{{.ID}}" type="button">Reject</button><button class="btn primary" id="{{.ID}}-accept" data-action="opencode-proposal-accept:{{.ID}}" type="button">Accept</button></div></article>
+    {{- end -}}
+    </section>
+  {{- end -}}
+{{- end}}

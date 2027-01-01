@@ -34,7 +34,7 @@ func TestExplorerMenuFileRows(t *testing.T) {
 
 	app := newTestApp(t)
 
-	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete"}
+	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Relative Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete", "-", openInTerminalRowLabel}
 	rows := wantExplorerRows(t, app, "tree-backend/probe.go", labels)
 
 	wantIDs := []string{
@@ -76,8 +76,8 @@ func TestExplorerMenuDirRows(t *testing.T) {
 
 	app := newTestApp(t)
 
-	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete"}
-	rows := wantExplorerRows(t, app, "tree-backend", labels)
+	labels := []string{"New File", "New Folder", "-", "Cut", "Copy", "Copy Relative Path", "Copy Absolute Path", revealMenuLabel(), "Paste", "-", "Duplicate", "Rename", "Delete", "-", openInTerminalRowLabel}
+	rows := wantExplorerRows(t, app, "tree-backend", append(labels, runTestsInFolderLabel))
 
 	if rows[0].ID != "code-view:new-file:backend" || rows[1].ID != "code-view:new-folder:backend" {
 		t.Fatalf("new rows = %q %q", rows[0].ID, rows[1].ID)
@@ -111,8 +111,8 @@ func TestExplorerMenuHints(t *testing.T) {
 	app := newTestApp(t)
 
 	rows := app.ContextMenuFor("tree-backend/probe.go")
-	if len(rows) != 13 {
-		t.Fatalf("rows = %d, want 13", len(rows))
+	if len(rows) != 15 {
+		t.Fatalf("rows = %d, want 15", len(rows))
 	}
 
 	if rows[3].Hint != shortcutHint("Ctrl+X") || rows[3].Hint == "" {
@@ -137,7 +137,7 @@ func TestExplorerMenuHints(t *testing.T) {
 
 	// The hint survives the public bridge the page paints from.
 	bridged := app.contextMenuForPage("tree-backend/probe.go")
-	if len(bridged) != 13 || bridged[4].Hint != rows[4].Hint || bridged[8].Hint != rows[8].Hint {
+	if len(bridged) != 15 || bridged[4].Hint != rows[4].Hint || bridged[8].Hint != rows[8].Hint {
 		t.Fatalf("bridged hints = %+v", bridged)
 	}
 }
@@ -165,7 +165,7 @@ func TestExplorerMenuRootPasteOnly(t *testing.T) {
 
 	for _, id := range []string{"tree-pane", "sidebar", ""} {
 		rows := app.ContextMenuFor(id)
-		if len(rows) != 4 {
+		if len(rows) != 6 {
 			t.Fatalf("%q rows = %+v, want new-file, new-folder, separator, paste", id, rows)
 		}
 
@@ -198,7 +198,7 @@ func TestExplorerMenuRootPasteOnly(t *testing.T) {
 
 	for _, id := range []string{"tree-pane", "sidebar", ""} {
 		rows := app.ContextMenuFor(id)
-		if len(rows) != 4 || !rows[3].Enabled {
+		if len(rows) != 6 || !rows[3].Enabled {
 			t.Fatalf("%q paste stays disabled after a copy: %+v", id, rows)
 		}
 	}
@@ -381,8 +381,8 @@ func TestExplorerRightClickReplacesOutsideSelection(t *testing.T) {
 	app.explAnchor = "backend/probe.go"
 
 	rows := app.ContextMenuFor("tree-backend/store.go")
-	if len(rows) != 13 {
-		t.Fatalf("rows = %d, want 13", len(rows))
+	if len(rows) != 15 {
+		t.Fatalf("rows = %d, want 15", len(rows))
 	}
 
 	if len(app.explSel) != 1 || !app.explSel["backend/store.go"] {
@@ -667,8 +667,8 @@ func TestExplorerMenuPaintsInPage(t *testing.T) {
 	ctx := context.Background()
 
 	rows := app.contextMenuForPage("tree-backend/probe.go")
-	if len(rows) != 13 {
-		t.Fatalf("menu rows = %d, want 13", len(rows))
+	if len(rows) != 15 {
+		t.Fatalf("menu rows = %d, want 15", len(rows))
 	}
 
 	if !app.presentMenu(40, 50, rows) || !app.View().MenuOpen {

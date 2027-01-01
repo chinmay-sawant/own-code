@@ -198,7 +198,21 @@ func resolveWorkspaceRoot(root string) (string, error) {
 	if hasSSHScheme(trimmed) {
 		return "", fmt.Errorf("invalid ssh workspace path %q", root)
 	}
-	return filepath.Abs(root)
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	return diskCase(abs), nil
+}
+
+// diskCase returns path spelled the way the disk stores it. Windows opens
+// "C:\Users\Me" and "C:\Users\me" alike, but gopls refuses the wrong one.
+func diskCase(path string) string {
+	// Only a change of case is taken: a symlinked folder keeps its own name.
+	if real, err := filepath.EvalSymlinks(path); err == nil && strings.EqualFold(real, path) {
+		return real
+	}
+	return path
 }
 
 func joinWorkspacePath(root, rel string) string {
