@@ -872,6 +872,7 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		Title:            "Code Review",
 		Render:           renderAppPage,
 		RetainState:      true,
+		FontPaths:        terminal.SymbolFonts(),
 		Width:            defaultWidth,
 		Height:           defaultHeight,
 		MinWidth:         minWidth,

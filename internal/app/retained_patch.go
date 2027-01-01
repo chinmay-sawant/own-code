@@ -162,6 +162,7 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		!sameOpenCodeInline(prev.Inline, next.Inline) ||
 		!slices.Equal(prev.InlineChips, next.InlineChips) ||
 		prev.Running != next.Running ||
+		!slices.Equal(prev.Queued, next.Queued) ||
 		prev.CanRetry != next.CanRetry ||
 		prev.Notice != next.Notice ||
 		prev.TranscriptTop != next.TranscriptTop ||
@@ -183,6 +184,8 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.ModelLabel != next.ModelLabel ||
 		prev.ModelState != next.ModelState ||
 		prev.ModelNote != next.ModelNote ||
+		prev.ModelNoMatch != next.ModelNoMatch ||
+		prev.ModelReloading != next.ModelReloading ||
 		prev.ModelMenuTarget != next.ModelMenuTarget ||
 		prev.SubagentEnabled != next.SubagentEnabled ||
 		prev.SubagentAuto != next.SubagentAuto ||
@@ -192,6 +195,7 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		(prev.PendingSwitch == nil) != (next.PendingSwitch == nil) ||
 		len(prev.OtherSessions) != len(next.OtherSessions) ||
 		len(prev.Archived) != len(next.Archived) ||
+		!sameOpenCodeWaiting(prev.Waiting, next.Waiting) ||
 		!sameOpenCodeApproval(prev.Approval, next.Approval) {
 		return false
 	}

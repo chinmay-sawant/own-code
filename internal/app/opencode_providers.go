@@ -221,6 +221,9 @@ func (a *App) connectCLIProvider(backendID string) {
 		if auth.SignedIn && desc.LoadCatalog != nil {
 			models, err = desc.LoadCatalog(ctx, "")
 		}
+		if err == nil {
+			err = ctx.Err() // a probe cut short says nothing about the sign-in
+		}
 		status := cliProviderStatusText(auth, models, err)
 		a.sendOpenCodeReply(baseCtx, result, openCodeReply{
 			providerUpdate: &openCodeProviderReply{
@@ -288,6 +291,9 @@ func (a *App) applyProviderUpdate(u *openCodeProviderReply) {
 		a.openCode.backends[u.backendID] = st
 	}
 	st.Checking = false
+	if a.keptCLICatalog(st, u.err) {
+		return
+	}
 	st.Installed = u.auth.Installed
 	st.SignedIn = u.auth.SignedIn
 	st.Models = append([]opencode.ConsoleModel(nil), u.models...)

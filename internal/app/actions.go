@@ -134,7 +134,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if box.ID == "filter" || box.ID == "palette" || box.ID == "find" || box.ID == "find-replace" || box.ID == "branch-filter" ||
 			box.ID == "workspace-search" || box.ID == "workspace-replace" || box.ID == "editor" || box.ID == "edit-surface" || box.ID == "project-path" ||
 			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" || box.ID == "test-filter" ||
-			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" {
+			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" || box.ID == openCodeModelFilterID {
 			return nil
 		}
 
@@ -586,6 +586,8 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 		a.cardDraft = a.view.CardDraft
 	case "opencode-prompt":
 		a.onOpenCodePromptChange(a.view.OpenCodePrompt)
+	case openCodeModelFilterID:
+		a.onOpenCodeModelFilterChange(a.view.ModelFilter)
 	case "palette":
 		next := clampFieldLen(a.view.PaletteQuery)
 		if next == a.paletteQuery {
@@ -2180,6 +2182,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 		if key == "escape" && (a.openCode.modelMenuOpen || a.openCode.historyOpen) {
 			a.openCode.modelMenuOpen, a.openCode.historyOpen = false, false
 			a.refresh()
+			// The filter box leaves with the menu, so it must not keep the keyboard.
+			if a.page.Form().FocusID() == openCodeModelFilterID {
+				if err := a.page.Form().Focus(ctx, ""); err != nil {
+					return err
+				}
+			}
 			return a.page.Redraw(ctx)
 		}
 		return nil

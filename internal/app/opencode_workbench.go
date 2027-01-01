@@ -60,7 +60,8 @@ type openCodeRuntime struct {
 	modelMenuDrag              bool
 	modelMenuDragAt            int
 	modelMenuDragScale         float64
-	dockWidth                  int // base px; 0 = default
+	modelFilter                string // text in the model menu's filter box
+	dockWidth                  int    // base px; 0 = default
 	dockDrag                   bool
 	dockDragStart              int
 	dockDragDx                 float64
@@ -86,6 +87,8 @@ type openCodeRuntime struct {
 	// runs holds one run context per local session, keyed by session ID.
 	// Cancellation and event routing never cross sessions.
 	runs                 map[string]*openCodeRun
+	queued               map[string][]openCodeQueued // follow-ups, by session ID
+	queueSeq             int
 	lastStreamPaint      time.Time
 	streamDirty          bool
 	retryText            string
@@ -258,7 +261,9 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 				continue
 			}
 			panelOnly = false
-			if reply.err != nil {
+			if reply.err != nil && a.keptOpenCodeCatalog(reply.err) {
+				// A failed reload: the catalog already loaded stays in use.
+			} else if reply.err != nil {
 				a.openCode.connected = false
 				a.openCode.consoleClient = nil
 				a.openCode.consoleModels = nil

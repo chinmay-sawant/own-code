@@ -46,6 +46,7 @@ type openCodePanelView struct {
 	Running          bool
 	CanRetry         bool
 	Approval         *openCodePanelApproval
+	Waiting          *openCodeWaiting // opencode_waiting.go
 	// Notice is the offline / missing credential or model indicator for new
 	// requests; cached history stays visible regardless.
 	Notice        string
@@ -54,6 +55,8 @@ type openCodePanelView struct {
 	Archived      []openCodePanelSessionRow
 	PendingSwitch *openCodePanelSwitch
 	TranscriptTop int
+	// Queued are follow-ups waiting behind a turn (opencode_queue.go).
+	Queued []openCodeQueuedRow
 	// Docked chat chrome.
 	ProviderName  string
 	SessionTitle  string
@@ -78,6 +81,8 @@ type openCodePanelView struct {
 	ModelLabel      string
 	ModelState      string
 	ModelNote       string
+	ModelNoMatch    bool // the filter box matches no model
+	ModelReloading  bool
 	ModelMenuTarget string // "", "parent", "subagent"
 	ModelGroups     []openCodeModelGroupRow
 	SubagentEnabled bool
@@ -195,9 +200,11 @@ func (a *App) openCodePanelView() openCodePanelView {
 	run := a.openCodeRunFor(v.SelectedID)
 	v.Running = run != nil
 	v.CanInterrupt = v.Running
-	v.CanPrompt = v.WorkspaceAvailable && v.Connected && !v.Running
+	v.CanPrompt = v.WorkspaceAvailable && v.Connected
+	v.Queued = a.openCodeQueueRows(v.SelectedID, v.Running)
 	v.CanRetry = !v.Running && v.SelectedID != "" && v.Connected && a.openCode.retryText != "" && !v.Busy
 	v.Approval = openCodePanelApprovalFor(run)
+	v.Waiting = a.openCodeWaitingApproval()
 	v.Offline = !v.Connected
 	v.Notice = a.openCodeRequestNotice()
 	if sw := a.openCode.pendingSwitch; sw != nil {
@@ -451,6 +458,8 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	case strings.HasPrefix(action, "opencode-panel-chip-remove:"):
 		a.removeOpenCodeChip(strings.TrimPrefix(action, "opencode-panel-chip-remove:"))
 		return nil
+	case strings.HasPrefix(action, openCodeQueueRemoveAction), strings.HasPrefix(action, openCodeQueueSendAction):
+		return a.openCodeQueueAction(action)
 	case action == "opencode-panel-refresh":
 		return a.loadOpenCodeSessions()
 	case action == "opencode-session-new":
@@ -490,6 +499,8 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 		return a.interruptOpenCodeSession()
 	case action == "opencode-session-retry":
 		return a.retryOpenCodeTurn()
+	case strings.HasPrefix(action, "opencode-session-waiting:"):
+		return a.showOpenCodeWaiting(strings.TrimPrefix(action, "opencode-session-waiting:"))
 	case strings.HasPrefix(action, "opencode-session-approve:"):
 		return a.resolveOpenCodeApproval(strings.TrimPrefix(action, "opencode-session-approve:"), true)
 	case strings.HasPrefix(action, "opencode-proposal-accept:"):

@@ -17,6 +17,7 @@ const (
 	defaultScrollback = 1000
 	maxDimension      = 4096
 	maxCSILength      = 4096
+	maxReplyLength    = 1024
 )
 
 // Color stores an ANSI palette index or an exact sRGB color.
@@ -157,6 +158,8 @@ type Screen struct {
 	state   parserState
 	csi     []byte
 	pending []byte
+	// reply holds answers to device queries until TakeReply collects them.
+	reply []byte
 }
 
 // NewScreen returns a blank screen of the requested size. Non-positive
@@ -228,12 +231,22 @@ func (s *Screen) Resize(cols, rows int) {
 		}
 	}
 
+	// The hidden primary screen follows its own cursor the same way, so a
+	// shrink during vim or less does not drop the shell's latest lines.
+	primaryShift := 0
+	if s.alt && s.primaryY >= rows {
+		primaryShift = s.primaryY - (rows - 1)
+		for y := 0; y < primaryShift; y++ {
+			s.pushScrollback(resizeLine(s.primary[y], cols))
+		}
+	}
+
 	s.buffer = resizeGridShifted(s.buffer, cols, rows, shift)
 	for i, line := range s.scrollback {
 		s.scrollback[i] = resizeLine(line, cols)
 	}
 	if s.alt {
-		s.primary = resizeGridShifted(s.primary, cols, rows, 0)
+		s.primary = resizeGridShifted(s.primary, cols, rows, primaryShift)
 	}
 	s.cols = cols
 	s.rows = rows
@@ -242,7 +255,7 @@ func (s *Screen) Resize(cols, rows int) {
 	s.savedX = clamp(s.savedX, 0, cols-1)
 	s.savedY = clamp(s.savedY-shift, 0, rows-1)
 	s.primaryX = clamp(s.primaryX, 0, cols-1)
-	s.primaryY = clamp(s.primaryY, 0, rows-1)
+	s.primaryY = clamp(s.primaryY-primaryShift, 0, rows-1)
 	s.resetScrollRegion()
 	s.version++
 }
@@ -543,7 +556,16 @@ func (s *Screen) reverseIndex() {
 }
 
 func (s *Screen) handleCSI(raw string, final byte) {
+	// A private marker or an intermediate byte makes it a different command:
+	// ESC[>4;2m is not underline and ESC[>1u is not "restore cursor". Only
+	// the DEC modes and erases are shared with the plain forms.
+	if strings.IndexFunc(raw, func(r rune) bool { return r >= 0x20 && r <= 0x2f }) >= 0 {
+		return
+	}
 	params, private := parseCSI(raw)
+	if private != 0 && (private != '?' || !strings.ContainsRune("hlJK", rune(final))) {
+		return
+	}
 
 	switch final {
 	case 'A':
@@ -601,6 +623,17 @@ func (s *Screen) handleCSI(raw string, final byte) {
 		s.restoreCursor()
 	case 'm':
 		s.applySGR(params)
+	case 'n':
+		switch paramOr(params, 0, 0) {
+		case 5:
+			s.answer("\x1b[0n")
+		case 6:
+			s.answer("\x1b[" + strconv.Itoa(s.curY+1) + ";" + strconv.Itoa(s.curX+1) + "R")
+		}
+	case 'c':
+		if paramOr(params, 0, 0) == 0 {
+			s.answer("\x1b[?1;2c") // a VT100 with advanced video
+		}
 	case 'h':
 		if private == '?' {
 			s.setModes(params, true)
@@ -610,6 +643,24 @@ func (s *Screen) handleCSI(raw string, final byte) {
 			s.setModes(params, false)
 		}
 	}
+}
+
+func (s *Screen) answer(text string) {
+	if len(s.reply)+len(text) <= maxReplyLength {
+		s.reply = append(s.reply, text...)
+	}
+}
+
+// TakeReply returns and clears the bytes the shell is waiting for after a
+// device query such as a cursor position request. The caller writes them back
+// to the PTY.
+func (s *Screen) TakeReply() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	reply := s.reply
+	s.reply = nil
+	return reply
 }
 
 func parseCSI(raw string) ([]int, byte) {

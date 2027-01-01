@@ -11,6 +11,12 @@
       <button class="term-tool" id="opencode-panel-hide" data-action="opencode-panel-hide" type="button" title="Close chat" aria-label="Close chat panel">&times;</button>
     </div>
   </header>
+  {{with .OpenCodePanel.Waiting}}{{if not .Offscreen}}
+  <div class="opencode-banner waiting" id="opencode-waiting" role="alert">
+    <span>"{{.Title}}" is waiting for your approval{{if .More}} (+{{.More}} more){{end}}.</span>
+    <button class="btn primary" id="opencode-waiting-show" data-action="opencode-session-waiting:{{.SessionID}}" type="button" title="Open that chat to see the request"{{if $.OpenCodePanel.Busy}} disabled{{end}}>Show</button>
+  </div>
+  {{end}}{{end}}
   {{if .OpenCodePanel.HasActions}}
   <div class="opencode-actions" id="opencode-actions">
     {{if .OpenCodePanel.CanReviewChanges}}<button class="opencode-action" id="opencode-session-review" data-action="opencode-session-review" type="button" title="Open the changes this chat proposed so you can accept or reject them" aria-label="Review proposed changes">Review changes</button>{{end}}
@@ -154,12 +160,18 @@
   <footer class="opencode-prompt-area">
     {{if .OpenCodePanel.Chips}}<div class="opencode-chips" id="opencode-chips" aria-label="Attached context">{{range .OpenCodePanel.Chips}}<span class="opencode-chip{{if .Truncated}} truncated{{end}}" id="opencode-chip-{{.ID}}" title="{{.Title}}"><b>{{.Label}}</b><i>{{.Detail}}{{if .Truncated}} (truncated){{end}}</i><button class="opencode-chip-x" id="opencode-chip-remove-{{.ID}}" data-action="opencode-panel-chip-remove:{{.ID}}" type="button" aria-label="Remove {{.Label}} from context">×</button></span>{{end}}</div>{{end}}
     {{if .OpenCodePanel.Mentions}}<div class="opencode-mentions" id="opencode-mentions" role="listbox" aria-label="Attach context">{{range .OpenCodePanel.Mentions}}<button class="opencode-mention{{if .Active}} active{{end}}" id="opencode-mention-{{.Index}}" data-action="opencode-panel-mention:{{.Index}}" type="button" role="option" aria-selected="{{if .Active}}true{{else}}false{{end}}"><b>{{.Label}}</b><span>{{.Detail}}</span></button>{{end}}</div>{{end}}
+    {{if .OpenCodePanel.Queued}}<div class="opencode-queue" id="opencode-queue" aria-label="Queued messages">{{range .OpenCodePanel.Queued}}<div class="opencode-queued" id="opencode-queued-{{.ID}}"><div class="opencode-queued-text"><b>{{.State}}</b><span>{{.Text}}</span></div>{{if .CanSend}}<button class="opencode-mini" id="opencode-queue-send-{{.ID}}" data-action="opencode-panel-queue-send:{{.ID}}" type="button">Send</button>{{end}}<button class="opencode-mini" id="opencode-queue-remove-{{.ID}}" data-action="opencode-panel-queue-remove:{{.ID}}" type="button" aria-label="Remove queued message">Remove</button></div>{{end}}</div>{{end}}
     <textarea class="opencode-prompt" id="opencode-prompt" data-bind="OpenCodePrompt" rows="2" maxlength="12000" aria-label="Message the agent" placeholder="Ask the agent"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>{{.OpenCodePrompt}}</textarea>
     <div class="opencode-model-row">
       <button class="opencode-model-btn{{if .OpenCodePanel.ModelState}} state-{{.OpenCodePanel.ModelState}}{{end}}" id="opencode-model-btn" data-action="opencode-panel-model-toggle" type="button" title="Choose the parent model for this chat" aria-haspopup="listbox" aria-expanded="{{if and .OpenCodePanel.ModelMenuOpen (ne .OpenCodePanel.ModelMenuTarget "subagent")}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}><span class="opencode-model-name">{{.OpenCodePanel.ModelLabel}}</span><span class="opencode-model-caret" aria-hidden="true">&#9662;</span></button>
       <button class="opencode-model-btn opencode-subagent-btn{{if .OpenCodePanel.SubagentState}} state-{{.OpenCodePanel.SubagentState}}{{end}}{{if not .OpenCodePanel.SubagentEnabled}} off{{end}}" id="opencode-subagent-btn" data-action="opencode-panel-subagent-toggle" type="button" title="Choose the subagent model (defaults to Ember 1.1)" aria-haspopup="listbox" aria-expanded="{{if and .OpenCodePanel.ModelMenuOpen (eq .OpenCodePanel.ModelMenuTarget "subagent")}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}><span class="opencode-subagent-tag">Sub</span><span class="opencode-model-name">{{.OpenCodePanel.SubagentLabel}}</span><span class="opencode-model-caret" aria-hidden="true">&#9662;</span></button>
     </div>
     {{if .OpenCodePanel.ModelMenuOpen}}
+      <div class="opencode-model-pop">
+      <div class="opencode-model-tools" id="opencode-model-tools">
+        <input id="opencode-model-filter" class="opencode-model-filter" type="text" data-bind="ModelFilter" placeholder="Filter models" autocomplete="off" spellcheck="false" aria-label="Filter models" maxlength="255">
+        <button class="term-tool" id="opencode-model-refresh" data-action="opencode-panel-model-refresh" type="button" title="{{if .OpenCodePanel.ModelReloading}}Reloading models…{{else}}Reload the model list{{end}}" aria-label="Reload the model list"{{if .OpenCodePanel.ModelReloading}} disabled{{end}}>&#8635;</button>
+      </div>
       <div class="opencode-model-menu" id="opencode-model-menu" role="listbox" aria-label="{{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}Subagent models{{else}}Parent models{{end}}">
         <div class="opencode-model-inner{{if .OpenCodePanel.ModelScroll}} has-scroll{{end}}" id="opencode-model-menu-inner" style="top:{{.OpenCodePanel.ModelMenuTop}}px">
           {{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}
@@ -176,14 +188,16 @@
           <div class="opencode-model-group">{{.Name}}</div>
           {{range .Models}}<button class="opencode-model-item{{if .Active}} active{{end}}" id="opencode-model-{{.Key}}" data-action="opencode-panel-model-pick:{{.Key}}" type="button" role="option" aria-selected="{{if .Active}}true{{else}}false{{end}}"><span class="opencode-model-check" aria-hidden="true">{{if .Active}}&#10003;{{end}}</span><span class="opencode-model-item-label">{{.Name}}</span></button>{{end}}
           {{else}}
-          <div class="opencode-model-empty" id="opencode-model-empty">{{.OpenCodePanel.ModelNote}}</div>
+          {{if not .OpenCodePanel.ModelNoMatch}}<div class="opencode-model-empty" id="opencode-model-empty">{{.OpenCodePanel.ModelNote}}</div>{{end}}
           {{end}}
           {{end}}
+          {{if .OpenCodePanel.ModelNoMatch}}<div class="opencode-model-empty" id="opencode-model-no-match">No models match.</div>{{end}}
         </div>
+      </div>
       </div>
     {{end}}
     {{if .OpenCodePanel.ModelNote}}<div class="opencode-model-note" id="opencode-model-note">{{.OpenCodePanel.ModelNote}}</div>{{end}}
-    <div class="opencode-guidance">{{if or .OpenCodePanel.Busy .OpenCodePanel.Running}}Working&hellip;{{else if .OpenCodePanel.Bypass}}Bypass: MCP tools run without asking, outside the sandbox. Shell stays sandboxed.{{else if .OpenCodePanel.Autopilot}}Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.{{else}}Ask mode: you approve every tool call.{{end}}</div>
+    <div class="opencode-guidance">{{if .OpenCodePanel.Running}}Working&hellip; A message sent now waits for this turn to finish.{{else if .OpenCodePanel.Busy}}Working&hellip;{{else if .OpenCodePanel.Bypass}}Bypass: MCP tools run without asking, outside the sandbox. Shell stays sandboxed.{{else if .OpenCodePanel.Autopilot}}Autopilot: shell commands run in a sandbox (project only, no network). Deletes and scripts are refused.{{else}}Ask mode: you approve every tool call.{{end}}</div>
     {{if .OpenCodePanel.ModeMenuOpen}}
     <div class="opencode-mode-menu" id="opencode-mode-menu" role="listbox" aria-label="Approval mode">
       <button class="opencode-mode-item{{if and .OpenCodePanel.Autopilot (not .OpenCodePanel.Bypass)}} active{{end}}" id="opencode-mode-autopilot" data-action="opencode-panel-mode-pick:autopilot" type="button" role="option" aria-selected="{{if and .OpenCodePanel.Autopilot (not .OpenCodePanel.Bypass)}}true{{else}}false{{end}}"><b>Autopilot</b><span>Runs built-in tools without asking; MCP tools still ask. Shell is sandboxed.</span></button>
@@ -194,8 +208,8 @@
     <div class="opencode-prompt-tools">
       <button class="btn opencode-mode-btn" id="opencode-mode-btn" data-action="opencode-panel-mode-toggle" type="button" title="Approval mode" aria-haspopup="listbox" aria-expanded="{{if .OpenCodePanel.ModeMenuOpen}}true{{else}}false{{end}}"{{if .OpenCodePanel.Running}} disabled{{end}}>{{if .OpenCodePanel.Bypass}}Bypass{{else if .OpenCodePanel.Autopilot}}Autopilot{{else}}Ask each time{{end}} &#9662;</button>
       <button class="btn" id="opencode-retry" data-action="opencode-session-retry" type="button" title="Send the last message again as a new request"{{if not .OpenCodePanel.CanRetry}} disabled{{end}}>Retry</button>
-      {{if .OpenCodePanel.Running}}<button class="btn primary" id="opencode-interrupt" data-action="opencode-session-interrupt" type="button">Stop</button>
-      {{else}}<button class="btn primary" id="opencode-prompt-send" data-action="opencode-session-prompt" type="button"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>Send</button>{{end}}
+      {{if .OpenCodePanel.Running}}<button class="btn" id="opencode-interrupt" data-action="opencode-session-interrupt" type="button">Stop</button>{{end}}
+      <button class="btn primary" id="opencode-prompt-send" data-action="opencode-session-prompt" type="button"{{if or (not .OpenCodePanel.CanPrompt) (not .OpenCodeConnected) .OpenCodePanel.Busy}} disabled{{end}}>{{if .OpenCodePanel.Running}}Queue{{else}}Send{{end}}</button>
     </div>
   </footer>
 </section>

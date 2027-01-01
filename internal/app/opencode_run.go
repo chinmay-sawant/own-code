@@ -25,6 +25,7 @@ import (
 
 const (
 	openCodeApprovalTimeout = 5 * time.Minute
+	openCodeTurnCompleted   = "Turn completed."
 	openCodeApprovalNotice  = "This command runs with your user's filesystem and network access. The worktree directory is not a sandbox."
 	openCodeSystemPrompt    = "You are a coding assistant working in the user's project. Use the provided tools to read and search files. write_file, edit_file, delete_file, and move_file only propose changes (including deletes and renames) for the user to review; nothing changes in the project until the user accepts. Shell commands require the user's approval and may be denied."
 )
@@ -70,6 +71,8 @@ type openCodeRun struct {
 	// segs is the ordered live transcript of this turn: streamed text and
 	// tool rows appear in the order they happen.
 	segs []openCodeLiveSeg
+	// queued is the waiting message this turn was started from, if any.
+	queued *openCodeQueued
 	// pending holds a trailing incomplete UTF-8 sequence between deltas.
 	pending []byte
 }
@@ -290,7 +293,7 @@ func (a *App) submitOpenCodePrompt(prompt string) error {
 		a.openCode.pendingPrompt = prompt
 		return a.createOpenCodeSession()
 	case a.openCodeRunFor(a.openCode.selectedSessionID) != nil:
-		return fail("This session already has a running turn.")
+		return a.queueOpenCodePrompt(a.openCode.selectedSessionID, prompt)
 	}
 	typed := openCodeTypedPart(prompt)
 	prompt, recheck, err := a.composeOpenCodeUserTextAsync(prompt)
@@ -603,7 +606,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 			}
 		},
 	})
-	status, session := "Turn completed.", agentstore.SessionCompleted
+	status, session := openCodeTurnCompleted, agentstore.SessionCompleted
 	switch {
 	case runErr != nil && outcome.Status == "":
 		status, session = "The turn could not be started.", agentstore.SessionFailed
@@ -679,6 +682,10 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 		}
 	case openCodeRunToolDone:
 		run.toolDone(ev.toolID, ev.toolName, ev.text)
+		// A timed-out approval ends the call without a click.
+		if run.approval != nil && run.approval.req.CallID == ev.toolID {
+			run.approval = nil
+		}
 	case openCodeRunBaseline:
 		if ev.baseline != nil {
 			if a.openCode.agentBaseline == nil {
@@ -715,6 +722,7 @@ func (a *App) handleOpenCodeRunEvent(ev *openCodeRunEvent) bool {
 			a.openCode.retryText = ev.retryText
 			a.openCode.panelStatus = ev.status
 		}
+		a.openCodeQueueTurnEnded(run, ev.status, ev.messages)
 	default:
 		return false
 	}

@@ -3,6 +3,7 @@
   {{if not .StatusBar.Workspace}}<span class="sb-item" id="sb-workspace" title="{{.Workspace}}"><span class="sb-dot"></span>{{.WorkspaceLabel}}</span>{{end}}
   {{if not .StatusBar.Changes}}{{if .ChangeLabel}}<span class="sb-item sb-changed" id="sb-change-summary">{{.ChangeLabel}}</span>{{else if .Changed}}<span class="sb-item sb-changed" id="sb-change-summary">{{.Changed}} changed</span>{{end}}{{end}}
   <span class="sb-fill"></span>
+  {{with .OpenCodePanel.Waiting}}{{if .Offscreen}}<button class="sb-item sb-approval" id="sb-approval" data-action="opencode-session-waiting:{{.SessionID}}" type="button" title="Show the approval request in &quot;{{.Title}}&quot;"{{if $.Modal}} tabindex="-1"{{end}}>Approval waiting</button>{{end}}{{end}}
   <span class="sb-item sb-path mono{{if not .HoverPath}} empty{{end}}" id="sb-hover-path">{{.HoverPath}}</span>
   {{if and .WatchNote (not .StatusBar.Watch)}}<span class="sb-item sb-watch" id="sb-watch">{{.WatchNote}}</span>{{end}}
   {{if and .LSP.Progress (not .StatusBar.Progress)}}<span class="sb-item sb-progress" id="sb-lsp-progress" role="status" title="{{.LSP.Progress}}">{{.LSP.Progress}}</span>{{end}}

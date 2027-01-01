@@ -104,7 +104,9 @@
   --find-hit: rgba(240, 183, 90, 0.28);
   --find-cur: rgba(240, 183, 90, 0.62);
   --find-cur-text: #0b0e14;
-  --mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", "Roboto Mono", "Symbols Nerd Font Mono", "MesloLGS NF", "FiraCode Nerd Font Mono", "Hack Nerd Font Mono", monospace;
+  /* Only the bundled face is loaded. Naming an installed family here would
+     switch all code to it once it is registered as a symbol fallback. */
+  --mono: monospace;
   --sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --titlebar-h: 42px;
   --status-h: 24px;

@@ -414,6 +414,10 @@ func (s *Session) readLoop() {
 		n, err := s.term.Read(buf)
 		if n > 0 {
 			s.screen.Feed(buf[:n])
+			if reply := s.screen.TakeReply(); len(reply) > 0 {
+				// A failed write means the shell is gone; Read reports that.
+				_, _ = s.term.Write(reply)
+			}
 			s.emitOutput()
 		}
 		if err != nil {
