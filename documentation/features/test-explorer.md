@@ -1,7 +1,7 @@
 # Test explorer
 
 The flask button in the activity bar (or **Test: Show Test Explorer**) lists the workspace's tests.
-Go is the only supported adapter. Discovery reads and parses `*_test.go` files; it runs nothing.
+The view supports Go only; see [tests outside Go](context-menus.md#tests-outside-go) for running other languages from the editor. Discovery reads and parses `*_test.go` files; it runs nothing.
 Subtest names appear after the first run.
 
 ## Keys

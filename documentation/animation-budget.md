@@ -12,13 +12,13 @@ runs, and one that never ends keeps the CPU awake forever.
    (`color`, `background-color`, `border-color`). Layout properties (`width`, `height`,
    `top`, `left`) only with a short transition on a single element that already moves
    (the details drawer and the window-control slide are the existing cases).
-3. **One infinite animation.** The text caret blink (`edit-blink`, 500 ms) is the only
-   `infinite` animation. It exists only while an editor is focused. A spinner or progress
-   shimmer must use a text frame stepped by the app tick instead, so it stops when the
-   task ends.
+3. **No infinite animation.** It keeps frames flowing for as long as it exists. The text
+   caret blinks from a 500 ms timer (`internal/app/caret_blink.go`) instead. A spinner or
+   progress shimmer must use a text frame stepped by the app tick, so it stops when the task
+   ends.
 4. **Respect reduced motion.** Every animation and transition has a
    `prefers-reduced-motion: reduce` override in `components/css/motion.css`.
-5. **Idle means idle.** With no input, no running task and no open editor caret, the app
+5. **Idle means idle.** With no input and no running task, the app
    uses close to no CPU. `TestIdleTickCPUStaysLow` measures it; do not raise its limit
    to make a change pass.
 
@@ -32,12 +32,11 @@ runs, and one that never ends keeps the CPU awake forever.
 | `motion.css` | Hover/focus color on rows and buttons | 110 ms | color properties only |
 | `editor.css` | Row background | 120 ms | `background-color` |
 | `window-control.css` | Side panel slide | 160 ms | `right` |
-| `editor.css` | Caret blink (`edit-blink`) | 500 ms | `infinite`, editing only |
 
 ## Enforcement
 
 - `TestAnimationBudget` reads `components/css/*.css` and fails when a duration exceeds the
-  limit, a second `infinite` animation appears, or an animation has no reduced-motion
+  limit, an `infinite` animation appears, or an animation has no reduced-motion
   override.
 - `TestIdleTickCPUStaysLow` runs the app tick with no input for two seconds and fails when
   the process used more than 40% of one core.

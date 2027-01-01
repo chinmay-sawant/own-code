@@ -1,6 +1,6 @@
 # own-code
 
-own-code is a desktop app for reading, editing, and reviewing code: multi-root explorer, in-place editor with crash recovery and local history, unified and split diffs, git history, Go test explorer with code coverage, Markdown preview, multi-provider AI agents, and ten color themes.
+own-code is a desktop app for reading, editing, and reviewing code: multi-root explorer, in-place editor with crash recovery and local history, unified and split diffs, git history, a click-aware context menu with code and package graphs, Go test explorer with code coverage, Markdown preview, multi-provider AI agents, and ten color themes.
 
 ![own-code demo](documentation/demo.webp)
 

@@ -5,6 +5,20 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Editor right-click menu that follows what was clicked: test, symbol, import, selection, diagnostic or empty space.
+- Run tests for Python (pytest, unittest), JavaScript/TypeScript (vitest, jest, mocha, `node --test`) and Rust (`cargo test`).
+- Line-number menu, run marker beside tests, quick-fix lightbulb and line history.
+- Peek Definition, call hierarchy, find implementations, code graph and Go package graph.
+- Explorer rows: Open in Integrated Terminal and Run Tests in File or Folder.
+
+### Changed
+- "Copy Path" is now "Copy Relative Path" and "Go to Package" is now "Go to Import".
+
+### Fixed
+- The edit caret blinks from a timer instead of an endless animation.
+- On Windows, workspaces open with the folder spelling stored on disk, which `gopls` requires.
+
 ## [0.0.5] - 2027-01-01
 
 ### Added
