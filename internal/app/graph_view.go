@@ -357,10 +357,9 @@ func (a *App) graphViewData() graphView {
 		v.Label, v.Title = "Package graph", "Package graph"
 		v.Help = "Each package is above the ones it imports. Click to open it; ◎ highlights its imports."
 
-		switch {
-		case st.pkg == nil:
+		if st.pkg == nil {
 			v.Note = "Reading the Go files…"
-		default:
+		} else {
 			v.Title += " of " + st.pkg.module
 			nodes, edges, total = a.packageNodes()
 			v.Note = st.pkg.note

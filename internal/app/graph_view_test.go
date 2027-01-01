@@ -69,7 +69,7 @@ func TestCodeGraphDrawsExpandsAndJumps(t *testing.T) {
 		y[n.Label] = n.Y
 	}
 
-	if !(y["run"] < y["Target"] && y["Target"] < y["leaf"]) || len(app.view.Graph.Lines) == 0 {
+	if y["run"] >= y["Target"] || y["Target"] >= y["leaf"] || len(app.view.Graph.Lines) == 0 {
 		t.Fatalf("layout: %v, %d lines", y, len(app.view.Graph.Lines))
 	}
 
@@ -167,7 +167,7 @@ func TestPackageGraph(t *testing.T) {
 	}
 
 	n := app.view.Graph.Nodes
-	if !(n[0].Y < n[1].Y && n[1].Y < n[2].Y) || app.view.Graph.Note != "3 packages, 2 imports." {
+	if n[0].Y >= n[1].Y || n[1].Y >= n[2].Y || app.view.Graph.Note != "3 packages, 2 imports." {
 		t.Fatalf("layout %d %d %d, note %q", n[0].Y, n[1].Y, n[2].Y, app.view.Graph.Note)
 	}
 

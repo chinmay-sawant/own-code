@@ -200,7 +200,8 @@ func loadPackageGraph(dirs []string) *pkgGraph {
 
 		fset := token.NewFileSet()
 
-		parsed, err := parser.ParseFile(fset, file, src, parser.ImportsOnly)
+		// A file with errors still yields its package clause and imports.
+		parsed, _ := parser.ParseFile(fset, file, src, parser.ImportsOnly)
 		if parsed == nil || parsed.Name == nil || parsed.Name.Name == "" {
 			return nil
 		}
