@@ -41,7 +41,7 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 	case id == paletteCmdBranchDeletePck:
 		return true, a.setPaletteQuery(ctx, ">Git: Delete Branch ")
 	case id == paletteCmdMinimap, id == paletteCmdInlayToggle, strings.HasPrefix(id, paletteCmdEncodingPfx), strings.HasPrefix(id, paletteCmdEOLPfx),
-		id == paletteCmdAmend, strings.HasPrefix(id, paletteCmdBranchCreatePfx), strings.HasPrefix(id, paletteCmdBranchDeletePfx),
+		id == paletteCmdReview, id == paletteCmdAmend, strings.HasPrefix(id, paletteCmdBranchCreatePfx), strings.HasPrefix(id, paletteCmdBranchDeletePfx),
 		id == paletteCmdStageHunk, id == paletteCmdUnstageHunk, id == paletteCmdStashPush, id == paletteCmdLSPToggle,
 		id == paletteCmdOpenCodePanel, id == paletteCmdOpenCodeNew, strings.HasPrefix(id, paletteCmdOCActionPrefix),
 		strings.HasPrefix(id, paletteCmdTaskPrefix), strings.HasPrefix(id, paletteCmdStashApplyPfx),
@@ -85,6 +85,8 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 		a.setFileFormat(ctx, strings.TrimPrefix(id, paletteCmdEncodingPfx), "")
 	case strings.HasPrefix(id, paletteCmdEOLPfx):
 		a.setFileFormat(ctx, "", strings.TrimPrefix(id, paletteCmdEOLPfx))
+	case id == paletteCmdReview:
+		return true, a.startCodeReview(ctx, "", "")
 	case id == paletteCmdAmend:
 		a.setSCMMode()
 

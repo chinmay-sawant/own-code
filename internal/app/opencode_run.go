@@ -260,6 +260,10 @@ type openCodeTurnParams struct {
 
 func (a *App) submitOpenCodePrompt(prompt string) error {
 	prompt = strings.TrimSpace(prompt)
+	if request, ok := reviewRequest(openCodeTypedPart(prompt)); ok {
+		a.clearOpenCodeComposer()
+		return a.startCodeReview(a.openCode.lifeCtx, request, "")
+	}
 	fail := func(msg string) error {
 		a.openCode.panelStatus = msg
 		a.refresh()
@@ -510,7 +514,7 @@ func executeOpenCodeTurn(ctx context.Context, p openCodeTurnParams) {
 			ExploreProviderID: p.subagentCfg.ExploreProviderID,
 			ExploreModelID:    p.subagentCfg.ExploreModelID,
 			Catalog:           p.models,
-			DefaultModel:      agent.PreferredDeepSeekModel,
+			DefaultModel:      agent.PreferredDefaultModel,
 			ParentTarget:      target,
 			WorktreeRoot:      root,
 			ParentSessionID:   p.sessionID,

@@ -67,6 +67,8 @@ func (a *App) changesFootPx() int {
 		note = a.branchChanges.Note
 	case "agent":
 		note = a.agentChanges.Note
+	case diffSourceReview:
+		note = a.review.fix.Note
 	}
 	if note == "" {
 		return 0
@@ -154,7 +156,7 @@ func (a *App) drawerStackHeight() int {
 // pinned is the height its section headings and conflict rows always take.
 func (a *App) changeListShape() (rows, pinned int) {
 	switch a.diffSource {
-	case "branch", "commit", "agent":
+	case "branch", "commit", "agent", diffSourceReview:
 		return len(a.sidebarChangeFiles()), 0
 	}
 

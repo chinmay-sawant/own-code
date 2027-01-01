@@ -207,7 +207,7 @@ func (a *App) opencodeAction(ctx context.Context, action string) error {
 			settings.SubagentProviderID = ""
 			settings.SubagentModelID = ""
 			a.settings.OpenCode = &settings
-			a.settingsNote = "Subagent model reset to Auto (DeepSeek default)."
+			a.settingsNote = "Subagent model reset to Auto (Ember 1.1 default)."
 			a.persistSettings()
 			return a.redrawSettings(ctx)
 		}

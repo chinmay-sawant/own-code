@@ -105,7 +105,7 @@ var subagentToolDefs = []agent.ToolDefinition{
 	{
 		Name:          ToolSpawnSubagent,
 		Description:   "Spawn a focused subagent to handle a research, planning, or staged implementation subtask. Use background: true to launch parallel subagents and collect results with subagent_wait.",
-		Schema:        json.RawMessage(`{"type":"object","properties":{"prompt":{"type":"string","description":"Focused task instructions for the subagent."},"name":{"type":"string","description":"Short label for this subagent task."},"role":{"type":"string","enum":["explore","plan","general"],"description":"Role determining tool access: explore (read-only), plan (read-only), or general (read + staged file proposals). Defaults to explore."},"model":{"type":"string","description":"Optional provider/model override from the available catalog."},"background":{"type":"boolean","description":"Run asynchronously and return immediately so multiple subagents can execute in parallel."}},"required":["prompt"],"additionalProperties":false}`),
+		Schema:        json.RawMessage(`{"type":"object","properties":{"prompt":{"type":"string","description":"Focused task instructions for the subagent."},"name":{"type":"string","description":"Short label for this subagent task."},"role":{"type":"string","enum":["explore","plan","general","review"],"description":"Role determining tool access: explore (read-only), plan (read-only), or general (read + staged file proposals), or review (read-only critical code review). Defaults to explore."},"model":{"type":"string","description":"Optional provider/model override from the available catalog."},"background":{"type":"boolean","description":"Run asynchronously and return immediately so multiple subagents can execute in parallel."}},"required":["prompt"],"additionalProperties":false}`),
 		NeedsApproval: false,
 	},
 	{
@@ -190,7 +190,7 @@ func (w *wrappedRegistry) prepareSpawn(raw json.RawMessage) (agent.PreparedCall,
 	}
 	if args.Role != "" {
 		if _, ok := LookupRole(args.Role); !ok {
-			return agent.PreparedCall{}, fmt.Errorf("spawn_subagent: invalid role %q (expected explore, plan, or general)", args.Role)
+			return agent.PreparedCall{}, fmt.Errorf("spawn_subagent: invalid role %q (expected explore, plan, general, or review)", args.Role)
 		}
 	}
 	canon, err := json.Marshal(args)
@@ -383,6 +383,7 @@ func SystemPromptAddon(resolvedDefault string, maxConcurrent int) string {
 		"Subagent delegation:",
 		fmt.Sprintf("- You can delegate focused research (`explore`), planning (`plan`), or staged implementation (`general`) subtasks using `spawn_subagent` (up to %d concurrent subagents).", maxConcurrent),
 		"- For independent subtasks, launch multiple `spawn_subagent` calls with `background: true` and collect their results together via `subagent_wait` (or inspect/stop them with `subagent_status`, `subagent_list`, and `subagent_cancel`).",
+		"- When the user asks for a code review, spawn several `review` subagents in the background, one per concern (concurrency, error handling, edge cases, tests, performance), give each the changed files and what the change is for, then merge their findings with file paths and line numbers.",
 		"- `explore` and `plan` are read-only and run in parallel; `general` stages file change proposals one writer at a time. Subagents cannot spawn nested subagents.",
 		"- " + modelLine,
 	}, "\n")

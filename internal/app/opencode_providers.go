@@ -301,8 +301,8 @@ func (a *App) applyProviderUpdate(u *openCodeProviderReply) {
 	}
 }
 
-// maybeAutoSelectDefaultModel selects the preferred DeepSeek model when no
-// parent model is saved yet and an eligible DeepSeek model is available.
+// maybeAutoSelectDefaultModel selects the default model when no
+// parent model is saved yet and an eligible default model is available.
 func (a *App) maybeAutoSelectDefaultModel() bool {
 	if a == nil {
 		return false
@@ -314,7 +314,7 @@ func (a *App) maybeAutoSelectDefaultModel() bool {
 	if st.ProviderID != "" && st.ModelID != "" {
 		return false
 	}
-	chosen, ok := agent.PreferredDeepSeekModel(a.allOpenCodeModels())
+	chosen, ok := agent.PreferredDefaultModel(a.allOpenCodeModels())
 	if !ok {
 		return false
 	}
@@ -334,7 +334,7 @@ func (a *App) effectiveSubagentModel() (providerID, modelID string, isAuto bool,
 	if st.SubagentProviderID != "" && st.SubagentModelID != "" {
 		return st.SubagentProviderID, st.SubagentModelID, false, true
 	}
-	if m, ok := agent.PreferredDeepSeekModel(a.allOpenCodeModels()); ok {
+	if m, ok := agent.PreferredDefaultModel(a.allOpenCodeModels()); ok {
 		return m.ProviderID, m.ID, true, true
 	}
 	return "", "", true, true
@@ -350,7 +350,7 @@ func (a *App) effectiveExploreModel() (providerID, modelID string, isAuto bool) 
 	if st.SubagentProviderID != "" && st.SubagentModelID != "" {
 		return st.SubagentProviderID, st.SubagentModelID, true
 	}
-	if m, ok := agent.PreferredDeepSeekModel(a.allOpenCodeModels()); ok {
+	if m, ok := agent.PreferredDefaultModel(a.allOpenCodeModels()); ok {
 		return m.ProviderID, m.ID, true
 	}
 	return "", "", true

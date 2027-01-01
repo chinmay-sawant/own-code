@@ -110,6 +110,11 @@ func (a *App) currentFileNav() *modifiedNav {
 		nav.Select(a.agentPath)
 		return nav
 	}
+	if a.mode == "changes" && a.diffSource == diffSourceReview {
+		nav := newModifiedNav(a.review.fix)
+		nav.Select(a.reviewFixPath())
+		return nav
+	}
 	if a.mode == "changes" && a.diffSource == "branch" {
 		nav := newModifiedNav(a.branchChanges)
 		nav.Select(a.branchPath)
@@ -166,6 +171,9 @@ func (a *App) fileNavViewState() fileNavView {
 	}
 	if a.mode == "changes" && a.diffSource == "agent" {
 		file = findFile(a.agentChanges.Files, path)
+	}
+	if a.mode == "changes" && a.diffSource == diffSourceReview {
+		file = findFile(a.review.fix.Files, path)
 	}
 	if a.mode == "changes" && a.diffSource == "commit" {
 		file = nil

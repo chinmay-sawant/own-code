@@ -548,6 +548,7 @@ type App struct {
 	settingsTab           string
 	settingsNote          string
 	openCode              openCodeRuntime
+	review                codeReviewState
 	keymapCapture         string
 	keymapPendingAction   string
 	keymapPendingChord    string
@@ -831,6 +832,7 @@ func NewWithLimit(root string, limit int) (*App, error) {
 		settingsTab:        "appearance",
 		settings:           zeroSettings(),
 		openCode:           newOpenCodeRuntime(),
+		review:             newCodeReviewState(),
 	}
 	a.term.SetNotify(a.requestTerminalFrame)
 	a.startDirLoader()

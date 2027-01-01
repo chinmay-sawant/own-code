@@ -33,6 +33,10 @@ func (a *App) notificationCenterView() notificationCenterView {
 		Open:  a.notificationOpen,
 		Count: len(a.notificationHistory) + len(a.activityTasks),
 	}
+	v.Reminder = a.reviewReminderViewState()
+	if v.Reminder.Show {
+		v.Count++
+	}
 
 	ids := make([]int, 0, len(a.activityTasks))
 	for id := range a.activityTasks {

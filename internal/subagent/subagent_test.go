@@ -1216,8 +1216,8 @@ func TestApprovalAndBindContextInGeneralRole(t *testing.T) {
 
 func TestRolesAndDisabledManager(t *testing.T) {
 	roles := ValidRoles()
-	if len(roles) != 3 {
-		t.Fatalf("len(ValidRoles) = %d, want 3", len(roles))
+	if len(roles) != 4 {
+		t.Fatalf("len(ValidRoles) = %d, want 4", len(roles))
 	}
 	if _, ok := LookupRole("EXPLORE"); !ok {
 		t.Fatal("LookupRole should be case-insensitive")

@@ -16,13 +16,31 @@ drawn on screen: follow **`skills/ownframe-ui/SKILL.md`**. (Claude Code reads th
 
 Implementation notes: `documentation/ui-rendering-and-debugging.md`.
 
+## Testing on low RAM (all agents: Claude, Codex, Antigravity)
+
+This machine is low on RAM.
+
+- **Do not run `make test`, `go test ./...` or a whole `./internal/app` run** by default.
+- **Run only the tests for what you changed**, picked by package and `-run` name, serially, with
+  capped memory and CPU:
+
+  ```sh
+  GOMAXPROCS=4 GOMEMLIMIT=2GiB xvfb-run -a \
+    go test -p 1 -parallel 2 -run '^(TestYourChange|TestAnother)$' ./internal/app
+  ```
+
+  Drop `xvfb-run -a` when a display is available.
+- If `make test` really has to run, run it the same optimised way, and say why first:
+  `GOMAXPROCS=4 GOMEMLIMIT=2GiB GOFLAGS='-p=1' make test`.
+- In your report, name the tests you ran and say that the rest were not run.
+
 ## Rules in short
 
 - Use only CSS that the compatibility matrix lists as implemented. Unsupported CSS is ignored
   silently.
 - Do not start a second copy of the app if the user already has it running.
 - Look at a screenshot before you call a UI change done.
-- Tests run serially: `go test -p 1 ./...` (under `xvfb-run -a` when headless).
-  `TestSettingsThemesAndSelection` was already failing before the UI work; report it, do not hide it.
+- Testing: follow **Testing on low RAM** below. `TestSettingsThemesAndSelection` was already failing
+  before the UI work; if you run it and it fails, report it, do not hide it.
 - Editing an HTML template needs `go generate ./internal/app`.
 - Do not remove the `replace` lines in `go.mod` or merge dependency branches to `master` unless asked.

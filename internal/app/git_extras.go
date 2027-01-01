@@ -9,6 +9,7 @@ import (
 // Palette ids for the git extras. Typed ids carry their argument after the
 // colon, the same way compare and stash-apply do.
 const (
+	paletteCmdReview          = "git-review"
 	paletteCmdAmend           = "git-amend"
 	paletteCmdBranchNew       = "git-branch-new"
 	paletteCmdBranchDeletePck = "git-branch-delete-pick"
@@ -21,6 +22,7 @@ const (
 // gitExtraCatalog lists the static palette rows of the git extras.
 func gitExtraCatalog() []paletteRow {
 	return []paletteRow{
+		{Cmd: paletteCmdReview, Name: "Git: Review Changes", Dir: "Reviewer subagents check staged or uncommitted changes before you commit"},
 		{Cmd: paletteCmdAmend, Name: "Git: Amend Last Commit", Dir: "Replace the last commit with the staged changes and a new message"},
 		{Cmd: paletteCmdBranchNew, Name: "Git: Create Branch…", Dir: "Create a branch at HEAD and switch to it"},
 		{Cmd: paletteCmdBranchDeletePck, Name: "Git: Delete Branch…", Dir: "Delete a merged local branch (asks first)"},
@@ -258,6 +260,7 @@ func (a *App) doAmend(ctx context.Context) error {
 		return nil
 	}
 
+	committed := a.beforeCommit(ctx)
 	if _, err := gitBytes(ctx, a.gitDir(), amendArgs(msg)...); err != nil {
 		a.commitDialogErr = err.Error()
 		a.refreshAfterSCMMutation(ctx)
@@ -271,6 +274,7 @@ func (a *App) doAmend(ctx context.Context) error {
 	a.commitDialogOpen = false
 	a.endAmend(false)
 	a.commitDialogErr = ""
+	committed(subject)
 	a.refreshAfterSCMMutation(ctx)
 	a.showToast("success", "Commit amended", a.inRepo(fmt.Sprint(subject)))
 	a.refresh()

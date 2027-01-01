@@ -25,7 +25,7 @@
   {{if .InlineCard.ModelMenu}}
   <div class="inline-card-picker" id="inline-card-picker" role="listbox" aria-label="Inline model picker">
     {{if eq .InlineCard.ModelMenu "subagent"}}
-    <button class="inline-card-picker-item{{if and .InlineCard.SubagentEnabled .InlineCard.SubagentAuto}} active{{end}}" id="inline-card-pick-sub-auto" data-action="inline-card-model-pick:subagent:auto" type="button" role="option">Auto (DeepSeek default)</button>
+    <button class="inline-card-picker-item{{if and .InlineCard.SubagentEnabled .InlineCard.SubagentAuto}} active{{end}}" id="inline-card-pick-sub-auto" data-action="inline-card-model-pick:subagent:auto" type="button" role="option">Auto (Ember 1.1 default)</button>
     <button class="inline-card-picker-item{{if not .InlineCard.SubagentEnabled}} active{{end}}" id="inline-card-pick-sub-off" data-action="inline-card-model-pick:subagent:off" type="button" role="option">Off (disable subagents)</button>
     {{end}}
     {{range .InlineCard.ModelGroups}}

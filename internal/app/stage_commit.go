@@ -278,6 +278,7 @@ func (a *App) openCommitDialog(ctx context.Context) error {
 
 	a.commitDialogOpen = true
 	a.commitDialogErr = ""
+	a.remindBeforeCommit(ctx)
 	a.refresh()
 
 	return a.page.Form().Focus(ctx, "commit-message")
@@ -392,6 +393,7 @@ func (a *App) doCommit(ctx context.Context) error {
 		args = append(args, "-m", body)
 	}
 
+	committed := a.beforeCommit(ctx)
 	if _, err := gitBytes(ctx, a.gitDir(), args...); err != nil {
 		a.commitDialogErr = err.Error()
 		a.refreshAfterSCMMutation(ctx)
@@ -403,6 +405,7 @@ func (a *App) doCommit(ctx context.Context) error {
 	a.commitDialogOpen = false
 	a.commitDialogMsg = ""
 	a.commitDialogErr = ""
+	committed(subject)
 	a.refreshAfterSCMMutation(ctx)
 	a.showToast("success", "Committed", a.inRepo(subject))
 	a.refresh()

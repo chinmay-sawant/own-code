@@ -79,6 +79,8 @@ func (a *App) diffViewPath() string {
 		return a.branchPath
 	case "agent":
 		return a.agentPath
+	case diffSourceReview:
+		return a.reviewFixPath()
 	default:
 		return a.diffPath
 	}
@@ -93,12 +95,15 @@ func (a *App) fillDiff(v *View) {
 	if a.diffSource == "agent" {
 		active = a.agentChanges
 	}
+	if a.diffSource == diffSourceReview {
+		active = a.review.fix
+	}
 
 	// Working-tree sections keep staged rows above unstaged rows. Branch and
 	// commit diffs keep the single combined list.
 	stagedAll := active.Staged
 	unstagedAll := active.Unstaged
-	sectioned := a.diffSource != "branch" && a.diffSource != "commit" && a.diffSource != "agent"
+	sectioned := a.diffSource != "branch" && a.diffSource != "commit" && a.diffSource != "agent" && a.diffSource != diffSourceReview
 	if sectioned && len(stagedAll) == 0 && len(unstagedAll) == 0 {
 		unstagedAll = active.Files
 	}
@@ -137,6 +142,9 @@ func (a *App) fillDiff(v *View) {
 	}
 	if a.diffSource == "agent" {
 		selected = a.agentPath
+	}
+	if a.diffSource == diffSourceReview {
+		selected = a.reviewFixPath()
 	}
 	if a.diffSource == "commit" {
 		selected = a.commitFile
@@ -304,6 +312,9 @@ func (a *App) sidebarChangeFiles() []changedFile {
 	if a.diffSource == "agent" {
 		return a.agentChanges.Files
 	}
+	if a.diffSource == diffSourceReview {
+		return a.review.fix.Files
+	}
 	if a.diffSource == "branch" {
 		return a.branchChanges.Files
 	}
@@ -423,7 +434,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		v.Truncated = doc.Truncated
 		v.Outline = doc.Outline
 
-		if d.Source == "commit" || d.Source == "branch" {
+		if d.Source == "commit" || d.Source == "branch" || d.Source == diffSourceReview {
 			v.Status = file.Status
 		} else {
 			v.Status = a.statuses[doc.Path]
@@ -447,7 +458,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 			v.EOL = meta.EOL
 			v.Indent = meta.Indent
 		}
-		if d.Source == "commit" || d.Source == "branch" {
+		if d.Source == "commit" || d.Source == "branch" || d.Source == diffSourceReview {
 			v.Status = file.Status
 		} else {
 			v.Status = a.statuses[file.Path]
@@ -622,6 +633,9 @@ func (a *App) rebuildDiffRows() {
 	if a.diffSource == "branch" {
 		file = findFile(a.branchChanges.Files, a.branchPath)
 	}
+	if a.diffSource == diffSourceReview {
+		file = findFile(a.review.fix.Files, a.reviewFixPath())
+	}
 	if a.diffSource == "agent" {
 		a.diffRowsSeq++
 		a.diffRowsGen = a.diffRowsSeq
@@ -634,7 +648,7 @@ func (a *App) rebuildDiffRows() {
 		return
 	}
 
-	if file.TotalLines == 0 && !file.Oversized && a.diffSource != "branch" {
+	if file.TotalLines == 0 && !file.Oversized && a.diffSource != "branch" && a.diffSource != diffSourceReview {
 		file.TotalLines = a.fileTotalLines(file.Path)
 	}
 
@@ -664,9 +678,12 @@ func (a *App) rebuildDiffRows() {
 	} else {
 		a.diffRows = diffRowsUnified(*file, lang)
 	}
-	if a.diffSource == "branch" {
+	if a.diffSource == "branch" || a.diffSource == diffSourceReview {
 		rows := a.diffRows[:0]
 		for _, row := range a.diffRows {
+			if a.diffSource == diffSourceReview {
+				row.HasRevert, row.EditLine, row.EditID = false, 0, ""
+			}
 			if row.Kind != rowExpand {
 				rows = append(rows, row)
 			}
