@@ -11,6 +11,7 @@ All notable changes are listed here. The format follows
 - Line-number menu, run marker beside tests, quick-fix lightbulb and line history.
 - Peek Definition, call hierarchy, find implementations, code graph and Go package graph.
 - Explorer rows: Open in Integrated Terminal and Run Tests in File or Folder.
+- Four color themes: Mono and Mono Light (quiet, minimal) and Tide and Tide Light (deep sea teal).
 
 ### Changed
 - "Copy Path" is now "Copy Relative Path" and "Go to Package" is now "Go to Import".

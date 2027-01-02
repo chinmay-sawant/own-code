@@ -207,7 +207,7 @@ func TestLightThemeFileIconsRenderWithContrast(t *testing.T) {
 
 	darkBadges := collectBadges("midnight")
 
-	for _, themeID := range []string{"light", "solarized", "ember-light"} {
+	for _, themeID := range []string{"light", "solarized", "ember-light", "mono-light", "tide-light"} {
 		lightBadges := collectBadges(themeID)
 
 		for _, label := range []string{"Mk", "Md", "Tx", "Go", "Cs"} {

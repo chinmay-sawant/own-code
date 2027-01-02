@@ -94,7 +94,7 @@ func TestMatchOSThemeFollowsTheSystem(t *testing.T) {
 func TestThemeIsDark(t *testing.T) {
 	t.Parallel()
 
-	for id, want := range map[string]bool{"midnight": true, "light": false, "solarized": false, "nord": true, "contrast": true, "ember-light": false} {
+	for id, want := range map[string]bool{"midnight": true, "light": false, "solarized": false, "nord": true, "contrast": true, "ember-light": false, "mono": true, "mono-light": false, "tide": true, "tide-light": false} {
 		if got := themeIsDark(id); got != want {
 			t.Fatalf("themeIsDark(%s) = %v", id, got)
 		}

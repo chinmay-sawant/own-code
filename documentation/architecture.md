@@ -172,7 +172,7 @@ Proposal review: write tools stage file bytes in private per-session directories
 
 ## Themes
 
-`themes.go` holds `themeCatalog()` (ten themes today); each is a row of
+`themes.go` holds `themeCatalog()` (fourteen themes today); each is a row of
 colors turned into CSS by `themeCSS` and applied with `page.SetTheme`
 (`activeThemeCSS`). Terminal palettes derive from the same theme id
 (`termPaletteFor`).
