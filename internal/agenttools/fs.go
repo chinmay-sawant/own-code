@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -79,15 +80,40 @@ func (r *registry) resolve(rel string) (string, error) {
 // ErrSensitive is returned when a path names a secret-bearing or git-ignored file.
 var ErrSensitive = errors.New("agenttools: path is sensitive or git-ignored and excluded from agent access")
 
+type ignoredSnapshot struct {
+	mu   sync.Mutex
+	set  []string
+	done bool
+}
+
+func (r *registry) ignoredSet(ctx context.Context) []string {
+	s := r.ignored
+	if s == nil {
+		set, _ := ignoredSet(ctx, r.root)
+		return set
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.done {
+		set, err := ignoredSet(ctx, r.root)
+		if err != nil {
+			return nil // try again on the next call
+		}
+		s.set, s.done = set, true
+	}
+	return s.set
+}
+
 // ignoredSet lists git-ignored files and directories (slash paths; dirs end
 // in "/") under root. Outside a git repository, or if git fails, it is empty.
-func ignoredSet(ctx context.Context, root string) []string {
+func ignoredSet(ctx context.Context, root string) ([]string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	cmd := remote.CommandContext(cctx, "git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	hideConsoleWindow(cmd.Cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var set []string
 	for _, e := range strings.Split(string(out), "\x00") {
@@ -95,7 +121,7 @@ func ignoredSet(ctx context.Context, root string) []string {
 			set = append(set, e)
 		}
 	}
-	return set
+	return set, nil
 }
 
 func isIgnored(set []string, rel string) bool {
@@ -146,7 +172,7 @@ func readFileTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := ignoredSet(ctx, r.root)
+				set := r.ignoredSet(ctx)
 				if rr, e := filepath.Rel(r.root, real); blocked(set, rel) || (e == nil && blocked(set, rr)) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
@@ -213,7 +239,7 @@ func listFilesTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := ignoredSet(ctx, r.root)
+				set := r.ignoredSet(ctx)
 				if blocked(set, rel) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
@@ -280,7 +306,7 @@ func searchFilesTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := ignoredSet(ctx, r.root)
+				set := r.ignoredSet(ctx)
 				if blocked(set, rel) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}

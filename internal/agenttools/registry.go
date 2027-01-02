@@ -98,6 +98,8 @@ type registry struct {
 	// sandboxShell runs run_shell inside bubblewrap after the autopilot
 	// command policy approves it; without bubblewrap the tool refuses to run.
 	sandboxShell bool
+	// ignored, when set, keeps the git-ignored list for the registry's life.
+	ignored *ignoredSnapshot
 }
 
 // Option configures a registry.
@@ -158,6 +160,13 @@ func SandboxedShellIf(on bool) Option {
 // file in the proposal worktree is left in place for inspection).
 func WithProposalSink(f func(ctx context.Context, p Proposal) error) Option {
 	return func(r *registry) error { r.sink = f; return nil }
+}
+
+// WithIgnoredSnapshot lists the git-ignored files once and reuses the list, so
+// a short-lived read-only run does not start git for every tool call. Secrets
+// stay blocked by name whenever they appear.
+func WithIgnoredSnapshot() Option {
+	return func(r *registry) error { r.ignored = &ignoredSnapshot{}; return nil }
 }
 
 // NewRegistry captures the worktree root (absolute, symlinks resolved) and
