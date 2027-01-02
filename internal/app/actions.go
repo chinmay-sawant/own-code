@@ -917,7 +917,7 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		}
 
 		a.treeOffset += rows
-		a.clampTreeOffset(a.view.TreeTotal, a.treeVisibleRows())
+		a.clampTreeOffset(a.view.TreeTotal)
 		err := a.showTreeScroll(ctx)
 		a.keepTreeFocus(ctx)
 
@@ -951,7 +951,7 @@ func (a *App) keepTreeFocus(ctx context.Context) {
 // scrollTree moves the explorer window by rows.
 func (a *App) scrollTree(rows int) {
 	a.treeOffset += rows
-	a.clampTreeOffset(a.view.TreeTotal, a.treeVisibleRows())
+	a.clampTreeOffset(a.view.TreeTotal)
 	a.refresh()
 }
 
@@ -1196,7 +1196,7 @@ func (a *App) treeKeyDown(ctx context.Context, key string) (bool, error) {
 
 		index = 0
 	case "end":
-		a.treeOffset = max(0, a.view.TreeTotal-a.treeVisibleRows())
+		a.treeOffset = a.maxTreeOffset(a.view.TreeTotal)
 		a.refresh()
 
 		if err := a.page.Redraw(ctx); err != nil {
@@ -1699,10 +1699,7 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 
 	if a.treeDrag {
 		offset := a.treeDragAt + int(travel*a.treeScale+roundHalf)
-		maxOffset := a.view.TreeTotal - a.treeVisibleRows()
-		if maxOffset < 0 {
-			maxOffset = 0
-		}
+		maxOffset := a.maxTreeOffset(a.view.TreeTotal)
 
 		if offset < 0 {
 			offset = 0

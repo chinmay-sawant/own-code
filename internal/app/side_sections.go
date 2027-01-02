@@ -96,7 +96,7 @@ func (a *App) toggleSideSection(name string) {
 		return
 	}
 
-	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders)+a.explorerEditRows(), a.treeVisibleRows())
+	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders) + a.explorerEditRows())
 	a.refresh()
 }
 

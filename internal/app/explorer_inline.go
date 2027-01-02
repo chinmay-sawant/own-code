@@ -100,5 +100,5 @@ func (a *App) revealTreeRow(path string) {
 		a.treeOffset = index - visible + 2
 	}
 
-	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders)+a.explorerEditRows(), visible)
+	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders) + a.explorerEditRows())
 }
