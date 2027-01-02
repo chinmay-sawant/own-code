@@ -32,7 +32,11 @@ func TestIgnoredSnapshotListsOnce(t *testing.T) {
 	}
 	ctx := context.Background()
 	list := func(r *registry) bool {
-		return strings.Contains(strings.Join(r.ignoredSet(ctx), "\n"), "build.log")
+		set, err := r.ignoredSet(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Contains(strings.Join(set, "\n"), "build.log")
 	}
 	if list(once) || list(fresh) {
 		t.Fatal("nothing is ignored yet")

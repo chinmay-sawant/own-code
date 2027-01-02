@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/remote"
 
 	"github.com/chinmay-sawant/own-code/internal/sensitive"
+	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
 const (
@@ -86,34 +88,42 @@ type ignoredSnapshot struct {
 	done bool
 }
 
-func (r *registry) ignoredSet(ctx context.Context) []string {
+func (r *registry) ignoredSet(ctx context.Context) ([]string, error) {
 	s := r.ignored
 	if s == nil {
-		set, _ := ignoredSet(ctx, r.root)
-		return set
+		return ignoredSet(ctx, r.root)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.done {
 		set, err := ignoredSet(ctx, r.root)
 		if err != nil {
-			return nil // try again on the next call
+			return nil, err // try again on the next call
 		}
 		s.set, s.done = set, true
 	}
-	return s.set
+	return s.set, nil
 }
 
+// ErrIgnoredUnknown is returned when git cannot say which files of a repository
+// are ignored: reading on would expose them.
+var ErrIgnoredUnknown = errors.New("agenttools: could not list git-ignored files, so project files are not read")
+
 // ignoredSet lists git-ignored files and directories (slash paths; dirs end
-// in "/") under root. Outside a git repository, or if git fails, it is empty.
+// in "/") under root. It is empty outside a git repository, and an error when
+// git fails inside one.
 func ignoredSet(ctx context.Context, root string) ([]string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := remote.CommandContext(cctx, "git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	name, args := ignoredCommand(runtime.GOOS, root)
+	cmd := remote.CommandContext(cctx, name, args...) //nolint:gosec // fixed launcher and subcommand; the root is the operator's own
 	hideConsoleWindow(cmd.Cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, err
+		if inRepository(root) {
+			return nil, ErrIgnoredUnknown
+		}
+		return nil, nil
 	}
 	var set []string
 	for _, e := range strings.Split(string(out), "\x00") {
@@ -122,6 +132,39 @@ func ignoredSet(ctx context.Context, root string) ([]string, error) {
 		}
 	}
 	return set, nil
+}
+
+// ignoredCommand is the listing command for root. A Windows process runs git
+// inside the distro for a \\wsl$ folder, as the app's other git calls do.
+func ignoredCommand(goos, root string) (string, []string) {
+	list := []string{"ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"}
+	if goos == "windows" && !remote.IsRemotePath(root) {
+		if distro, sub, ok := wsl.ParseWSLRoot(root); ok {
+			return "wsl.exe", append([]string{"-d", distro, "--exec", "git", "-C", sub}, list...)
+		}
+	}
+	return "git", append([]string{"-C", root}, list...)
+}
+
+// inRepository reports whether root or a folder above it is a git checkout:
+// a .git file (linked worktree), or a .git folder with a HEAD.
+func inRepository(root string) bool {
+	for dir := root; ; {
+		git := filepath.Join(dir, ".git")
+		if st, err := remote.Stat(git); err == nil {
+			if !st.IsDir() {
+				return true
+			}
+			if _, err := remote.Stat(filepath.Join(git, "HEAD")); err == nil {
+				return true
+			}
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return false
+		}
+		dir = up
+	}
 }
 
 func isIgnored(set []string, rel string) bool {
@@ -172,7 +215,10 @@ func readFileTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := r.ignoredSet(ctx)
+				set, err := r.ignoredSet(ctx)
+				if err != nil {
+					return Output{}, err
+				}
 				if rr, e := filepath.Rel(r.root, real); blocked(set, rel) || (e == nil && blocked(set, rr)) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
@@ -239,7 +285,10 @@ func listFilesTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := r.ignoredSet(ctx)
+				set, err := r.ignoredSet(ctx)
+				if err != nil {
+					return Output{}, err
+				}
 				if blocked(set, rel) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
@@ -306,7 +355,10 @@ func searchFilesTool() tool {
 				if err != nil {
 					return Output{}, err
 				}
-				set := r.ignoredSet(ctx)
+				set, err := r.ignoredSet(ctx)
+				if err != nil {
+					return Output{}, err
+				}
 				if blocked(set, rel) {
 					return Output{}, fmt.Errorf("%w: %s", ErrSensitive, a.Path)
 				}
