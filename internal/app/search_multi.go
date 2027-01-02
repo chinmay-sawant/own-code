@@ -294,6 +294,7 @@ func searchComposite(ctx context.Context, ws *workspace, roots []searchRoot, mis
 				if filter != nil {
 					excluded = filter.excludedBySearch(rel, meta.Ignored)
 				}
+				excluded = excluded || meta.Ignored && unlisted(meta.Name)
 
 				files = append(files, search.FileCandidate{Path: meta.Path, Excluded: excluded, Oversized: !searchEligibleFile(meta)})
 			}

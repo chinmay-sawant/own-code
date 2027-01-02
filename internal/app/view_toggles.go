@@ -56,6 +56,7 @@ func (a *App) setSplit(split bool) {
 
 // showToast publishes one message card.
 func (a *App) showToast(kind, title, message string) {
+	title, message = shortPath(title), shortPath(message)
 	a.recordNotification(kind, title, message)
 	a.toast = toastView{Show: true, Kind: kind, Title: title, Message: message, until: time.Now().Add(toastLifetime)}
 

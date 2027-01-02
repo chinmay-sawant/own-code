@@ -82,8 +82,7 @@ func (a *App) openCodeSelectedModel() (providerID, modelID string) {
 			break
 		}
 	}
-	st := a.openCodeSettingsView()
-	return st.ProviderID, st.ModelID
+	return a.effectiveParentModel()
 }
 
 // fillOpenCodeChrome fills the dock, model, and history view fields.
@@ -163,6 +162,7 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	// Filtering comes last: the labels and states above describe the whole list.
 	if v.ModelMenuOpen {
 		all := len(v.ModelGroups)
+		v.ModelGroups, v.ModelProviderLabel = a.filterOpenCodeModelSubscription(v.ModelGroups)
 		v.ModelGroups = filterOpenCodeModelGroups(v.ModelGroups, a.openCode.modelFilter)
 		v.ModelNoMatch = all > 0 && len(v.ModelGroups) == 0
 		v.ModelReloading = a.openCodeModelsReloading()
@@ -253,6 +253,9 @@ func (a *App) openCodeChromeAction(action string) error {
 		a.openCode.modelMenuX, a.openCode.modelMenuY, a.openCode.modelMenuW, a.openCode.modelMenuH = 0, 0, 0, 0
 		a.focusOpenCodeModelFilter()
 		a.refresh()
+		return nil
+	case action == openCodeModelProviderAction:
+		a.cycleOpenCodeModelSubscription()
 		return nil
 	case action == "opencode-panel-model-refresh":
 		a.reloadOpenCodeModels()

@@ -388,7 +388,7 @@ func (a *App) launchDebug(ctx context.Context, adapterCmd string, adapterArgs []
 	ds.paused = false
 	ds.status = "starting"
 	if a.ws != nil && a.ws.composite() {
-		appendDebugOutputLocked(ds, "Debugging in "+dir)
+		appendDebugOutputLocked(ds, "Debugging in "+shortPath(dir))
 	}
 	ds.mu.Unlock()
 

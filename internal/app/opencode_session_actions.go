@@ -30,8 +30,7 @@ func (a *App) openCodeRequestNotice() string {
 	if !a.anyOpenCodeConnected() {
 		return "Offline: showing cached history. A new request needs a connected provider and a selected model."
 	}
-	st := openCodeSettingsValue(a.settings.OpenCode)
-	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(st.ProviderID, st.ModelID)); !ok {
+	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(a.effectiveParentModel())); !ok {
 		return "A new request needs an available model. Choose one from the model menu."
 	}
 	return ""
@@ -103,7 +102,7 @@ func (a *App) openCodeOtherWorkspaceSessions() []openCodePanelOtherRow {
 		if title == "" {
 			title = "Untitled session"
 		}
-		rows = append(rows, openCodePanelOtherRow{ID: s.ID, Title: title, Root: s.WorkspaceRoot})
+		rows = append(rows, openCodePanelOtherRow{ID: s.ID, Title: title, Root: shortPath(s.WorkspaceRoot)})
 		if len(rows) == 8 {
 			break
 		}

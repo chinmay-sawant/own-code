@@ -1267,6 +1267,13 @@ func (a *App) dialogOpen() bool {
 		a.commitDialogOpen || a.fileMenu || a.browseOpen || a.graphShowing()
 }
 
+// dialogThumbs are the scrollbars inside dialogs, the only drags that work
+// while one is open.
+var dialogThumbs = map[string]bool{
+	"search-thumb": true, "pal-thumb": true, "browse-thumb": true,
+	"browse-scroll": true, "settings-thumb": true, "settings-rail": true,
+}
+
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.editorPressClaimed = false
@@ -1280,8 +1287,11 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 			return false, err
 		}
 	}
-	if a.graphShowing() {
-		return false, nil // nothing behind the overlay drags
+	if a.dialogOpen() && !dialogThumbs[box.ID] {
+		// Taking the press stops every app drag and the page text selection,
+		// which can reach text behind the dialog. A press that does not move
+		// still clicks. Fields are left alone for their own caret drag.
+		return box.Tag != "input" && box.Tag != "textarea", nil
 	}
 	// The inline card roams by its header in every direction. Buttons inside
 	// carry their own ids, so they never reach this branch.
@@ -1293,16 +1303,11 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		a.cardStartTop = a.inlineCard.Top
 		return true, nil
 	}
-	// Both side handles come after the dialogs in the document, so they are
-	// hit through a backdrop. Take the press, but resize nothing behind it.
-	if (box.ID == openCodeDockGripID || box.ID == "drawer-resize") && a.dialogOpen() {
-		return true, nil
-	}
 	if box.ID == openCodeDockGripID && a.openCode.panelOpen {
 		a.startOpenCodeDockDrag()
 		return true, nil
 	}
-	if box.ID == "term-body" && a.termOpen && !a.dialogOpen() {
+	if box.ID == "term-body" && a.termOpen {
 		a.termSel = termSelection{dragging: true}
 		return true, nil
 	}

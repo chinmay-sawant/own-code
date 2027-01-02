@@ -118,9 +118,9 @@ func (a *App) buildView() View {
 		OpenCodeSubagentMaxConcurrent: subagentMaxConc,
 		OpenCodeMaxStepsLabel:         formatStepLimitLabel(opencodeSettings.MaxSteps, agent.DefaultMaxSteps),
 		OpenCodeSubagentStepsLabel:    formatStepLimitLabel(opencodeSettings.SubagentMaxSteps, subagent.DefaultMaxSteps),
-		Workspace:                     workspace,
-		WorkspaceLabel:                clipRunes(workspace, 20),
-		GitRoot:                       a.ws.Root,
+		Workspace:                     shortPath(workspace),
+		WorkspaceLabel:                clipRunes(shortPath(workspace), 20),
+		GitRoot:                       shortPath(a.ws.Root),
 		Branch:                        a.changes.Branch,
 		NoGit:                         a.changes.Branch == "no git",
 		Changed:                       len(a.changes.Files) + len(a.changes.Conflicts),
@@ -129,7 +129,7 @@ func (a *App) buildView() View {
 		WatchNote:                     a.watchNote,
 		FilterNote:                    a.filterNote(),
 		DirLoadNote:                   a.dirLoadNote,
-		HoverPath:                     a.displayPath(a.hoverPath),
+		HoverPath:                     shortPath(a.displayPath(a.hoverPath)),
 		Dirty:                         a.dirtyCount(),
 		Toast:                         a.toast,
 		Notifications:                 a.notificationCenterView(),
@@ -157,14 +157,14 @@ func (a *App) buildView() View {
 	if a.fileMenu || a.projectOpen || a.recentOpen {
 		v.RecentFlyX = a.recentFlyoutX()
 		v.RecentFlyY = a.recentFlyoutY()
-		v.RecentRoots = a.recentRootRows()
-		v.QuickRoots = a.quickRootRows()
+		v.RecentRoots = titleRows(a.recentRootRows())
+		v.QuickRoots = titleRows(a.quickRootRows())
 	}
 	if a.browseOpen {
-		v.BrowseRoot = a.browseRoot
-		v.BrowseName = clipBrowsePath(winW, a.browseDisplayName())
+		v.BrowseRoot = shortPath(a.browseRoot)
+		v.BrowseName = clipBrowsePath(winW, shortPath(a.browseDisplayName()))
 		v.BrowseQuery = clampFieldLen(a.browseFilter)
-		v.BrowseEntries = a.browseWindowedEntries()
+		v.BrowseEntries = titleRows(a.browseWindowedEntries())
 		v.BrowseTotal = len(a.browseFilteredEntries())
 	}
 	if a.settingsOpen {
@@ -282,7 +282,7 @@ func (a *App) buildView() View {
 
 	if doc := a.groupDoc(0); doc != nil {
 		v.Active = doc.Path
-		v.ActiveDir = dirName(doc.Path)
+		v.ActiveDir = shortPath(dirName(doc.Path))
 		v.ActiveName = baseName(doc.Path)
 		v.Lang = doc.Lang
 		v.LangLabel = languageInfo(doc.Lang).Label

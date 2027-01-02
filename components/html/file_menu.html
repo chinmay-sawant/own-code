@@ -8,7 +8,7 @@
     {{if .RecentOpen}}
     <div class="recent-flyout" id="recent-flyout" role="menu" aria-label="Recently opened projects" style="left:{{.RecentFlyX}}px;top:{{.RecentFlyY}}px">
       {{range .RecentRoots}}
-      <button class="file-item recent-item{{if .Active}} on{{end}}" id="recent-{{.Path}}" data-action="project-open-path:{{.Path}}" type="button" title="{{.Path}}">{{.Name}}</button>
+      <button class="file-item recent-item{{if .Active}} on{{end}}" id="recent-{{.Path}}" data-action="project-open-path:{{.Path}}" type="button" title="{{.Title}}">{{.Name}}</button>
       {{else}}
       <span class="recent-empty">No recent projects</span>
       {{end}}
@@ -41,7 +41,7 @@
     <div class="browse-list-wrap">
       <div class="browse-list" id="browse-list">
       {{range .BrowseEntries}}
-      <button class="file-item browse-item" id="browse-{{.Path}}" data-action="browse-enter:{{.Path}}" type="button" title="{{.Path}}">{{.Name}}</button>
+      <button class="file-item browse-item" id="browse-{{.Path}}" data-action="browse-enter:{{.Path}}" type="button" title="{{.Title}}">{{.Name}}</button>
       {{else}}
       {{if .BrowseQuery}}<span class="recent-empty">No matching folders</span>{{else}}<span class="recent-empty">No subfolders</span>{{end}}
       {{end}}

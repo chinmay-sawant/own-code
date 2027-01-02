@@ -3,8 +3,10 @@ package app
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
 )
 
@@ -35,7 +37,7 @@ func (a *App) onOpenCodeModelFilterChange(text string) {
 // focusOpenCodeModelFilter puts the caret in the filter box once the menu has
 // been laid out, so typing narrows the list straight away.
 func (a *App) focusOpenCodeModelFilter() {
-	a.openCode.modelFilter = ""
+	a.openCode.modelFilter, a.openCode.modelSubscription = "", ""
 	if !a.openCode.modelMenuOpen || a.page == nil {
 		return
 	}
@@ -64,6 +66,71 @@ func filterOpenCodeModelGroups(groups []openCodeModelGroupRow, query string) []o
 		}
 	}
 	return out
+}
+
+const openCodeModelProviderAction = "opencode-panel-model-provider"
+
+// openCodeSubscriptions lists the backends that offer a model right now, and
+// the backend of each model key.
+func (a *App) openCodeSubscriptions() ([]string, map[string]string) {
+	byKey := map[string]string{}
+	found := map[string]bool{}
+	for _, m := range agent.FilterEligible(a.allOpenCodeModels()) {
+		id := agent.BackendIDForModel(m)
+		byKey[m.ProviderID+"/"+m.ID] = id
+		found[id] = true
+	}
+	var ids []string
+	for _, id := range []string{agent.BackendOpenCode, agent.BackendCodex, agent.BackendClaude, agent.BackendAntigravity} {
+		if found[id] {
+			ids = append(ids, id)
+		}
+	}
+	return ids, byKey
+}
+
+// cycleOpenCodeModelSubscription steps All, each connected subscription, All.
+// It only narrows the list; the chosen model is left alone.
+func (a *App) cycleOpenCodeModelSubscription() {
+	ids, _ := a.openCodeSubscriptions()
+	next := slices.Index(ids, a.openCode.modelSubscription) + 1
+	a.openCode.modelSubscription = ""
+	if next < len(ids) {
+		a.openCode.modelSubscription = ids[next]
+	}
+	a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
+	a.refresh()
+}
+
+// filterOpenCodeModelSubscription keeps the models of the picked subscription
+// and returns the filter button's label, empty when there is nothing to pick.
+// A subscription that has disconnected counts as All.
+func (a *App) filterOpenCodeModelSubscription(groups []openCodeModelGroupRow) ([]openCodeModelGroupRow, string) {
+	ids, byKey := a.openCodeSubscriptions()
+	want := a.openCode.modelSubscription
+	if len(ids) == 0 {
+		return groups, ""
+	}
+	if !slices.Contains(ids, want) {
+		return groups, "All"
+	}
+	var out []openCodeModelGroupRow
+	for _, g := range groups {
+		row := openCodeModelGroupRow{Name: g.Name}
+		for _, m := range g.Models {
+			if byKey[m.Key] == want {
+				row.Models = append(row.Models, m)
+			}
+		}
+		if len(row.Models) > 0 {
+			out = append(out, row)
+		}
+	}
+	label := map[string]string{
+		agent.BackendOpenCode: "OpenCode", agent.BackendCodex: "Codex",
+		agent.BackendClaude: "Claude", agent.BackendAntigravity: "Antigravity",
+	}[want]
+	return out, label
 }
 
 // openCodeModelsReloading reports whether any model catalog is being loaded.

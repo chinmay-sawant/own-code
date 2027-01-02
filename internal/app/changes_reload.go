@@ -147,9 +147,9 @@ func (a *App) applyGitSnapshot(ctx context.Context, snapshot gitSnapshot, announ
 		a.changes = changeSet{
 			Branch:     "no git",
 			EmptyTitle: "Git unavailable",
-			Note:       "Git is unavailable at " + a.gitDir() + ". The explorer still reads the folder.",
+			Note:       "Git is unavailable at " + shortPath(a.gitDir()) + ". The explorer still reads the folder.",
 		}
-		a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + a.gitDir() + "."}
+		a.commits = commitLog{Unavailable: true, Note: "Git is unavailable at " + shortPath(a.gitDir()) + "."}
 		a.diffSource = "working"
 		a.commitOpen = ""
 		a.commitFile = ""

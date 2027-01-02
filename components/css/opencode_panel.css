@@ -28,7 +28,10 @@
 .opencode-model-pop { width: 100%; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); }
 .opencode-model-tools { display: flex; align-items: center; gap: 6px; padding: 4px; border-bottom: 1px solid var(--line); }
 .opencode-model-filter { flex: 1 1 auto; min-width: 0; height: 26px; line-height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); outline: 0; background-color: var(--panel); color: var(--text); font-size: var(--fs-md); white-space: pre; overflow: hidden; }
-.opencode-model-filter:focus { border-color: var(--accent-strong); }
+.opencode-model-filter:focus, .opencode-model-filter:focus-visible { outline: 0; border-color: var(--muted); }
+.opencode-model-provider { flex: 0 0 auto; height: 26px; min-width: 88px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel); color: var(--text); font-size: var(--fs-md); line-height: 24px; text-align: center; white-space: nowrap; }
+.opencode-model-provider:hover { background-color: var(--panel-3); }
+.opencode-model-provider:focus, .opencode-model-provider:focus-visible { outline: 0; border-color: var(--muted); }
 .opencode-model-menu { width: 100%; max-height: 240px; overflow: hidden; }
 .opencode-model-inner { position: relative; padding: 4px; }
 .opencode-model-inner.has-scroll { padding-right: 14px; }

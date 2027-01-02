@@ -66,29 +66,32 @@ type openCodePanelView struct {
 	ModelMenuOpen bool
 	// Autopilot is the approval mode shown beside Retry; ModeMenuOpen opens
 	// its two choices inline (no popover, no shadow).
-	Autopilot       bool
-	Bypass          bool
-	ModeMenuOpen    bool
-	ModelMenuTop    int
-	ModelScroll     bool
-	TranscriptRail  openCodeRailView
-	HistoryRail     openCodeRailView
-	ModelRailLeft   int
-	ModelRailTop    int
-	ModelTrackH     int
-	ModelThumbTop   int
-	ModelThumbH     int
-	ModelLabel      string
-	ModelState      string
-	ModelNote       string
-	ModelNoMatch    bool // the filter box matches no model
-	ModelReloading  bool
-	ModelMenuTarget string // "", "parent", "subagent"
-	ModelGroups     []openCodeModelGroupRow
-	SubagentEnabled bool
-	SubagentAuto    bool
-	SubagentLabel   string
-	SubagentState   string
+	Autopilot      bool
+	Bypass         bool
+	ModeMenuOpen   bool
+	ModelMenuTop   int
+	ModelScroll    bool
+	TranscriptRail openCodeRailView
+	HistoryRail    openCodeRailView
+	ModelRailLeft  int
+	ModelRailTop   int
+	ModelTrackH    int
+	ModelThumbTop  int
+	ModelThumbH    int
+	ModelLabel     string
+	ModelState     string
+	ModelNote      string
+	ModelNoMatch   bool // the filter box matches no model
+
+	// ModelProviderLabel names the subscription filter; "" hides the button.
+	ModelProviderLabel string
+	ModelReloading     bool
+	ModelMenuTarget    string // "", "parent", "subagent"
+	ModelGroups        []openCodeModelGroupRow
+	SubagentEnabled    bool
+	SubagentAuto       bool
+	SubagentLabel      string
+	SubagentState      string
 }
 
 // openCodePanelOtherRow is a saved session from a different workspace.
@@ -208,7 +211,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 	v.Offline = !v.Connected
 	v.Notice = a.openCodeRequestNotice()
 	if sw := a.openCode.pendingSwitch; sw != nil {
-		v.PendingSwitch = &openCodePanelSwitch{SessionID: sw.SessionID, Title: sw.Title, Root: sw.Root}
+		v.PendingSwitch = &openCodePanelSwitch{SessionID: sw.SessionID, Title: sw.Title, Root: shortPath(sw.Root)}
 	}
 	v.TranscriptTop = -a.openCode.scroll.offset()
 	if !v.WorkspaceAvailable {
@@ -254,6 +257,7 @@ func (a *App) openCodePanelView() openCodePanelView {
 			When: openCodeSessionWhen(session.Time.Updated),
 		})
 	}
+	v.Status = shortPath(v.Status)
 	v.OtherSessions = a.openCodeOtherWorkspaceSessions()
 	v.Archived = a.openCodeArchivedSessions()
 	for _, message := range openCodeVisibleMessages(a.openCode.messages, run) {
@@ -726,13 +730,8 @@ func (a *App) createOpenCodeSession() error {
 		a.refresh()
 		return nil
 	}
-	settings := openCodeSettingsValue(a.settings.OpenCode)
-	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID)); !ok {
-		if a.maybeAutoSelectDefaultModel() {
-			settings = openCodeSettingsValue(a.settings.OpenCode)
-		}
-	}
-	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID)); !ok {
+	providerID, modelID := a.effectiveParentModel()
+	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(providerID, modelID)); !ok {
 		a.restorePendingOpenCodePrompt()
 		a.openCode.panelStatus = "Choose an available model before starting a chat."
 		a.refresh()
@@ -740,7 +739,7 @@ func (a *App) createOpenCodeSession() error {
 	}
 	sessionAgent := agent.DefaultProviderID
 	for _, m := range a.allOpenCodeModels() {
-		if m.ProviderID == settings.ProviderID && m.ID == settings.ModelID {
+		if m.ProviderID == providerID && m.ID == modelID {
 			sessionAgent = agent.BackendIDForModel(m)
 			break
 		}
@@ -790,11 +789,11 @@ func (a *App) createOpenCodeSession() error {
 			WorkspaceRoot:  directory,
 			WorktreeRoot:   worktreePath,
 			BaselineCommit: baseline,
-			ProviderID:     settings.ProviderID,
-			ModelID:        settings.ModelID,
+			ProviderID:     providerID,
+			ModelID:        modelID,
 			Title:          title,
 			Agent:          sessionAgent,
-			Model:          settings.ProviderID + "/" + settings.ModelID,
+			Model:          providerID + "/" + modelID,
 			Status:         agentstore.SessionQueued,
 		})
 		var sessions []opencode.Session

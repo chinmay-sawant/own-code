@@ -170,6 +170,7 @@
       <div class="opencode-model-pop">
       <div class="opencode-model-tools" id="opencode-model-tools">
         <input id="opencode-model-filter" class="opencode-model-filter" type="text" data-bind="ModelFilter" placeholder="Filter models" autocomplete="off" spellcheck="false" aria-label="Filter models" maxlength="255">
+        {{if .OpenCodePanel.ModelProviderLabel}}<button class="opencode-model-provider" id="opencode-model-provider" data-action="opencode-panel-model-provider" type="button" title="Show models from one subscription. Press to switch." aria-label="Subscription filter: {{.OpenCodePanel.ModelProviderLabel}}">{{.OpenCodePanel.ModelProviderLabel}}</button>{{end}}
         <button class="term-tool" id="opencode-model-refresh" data-action="opencode-panel-model-refresh" type="button" title="{{if .OpenCodePanel.ModelReloading}}Reloading models…{{else}}Reload the model list{{end}}" aria-label="Reload the model list"{{if .OpenCodePanel.ModelReloading}} disabled{{end}}>&#8635;</button>
       </div>
       <div class="opencode-model-menu" id="opencode-model-menu" role="listbox" aria-label="{{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}Subagent models{{else}}Parent models{{end}}">

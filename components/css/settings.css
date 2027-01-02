@@ -8,7 +8,8 @@
 .settings-body { display: flex; align-items: stretch; min-height: 0; }
 .settings-nav { width: 192px; flex: 0 0 192px; padding: 12px 8px; display: flex; flex-direction: column; gap: var(--sp-1); background-color: var(--panel-2); border-right: 1px solid var(--line-soft); }
 /* Nav item geometry lives in buttons.css (.btn.nav alias). */
-.settings-nav .btn.nav { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); }
+/* A fixed height: with vertical padding the row content sits low. */
+.settings-nav .btn.nav { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); height: 34px; padding-top: 0; padding-bottom: 0; line-height: 1; }
 /* !important: the glass skins restyle button fills and edges with it. */
 .settings-nav .btn.nav.on { border-color: var(--accent) !important; background-color: var(--accent-soft) !important; }
 .settings-nav .btn.nav.on svg { stroke: var(--accent); }

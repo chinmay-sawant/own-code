@@ -15,7 +15,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 	if v == nil {
 		return
 	}
-	b.Grow(156793)
+	b.Grow(157033)
 	var numBuf [32]byte
 	b.WriteString("<header class=\"titlebar\" id=\"titlebar\">\n  <button class=\"file-btn\" id=\"file-menu\" data-action=\"file-menu-open\" type=\"button\" title=\"File menu\" aria-label=\"File menu\" aria-expanded=\"")
 	if v.FileMenu {
@@ -7099,7 +7099,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 					b.WriteString("\" data-action=\"project-open-path:")
 					b.WriteString(html.EscapeString(item180.Path))
 					b.WriteString("\" type=\"button\" title=\"")
-					b.WriteString(html.EscapeString(item180.Path))
+					b.WriteString(html.EscapeString(item180.Title))
 					b.WriteString("\">")
 					b.WriteString(html.EscapeString(item180.Name))
 					b.WriteString("</button>\n      ")
@@ -7135,7 +7135,7 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 				b.WriteString("\" data-action=\"browse-enter:")
 				b.WriteString(html.EscapeString(item182.Path))
 				b.WriteString("\" type=\"button\" title=\"")
-				b.WriteString(html.EscapeString(item182.Path))
+				b.WriteString(html.EscapeString(item182.Title))
 				b.WriteString("\">")
 				b.WriteString(html.EscapeString(item182.Name))
 				b.WriteString("</button>\n      ")
@@ -8022,7 +8022,15 @@ func RenderAppBodyBuf(b *bytes.Buffer, v *View) {
 		b.WriteString(html.EscapeString(v.OpenCodePanel.SubagentLabel))
 		b.WriteString("</span><span class=\"opencode-model-caret\" aria-hidden=\"true\">&#9662;</span></button>\n    </div>\n    ")
 		if v.OpenCodePanel.ModelMenuOpen {
-			b.WriteString("\n      <div class=\"opencode-model-pop\">\n      <div class=\"opencode-model-tools\" id=\"opencode-model-tools\">\n        <input id=\"opencode-model-filter\" class=\"opencode-model-filter\" type=\"text\" data-bind=\"ModelFilter\" placeholder=\"Filter models\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Filter models\" maxlength=\"255\">\n        <button class=\"term-tool\" id=\"opencode-model-refresh\" data-action=\"opencode-panel-model-refresh\" type=\"button\" title=\"")
+			b.WriteString("\n      <div class=\"opencode-model-pop\">\n      <div class=\"opencode-model-tools\" id=\"opencode-model-tools\">\n        <input id=\"opencode-model-filter\" class=\"opencode-model-filter\" type=\"text\" data-bind=\"ModelFilter\" placeholder=\"Filter models\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Filter models\" maxlength=\"255\">\n        ")
+			if v.OpenCodePanel.ModelProviderLabel != "" {
+				b.WriteString("<button class=\"opencode-model-provider\" id=\"opencode-model-provider\" data-action=\"opencode-panel-model-provider\" type=\"button\" title=\"Show models from one subscription. Press to switch.\" aria-label=\"Subscription filter: ")
+				b.WriteString(html.EscapeString(v.OpenCodePanel.ModelProviderLabel))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(v.OpenCodePanel.ModelProviderLabel))
+				b.WriteString("</button>")
+			}
+			b.WriteString("\n        <button class=\"term-tool\" id=\"opencode-model-refresh\" data-action=\"opencode-panel-model-refresh\" type=\"button\" title=\"")
 			if v.OpenCodePanel.ModelReloading {
 				b.WriteString("Reloading models…")
 			} else {
