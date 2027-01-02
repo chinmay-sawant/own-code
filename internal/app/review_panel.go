@@ -196,7 +196,10 @@ func (a *App) clampReviewScroll() bool {
 }
 
 func (a *App) reviewWheelAt(x, y, dy float64) bool {
-	if !a.openCode.panelOpen || !a.review.open || dy == 0 {
+	if a.reviewSideWheelAt(x, y, dy) {
+		return true
+	}
+	if !(a.openCode.panelOpen || a.review.full) || !a.review.open || dy == 0 {
 		return false
 	}
 	vp, ok := a.page.BoxByID(reviewViewportID)
@@ -207,30 +210,6 @@ func (a *App) reviewWheelAt(x, y, dy float64) bool {
 	a.review.scroll = min(max(a.review.scroll-int(dy*float64(a.zx(openCodeTranscriptWheelStep))), 0), most)
 	a.refresh()
 	return true
-}
-
-// toggleReviews is the activity rail button: it shows the saved reviews, or
-// the running one, and hides the panel when it is already showing.
-func (a *App) toggleReviews(ctx context.Context) error {
-	r := &a.review
-	dir := a.gitDir()
-	if a.openCode.panelOpen && r.open && r.dir == dir {
-		r.open = false
-		a.refresh()
-		return nil
-	}
-	if r.running && r.dir != dir {
-		a.showToast("info", reviewTaskTitle, "A review of another repository is running.")
-		a.refresh()
-		return nil
-	}
-	if !r.running {
-		r.dir, r.problem = dir, ""
-		a.showReviewList(ctx)
-	}
-	r.open = true
-	a.refresh()
-	return a.opencodePanelAction(ctx, "opencode-panel-open")
 }
 
 func (a *App) reviewHistoryPath() string {
@@ -304,6 +283,9 @@ func (a *App) openPastReview(index int) {
 		r.changes.Files = append(r.changes.Files, codereview.FileDiff{Path: path})
 	}
 	r.agents, r.problem, r.unsaved, r.stale, r.fixStale = nil, "", 0, false, false
+	for path, sum := range record.Sums {
+		r.stale = r.stale || a.reviewSum(path) != sum
+	}
 	r.open, r.listing, r.inspecting, r.index, r.scroll = true, false, false, 0, 0
 	a.refresh()
 }
@@ -343,14 +325,22 @@ func (a *App) reviewSum(path string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// reviewSums records the files the findings recommend changes to.
-func (a *App) reviewSums(findings []codereview.Finding) map[string]string {
+// reviewSums records the reviewed files and those the findings recommend
+// changes to, so a later look can tell that the code moved on.
+func (a *App) reviewSums(files []codereview.FileDiff, findings []codereview.Finding) map[string]string {
 	sums := map[string]string{}
+	var rels []string
+	for _, file := range files {
+		rels = append(rels, file.Path)
+	}
 	for _, f := range findings {
 		rel := f.FixPath
 		if rel == "" {
 			rel = f.Path
 		}
+		rels = append(rels, rel)
+	}
+	for _, rel := range rels {
 		if !safeReviewPath(rel) || sensitive.Path(rel) {
 			continue
 		}

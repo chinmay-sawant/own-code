@@ -69,8 +69,9 @@
      <div class="opencode-transcript-inner" id="opencode-transcript-inner" style="top:{{.OpenCodePanel.TranscriptTop}}px">{{template "opencode-transcript" .}}</div>
     </div>
   </div>
-  {{if .Review.Show}}
+  {{if and .Review.Show (not .Review.Full)}}
   <button class="hsplit review-hsplit{{if .Review.Dragging}} dragging{{end}}" id="review-divider" type="button" title="Drag to resize the review" aria-label="Drag or use Up and Down to resize the review"><span class="hsplit-grip">⇕</span></button>
+  {{block "review-card" .}}
   <section class="review-card" id="review-card" aria-label="Code review" style="height:{{.Review.Height}}px">
     <div class="review-head">
       <span class="review-title"><b>{{.Review.Title}}</b><span>{{.Review.Status}}</span></span>
@@ -90,8 +91,8 @@
       <div class="review-actions"><button class="btn primary" id="review-new" data-action="review-start" type="button">Review changes</button></div>
       <p class="review-label">Review one diff</p>
       {{range .Review.Choices}}<div class="review-past" id="review-diff-{{.Key}}" data-action="review-diff:{{.Key}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{end}}
-      <p class="review-label">Past reviews</p>
-      {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
+      {{if not .Review.Full}}<p class="review-label">Past reviews</p>{{end}}
+      {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}{{if not $.Review.Full}}<p class="review-note">No reviews yet for this repository.</p>{{end}}{{end}}
     {{end}}
     {{if .Review.Problem}}<p class="review-problem" id="review-problem" role="alert">{{.Review.Problem}}</p>{{end}}
     {{if .Review.Progress}}<p class="review-note" id="review-progress">{{.Review.Progress}}</p>{{end}}
@@ -133,6 +134,7 @@
     </div>
     {{end}}{{end}}
   </section>
+  {{end}}
   {{end}}
   {{if .OpenCodePanel.Approval}}
   <section class="opencode-approval" id="opencode-approval" role="alertdialog" aria-label="Approve command">

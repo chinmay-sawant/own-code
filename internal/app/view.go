@@ -277,6 +277,7 @@ type View struct {
 	OpenCodePanel                 openCodePanelView
 	OpenCodePrompt                string
 	ModelFilter                   string
+	ReviewerName, ReviewerFocus   string
 	Review                        reviewView
 	FontLabel                     string
 	EditorZoom                    float64

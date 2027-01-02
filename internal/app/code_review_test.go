@@ -346,9 +346,10 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 	}
 	shot(t, a, "review-panel")
 
+	clickReview(t, a, "act-reviews") // the full layout
 	clickReview(t, a, "act-reviews") // hide
-	if a.review.open {
-		t.Fatal("the rail button did not hide the panel")
+	if a.review.open || a.review.full {
+		t.Fatal("the rail button did not hide the review")
 	}
 	// A fresh app state reads the saved list back.
 	a.review.history, a.review.historyLoaded, a.review.report = nil, false, codereview.Report{}
@@ -357,7 +358,7 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 		t.Fatalf("listing=%v rows=%d", a.review.listing, len(a.reviewHistoryRows()))
 	}
 	shot(t, a, "review-list")
-	clickReview(t, a, "review-past-0")
+	clickReview(t, a, "reviews-past-0")
 	if a.review.listing || len(a.review.report.Findings) == 0 {
 		t.Fatal("the saved review did not open")
 	}

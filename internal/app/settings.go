@@ -102,6 +102,8 @@ type globalSettings struct {
 	// OpenCode stores the selected provider and model. Console API keys live in
 	// the dedicated secret store and are never added to this schema.
 	OpenCode *opencodeSettings `json:"opencode,omitempty"`
+	// Review configures the code reviewers; see review_layout.go.
+	Review *reviewSettings `json:"review,omitempty"`
 }
 
 // defaultSettingsPath returns the global file beside the per-workspace
@@ -166,6 +168,11 @@ func loadSettings(path string) (globalSettings, error) {
 			var l lspSettings
 			if json.Unmarshal(value, &l) == nil {
 				s.LSP = &l
+			}
+		case "review":
+			var r reviewSettings
+			if json.Unmarshal(value, &r) == nil {
+				s.Review = &r
 			}
 		case "opencode":
 			var o opencodeSettings
@@ -835,6 +842,7 @@ func (a *App) settingsSnapshot() globalSettings {
 		s.Keymap = keymap
 	}
 	s.LSP = a.settings.LSP
+	s.Review = a.settings.Review
 	if a.settings.OpenCode != nil {
 		openCode := *a.settings.OpenCode
 		s.OpenCode = &openCode

@@ -446,6 +446,14 @@ func (a *App) opencodePanelAction(ctx context.Context, action string) error {
 	case strings.HasPrefix(action, "opencode-panel-model-") || strings.HasPrefix(action, "opencode-panel-subagent-") || strings.HasPrefix(action, "opencode-panel-history-"):
 		return a.openCodeChromeAction(action)
 	case action == "opencode-panel-toggle":
+		if a.review.full {
+			// The full layout covers the chat: the button brings it back.
+			a.review.full = false
+			if a.openCode.panelOpen {
+				a.refresh()
+				return nil
+			}
+		}
 		if a.agentDockWidth() > 0 {
 			a.denyOpenCodeApprovals()
 			a.openCode.panelOpen = false

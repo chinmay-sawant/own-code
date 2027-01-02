@@ -64,3 +64,21 @@
   border-radius: var(--radius-lg);
   background-color: var(--panel);
 }
+
+/* The dedicated layout covers the sidebar, editor, drawer and chat. */
+.reviews-full .sidebar, .reviews-full .editor, .reviews-full .editor-second, .reviews-full .details, .reviews-full .opencode-panel, .reviews-full .drawer-resize, .reviews-full .split-divider, .reviews-full .file-nav { display: none; }
+.reviews-page { position: fixed; top: var(--titlebar-h); left: var(--activity-w); right: 0; bottom: var(--status-h); height: calc(100vh - var(--titlebar-h) - var(--status-h)); z-index: 24; display: flex; overflow: hidden; background-color: var(--panel-2); color: var(--text); font-size: var(--fs-md); }
+.term-open .reviews-page { bottom: calc(var(--status-h) + var(--term-h)); height: calc(100vh - var(--titlebar-h) - var(--status-h) - var(--term-h)); }
+.reviews-side { flex: 0 0 320px; position: relative; overflow: hidden; border-right: 1px solid var(--line); background-color: var(--panel); }
+.reviews-side-inner { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+.reviews-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.reviews-main .review-card { flex: 1 1 0; min-height: 0; }
+.reviewer-row { display: flex; align-items: center; gap: var(--sp-3); }
+.reviewer-name { flex: 1 1 0; min-width: 0; display: flex; gap: var(--sp-4); padding: 4px 6px; border-radius: var(--radius-md); cursor: pointer; }
+.reviewer-name i { flex: 0 0 24px; font-style: normal; color: var(--green); font-size: var(--fs-sm); }
+.reviewer-name.off, .reviewer-name.off i { color: var(--muted); }
+.reviewer-name:hover { background-color: var(--accent-soft); }
+.reviewer-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.reviewer-input { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel-2); color: var(--text); font-size: var(--fs-md); }
+.reviewer-focus { resize: none; font-family: var(--sans); }
+.review-agent.skipped span { color: var(--muted); }

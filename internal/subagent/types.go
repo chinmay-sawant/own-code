@@ -136,10 +136,13 @@ const (
 
 // Config configures a subagent Manager for a parent turn or session.
 type Config struct {
-	Enabled           bool
-	MaxConcurrent     int
-	MaxQueued         int
-	MaxSteps          int
+	Enabled       bool
+	MaxConcurrent int
+	MaxQueued     int
+	MaxSteps      int
+	// MaxToolCalls, when above zero, refuses further tool calls of a job and
+	// tells it to answer.
+	MaxToolCalls      int
 	Timeout           time.Duration
 	DefaultProviderID string
 	DefaultModelID    string

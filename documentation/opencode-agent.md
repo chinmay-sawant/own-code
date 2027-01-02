@@ -63,3 +63,15 @@ Write, edit, delete, and move tool calls stage proposals in private per-session 
 ## Known limits
 
 Models without tool support or a supported API family cannot run agent turns. Exactly-once side effects across crashes are not claimed.
+
+## Code review
+
+The **Code reviews** icon in the activity bar opens a full layout: the current review, the previous
+ones (newest first, kept across restarts, up to 20) and the reviewers. Each reviewer can be turned
+on or off, and you can add, edit and remove your own (name and what to look for); this is saved in
+`settings.json`. The same review card also appears in the chat panel for `/review`.
+
+To keep reviews cheap, each reviewer gets a tool-call budget that grows with the change (about 4 to
+24 calls), the prompt includes the code around each change, and a change of only documentation and
+dependency lists skips Concurrency, Error handling, Tests and Performance. The result lists the
+calls each reviewer made.

@@ -1084,7 +1084,18 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.showReviewList(ctx)
 			return nil
 		}},
-		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.review.open = false; a.refresh(); return nil }},
+		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.review.open, a.review.full = false, false
+			a.refresh()
+			return nil
+		}},
+		"reviewer-add":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.editReviewer(ctx, -1) }},
+		"reviewer-save": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.saveReviewer(); return nil }},
+		"reviewer-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.review.formOpen = false
+			a.refresh()
+			return nil
+		}},
 		"review-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.cancelActivityTask(a.review.taskID)
 			return nil
@@ -1095,9 +1106,12 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.refresh()
 			return nil
 		}},
-		"review-prev":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index-1) }},
-		"review-next":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index+1) }},
-		"review-open":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.showReviewCode(ctx) }},
+		"review-prev": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index-1) }},
+		"review-next": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index+1) }},
+		"review-open": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.review.full = false
+			return a.showReviewCode(ctx)
+		}},
 		"review-tests": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(true) }},
 		"review-fix":   {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(false) }},
 		"review-reminder-run": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
@@ -1335,6 +1349,24 @@ func buildPrefixClickActions() []clickPrefixSpec {
 		}},
 		{Prefix: "review-diff:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			return a.reviewChoice(ctx, s)
+		}},
+		{Prefix: "reviewer-toggle:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if i, ok := actionIndex(s, ""); ok {
+				a.toggleReviewer(i)
+			}
+			return nil
+		}},
+		{Prefix: "reviewer-edit:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			if i, ok := actionIndex(s, ""); ok {
+				return a.editReviewer(ctx, i)
+			}
+			return nil
+		}},
+		{Prefix: "reviewer-remove:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if i, ok := actionIndex(s, ""); ok {
+				a.removeReviewer(i)
+			}
+			return nil
 		}},
 		{Prefix: "review-past:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
 			index, err := strconv.Atoi(s)

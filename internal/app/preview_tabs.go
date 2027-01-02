@@ -671,6 +671,7 @@ func (a *App) openFileAtPreview(group int, path string, record bool) {
 // the group's single preview slot there, replacing the previous preview.
 // Tabs are unlimited in both matrices.
 func (a *App) openFileAtMode(group int, path string, record, pinnedOpen bool) {
+	a.review.full = false
 	if a.ws == nil {
 		a.showToast("error", "Not in workspace", path+" is not part of this workspace.")
 		a.refresh()

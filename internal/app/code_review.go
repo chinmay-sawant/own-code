@@ -22,7 +22,6 @@ import (
 
 const (
 	reviewCommand     = "/review"
-	reviewMaxSteps    = 50
 	reviewPromptLimit = 11000
 	reviewTaskTitle   = "Code review"
 )
@@ -52,8 +51,14 @@ type codeReviewState struct {
 	scroll                           int
 	history                          []reviewRecord
 	index, taskID                    int
-	problem                          string
-	unsaved                          int
+	// full is the dedicated review layout; form* is its reviewer editor.
+	full, formOpen      bool
+	formIndex           int
+	formName, formFocus string
+	formProblem         string
+	sideScroll          int
+	problem             string
+	unsaved             int
 
 	// reviewed holds repository+file-change hashes a review has covered.
 	reviewed map[string]bool
@@ -126,6 +131,12 @@ type reviewView struct {
 	Agents                          []reviewAgentRow
 	Counts                          []reviewCountRow
 	Finding                         *reviewFindingView
+	// The dedicated layout.
+	Full, FormOpen bool
+	FormProblem    string
+	Reviewers      []reviewerRow
+	Past           []reviewHistoryRow
+	SideTop        int
 }
 
 type reviewReminderView struct {
@@ -199,20 +210,25 @@ func (a *App) startSelectedReview(ctx context.Context, request string, sel coder
 	if !a.anyOpenCodeConnected() {
 		return fail("Connect a provider in Settings to run a review.")
 	}
-	mgr, root, err := a.newReviewManager(dir, r.gen)
+	lenses := a.reviewLenses(dir)
+	applicable, skipped := codereview.Applicable(lenses, changes)
+	if len(applicable) == 0 {
+		return fail("No enabled reviewer applies to this change. Turn some on in the Code reviews view.")
+	}
+	mgr, root, err := a.newReviewManager(dir, r.gen, codereview.ToolBudget(changes))
 	if err != nil {
 		return fail(err.Error())
 	}
 	r.unsaved = len(a.dirtyRelPaths(root))
-
-	home, _ := os.UserHomeDir()
-	lenses := codereview.Lenses(codereview.ReviewSkills(codereview.SkillDirs(dir, home)))
-	for i, lens := range lenses {
-		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued", Index: i, lens: lens, opened: map[string]bool{}})
+	for _, lens := range applicable {
+		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued", Index: len(r.agents), lens: lens, opened: map[string]bool{}})
+	}
+	for _, name := range skipped {
+		r.agents = append(r.agents, reviewAgentRow{Name: name, State: "skipped: no code changed", Class: "skipped", Index: len(r.agents)})
 	}
 	r.running = true
 	runCtx, stop := context.WithCancel(a.openCode.lifeCtx)
-	r.taskID = a.startActivityTask(reviewTaskTitle, fmt.Sprintf("%d reviewers on %s", len(lenses), filesLabel(len(changes.Files))), stop)
+	r.taskID = a.startActivityTask(reviewTaskTitle, fmt.Sprintf("%d reviewers on %s", len(applicable), filesLabel(len(changes.Files))), stop)
 
 	gen, events, page, git, life := r.gen, r.events, a.page, a.reviewGit(dir), a.openCode.lifeCtx
 	go func() {
@@ -240,7 +256,7 @@ func (a *App) startSelectedReview(ctx context.Context, request string, sel coder
 
 // newReviewManager builds a read-only subagent manager for one review, using
 // the configured subagent model.
-func (a *App) newReviewManager(dir string, gen int) (*subagent.Manager, string, error) {
+func (a *App) newReviewManager(dir string, gen, toolBudget int) (*subagent.Manager, string, error) {
 	root, err := remote.EvalSymlinks(dir)
 	if err != nil {
 		return nil, "", fmt.Errorf("could not resolve the repository folder")
@@ -263,13 +279,15 @@ func (a *App) newReviewManager(dir string, gen int) (*subagent.Manager, string, 
 	cfg := subagent.Config{
 		Enabled:       true,
 		MaxConcurrent: st.SubagentMaxConcurrent,
-		MaxSteps:      reviewMaxSteps,
-		Catalog:       models,
-		DefaultModel:  agent.PreferredDefaultModel,
-		ParentTarget:  parent,
-		WorktreeRoot:  root,
-		BindContext:   agentbridge.BindContext,
-		Approver:      agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), nil),
+		// A step makes at least one call, so the spare steps are for answering.
+		MaxSteps:     toolBudget + 4,
+		MaxToolCalls: toolBudget,
+		Catalog:      models,
+		DefaultModel: agent.PreferredDefaultModel,
+		ParentTarget: parent,
+		WorktreeRoot: root,
+		BindContext:  agentbridge.BindContext,
+		Approver:     agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), nil),
 		BuildTools: func(role subagent.RoleSpec) (agent.ToolRegistry, error) {
 			return subagent.FilteredToolRegistry(tools, role.AllowedTools), nil
 		},
@@ -341,7 +359,7 @@ func (a *App) applyReviewJob(ev subagent.JobEvent) {
 		if row.Name == ev.Name {
 			a.applyReviewRow(row, ev)
 		}
-		if subagent.JobStatus(row.Class).IsTerminal() {
+		if row.Class == "skipped" || subagent.JobStatus(row.Class).IsTerminal() {
 			done++
 		}
 	}
@@ -378,7 +396,7 @@ func (a *App) applyReviewRow(row *reviewAgentRow, ev subagent.JobEvent) {
 		if r.sums == nil {
 			r.sums = map[string]string{}
 		}
-		for path, sum := range a.reviewSums(findings) {
+		for path, sum := range a.reviewSums(nil, findings) {
 			if _, known := r.sums[path]; !known {
 				r.sums[path] = sum
 			}
@@ -443,6 +461,8 @@ func (a *App) peekReview(ctx context.Context, id string) error {
 	if _, err := fmt.Sscanf(id, "%d-%d", &i, &n); err != nil || i < 0 || i >= len(r.agents) || n < 0 || n >= len(r.agents[i].findings) {
 		return nil
 	}
+	// The full layout hides the editor: showing the code leaves it.
+	r.full = false
 	err := a.showReviewFinding(ctx, r.agents[i].findings[n])
 	a.refresh()
 	return err
@@ -459,7 +479,7 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	}
 	r.report, r.stale = ev.report, ev.stale
 	seen := r.sums
-	r.sums = a.reviewSums(r.report.Findings)
+	r.sums = a.reviewSums(r.changes.Files, r.report.Findings)
 	maps.Copy(r.sums, seen) // the earlier hash wins
 	for _, failed := range r.report.Failed {
 		name, why, _ := strings.Cut(failed, ": ")
@@ -479,7 +499,7 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	kind := "success"
 	if len(r.report.Failed) > 0 {
 		kind = "info"
-		summary += fmt.Sprintf(" · %d of %d reviewers did not finish", len(r.report.Failed), len(r.agents))
+		summary += fmt.Sprintf(" · %d of %d reviewers did not finish", len(r.report.Failed), len(r.agents)-len(r.report.Skipped))
 	}
 	a.recordNotification(kind, "Code review finished", summary)
 	a.showToast(kind, "Code review finished", summary)
@@ -597,9 +617,18 @@ func (a *App) reviewReminderViewState() reviewReminderView {
 
 func (a *App) reviewViewState() reviewView {
 	r := &a.review
+	if r.full {
+		return a.reviewFullView()
+	}
 	if !r.open || r.dir != a.gitDir() {
 		return reviewView{}
 	}
+	return a.reviewCardView()
+}
+
+// reviewCardView is the review card, in the chat panel or the full layout.
+func (a *App) reviewCardView() reviewView {
+	r := &a.review
 	v := reviewView{Show: true, Running: r.running, Problem: r.problem, Agents: a.reviewAgentRows(),
 		Height: a.reviewHeight(), Top: -r.scroll, Dragging: r.dragging}
 	if r.listing && !r.running {
@@ -613,13 +642,16 @@ func (a *App) reviewViewState() reviewView {
 	v.Title = "Review of " + filesLabel(len(r.changes.Files))
 	v.Status = r.selection().Label()
 	if r.running {
-		done := 0
+		done, total := 0, 0
 		for _, row := range r.agents {
+			if row.Class != "skipped" {
+				total++
+			}
 			if subagent.JobStatus(row.Class).IsTerminal() {
 				done++
 			}
 		}
-		v.Progress = fmt.Sprintf("%d of %d reviewers done · %d of %d changed files opened", done, len(r.agents), len(r.opened), len(r.changes.Files))
+		v.Progress = fmt.Sprintf("%d of %d reviewers done · %d of %d changed files opened", done, total, len(r.opened), len(r.changes.Files))
 		return v
 	}
 	if r.stale {
@@ -637,6 +669,9 @@ func (a *App) reviewViewState() reviewView {
 		}
 	}
 	v.Notes = append(v.Notes, failureNotes(r.report.Failed)...)
+	if note := reviewCallsNote(r.report); note != "" {
+		v.Notes = append(v.Notes, note)
+	}
 	if r.report.Completed == 0 {
 		return v
 	}
@@ -677,7 +712,11 @@ func (a *App) inspectReview(ctx context.Context, index int) error {
 	r := &a.review
 	r.inspecting, r.scroll, r.fixStale = true, 0, false
 	r.index = min(max(index, 0), max(len(r.report.Findings)-1, 0))
-	err := a.showReviewCode(ctx)
+	var err error
+	// The full layout hides the editor: "Show the code" leaves it.
+	if !r.full {
+		err = a.showReviewCode(ctx)
+	}
 	a.refresh()
 	return err
 }
@@ -805,7 +844,7 @@ func (a *App) followUpReview(testsOnly bool) error {
 		}
 		b.WriteString(line)
 	}
-	r.inspecting = false
+	r.inspecting, r.full = false, false
 	return a.submitOpenCodePrompt(b.String())
 }
 

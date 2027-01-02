@@ -720,6 +720,8 @@ func (m *Manager) runChild(ctx context.Context, job *jobState) (summary string, 
 			var prepared agent.PreparedCall
 			var def agent.ToolDefinition
 			switch {
+			case m.cfg.MaxToolCalls > 0 && toolCalls > m.cfg.MaxToolCalls:
+				rejectReason = "Rejected: the tool budget is used up; the tool was not run. Answer now from what you have."
 			case isSubagentTool(tc.Name):
 				rejectReason = fmt.Sprintf("Rejected: tool %q is not available to subagents.", tc.Name)
 			case len(rawArgs) > agent.DefaultMaxArgsBytes:

@@ -1249,3 +1249,29 @@ func TestRolesAndDisabledManager(t *testing.T) {
 		t.Fatal("WrapRegistry should return base unchanged when manager is disabled")
 	}
 }
+
+func TestMaxToolCallsRefusesAndStillAnswers(t *testing.T) {
+	var refused atomic.Bool
+	mgr, err := NewManager(Config{
+		Enabled: true, MaxSteps: 5, MaxToolCalls: 1, Catalog: testCatalog(),
+		BuildProvider: func(context.Context, agent.ModelTarget) (agent.Provider, func(), error) {
+			return &fakeProvider{handler: func(_ context.Context, step int, req agent.Request, _ func(agent.Event)) (agent.Result, error) {
+				if strings.Contains(req.Messages[len(req.Messages)-1].Content, "budget is used up") {
+					refused.Store(true)
+					return agent.Result{Status: agent.StatusCompleted, Text: "answer"}, nil
+				}
+				return agent.Result{Status: agent.StatusCompleted, ToolCalls: []agent.ToolCall{
+					{ID: fmt.Sprintf("call-%d", step), Name: "list_files", Arguments: json.RawMessage(`{}`)}}}, nil
+			}}, nil, nil
+		},
+		BuildTools: func(RoleSpec) (agent.ToolRegistry, error) { return fullMockRegistry(nil), nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mgr.Close()
+	snap, err := mgr.Spawn(context.Background(), SpawnSpec{Name: "budgeted", Prompt: "look"})
+	if err != nil || !refused.Load() || snap.Summary != "answer" {
+		t.Fatalf("%+v, %v, refused %v", snap, err, refused.Load())
+	}
+}

@@ -110,6 +110,8 @@ func (a *App) buildView() View {
 		Review:                        a.reviewViewState(),
 		OpenCodePrompt:                a.openCode.composer.text,
 		ModelFilter:                   a.openCodeModelFilter(),
+		ReviewerName:                  a.review.formName,
+		ReviewerFocus:                 a.review.formFocus,
 		OpenCodeConnected:             a.anyOpenCodeConnected(),
 		OpenCodeStatus:                a.openCode.status,
 		OpenCodeAutopilot:             !opencodeSettings.ManualApprovals,

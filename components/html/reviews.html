@@ -1,0 +1,27 @@
+{{if .Review.Full}}
+<main class="reviews-page" id="reviews-page" aria-label="Code reviews">
+  <aside class="reviews-side" id="reviews-side">
+   <div class="reviews-side-inner" id="reviews-side-inner" style="top:{{.Review.SideTop}}px">
+    <div class="review-actions"><button class="btn primary" id="reviews-new" data-action="review-start" type="button">Review changes</button></div>
+    <p class="review-label">Previous reviews</p>
+    {{range .Review.Past}}<div class="review-past" id="reviews-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
+    <p class="review-label">Reviewers</p>
+    {{range .Review.Reviewers}}<div class="reviewer-row">
+      <button class="reviewer-name{{if not .On}} off{{end}}" id="reviewer-{{.Index}}" data-action="reviewer-toggle:{{.Index}}" type="button" title="{{.Title}}" aria-pressed="{{if .On}}true{{else}}false{{end}}"><i>{{if .On}}On{{else}}Off{{end}}</i>{{.Name}}</button>
+      {{if .Custom}}<button class="opencode-mini" id="reviewer-edit-{{.Index}}" data-action="reviewer-edit:{{.Index}}" type="button">Edit</button><button class="opencode-mini" id="reviewer-remove-{{.Index}}" data-action="reviewer-remove:{{.Index}}" type="button">Remove</button>{{end}}
+    </div>{{end}}
+    {{if .Review.FormOpen}}
+    <div class="reviewer-form">
+      <input class="reviewer-input" id="reviewer-name" type="text" data-bind="ReviewerName" value="{{.ReviewerName}}" placeholder="Reviewer name" aria-label="Reviewer name" maxlength="60" autocomplete="off" spellcheck="false">
+      <textarea class="reviewer-input reviewer-focus" id="reviewer-focus" data-bind="ReviewerFocus" rows="4" maxlength="2000" aria-label="What it looks for" placeholder="What should it look for?">{{.ReviewerFocus}}</textarea>
+      {{if .Review.FormProblem}}<p class="review-problem" role="alert">{{.Review.FormProblem}}</p>{{end}}
+      <div class="review-actions"><button class="btn primary" id="reviewer-save" data-action="reviewer-save" type="button">Save</button><button class="btn" id="reviewer-cancel" data-action="reviewer-cancel" type="button">Cancel</button></div>
+    </div>
+    {{else}}
+    <div class="review-actions"><button class="btn" id="reviewer-add" data-action="reviewer-add" type="button">Add reviewer</button></div>
+    {{end}}
+   </div>
+  </aside>
+  <div class="reviews-main">{{template "review-card" .}}</div>
+</main>
+{{end}}
