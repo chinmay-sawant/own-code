@@ -43,8 +43,8 @@ type opencodeSettings struct {
 	// MCPServers are the Model Context Protocol servers the user added.
 	// MCPDefaults names the default servers already added once, so that one the
 	// user removed does not come back.
-	MCPDefaults []string `json:"mcpDefaults,omitempty"`
-	MCPServers []mcp.ServerConfig `json:"mcpServers,omitempty"`
+	MCPDefaults []string           `json:"mcpDefaults,omitempty"`
+	MCPServers  []mcp.ServerConfig `json:"mcpServers,omitempty"`
 }
 
 // stepLimitPresets are the stepper values offered in Settings (ending with
