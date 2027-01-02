@@ -912,12 +912,16 @@ func (a *App) onWheel(ctx context.Context, x, y, dx, dy float64) (bool, error) {
 		rows := int(a.treeWheelAccum)
 		a.treeWheelAccum -= float64(rows)
 
-		if rows != 0 {
-			a.scrollTree(rows)
-			a.keepTreeFocus(ctx)
+		if rows == 0 {
+			return true, nil
 		}
 
-		return true, a.page.Redraw(ctx)
+		a.treeOffset += rows
+		a.clampTreeOffset(a.view.TreeTotal, a.treeVisibleRows())
+		err := a.showTreeScroll(ctx)
+		a.keepTreeFocus(ctx)
+
+		return true, err
 	}
 
 	return false, nil
@@ -1713,9 +1717,8 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 		}
 
 		a.treeOffset = offset
-		a.refresh()
 
-		return a.page.Redraw(ctx)
+		return a.showTreeScroll(ctx)
 	}
 
 	if a.browseDrag {

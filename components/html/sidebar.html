@@ -35,49 +35,12 @@
     {{end}}
 
     <div class="tree" id="tree-pane">
-      {{if .StickyTree}}
-      <div class="tree-sticky" id="tree-sticky">
-        {{range .StickyTree}}
-        <button class="trow dir open{{if .Root}} root{{end}}{{if .Ignored}} ignored{{end}}{{if .Selected}} selected{{end}}" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="dir:{{.Path}}" type="button" title="Collapse {{.Label}}{{if .IgnoredNote}} (git ignored){{end}}" aria-label="Collapse {{.Label}}{{if .IgnoredNote}}, git ignored{{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
-          <svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m1.8 3.6 3.2 3.2 3.2-3.2"/></svg>
-          <span class="tname">{{.Short}}</span>
-          {{if .IgnoredNote}}<span class="tree-note">ignored</span>{{end}}
-          <span class="fstat {{.StatusClass}}">{{.Status}}</span>
-        </button>
-        {{end}}
-      </div>
-      {{end}}
-      {{range .Tree}}
-      {{if .EditNew}}<div class="trow editing{{if $.ExplorerInputError}} invalid{{end}}" id="explorer-input-wrap" style="padding-left:{{.Indent}}px" title="{{if $.ExplorerInputError}}{{$.ExplorerInputError}}{{else}}Enter to create · Esc to cancel{{end}}">
-        {{if .Dir}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{else}}<span class="ficon">+</span>{{end}}
-        <input id="explorer-input" class="trow-input" type="text" data-bind="ExplorerInputValue" placeholder="{{if .Dir}}Folder name{{else}}File name{{end}}" autocomplete="off" spellcheck="false" aria-label="{{$.ExplorerInputTitle}}"{{if $.Modal}} tabindex="-1"{{end}} maxlength="255">
-      </div>
-      {{else if .Editing}}<div class="trow editing{{if .Dir}} dir{{end}}{{if $.ExplorerInputError}} invalid{{end}}" id="explorer-input-wrap" style="padding-left:{{.Indent}}px" title="{{if $.ExplorerInputError}}{{$.ExplorerInputError}}{{else}}Enter to rename · Esc to cancel{{end}}">
-        {{if .Dir}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{else}}<span class="ficon lang-{{.Lang}}">{{.Badge}}</span>{{end}}
-        <input id="explorer-input" class="trow-input" type="text" data-bind="ExplorerInputValue" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="{{$.ExplorerInputTitle}}"{{if $.Modal}} tabindex="-1"{{end}} maxlength="255">
-      </div>
-      {{else if .Loading}}<div class="trow loading" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" aria-label="Loading {{.Label}}" tabindex="-1"><span class="tname">Loading…</span></div>
-      {{else if .LoadErr}}<button class="trow load-err" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="dir:{{.Path}}" type="button" title="Retry {{.Label}}: {{.LoadErr}}" aria-label="Retry {{.Label}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="tname">Retry: {{.LoadErr}}</span></button>
-      {{else if .More}}<div class="trow more" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" aria-label="{{.MoreCount}} more files" tabindex="-1"><span class="tname">+{{.MoreCount}} more…</span></div>
-      {{else}}<button class="trow{{if .Root}} root{{end}}{{if .Dir}} dir{{end}}{{if .Open}} open{{end}}{{if .Ignored}} ignored{{end}}{{if .Selected}} selected{{end}}{{if .DropTarget}} drop-target{{end}}" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="{{if .Dir}}dir:{{else}}open:{{end}}{{.Path}}" type="button" title="{{if .Dir}}{{if .Open}}Collapse{{else}}Expand{{end}} {{end}}{{.Label}}{{if .IgnoredNote}} (git ignored){{end}}" aria-label="{{if .Dir}}{{if .Open}}Collapse{{else}}Expand{{end}} {{.Label}}{{else}}Open {{.Label}}{{end}}{{if .IgnoredNote}}, git ignored{{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
-        {{if .Dir}}
-        {{if .Open}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m1.8 3.6 3.2 3.2 3.2-3.2"/></svg>{{else}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{end}}
-        {{else}}
-        <span class="ficon lang-{{.Lang}}">{{.Badge}}</span>
-        {{end}}
-        <span class="tname">{{.Short}}</span>
-        {{if .IgnoredNote}}<span class="tree-note">ignored</span>{{end}}
-        {{if .Dirty}}<span class="tree-dot" id="tree-dot-{{.Path}}" title="Unsaved changes"></span>{{end}}
-        <span class="fstat {{.StatusClass}}">{{.Status}}</span>
-      </button>{{end}}
-      {{end}}
+      <div id="tree-sticky-host">{{template "tree-sticky" .}}</div>
+      <div id="tree-rows">{{template "tree-rows" .}}</div>
 
-      {{if not .Tree}}<div class="tree-more">No readable files in this workspace.</div>{{end}}
-      {{if .Filtered}}<div class="tree-tag">matching paths{{if .FilterNote}} · {{.FilterNote}}{{end}}</div>{{end}}
-      {{if .DirLoadNote}}<div class="tree-tag">{{.DirLoadNote}}</div>{{end}}
       {{if .TreeScroll}}
       <button class="tree-scroll" id="tree-scroll" type="button" title="Drag to scroll files" aria-label="Scroll files" tabindex="-1" style="height:{{.TreeTrackH}}px">
-        <span class="tree-thumb" id="tree-thumb" style="top:{{.TreeThumbTop}}px;height:{{.TreeThumbH}}px"><svg width="6" height="{{.TreeThumbH}}" aria-hidden="true"><rect width="6" height="{{.TreeThumbH}}" fill="{{.ThumbColor}}"/></svg></span>
+        <span class="tree-thumb" id="tree-thumb" style="top:{{.TreeThumbTop}}px;height:{{.TreeThumbH}}px">{{template "tree-thumb" .}}</span>
       </button>
       {{end}}
     </div>
@@ -349,3 +312,49 @@
   <span class="hist-thumb" id="history-thumb" style="top:{{.History.ScrollTop}}px;height:{{.History.ScrollHeight}}px"><svg width="8" height="{{.History.ScrollHeight}}" aria-hidden="true"><rect width="8" height="{{.History.ScrollHeight}}" fill="{{.ThumbColor}}"/></svg></span>
 </button>
 {{end}}
+{{/* Inside #tree-rows, also patched in while the explorer scrolls. */}}
+{{define "tree-rows"}}
+      {{range .Tree}}
+      {{if .EditNew}}<div class="trow editing{{if $.ExplorerInputError}} invalid{{end}}" id="explorer-input-wrap" style="padding-left:{{.Indent}}px" title="{{if $.ExplorerInputError}}{{$.ExplorerInputError}}{{else}}Enter to create · Esc to cancel{{end}}">
+        {{if .Dir}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{else}}<span class="ficon">+</span>{{end}}
+        <input id="explorer-input" class="trow-input" type="text" data-bind="ExplorerInputValue" placeholder="{{if .Dir}}Folder name{{else}}File name{{end}}" autocomplete="off" spellcheck="false" aria-label="{{$.ExplorerInputTitle}}"{{if $.Modal}} tabindex="-1"{{end}} maxlength="255">
+      </div>
+      {{else if .Editing}}<div class="trow editing{{if .Dir}} dir{{end}}{{if $.ExplorerInputError}} invalid{{end}}" id="explorer-input-wrap" style="padding-left:{{.Indent}}px" title="{{if $.ExplorerInputError}}{{$.ExplorerInputError}}{{else}}Enter to rename · Esc to cancel{{end}}">
+        {{if .Dir}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{else}}<span class="ficon lang-{{.Lang}}">{{.Badge}}</span>{{end}}
+        <input id="explorer-input" class="trow-input" type="text" data-bind="ExplorerInputValue" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="{{$.ExplorerInputTitle}}"{{if $.Modal}} tabindex="-1"{{end}} maxlength="255">
+      </div>
+      {{else if .Loading}}<div class="trow loading" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" aria-label="Loading {{.Label}}" tabindex="-1"><span class="tname">Loading…</span></div>
+      {{else if .LoadErr}}<button class="trow load-err" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="dir:{{.Path}}" type="button" title="Retry {{.Label}}: {{.LoadErr}}" aria-label="Retry {{.Label}}"{{if $.Modal}} tabindex="-1"{{end}}><span class="tname">Retry: {{.LoadErr}}</span></button>
+      {{else if .More}}<div class="trow more" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" aria-label="{{.MoreCount}} more files" tabindex="-1"><span class="tname">+{{.MoreCount}} more…</span></div>
+      {{else}}<button class="trow{{if .Root}} root{{end}}{{if .Dir}} dir{{end}}{{if .Open}} open{{end}}{{if .Ignored}} ignored{{end}}{{if .Selected}} selected{{end}}{{if .DropTarget}} drop-target{{end}}" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="{{if .Dir}}dir:{{else}}open:{{end}}{{.Path}}" type="button" title="{{if .Dir}}{{if .Open}}Collapse{{else}}Expand{{end}} {{end}}{{.Label}}{{if .IgnoredNote}} (git ignored){{end}}" aria-label="{{if .Dir}}{{if .Open}}Collapse{{else}}Expand{{end}} {{.Label}}{{else}}Open {{.Label}}{{end}}{{if .IgnoredNote}}, git ignored{{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
+        {{if .Dir}}
+        {{if .Open}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m1.8 3.6 3.2 3.2 3.2-3.2"/></svg>{{else}}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.6 1.8 3.2 3.2-3.2 3.2"/></svg>{{end}}
+        {{else}}
+        <span class="ficon lang-{{.Lang}}">{{.Badge}}</span>
+        {{end}}
+        <span class="tname">{{.Short}}</span>
+        {{if .IgnoredNote}}<span class="tree-note">ignored</span>{{end}}
+        {{if .Dirty}}<span class="tree-dot" id="tree-dot-{{.Path}}" title="Unsaved changes"></span>{{end}}
+        <span class="fstat {{.StatusClass}}">{{.Status}}</span>
+      </button>{{end}}
+      {{end}}
+
+      {{if not .Tree}}<div class="tree-more">No readable files in this workspace.</div>{{end}}
+      {{if .Filtered}}<div class="tree-tag">matching paths{{if .FilterNote}} · {{.FilterNote}}{{end}}</div>{{end}}
+      {{if .DirLoadNote}}<div class="tree-tag">{{.DirLoadNote}}</div>{{end}}
+{{end}}
+{{define "tree-sticky"}}
+      {{if .StickyTree}}
+      <div class="tree-sticky" id="tree-sticky">
+        {{range .StickyTree}}
+        <button class="trow dir open{{if .Root}} root{{end}}{{if .Ignored}} ignored{{end}}{{if .Selected}} selected{{end}}" id="tree-{{.Path}}" style="padding-left:{{.Indent}}px" data-action="dir:{{.Path}}" type="button" title="Collapse {{.Label}}{{if .IgnoredNote}} (git ignored){{end}}" aria-label="Collapse {{.Label}}{{if .IgnoredNote}}, git ignored{{end}}"{{if $.Modal}} tabindex="-1"{{end}}>
+          <svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m1.8 3.6 3.2 3.2 3.2-3.2"/></svg>
+          <span class="tname">{{.Short}}</span>
+          {{if .IgnoredNote}}<span class="tree-note">ignored</span>{{end}}
+          <span class="fstat {{.StatusClass}}">{{.Status}}</span>
+        </button>
+        {{end}}
+      </div>
+      {{end}}
+{{end}}
+{{define "tree-thumb"}}<svg width="6" height="{{.TreeThumbH}}" aria-hidden="true"><rect width="6" height="{{.TreeThumbH}}" fill="{{.ThumbColor}}"/></svg>{{end}}
