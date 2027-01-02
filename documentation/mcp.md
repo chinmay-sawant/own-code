@@ -5,13 +5,21 @@ own-code works with MCP in two directions: its agent can use tools from MCP serv
 
 ## Use MCP servers in own-code
 
-Open **Settings → MCP**. Add a preset, or type a name and a command line and choose **Add server**.
-Presets are added switched off; your own entry is started at once.
+own-code sets up the four servers below on its first start, switched on, and starts them when a
+local folder is open. Switching one off or removing it in **Settings → MCP** is remembered. A server
+with the same name that you already had is left as it is.
+
+To add one back, choose its preset; to add another, type a name and a command line and choose
+**Add server**. Presets are added switched off; your own entry is started at once.
+
+Playwright and Context7 are run by `npx`, which **downloads the pinned package from npm on first
+start without asking**. A server that lacks a requirement shows it in its status and does not block
+startup or chat.
 
 | Preset | Command | Needs |
 |---|---|---|
-| Playwright | `npx @playwright/mcp@latest` | Node.js; downloads on first start |
-| Context7 | `npx -y @upstash/context7-mcp` | Node.js; downloads on first start |
+| Playwright | `npx -y @playwright/mcp@0.0.88` | Node.js; downloads on first start |
+| Context7 | `npx -y @upstash/context7-mcp@4.9.22` | Node.js; downloads on first start |
 | GitHub | `github-mcp-server stdio` | the binary on `PATH` and a token in `env` |
 | own-code | `<own-code binary> mcp -root .` | nothing |
 

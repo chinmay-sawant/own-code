@@ -6,6 +6,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -66,6 +68,48 @@ func mcpSanitize(cfgs []mcp.ServerConfig) []mcp.ServerConfig {
 		out = append(out, c)
 	}
 	return out
+}
+
+// mcpDefaultServers are added, switched on, on the first start that knows them.
+var mcpDefaultServers = []string{"playwright", "context7", "github", "own-code"}
+
+// EnableDefaultMCPServers adds the default servers the user has never had and
+// starts them. It is called by the program after EnableSession, not by it, so
+// that tests do not start real servers. A server the user switched off or
+// removed stays that way.
+func (a *App) EnableDefaultMCPServers() {
+	// An unreadable settings file must not be overwritten.
+	if _, err := loadSettings(a.settingsPath); err != nil {
+		return
+	}
+	st := a.openCodeSettingsView()
+	cfgs, changed := st.MCPServers, false
+	for _, id := range mcpDefaultServers {
+		preset, ok := mcpPreset(id)
+		if !ok {
+			continue
+		}
+		i := slices.IndexFunc(cfgs, func(c mcp.ServerConfig) bool { return strings.EqualFold(c.Name, id) })
+		// own-code may have moved since it was saved (an update, or "go run").
+		if id == "own-code" && i >= 0 && slices.Equal(cfgs[i].Args, preset.Args) && cfgs[i].Command != preset.Command {
+			if _, err := os.Stat(cfgs[i].Command); errors.Is(err, os.ErrNotExist) {
+				cfgs[i].Command, changed = preset.Command, true
+			}
+		}
+		if slices.Contains(st.MCPDefaults, id) {
+			continue
+		}
+		st.MCPDefaults, changed = append(slices.Clone(st.MCPDefaults), id), true
+		if i < 0 {
+			preset.Enabled = true
+			cfgs = append(cfgs, preset)
+		}
+	}
+	if !changed {
+		return
+	}
+	a.settings.OpenCode = &st
+	a.mcpSaveConfigs(cfgs)
 }
 
 // mcpConfigs returns a copy of the configured servers.

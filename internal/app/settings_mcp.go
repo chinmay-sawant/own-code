@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -76,6 +78,9 @@ func (a *App) mcpSettingsRows() []mcpServerRow {
 			row.State, row.Status = string(st.State), "Starting…"
 		case st.State == mcp.StateFailed:
 			row.State, row.Status = string(st.State), "Failed: "+clipMCPText(st.Err)
+			if need := mcpMissing(cfg); need != "" {
+				row.Status = "Failed: " + need
+			}
 		case st.State == mcp.StateReady:
 			row.State, row.Status = string(st.State), "Ready · "+strconv.Itoa(len(st.Tools))+" tools"
 
@@ -94,6 +99,25 @@ func (a *App) mcpSettingsRows() []mcpServerRow {
 	}
 
 	return rows
+}
+
+// mcpMissing names the requirement a server that failed to start lacks, or
+// returns "".
+func mcpMissing(cfg mcp.ServerConfig) string {
+	if _, err := exec.LookPath(cfg.Command); errors.Is(err, exec.ErrNotFound) {
+		if cfg.Command == "npx" {
+			return "npx is not on PATH (install Node.js)."
+		}
+
+		return clipMCPText(cfg.Command) + " is not on PATH."
+	}
+
+	const token = "GITHUB_PERSONAL_ACCESS_TOKEN"
+	if filepath.Base(cfg.Command) == "github-mcp-server" && cfg.Env[token] == "" && os.Getenv(token) == "" {
+		return "no GitHub token; set " + token + " in its env."
+	}
+
+	return ""
 }
 
 func clipMCPText(s string) string {
@@ -169,9 +193,9 @@ func mcpPreset(id string) (mcp.ServerConfig, bool) {
 
 	switch id {
 	case "playwright":
-		cfg.Command, cfg.Args = "npx", []string{"@playwright/mcp@latest"}
+		cfg.Command, cfg.Args = "npx", []string{"-y", "@playwright/mcp@0.0.88"}
 	case "context7":
-		cfg.Command, cfg.Args = "npx", []string{"-y", "@upstash/context7-mcp"}
+		cfg.Command, cfg.Args = "npx", []string{"-y", "@upstash/context7-mcp@4.9.22"}
 	case "github":
 		cfg.Command, cfg.Args = "github-mcp-server", []string{"stdio"}
 	case "own-code":

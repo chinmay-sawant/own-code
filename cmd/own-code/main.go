@@ -75,6 +75,7 @@ func main() {
 	defer a.Close()
 
 	a.EnableSession()
+	a.EnableDefaultMCPServers()
 	a.CleanupCoverage()
 	a.AutoConnectOpenCode()
 
