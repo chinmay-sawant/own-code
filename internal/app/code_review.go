@@ -33,7 +33,8 @@ type codeReviewState struct {
 	open, running, inspecting, stale bool
 	dir                              string
 	scope                            codereview.Scope
-	base                             string
+	base, head, subject              string
+	commits                          []codereview.Commit
 	changes                          codereview.Changes
 	report                           codereview.Report
 	fix                              changeSet
@@ -92,6 +93,7 @@ type reviewView struct {
 	Listing, HasHistory             bool
 	Height, Top                     int
 	Dragging                        bool
+	Choices                         []reviewChoiceRow
 	History                         []reviewHistoryRow
 	Title, Status, Problem          string
 	Notes                           []string
@@ -111,24 +113,19 @@ func (a *App) reviewGit(dir string) codereview.Git {
 	}
 }
 
-// collectReview picks the staged changes, or every uncommitted change when
-// nothing is staged. A base reviews what was committed since it.
-func collectReview(ctx context.Context, dir, base string, git codereview.Git) (codereview.Scope, codereview.Changes, error) {
+// startCodeReview reviews the staged or uncommitted changes, or with a base
+// what was committed since it. request is what the developer typed after
+// /review, if anything.
+func (a *App) startCodeReview(ctx context.Context, request, base string) error {
+	var sel codereview.Selection
 	if base != "" {
-		changes, err := codereview.Collect(ctx, dir, codereview.ScopeCommitted, base, git)
-		return codereview.ScopeCommitted, changes, err
+		sel = codereview.Selection{Scope: codereview.ScopeCommitted, Base: base}
 	}
-	changes, err := codereview.Collect(ctx, dir, codereview.ScopeStaged, "", git)
-	if err != nil || len(changes.Files) > 0 || len(changes.Skipped) > 0 {
-		return codereview.ScopeStaged, changes, err
-	}
-	changes, err = codereview.Collect(ctx, dir, codereview.ScopeWorking, "", git)
-	return codereview.ScopeWorking, changes, err
+	return a.startSelectedReview(ctx, request, sel)
 }
 
-// startCodeReview opens the card and launches the reviewers. request is what
-// the developer typed after /review, if anything.
-func (a *App) startCodeReview(ctx context.Context, request, base string) error {
+// startSelectedReview opens the card and launches the reviewers on one diff.
+func (a *App) startSelectedReview(ctx context.Context, request string, sel codereview.Selection) error {
 	r := &a.review
 	if r.running {
 		r.open, r.inspecting, r.listing, r.scroll = true, false, false, 0
@@ -150,7 +147,8 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 	r.gen++
 	r.open, r.inspecting, r.stale, r.running = true, false, false, false
 	r.listing, r.scroll, r.sums, r.fixStale = false, 0, nil, false
-	r.dir, r.base, r.index, r.problem = dir, base, 0, ""
+	r.dir, r.index, r.problem = dir, 0, ""
+	r.scope, r.base, r.head, r.subject = sel.Scope, sel.Base, sel.Head, sel.Subject
 	r.report, r.agents, r.changes = codereview.Report{}, nil, codereview.Changes{}
 	fail := func(msg string) error {
 		r.problem = msg
@@ -160,11 +158,14 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 
 	gctx, cancel := context.WithTimeout(ctx, 2*gitTimeout)
 	defer cancel()
-	scope, changes, err := collectReview(gctx, dir, base, a.reviewGit(dir))
+	// An automatic choice is made again afterwards, so staging or unstaging
+	// during the review counts as a change.
+	asked := sel
+	sel, changes, err := codereview.CollectSelection(gctx, dir, sel, a.reviewGit(dir))
 	if err != nil {
 		return fail(err.Error())
 	}
-	r.scope, r.changes = scope, changes
+	r.scope, r.changes = sel.Scope, changes
 	if len(changes.Files) == 0 {
 		return fail("There are no text changes to review.")
 	}
@@ -194,7 +195,7 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 		ev.report, ev.err = codereview.Run(runCtx, mgr, lenses, changes, request)
 		if ev.err == nil {
 			cctx, done := context.WithTimeout(runCtx, 2*gitTimeout)
-			_, now, err := collectReview(cctx, dir, base, git)
+			_, now, err := codereview.CollectSelection(cctx, dir, asked, git)
 			done()
 			ev.stale = err == nil && !sameChanges(changes, now)
 		}
@@ -370,9 +371,20 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	for _, file := range r.changes.Files {
 		r.reviewed[r.dir+"\x00"+file.Hash] = true
 	}
-	if r.reminder != nil && r.reminder.dir == r.dir && r.reminder.base == r.base {
+	// An older commit picked by hand does not cover the ones after it.
+	if r.reminder != nil && r.reminder.dir == r.dir && r.reminder.base == r.base && a.reviewReachesHead() {
 		r.reminder = nil
 	}
+}
+
+func (a *App) reviewReachesHead() bool {
+	if a.review.head == "" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(a.openCode.lifeCtx, gitTimeout)
+	defer cancel()
+	head, err := gitText(ctx, a.review.dir, "rev-parse", "--verify", "-q", "HEAD")
+	return err == nil && head == a.review.head
 }
 
 // unreviewedStaged returns the staged changes no review has covered, as a key
@@ -469,13 +481,14 @@ func (a *App) reviewViewState() reviewView {
 		Height: a.reviewHeight(), Top: -r.scroll, Dragging: r.dragging}
 	if r.listing && !r.running {
 		v.Listing, v.Agents, v.Problem = true, nil, ""
-		v.Title, v.Status = "Code reviews", "Newest first"
+		v.Title, v.Status = "Code reviews", "Pick a diff or a past review"
+		v.Choices = a.reviewChoices()
 		v.History = a.reviewHistoryRows()
 		return v
 	}
-	v.HasHistory = !r.running && len(a.reviewHistory()) > 0
+	v.HasHistory = !r.running
 	v.Title = "Review of " + filesLabel(len(r.changes.Files))
-	v.Status = reviewScopeLabel(r.scope)
+	v.Status = r.selection().Label()
 	if r.running {
 		return v
 	}
@@ -584,6 +597,9 @@ func (a *App) showReviewDiff(ctx context.Context, path string) bool {
 		return true
 	}
 	compare := [2]string{r.base, "HEAD"}
+	if r.head != "" {
+		compare[1] = r.head
+	}
 	if a.diffSource != "branch" || a.palx.compare != compare {
 		a.palx.compareFiles = [2]string{}
 		a.mode = "changes"

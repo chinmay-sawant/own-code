@@ -408,3 +408,62 @@ func TestCodeReviewDismissAndPartialFailure(t *testing.T) {
 		t.Fatal("/reviewer is not the command")
 	}
 }
+
+func TestCodeReviewPickedCommit(t *testing.T) {
+	ctx := context.Background()
+	a := newReviewApp(t, reviewProvider{})
+	a.sessionPath = filepath.Join(t.TempDir(), "s.json")
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", a.ws.Root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("commit", "-q", "-m", "add counter")
+	if err := os.WriteFile(filepath.Join(a.ws.Root, "other.go"), []byte("package counter\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "other.go")
+	git("commit", "-q", "-m", "add other")
+	a.refreshAfterSCMMutation(ctx)
+
+	clickReview(t, a, "act-reviews")
+	shot(t, a, "review-choices")
+	clickReview(t, a, "review-diff-1")
+	waitReview(t, a)
+	if got := a.reviewViewState().Status; !strings.HasPrefix(got, "commit ") || !strings.HasSuffix(got, " add counter") {
+		t.Fatalf("status = %q (%s)", got, a.review.problem)
+	}
+	if files := a.review.changes.Files; len(files) != 1 || files[0].Path != "counter.go" {
+		t.Fatalf("reviewed %+v", files)
+	}
+	a.clearToast()
+	shot(t, a, "review-commit-result")
+	clickReview(t, a, "review-inspect")
+	a.review.report.Findings[0].Replacement = ""
+	clickReview(t, a, "review-open")
+	if a.diffSource != "branch" || a.branchPath != "counter.go" || a.palx.compare[1] != a.review.head {
+		t.Fatalf("finding showed source=%s path=%q compare=%v", a.diffSource, a.branchPath, a.palx.compare)
+	}
+
+	// The first commit of the repository (an empty one before it) still diffs
+	// against the empty tree, and the saved list names each diff.
+	if _, err := loadRefsChanges(ctx, a.ws.Root, codereview.EmptyTree, "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	a.review.history, a.review.historyLoaded = nil, false
+	clickReview(t, a, "review-history")
+	if rows := a.reviewHistoryRows(); len(rows) != 1 || !strings.Contains(rows[0].Meta, "add counter") {
+		t.Fatalf("rows = %+v", rows)
+	}
+	shot(t, a, "review-choices-history")
+
+	clickReview(t, a, "review-diff-staged")
+	if !strings.Contains(a.review.problem, "no text changes") || a.reviewViewState().Status != "staged changes" {
+		t.Fatalf("staged: %q", a.review.problem)
+	}
+	clickReview(t, a, "review-history")
+	if !a.review.listing {
+		t.Fatal("no way back to the choices")
+	}
+}

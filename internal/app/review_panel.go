@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,15 +37,74 @@ const (
 
 // reviewRecord is one finished review as it is saved.
 type reviewRecord struct {
-	At     time.Time         `json:"at"`
-	Dir    string            `json:"dir"`
-	Scope  codereview.Scope  `json:"scope"`
-	Base   string            `json:"base,omitempty"`
-	Files  []string          `json:"files"`
-	Report codereview.Report `json:"report"`
+	At    time.Time        `json:"at"`
+	Dir   string           `json:"dir"`
+	Scope codereview.Scope `json:"scope"`
+	Base  string           `json:"base,omitempty"`
+	// Head and Subject name the one commit that was picked, if one was.
+	Head    string            `json:"head,omitempty"`
+	Subject string            `json:"subject,omitempty"`
+	Files   []string          `json:"files"`
+	Report  codereview.Report `json:"report"`
 	// Sums are the reviewed files' hashes, so an old recommendation is not
 	// drawn over code that has since changed.
 	Sums map[string]string `json:"sums,omitempty"`
+}
+
+func (rec reviewRecord) selection() codereview.Selection {
+	return codereview.Selection{Scope: rec.Scope, Base: rec.Base, Head: rec.Head, Subject: rec.Subject}
+}
+
+func (r *codeReviewState) selection() codereview.Selection {
+	return codereview.Selection{Scope: r.scope, Base: r.base, Head: r.head, Subject: r.subject}
+}
+
+const reviewRecentCommits = 3
+
+// reviewChoiceRow is one diff the list offers; Key follows "review-diff:".
+type reviewChoiceRow struct{ Key, Title, Meta string }
+
+// showReviewList shows the diffs to pick from and the saved reviews. The
+// commits are read here, not on every refresh.
+func (a *App) showReviewList(ctx context.Context) {
+	r := &a.review
+	r.listing, r.inspecting, r.scroll, r.commits = true, false, 0, nil
+	if r.dir != "" {
+		ctx, cancel := context.WithTimeout(ctx, gitTimeout)
+		defer cancel()
+		// A repository without a commit has none to offer.
+		r.commits, _ = codereview.RecentCommits(ctx, reviewRecentCommits, a.reviewGit(r.dir))
+	}
+	a.refresh()
+}
+
+func (a *App) reviewChoices() []reviewChoiceRow {
+	rows := []reviewChoiceRow{
+		{Key: "staged", Title: "Staged changes", Meta: "What the next commit records"},
+		{Key: "working", Title: "Uncommitted changes", Meta: "Staged, unstaged and new files"},
+	}
+	for i, c := range a.review.commits {
+		rows = append(rows, reviewChoiceRow{Key: strconv.Itoa(i), Title: c.Subject, Meta: "Commit " + codereview.Short(c.Hash)})
+	}
+	return rows
+}
+
+// reviewChoice starts the review of the diff picked in the list.
+func (a *App) reviewChoice(ctx context.Context, key string) error {
+	var sel codereview.Selection
+	switch key {
+	case "staged":
+		sel.Scope = codereview.ScopeStaged
+	case "working":
+		sel.Scope = codereview.ScopeWorking
+	default:
+		i, err := strconv.Atoi(key)
+		if err != nil || i < 0 || i >= len(a.review.commits) || a.review.dir != a.gitDir() {
+			return nil
+		}
+		sel = a.review.commits[i].Selection()
+	}
+	return a.startSelectedReview(ctx, "", sel)
 }
 
 type reviewHistoryRow struct {
@@ -165,7 +225,8 @@ func (a *App) toggleReviews(ctx context.Context) error {
 		return nil
 	}
 	if !r.running {
-		r.dir, r.listing, r.scroll, r.problem = dir, true, 0, ""
+		r.dir, r.problem = dir, ""
+		a.showReviewList(ctx)
 	}
 	r.open = true
 	a.refresh()
@@ -205,7 +266,7 @@ func (a *App) reviewHistory() []reviewRecord {
 // rememberReview adds the review just finished to the saved list.
 func (a *App) rememberReview() {
 	r := &a.review
-	record := reviewRecord{At: time.Now(), Dir: r.dir, Scope: r.scope, Base: r.base, Report: r.report, Sums: r.sums}
+	record := reviewRecord{At: time.Now(), Dir: r.dir, Scope: r.scope, Base: r.base, Head: r.head, Subject: r.subject, Report: r.report, Sums: r.sums}
 	for _, file := range r.changes.Files {
 		record.Files = append(record.Files, file.Path)
 	}
@@ -237,6 +298,7 @@ func (a *App) openPastReview(index int) {
 	}
 	record := history[index]
 	r.dir, r.scope, r.base, r.report, r.sums = record.Dir, record.Scope, record.Base, record.Report, record.Sums
+	r.head, r.subject = record.Head, record.Subject
 	r.changes = codereview.Changes{}
 	for _, path := range record.Files {
 		r.changes.Files = append(r.changes.Files, codereview.FileDiff{Path: path})
@@ -260,20 +322,10 @@ func (a *App) reviewHistoryRows() []reviewHistoryRow {
 		rows = append(rows, reviewHistoryRow{
 			Index: i,
 			Title: when + " · " + findingsLabel(len(record.Report.Findings)),
-			Meta:  fmt.Sprintf("%s · %s", filesLabel(len(record.Files)), reviewScopeLabel(record.Scope)),
+			Meta:  fmt.Sprintf("%s · %s", filesLabel(len(record.Files)), record.selection().Label()),
 		})
 	}
 	return rows
-}
-
-func reviewScopeLabel(scope codereview.Scope) string {
-	switch scope {
-	case codereview.ScopeStaged:
-		return "staged changes"
-	case codereview.ScopeWorking:
-		return "uncommitted changes"
-	}
-	return "committed changes"
 }
 
 // reviewSum hashes a workspace file; a missing file has the empty hash.

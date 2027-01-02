@@ -1080,9 +1080,8 @@ func buildExactClickActions() map[string]clickActionSpec {
 		"commit-dialog":  {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
 		"review-start":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.startCodeReview(ctx, "", "") }},
 		"reviews-toggle": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
-		"review-history": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
-			a.review.listing, a.review.scroll = true, 0
-			a.refresh()
+		"review-history": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.showReviewList(ctx)
 			return nil
 		}},
 		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.review.open = false; a.refresh(); return nil }},
@@ -1333,6 +1332,9 @@ func buildPrefixClickActions() []clickPrefixSpec {
 		{Prefix: "blame-commit:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			a.openBlameCommit(ctx, s)
 			return nil
+		}},
+		{Prefix: "review-diff:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			return a.reviewChoice(ctx, s)
 		}},
 		{Prefix: "review-past:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
 			index, err := strconv.Atoi(s)

@@ -57,17 +57,28 @@ type Changes struct {
 	Files []FileDiff
 	// Skipped lists files left out of the review, with the reason.
 	Skipped []string
+	// Note is extra context for the reviewers about where the diff comes from.
+	Note string
 }
 
 // Collect reads the changes of scope. base is used by ScopeCommitted only.
 func Collect(ctx context.Context, dir string, scope Scope, base string, git Git) (Changes, error) {
+	return collect(ctx, dir, Selection{Scope: scope, Base: base}, git)
+}
+
+func collect(ctx context.Context, dir string, sel Selection, git Git) (Changes, error) {
 	var out Changes
+	scope := sel.Scope
 	args := []string{"diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative"}
 	switch scope {
 	case ScopeStaged:
 		args = append(args, "--cached")
 	case ScopeCommitted:
-		args = append(args, base, "HEAD")
+		head := sel.Head
+		if head == "" {
+			head = "HEAD"
+		}
+		args = append(args, sel.Base, head)
 	default:
 		if _, err := git(ctx, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
 			args = append(args, EmptyTree)

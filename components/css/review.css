@@ -1,6 +1,6 @@
 /* Code review card in the chat panel, and the "not reviewed" reminder. */
 
-.review-head-btn { width: auto; padding: 0 6px; font-size: var(--fs-sm); }
+.review-head-btn { width: auto; padding: 0 6px; font-size: var(--fs-sm); flex-shrink: 0; white-space: nowrap; }
 
 .review-card {
   flex: 0 0 auto;
