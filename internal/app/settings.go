@@ -659,6 +659,8 @@ type keymapEntry struct {
 // chords are marked Fixed in the UI.
 func keymapCatalog() []keymapEntry {
 	return []keymapEntry{
+		{"new-window", "New window", "Ctrl+N", false},
+		{"select-project", "Select project", "Ctrl+O", false},
 		{"zoom-in", "Zoom in", "Ctrl+=", false},
 		{"zoom-out", "Zoom out", "Ctrl+-", false},
 		{"zoom-reset", "Reset zoom", "Ctrl+0", false},
@@ -1007,6 +1009,10 @@ func (a *App) dispatchCustomKeymap(ctx context.Context, key string) (bool, error
 // mode, readiness) mirror the home branches.
 func (a *App) runKeymapAction(ctx context.Context, action string) error {
 	switch action {
+	case "new-window":
+		return a.openNewWindow()
+	case "select-project":
+		return a.openFolderBrowser(ctx)
 	case "zoom-in":
 		return a.zoomIn(ctx)
 	case "zoom-out":

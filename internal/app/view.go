@@ -218,25 +218,27 @@ type View struct {
 	// SearchReplace carries the workspace replace input. It is top-level
 	// because data-bind only addresses top-level view fields; the panel
 	// template reads it as .SearchReplace.
-	SearchReplace  string
-	Search         searchView
-	FileNav        fileNavView
-	ChangeLabel    string
-	CommitMessage  string
-	CommitDialog   commitDialogView
-	CommitTip      commitFloatView
-	InlineCard     inlineCard
-	CardNote       string
-	CardDraft      string
-	Popup          popupView
-	Nav            navView
-	Graph          graphView
-	FileMenu       bool
-	ProjectOpen    bool
-	ProjectQuery   string
-	RecentOpen     bool
-	RecentFlyX     int
-	RecentFlyY     int
+	SearchReplace string
+	Search        searchView
+	FileNav       fileNavView
+	ChangeLabel   string
+	CommitMessage string
+	CommitDialog  commitDialogView
+	CommitTip     commitFloatView
+	InlineCard    inlineCard
+	CardNote      string
+	CardDraft     string
+	Popup         popupView
+	Nav           navView
+	Graph         graphView
+	FileMenu      bool
+	ProjectOpen   bool
+	ProjectQuery  string
+
+	// Shortcuts shown beside the File drawer actions.
+	NewWindowKey     string
+	SelectProjectKey string
+
 	RecentRoots    []recentRootRow
 	QuickRoots     []recentRootRow
 	BrowseOpen     bool
@@ -358,6 +360,7 @@ type recentRootRow struct {
 	Path   string
 	Name   string
 	Title  string // Path as shown to the user
+	Short  string // path line of a File drawer row
 	Active bool
 }
 

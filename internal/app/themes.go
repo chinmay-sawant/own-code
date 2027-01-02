@@ -274,7 +274,7 @@ func accentStrongFor(id string) string {
 func glassCSS(id string) string {
 	if id == "glass" {
 		return `
-.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(18,27,42,0.15) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.018) 42%, rgba(118,186,255,0.03)) !important; backdrop-filter:blur(34px) saturate(1.35) refract(8px) !important; border-color:#334055 !important; border-radius:16px !important; }
+.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float { background-color:rgba(18,27,42,0.15) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.018) 42%, rgba(118,186,255,0.03)) !important; backdrop-filter:blur(34px) saturate(1.35) refract(8px) !important; border-color:#334055 !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(3,8,16,0.26) !important; }
 #settings-layer .palette-back { background-color:rgba(3,8,16,0.02) !important; backdrop-filter:blur(6px) saturate(1) !important; }
 .sidebar, .tabstrip { background-color:rgba(16,23,35,0.78) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; }
@@ -299,7 +299,7 @@ func glassCSS(id string) string {
 .merge-actions.current { border-left:2px solid var(--red) !important; }`
 	}
 	return `
-.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(245,248,252,0.17) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.19), rgba(255,255,255,0.045) 42%, rgba(10,132,255,0.018)) !important; backdrop-filter:blur(34px) saturate(1.2) refract(8px) !important; border-color:#cdd5df !important; border-radius:16px !important; }
+.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float { background-color:rgba(245,248,252,0.17) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.19), rgba(255,255,255,0.045) 42%, rgba(10,132,255,0.018)) !important; backdrop-filter:blur(34px) saturate(1.2) refract(8px) !important; border-color:#cdd5df !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(28,43,64,0.16) !important; }
 #settings-layer .palette-back { background-color:rgba(28,43,64,0.015) !important; backdrop-filter:blur(6px) saturate(1) !important; }
 .sidebar, .tabstrip { background-color:rgba(239,244,250,0.72) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.76), rgba(255,255,255,0.16)) !important; border-color:#c3ccd8 !important; }

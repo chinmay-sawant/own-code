@@ -286,6 +286,7 @@ func zoomFontTable() []zoomFont {
 		{".cmdbar", 10.5},
 		{".cmd-key", 9},
 		{".file-item, .project-input", 11},
+		{".file-key, .file-heading, .recent-path", 9},
 		{".locations-label", 9},
 		{".browse-path", 10},
 		{".browse-filter-input", 11},

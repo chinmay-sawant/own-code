@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	pathpkg "path"
 	"path/filepath"
@@ -89,6 +90,34 @@ func (a *App) startBrowse() {
 	}
 	a.browseList.reset()
 	a.fileAlert = ""
+}
+
+// openFolderBrowser shows the Select project dialog with its filter focused.
+func (a *App) openFolderBrowser(ctx context.Context) error {
+	a.fileMenu = false
+	a.projectOpen = false
+	a.startBrowse()
+	a.refresh()
+	return a.focusAfterLayout(ctx, "browse-filter")
+}
+
+// enterSelectedFolder steps into the selected row of the folder browser.
+func (a *App) enterSelectedFolder(ctx context.Context) error {
+	rows := a.browseFilteredEntries()
+	if len(rows) == 0 {
+		return nil
+	}
+	idx := a.browseList.Sel
+	if idx < 0 || idx >= len(rows) {
+		idx = 0
+	}
+	path := rows[idx].Path
+	if wsl.IsWSLDistrosRoot(path) || wsl.IsWSLDistroRoot(path) || isDir(path) {
+		a.setBrowseRoot(path)
+		a.refresh()
+		return a.page.Redraw(ctx)
+	}
+	return nil
 }
 
 // setBrowseRoot moves the browser to root, clearing the folder filter and

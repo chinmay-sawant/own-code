@@ -100,9 +100,8 @@ func TestRecentLongProjectNameFitsMenu(t *testing.T) {
 	app.recentRoots = []string{root}
 
 	clickID(t, app, "file-menu")
-	clickID(t, app, "recent-toggle")
 	view := app.View()
-	if !view.RecentOpen || len(view.RecentRoots) != 1 {
+	if len(view.RecentRoots) != 1 {
 		t.Fatalf("recent menu = %+v", view.RecentRoots)
 	}
 
@@ -112,7 +111,7 @@ func TestRecentLongProjectNameFitsMenu(t *testing.T) {
 		t.Fatalf("recent row = %+v", row)
 	}
 	boxes := app.Page().Boxes()
-	menu, menuOK := boxByID(boxes, "recent-flyout")
+	menu, menuOK := boxByID(boxes, "file-drawer")
 	item, itemOK := boxByID(boxes, "recent-"+root)
 	if !menuOK || !itemOK || item.X+item.W > menu.X+menu.W ||
 		item.Action != "project-open-path:"+root {

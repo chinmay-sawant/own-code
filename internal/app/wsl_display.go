@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"regexp"
 	"strings"
 
@@ -43,6 +44,21 @@ func shortViewPaths(v *View) {
 	for i := range v.ExtraPanes {
 		v.ExtraPanes[i].EmptyBody = shortPath(v.ExtraPanes[i].EmptyBody)
 	}
+}
+
+// displayPath is the one place a project path is shortened for the screen:
+// the Linux form of a WSL path, with the home folder as ~.
+func displayPath(path string) string {
+	short := shortPath(path)
+	home, err := os.UserHomeDir()
+	if err != nil || len(home) < 2 {
+		return short
+	}
+	rest, ok := strings.CutPrefix(short, home)
+	if ok && (rest == "" || rest[0] == '/' || rest[0] == '\\') {
+		return "~" + rest
+	}
+	return short
 }
 
 // titleRows fills the tooltip of each folder row. Path stays as it is: the

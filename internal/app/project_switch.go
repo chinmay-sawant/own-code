@@ -7,46 +7,42 @@ import (
 	"strings"
 )
 
-// File drawer geometry, kept next to window-control.css so the recent flyout lands
-// beside the toggle row the way a submenu does.
+// File drawer geometry at 1x, mirroring window-control.css.
 const (
-	fileDrawerLeft = 14
-	fileDrawerW    = 280
-	fileFlyoutGap  = 8
-	fileFlyW       = 260
-	fileDrawerPad  = 6
-	fileItemH      = 30
+	fileRecentH   = 42  // one recent project row
+	fileMenuFixed = 160 // title bar, actions, separator, heading and margin
+	// Characters that fit on the name and path lines of a recent row.
+	fileNameCells = 30
+	filePathCells = 40
 )
 
-// recentFlyoutX puts the recent flyout just right of the file drawer. The
-// flyout is absolutely positioned inside the drawer, so this is relative
-// to the drawer box.
-func (a *App) recentFlyoutX() int {
-	return a.zx(fileDrawerW) + a.zx(fileFlyoutGap)
-}
-
-// recentFlyoutY aligns the flyout with the third File menu row.
-func (a *App) recentFlyoutY() int {
-	return a.zx(fileDrawerPad) + 2*a.zx(fileItemH)
-}
-
-// recentRootRows lists recently opened project roots with the active one marked.
+// recentRootRows lists recently opened project roots with the active one
+// marked. Rows that would fall below the window are left out: the drawer
+// cannot scroll.
 func (a *App) recentRootRows() []recentRootRow {
-	rows := make([]recentRootRow, 0, len(a.recentRoots))
-	labelWidth := fileFlyW - 2*fileDrawerPad - 2*10 - 2
-	fontSize := 11 * a.baseFontSize() / defaultFontSize
-	budget := max(3, int(float64(labelWidth)/fontSize))
+	roots := a.recentRoots
+	if a.page != nil {
+		_, winH := a.page.Size()
+		fit := max(1, (winH-a.zx(fileMenuFixed))/a.zx(fileRecentH))
+		roots = roots[:min(fit, len(roots))]
+	}
+	rows := make([]recentRootRow, 0, len(roots))
 
-	for _, root := range a.recentRoots {
+	for _, root := range roots {
 		name := []rune(recentName(root))
 		label := string(name)
-		if len(name) > budget {
-			tail := (budget - 1) / 2
-			label = string(name[:budget-1-tail]) + "…" + string(name[len(name)-tail:])
+		if len(name) > fileNameCells {
+			tail := (fileNameCells - 1) / 2
+			label = string(name[:fileNameCells-1-tail]) + "…" + string(name[len(name)-tail:])
+		}
+		short := "built-in sample"
+		if root != "sample" {
+			short = clipPathHead(displayPath(root), filePathCells)
 		}
 		rows = append(rows, recentRootRow{
 			Path:   root,
 			Name:   label,
+			Short:  short,
 			Active: root == a.ws.Root || (root == "sample" && a.ws.Sample),
 		})
 	}
@@ -124,7 +120,6 @@ func (a *App) resetLayout() {
 	a.searchOpen = false
 	a.settingsOpen = false
 	a.projectOpen = false
-	a.recentOpen = false
 	a.fileMenu = false
 	a.browseOpen = false
 	a.browseRoot = ""
@@ -234,7 +229,6 @@ func (a *App) switchProject(ctx context.Context, root string) error {
 	a.filter = ""
 	a.fileMenu = false
 	a.projectOpen = false
-	a.recentOpen = false
 	a.projectQuery = ""
 	a.fileAlert = ""
 	a.revertUndo = nil

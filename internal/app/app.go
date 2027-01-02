@@ -573,7 +573,6 @@ type App struct {
 	fileMenu        bool
 	projectOpen     bool
 	projectQuery    string
-	recentOpen      bool
 	recentRoots     []string
 	browseOpen      bool
 	browseRoot      string
@@ -635,6 +634,8 @@ type App struct {
 	coverage   coverageState // coverage_ui.go
 	// enterTaken marks an Enter press that was not for the edit buffer.
 	enterTaken bool
+	// submitTaken drops the Submit of an Enter that pressed a menu button.
+	submitTaken bool
 	// lastClickAction/lastClickAt detect double-clicks app-side: the engine
 	// reports press-down and click-up with no press count, so two clicks on
 	// the same file or tab inside doubleClickWindow pin instead of

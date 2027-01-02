@@ -67,7 +67,7 @@
   position: absolute;
   top: var(--titlebar-h);
   left: 14px;
-  width: 280px;
+  width: 320px;
   padding: var(--sp-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -136,21 +136,19 @@
 
 .locations-list { max-height: 180px; overflow: auto; }
 
-.recent-toggle { color: var(--muted); }
+/* Rows of the File drawer and the folder browser: icon, text, hint. */
+.file-icon { flex: 0 0 auto; display: block; margin-right: 8px; color: var(--icon); }
+.file-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.file-key { flex: 0 0 auto; color: var(--dim); font-size: var(--fs-sm); }
+.file-sep { height: 1px; margin: 5px 4px; background-color: var(--line); }
+.file-heading { display: block; height: 22px; line-height: 22px; padding: 0 10px; color: var(--dim); font-size: var(--fs-sm); font-weight: 700; }
 
-.recent-flyout {
-  position: absolute;
-  width: 260px;
-  padding: var(--sp-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  background-color: var(--panel-2);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  max-height: 220px;
-  overflow: auto;
-}
+.file-item.recent-item { height: 42px; min-height: 42px; line-height: normal; }
+.recent-text { flex: 1; min-width: 0; display: block; overflow: hidden; }
+.recent-name, .recent-path { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; height: 16px; }
+.recent-path { color: var(--dim); font-size: var(--fs-sm); }
 
-.recent-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-item.sel { background-color: var(--panel-3); color: var(--text); }
 
 .recent-empty { display: block; padding: 4px 10px; color: var(--dim); font-size: var(--fs-md); }
 
