@@ -42,7 +42,7 @@
   border-right: 2px solid var(--panel-2);
   background-color: var(--line);
   cursor: ew-resize;
-  z-index: 27;
+  z-index: 29;
 }
 
 .drawer-resize { position: fixed; }

@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/chinmay-sawant/blinkless v0.2.5-0.20270102044046-f465d849a152
-	github.com/chinmay-sawant/ownframe v0.0.20-0.20270102150050-0481d1846ce7
+	github.com/chinmay-sawant/ownframe v0.0.20-0.20270102162717-b2c1d5fbad0f
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
