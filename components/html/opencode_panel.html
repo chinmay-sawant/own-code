@@ -170,7 +170,7 @@
       <div class="opencode-model-pop">
       <div class="opencode-model-tools" id="opencode-model-tools">
         <input id="opencode-model-filter" class="opencode-model-filter" type="text" data-bind="ModelFilter" placeholder="Filter models" autocomplete="off" spellcheck="false" aria-label="Filter models" maxlength="255">
-        {{if .OpenCodePanel.ModelProviderLabel}}<button class="opencode-model-provider" id="opencode-model-provider" data-action="opencode-panel-model-provider" type="button" title="Show models from one subscription. Press to switch." aria-label="Subscription filter: {{.OpenCodePanel.ModelProviderLabel}}">{{.OpenCodePanel.ModelProviderLabel}}</button>{{end}}
+        {{if .OpenCodePanel.ModelProviderLabel}}<button class="opencode-model-provider" id="opencode-model-provider" data-action="opencode-panel-model-provider" type="button" title="Show models from one subscription" aria-haspopup="listbox" aria-expanded="{{if .OpenCodePanel.ModelProviderOptions}}true{{else}}false{{end}}" aria-label="Subscription filter: {{.OpenCodePanel.ModelProviderLabel}}">{{.OpenCodePanel.ModelProviderLabel}} &#9662;</button>{{end}}
         <button class="term-tool" id="opencode-model-refresh" data-action="opencode-panel-model-refresh" type="button" title="{{if .OpenCodePanel.ModelReloading}}Reloading models…{{else}}Reload the model list{{end}}" aria-label="Reload the model list"{{if .OpenCodePanel.ModelReloading}} disabled{{end}}>&#8635;</button>
       </div>
       <div class="opencode-model-menu" id="opencode-model-menu" role="listbox" aria-label="{{if eq .OpenCodePanel.ModelMenuTarget "subagent"}}Subagent models{{else}}Parent models{{end}}">
@@ -229,6 +229,8 @@
   <span class="opencode-model-thumb" id="opencode-model-thumb" style="top:{{.OpenCodePanel.ModelThumbTop}}px;height:{{.OpenCodePanel.ModelThumbH}}px"><svg width="6" height="{{.OpenCodePanel.ModelThumbH}}" aria-hidden="true"><rect width="6" height="{{.OpenCodePanel.ModelThumbH}}" fill="{{.ThumbColor}}"/></svg></span>
 </button>
 {{end}}
+{{/* Last, so it paints over the model list and wins its clicks. */}}
+{{if .OpenCodePanel.ModelProviderOptions}}<div class="opencode-provider-menu" id="opencode-provider-menu" role="listbox" aria-label="Subscription" style="left:{{.OpenCodePanel.ModelProviderLeft}}px;top:{{.OpenCodePanel.ModelProviderTop}}px;width:{{.OpenCodePanel.ModelProviderWidth}}px">{{range .OpenCodePanel.ModelProviderOptions}}<button class="opencode-provider-item{{if .Selected}} active{{end}}" id="opencode-provider-{{.ID}}-pick" data-action="opencode-panel-model-provider:{{.ID}}" type="button" role="option" aria-selected="{{if .Selected}}true{{else}}false{{end}}">{{.Label}}</button>{{end}}</div>{{end}}
 {{end}}
 
 {{/* Inner HTML of #opencode-transcript-inner, also patched in while streaming.

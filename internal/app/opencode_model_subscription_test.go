@@ -39,8 +39,25 @@ func TestOpenCodeModelSubscriptionFilter(t *testing.T) {
 		if label != want.label || len(keys) != want.count || keys[0] != want.key {
 			t.Fatalf("filter = %q %v, want %+v", label, keys, want)
 		}
+		// Open the dropdown and pick the next entry.
 		if err := a.openCodeChromeAction(openCodeModelProviderAction); err != nil {
 			t.Fatal(err)
+		}
+		options := a.openCodePanelView().ModelProviderOptions
+		if len(options) != 3 {
+			t.Fatalf("dropdown = %+v", options)
+		}
+		next := 0
+		for i, o := range options {
+			if o.Selected {
+				next = (i + 1) % len(options)
+			}
+		}
+		if err := a.openCodeChromeAction(openCodeModelProviderAction + ":" + options[next].ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.openCodePanelView().ModelProviderOptions; got != nil {
+			t.Fatalf("dropdown stayed open: %+v", got)
 		}
 	}
 	// The loop ends on OpenCode; the text filter narrows within it.

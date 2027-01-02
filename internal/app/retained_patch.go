@@ -186,6 +186,7 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.ModelNote != next.ModelNote ||
 		prev.ModelNoMatch != next.ModelNoMatch ||
 		prev.ModelProviderLabel != next.ModelProviderLabel ||
+		!slices.Equal(prev.ModelProviderOptions, next.ModelProviderOptions) ||
 		prev.ModelReloading != next.ModelReloading ||
 		prev.ModelMenuTarget != next.ModelMenuTarget ||
 		prev.SubagentEnabled != next.SubagentEnabled ||

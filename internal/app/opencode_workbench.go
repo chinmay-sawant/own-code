@@ -62,6 +62,8 @@ type openCodeRuntime struct {
 	modelMenuDragScale         float64
 	modelFilter                string // text in the model menu's filter box
 	modelSubscription          string // backend the model menu is narrowed to; "" is all
+	modelProviderOpen          bool   // the subscription dropdown is showing
+	modelProviderBox           [3]int // its left, top and width, under the button
 	dockWidth                  int    // base px; 0 = default
 	dockDrag                   bool
 	dockDragStart              int

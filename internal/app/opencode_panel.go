@@ -85,13 +85,18 @@ type openCodePanelView struct {
 
 	// ModelProviderLabel names the subscription filter; "" hides the button.
 	ModelProviderLabel string
-	ModelReloading     bool
-	ModelMenuTarget    string // "", "parent", "subagent"
-	ModelGroups        []openCodeModelGroupRow
-	SubagentEnabled    bool
-	SubagentAuto       bool
-	SubagentLabel      string
-	SubagentState      string
+	// ModelProviderOptions is the filter's dropdown; empty while it is closed.
+	ModelProviderOptions []openCodeProviderOption
+	ModelProviderLeft    int
+	ModelProviderTop     int
+	ModelProviderWidth   int
+	ModelReloading       bool
+	ModelMenuTarget      string // "", "parent", "subagent"
+	ModelGroups          []openCodeModelGroupRow
+	SubagentEnabled      bool
+	SubagentAuto         bool
+	SubagentLabel        string
+	SubagentState        string
 }
 
 // openCodePanelOtherRow is a saved session from a different workspace.

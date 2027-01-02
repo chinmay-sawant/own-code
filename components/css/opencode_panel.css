@@ -32,6 +32,11 @@
 .opencode-model-provider { flex: 0 0 auto; height: 26px; min-width: 88px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel); color: var(--text); font-size: var(--fs-md); line-height: 24px; text-align: center; white-space: nowrap; }
 .opencode-model-provider:hover { background-color: var(--panel-3); }
 .opencode-model-provider:focus, .opencode-model-provider:focus-visible { outline: 0; border-color: var(--muted); }
+.opencode-provider-menu { position: fixed; z-index: 70; box-sizing: border-box; display: flex; flex-direction: column; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-lg); background-color: var(--panel-2); }
+.opencode-provider-item { display: block; width: 100%; height: 26px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--text); font-size: var(--fs-md); line-height: 26px; text-align: left; }
+.opencode-provider-item:hover { background-color: var(--panel-3); }
+.opencode-provider-item.active { color: var(--accent); font-weight: 700; }
+.opencode-provider-item:focus, .opencode-provider-item:focus-visible { outline: 0; }
 .opencode-model-menu { width: 100%; max-height: 240px; overflow: hidden; }
 .opencode-model-inner { position: relative; padding: 4px; }
 .opencode-model-inner.has-scroll { padding-right: 14px; }

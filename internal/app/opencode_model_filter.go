@@ -38,6 +38,7 @@ func (a *App) onOpenCodeModelFilterChange(text string) {
 // been laid out, so typing narrows the list straight away.
 func (a *App) focusOpenCodeModelFilter() {
 	a.openCode.modelFilter, a.openCode.modelSubscription = "", ""
+	a.openCode.modelProviderOpen = false
 	if !a.openCode.modelMenuOpen || a.page == nil {
 		return
 	}
@@ -89,15 +90,58 @@ func (a *App) openCodeSubscriptions() ([]string, map[string]string) {
 	return ids, byKey
 }
 
-// cycleOpenCodeModelSubscription steps All, each connected subscription, All.
-// It only narrows the list; the chosen model is left alone.
-func (a *App) cycleOpenCodeModelSubscription() {
-	ids, _ := a.openCodeSubscriptions()
-	next := slices.Index(ids, a.openCode.modelSubscription) + 1
-	a.openCode.modelSubscription = ""
-	if next < len(ids) {
-		a.openCode.modelSubscription = ids[next]
+type openCodeProviderOption struct {
+	ID, Label string
+	Selected  bool
+}
+
+var openCodeProviderLabels = map[string]string{
+	openCodeAllProviders: "All", agent.BackendOpenCode: "OpenCode", agent.BackendCodex: "Codex",
+	agent.BackendClaude: "Claude", agent.BackendAntigravity: "Antigravity",
+}
+
+const openCodeAllProviders = "all"
+
+// openCodeProviderOptions lists the dropdown: All, then each connected
+// subscription.
+func (a *App) openCodeProviderOptions() []openCodeProviderOption {
+	if !a.openCode.modelProviderOpen {
+		return nil
 	}
+	ids, _ := a.openCodeSubscriptions()
+	if len(ids) == 0 {
+		return nil
+	}
+	selected := openCodeAllProviders
+	if slices.Contains(ids, a.openCode.modelSubscription) {
+		selected = a.openCode.modelSubscription
+	}
+	var out []openCodeProviderOption
+	for _, id := range append([]string{openCodeAllProviders}, ids...) {
+		out = append(out, openCodeProviderOption{ID: id, Label: openCodeProviderLabels[id], Selected: id == selected})
+	}
+	return out
+}
+
+// toggleOpenCodeModelProvider shows or hides the popover under the button.
+func (a *App) toggleOpenCodeModelProvider() {
+	a.openCode.modelProviderOpen = !a.openCode.modelProviderOpen
+	if a.openCode.modelProviderOpen && a.page != nil {
+		if b, ok := a.page.BoxByID("opencode-model-provider"); ok {
+			sx, sy := a.page.Scroll().ScrollOffset()
+			a.openCode.modelProviderBox = [3]int{int(b.X) - sx, int(b.Y+b.H) + 2 - sy, int(b.W)}
+		}
+	}
+	a.refresh()
+}
+
+// pickOpenCodeModelSubscription narrows the list and closes the dropdown. The
+// chosen model is left alone.
+func (a *App) pickOpenCodeModelSubscription(id string) {
+	if id == openCodeAllProviders {
+		id = ""
+	}
+	a.openCode.modelSubscription, a.openCode.modelProviderOpen = id, false
 	a.openCode.modelScroll = openCodeTranscriptScroll{detached: true}
 	a.refresh()
 }
@@ -126,11 +170,7 @@ func (a *App) filterOpenCodeModelSubscription(groups []openCodeModelGroupRow) ([
 			out = append(out, row)
 		}
 	}
-	label := map[string]string{
-		agent.BackendOpenCode: "OpenCode", agent.BackendCodex: "Codex",
-		agent.BackendClaude: "Claude", agent.BackendAntigravity: "Antigravity",
-	}[want]
-	return out, label
+	return out, openCodeProviderLabels[want]
 }
 
 // openCodeModelsReloading reports whether any model catalog is being loaded.
