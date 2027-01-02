@@ -13,7 +13,11 @@
     {{if .Review.FormOpen}}
     <div class="reviewer-form">
       <input class="reviewer-input" id="reviewer-name" type="text" data-bind="ReviewerName" value="{{.ReviewerName}}" placeholder="Reviewer name" aria-label="Reviewer name" maxlength="60" autocomplete="off" spellcheck="false">
-      <textarea class="reviewer-input reviewer-focus" id="reviewer-focus" data-bind="ReviewerFocus" rows="4" maxlength="2000" aria-label="What it looks for" placeholder="What should it look for?">{{.ReviewerFocus}}</textarea>
+      <p class="review-label">What it looks for</p>
+      <textarea class="reviewer-input reviewer-focus" id="reviewer-focus" data-bind="ReviewerFocus" rows="12" maxlength="20000" aria-label="What it looks for" placeholder="Write the instructions. Long checklists are fine.">{{.ReviewerFocus}}</textarea>
+      <p class="review-label">Instructions file (optional)</p>
+      <input class="reviewer-input" id="reviewer-file" type="text" data-bind="ReviewerFile" value="{{.ReviewerFile}}" placeholder="docs/review.md or ~/checklist.md" aria-label="Instructions file path" autocomplete="off" spellcheck="false">
+      <p class="review-note">Read each time a review runs, up to 32 KB.</p>
       {{if .Review.FormProblem}}<p class="review-problem" role="alert">{{.Review.FormProblem}}</p>{{end}}
       <div class="review-actions"><button class="btn primary" id="reviewer-save" data-action="reviewer-save" type="button">Save</button><button class="btn" id="reviewer-cancel" data-action="reviewer-cancel" type="button">Cancel</button></div>
     </div>

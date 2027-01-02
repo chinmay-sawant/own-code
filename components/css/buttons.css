@@ -58,6 +58,14 @@
   background-color: var(--accent);
 }
 
+/* Without this the plain focus fill wins and the dark label disappears. */
+.btn.primary:focus-visible,
+.settings-btn.primary:focus-visible,
+.confirm-btn.primary:focus-visible {
+  border-color: var(--text);
+  background-color: var(--accent);
+}
+
 .btn.danger,
 .confirm-btn.danger {
   border-color: var(--red);

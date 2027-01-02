@@ -88,11 +88,21 @@
     <div class="review-body" id="review-body">
      <div class="review-inner" id="review-inner" style="top:{{.Review.Top}}px">
     {{if .Review.Listing}}
-      <div class="review-actions"><button class="btn primary" id="review-new" data-action="review-start" type="button">Review changes</button></div>
+      {{if not .Review.Full}}<div class="review-actions"><button class="btn primary" id="review-new" data-action="review-start" type="button">Review changes</button></div>{{end}}
       <p class="review-label">Review one diff</p>
       {{range .Review.Choices}}<div class="review-past" id="review-diff-{{.Key}}" data-action="review-diff:{{.Key}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{end}}
       {{if not .Review.Full}}<p class="review-label">Past reviews</p>{{end}}
       {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}{{if not $.Review.Full}}<p class="review-note">No reviews yet for this repository.</p>{{end}}{{end}}
+    {{end}}
+    {{if .Review.Ask}}
+      <div class="review-ask" id="review-ask">
+        <p class="review-ask-line">{{.Review.Ask}}</p>
+        <p class="review-label">Files</p>
+        {{range .Review.AskFiles}}<p class="review-ask-file">{{.}}</p>{{end}}
+        <p class="review-label">Reviewers</p>
+        <p class="review-note">{{.Review.AskReviewers}}</p>
+        <div class="review-actions"><button class="btn primary" id="review-confirm" data-action="review-confirm" type="button">Start review</button><button class="btn" id="review-ask-cancel" data-action="review-ask-cancel" type="button">Cancel</button></div>
+      </div>
     {{end}}
     {{if .Review.Problem}}<p class="review-problem" id="review-problem" role="alert">{{.Review.Problem}}</p>{{end}}
     {{if .Review.Progress}}<p class="review-note" id="review-progress">{{.Review.Progress}}</p>{{end}}

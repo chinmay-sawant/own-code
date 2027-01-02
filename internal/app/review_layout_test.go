@@ -47,6 +47,8 @@ func TestReviewLayout(t *testing.T) {
 	clickReview(t, a, "reviewer-cancel")
 
 	clickReview(t, a, "reviews-new")
+	shot(t, a, "review-layout-ask")
+	clickReview(t, a, "review-confirm")
 	waitReview(t, a)
 	var ran []string
 	for _, c := range a.review.report.Calls {

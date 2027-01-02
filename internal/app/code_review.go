@@ -55,6 +55,8 @@ type codeReviewState struct {
 	full, formOpen      bool
 	formIndex           int
 	formName, formFocus string
+	formFile            string
+	ask                 *reviewAsk
 	formProblem         string
 	sideScroll          int
 	problem             string
@@ -133,10 +135,13 @@ type reviewView struct {
 	Finding                         *reviewFindingView
 	// The dedicated layout.
 	Full, FormOpen bool
-	FormProblem    string
-	Reviewers      []reviewerRow
-	Past           []reviewHistoryRow
-	SideTop        int
+	// A review waiting to be confirmed.
+	Ask, AskReviewers string
+	AskFiles          []string
+	FormProblem       string
+	Reviewers         []reviewerRow
+	Past              []reviewHistoryRow
+	SideTop           int
 }
 
 type reviewReminderView struct {
@@ -154,11 +159,16 @@ func (a *App) reviewGit(dir string) codereview.Git {
 // what was committed since it. request is what the developer typed after
 // /review, if anything.
 func (a *App) startCodeReview(ctx context.Context, request, base string) error {
-	var sel codereview.Selection
-	if base != "" {
-		sel = codereview.Selection{Scope: codereview.ScopeCommitted, Base: base}
+	return a.startSelectedReview(ctx, request, reviewSince(base))
+}
+
+// reviewSince is what was committed since base, or the automatic choice
+// without one.
+func reviewSince(base string) codereview.Selection {
+	if base == "" {
+		return codereview.Selection{}
 	}
-	return a.startSelectedReview(ctx, request, sel)
+	return codereview.Selection{Scope: codereview.ScopeCommitted, Base: base}
 }
 
 // startSelectedReview opens the card and launches the reviewers on one diff.
@@ -182,6 +192,7 @@ func (a *App) startSelectedReview(ctx context.Context, request string, sel coder
 		a.closeCommitDialog()
 	}
 	r.gen++
+	r.ask = nil
 	r.open, r.inspecting, r.stale, r.running = true, false, false, false
 	r.listing, r.scroll, r.sums, r.fixStale = false, 0, nil, false
 	r.dir, r.index, r.problem = dir, 0, ""
@@ -210,7 +221,10 @@ func (a *App) startSelectedReview(ctx context.Context, request string, sel coder
 	if !a.anyOpenCodeConnected() {
 		return fail("Connect a provider in Settings to run a review.")
 	}
-	lenses := a.reviewLenses(dir)
+	lenses, err := a.reviewLenses(dir)
+	if err != nil {
+		return fail(err.Error())
+	}
 	applicable, skipped := codereview.Applicable(lenses, changes)
 	if len(applicable) == 0 {
 		return fail("No enabled reviewer applies to this change. Turn some on in the Code reviews view.")
@@ -631,6 +645,10 @@ func (a *App) reviewCardView() reviewView {
 	r := &a.review
 	v := reviewView{Show: true, Running: r.running, Problem: r.problem, Agents: a.reviewAgentRows(),
 		Height: a.reviewHeight(), Top: -r.scroll, Dragging: r.dragging}
+	if ask := r.ask; ask != nil && !r.running {
+		return reviewView{Show: true, Title: "Start code review?", Status: ask.scope, Height: v.Height, Dragging: v.Dragging,
+			Ask: ask.summary, AskFiles: ask.files, AskReviewers: ask.reviewers}
+	}
 	if r.listing && !r.running {
 		v.Listing, v.Agents, v.Problem = true, nil, ""
 		v.Title, v.Status = "Code reviews", "Pick a diff or a past review"

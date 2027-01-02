@@ -52,10 +52,24 @@ func (a *App) allReviewers(dir string) []codereview.Lens {
 	return codereview.Configure(lenses, nil, a.reviewSettingsValue().Custom)
 }
 
-// reviewLenses is the reviewers a review runs.
-func (a *App) reviewLenses(dir string) []codereview.Lens {
-	off := a.reviewSettingsValue().Disabled
-	return slices.DeleteFunc(a.allReviewers(dir), func(l codereview.Lens) bool { return slices.Contains(off, l.Name) })
+// reviewLenses is the reviewers a review runs, with their instructions files
+// read now so that edits to them count.
+func (a *App) reviewLenses(dir string) ([]codereview.Lens, error) {
+	s := a.reviewSettingsValue()
+	lenses := slices.DeleteFunc(a.allReviewers(dir), func(l codereview.Lens) bool { return slices.Contains(s.Disabled, l.Name) })
+	home, _ := os.UserHomeDir()
+	for _, c := range s.Custom {
+		i := slices.IndexFunc(lenses, func(l codereview.Lens) bool { return l.Name == c.Name })
+		if c.File == "" || i < 0 {
+			continue
+		}
+		text, err := codereview.ReadInstructions(dir, home, c.File)
+		if err != nil {
+			return nil, fmt.Errorf("reviewer %s: %w", c.Name, err)
+		}
+		lenses[i] = c.Lens(text)
+	}
+	return lenses, nil
 }
 
 // toggleReviews is the activity bar button: it opens the review layout, and
@@ -138,17 +152,19 @@ func (a *App) customIndex(row int) int {
 func (a *App) editReviewer(ctx context.Context, row int) error {
 	r := &a.review
 	r.formOpen, r.formIndex, r.formName, r.formFocus, r.formProblem = true, -1, "", "", ""
+	r.formFile = ""
 	if row >= 0 {
 		if r.formIndex = a.customIndex(row); r.formIndex < 0 {
 			r.formOpen = false
 			return nil
 		}
 		c := a.reviewSettingsValue().Custom[r.formIndex]
-		r.formName, r.formFocus = c.Name, c.Focus
+		r.formName, r.formFocus, r.formFile = c.Name, c.Focus, c.File
 	}
 	form := a.page.Form()
 	form.SetFormValue("reviewer-name", r.formName)
 	form.SetFormValue("reviewer-focus", r.formFocus)
+	form.SetFormValue("reviewer-file", r.formFile)
 	a.refresh()
 	return form.Focus(ctx, "reviewer-name")
 }
@@ -156,7 +172,12 @@ func (a *App) editReviewer(ctx context.Context, row int) error {
 func (a *App) saveReviewer() {
 	r := &a.review
 	s := a.reviewSettingsValue()
-	c := codereview.Custom{Name: strings.TrimSpace(r.formName), Focus: strings.TrimSpace(r.formFocus)}
+	c := codereview.Custom{Name: strings.TrimSpace(r.formName), Focus: strings.TrimSpace(r.formFocus), File: strings.TrimSpace(r.formFile)}
+	var fileErr error
+	if c.File != "" {
+		home, _ := os.UserHomeDir()
+		_, fileErr = codereview.ReadInstructions(a.gitDir(), home, c.File)
+	}
 	old := ""
 	if r.formIndex >= 0 && r.formIndex < len(s.Custom) {
 		old = s.Custom[r.formIndex].Name
@@ -166,8 +187,10 @@ func (a *App) saveReviewer() {
 		return l.Name != old && strings.EqualFold(l.Name, c.Name)
 	})
 	switch {
-	case c.Name == "" || c.Focus == "":
-		r.formProblem = "Give it a name and say what to look for."
+	case c.Name == "" || c.Focus == "" && c.File == "":
+		r.formProblem = "Give it a name, and say what to look for or name a file."
+	case fileErr != nil:
+		r.formProblem = "Cannot use that file: " + fileErr.Error() + "."
 	case strings.Contains(c.Name, ":"):
 		r.formProblem = "A name cannot contain a colon."
 	case taken:

@@ -80,5 +80,10 @@
 .reviewer-name:hover { background-color: var(--accent-soft); }
 .reviewer-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 .reviewer-input { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background-color: var(--panel-2); color: var(--text); font-size: var(--fs-md); }
-.reviewer-focus { resize: none; font-family: var(--sans); }
+.reviewer-focus { height: 220px; resize: none; font-family: var(--sans); }
+#review-start { padding: 3px 12px; border: 1px solid var(--accent); border-radius: var(--radius-md); color: var(--accent); font-weight: 700; }
+#review-start:hover, #review-start:focus-visible { background-color: var(--accent-soft); }
+.review-ask { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--accent); border-radius: var(--radius-lg); background-color: var(--panel); overflow-wrap: break-word; }
+.review-ask-line { font-weight: 700; }
+.review-ask-file { font-family: var(--mono); font-size: var(--fs-sm); }
 .review-agent.skipped span { color: var(--muted); }

@@ -136,6 +136,7 @@ func TestCodeReviewReminderAndFindings(t *testing.T) {
 	clickReview(t, a, "sb-notifications")
 	shot(t, a, "review-activity")
 	clickReview(t, a, "activity-review-run")
+	clickReview(t, a, "review-confirm")
 	if !a.review.running {
 		t.Fatalf("Review now did not start: %q", a.review.problem)
 	}
@@ -366,7 +367,17 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 	if !a.review.listing {
 		t.Fatal("History did not return to the list")
 	}
-	clickReview(t, a, "review-new")
+	clickReview(t, a, "reviews-new")
+	if a.review.running || a.reviewViewState().Ask == "" {
+		t.Fatal("the button started a review without asking")
+	}
+	clickReview(t, a, "review-ask-cancel")
+	if a.review.running || a.review.ask != nil || !a.review.listing {
+		t.Fatal("cancel did not return to the list")
+	}
+	clickReview(t, a, "reviews-new")
+	shot(t, a, "review-ask")
+	clickReview(t, a, "review-confirm")
 	if a.review.listing || !a.review.running {
 		t.Fatalf("Review changes in the list did not start: listing=%v running=%v", a.review.listing, a.review.running)
 	}
@@ -432,6 +443,7 @@ func TestCodeReviewPickedCommit(t *testing.T) {
 	clickReview(t, a, "act-reviews")
 	shot(t, a, "review-choices")
 	clickReview(t, a, "review-diff-1")
+	clickReview(t, a, "review-confirm")
 	waitReview(t, a)
 	if got := a.reviewViewState().Status; !strings.HasPrefix(got, "commit ") || !strings.HasSuffix(got, " add counter") {
 		t.Fatalf("status = %q (%s)", got, a.review.problem)

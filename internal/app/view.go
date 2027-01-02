@@ -280,6 +280,7 @@ type View struct {
 	OpenCodePrompt                string
 	ModelFilter                   string
 	ReviewerName, ReviewerFocus   string
+	ReviewerFile                  string
 	Review                        reviewView
 	FontLabel                     string
 	EditorZoom                    float64

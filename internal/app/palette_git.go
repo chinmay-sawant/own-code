@@ -88,7 +88,7 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 	case strings.HasPrefix(id, paletteCmdEOLPfx):
 		a.setFileFormat(ctx, "", strings.TrimPrefix(id, paletteCmdEOLPfx))
 	case id == paletteCmdReview:
-		return true, a.startCodeReview(ctx, "", "")
+		return true, a.askReview(ctx, codereview.Selection{})
 	case id == paletteCmdAmend:
 		a.setSCMMode()
 

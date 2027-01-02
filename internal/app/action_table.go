@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/codereview"
 	"github.com/chinmay-sawant/ownframe"
 
 	"github.com/chinmay-sawant/own-code/internal/testexplorer"
@@ -1074,15 +1075,19 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.openDiscardConfirm("discard-all", a.workingAllPaths())
 			return nil
 		}},
-		"commit-dialog":  {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
-		"review-start":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.startCodeReview(ctx, "", "") }},
-		"reviews-toggle": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
+		"commit-dialog": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
+		"review-start": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			return a.askReview(ctx, codereview.Selection{})
+		}},
+		"review-confirm":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmReview(ctx) }},
+		"review-ask-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.cancelReviewAsk(); return nil }},
+		"reviews-toggle":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
 		"review-history": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			a.showReviewList(ctx)
 			return nil
 		}},
 		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
-			a.review.open, a.review.full = false, false
+			a.review.open, a.review.full, a.review.ask = false, false, nil
 			a.refresh()
 			return nil
 		}},
@@ -1114,7 +1119,7 @@ func buildExactClickActions() map[string]clickActionSpec {
 		"review-reminder-run": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			a.closeNotificationCenter()
 			if m := a.review.reminder; m != nil {
-				return a.startCodeReview(ctx, "", m.base)
+				return a.askReview(ctx, reviewSince(m.base))
 			}
 			return nil
 		}},

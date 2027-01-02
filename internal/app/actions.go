@@ -580,6 +580,8 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 		a.review.formName = clampFieldLen(a.view.ReviewerName)
 	case "reviewer-focus":
 		a.review.formFocus = a.view.ReviewerFocus
+	case "reviewer-file":
+		a.review.formFile = clampFieldLen(a.view.ReviewerFile)
 	case openCodeModelFilterID:
 		a.onOpenCodeModelFilterChange(a.view.ModelFilter)
 	case "palette":
@@ -1280,7 +1282,7 @@ var dialogFields = map[string]bool{
 	"opencode-subagent-model": true, "opencode-explore-model": true,
 	"workspace-search": true, "workspace-replace": true, "palette": true,
 	"commit-message": true, "browse-filter": true, "project-path": true,
-	"reviewer-name": true, "reviewer-focus": true,
+	"reviewer-name": true, "reviewer-focus": true, "reviewer-file": true,
 }
 
 // dialogPress is a press on a dialog button or backdrop that the app took.

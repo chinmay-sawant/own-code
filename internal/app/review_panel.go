@@ -68,7 +68,7 @@ type reviewChoiceRow struct{ Key, Title, Meta string }
 // commits are read here, not on every refresh.
 func (a *App) showReviewList(ctx context.Context) {
 	r := &a.review
-	r.listing, r.inspecting, r.scroll, r.commits = true, false, 0, nil
+	r.listing, r.inspecting, r.scroll, r.commits, r.ask = true, false, 0, nil, nil
 	if r.dir != "" {
 		ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 		defer cancel()
@@ -104,7 +104,7 @@ func (a *App) reviewChoice(ctx context.Context, key string) error {
 		}
 		sel = a.review.commits[i].Selection()
 	}
-	return a.startSelectedReview(ctx, "", sel)
+	return a.askReview(ctx, sel)
 }
 
 type reviewHistoryRow struct {
@@ -275,6 +275,7 @@ func (a *App) openPastReview(index int) {
 	if r.running || index < 0 || index >= len(history) || history[index].Dir != a.gitDir() {
 		return
 	}
+	r.ask = nil
 	record := history[index]
 	r.dir, r.scope, r.base, r.report, r.sums = record.Dir, record.Scope, record.Base, record.Report, record.Sums
 	r.head, r.subject = record.Head, record.Subject

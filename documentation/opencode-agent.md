@@ -68,8 +68,13 @@ Models without tool support or a supported API family cannot run agent turns. Ex
 
 The **Code reviews** icon in the activity bar opens a full layout: the current review, the previous
 ones (newest first, kept across restarts, up to 20) and the reviewers. Each reviewer can be turned
-on or off, and you can add, edit and remove your own (name and what to look for); this is saved in
-`settings.json`. The same review card also appears in the chat panel for `/review`.
+on or off, and you can add, edit and remove your own: a name, instructions of any length up to
+20,000 characters, and optionally a file with more instructions (up to 32 KB, relative to the project
+or starting with `~/`, read each time a review runs; files that look like secrets are refused). This
+is saved in `settings.json`. The same review card also appears in the chat panel for `/review`.
+
+A review started with a button first asks for confirmation, showing the files and reviewers. Typing
+`/review` starts at once.
 
 To keep reviews cheap, each reviewer gets a tool-call budget that grows with the change (about 4 to
 24 calls), the prompt includes the code around each change, and a change of only documentation and
