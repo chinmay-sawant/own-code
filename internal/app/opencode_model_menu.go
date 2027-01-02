@@ -82,8 +82,7 @@ func (a *App) openCodeSelectedModel() (providerID, modelID string) {
 			break
 		}
 	}
-	st := a.openCodeSettingsView()
-	return st.ProviderID, st.ModelID
+	return a.effectiveParentModel()
 }
 
 // fillOpenCodeChrome fills the dock, model, and history view fields.
@@ -163,9 +162,13 @@ func (a *App) fillOpenCodeChrome(v *openCodePanelView) {
 	// Filtering comes last: the labels and states above describe the whole list.
 	if v.ModelMenuOpen {
 		all := len(v.ModelGroups)
+		v.ModelGroups, v.ModelProviderLabel = a.filterOpenCodeModelSubscription(v.ModelGroups)
 		v.ModelGroups = filterOpenCodeModelGroups(v.ModelGroups, a.openCode.modelFilter)
 		v.ModelNoMatch = all > 0 && len(v.ModelGroups) == 0
 		v.ModelReloading = a.openCodeModelsReloading()
+		v.ModelProviderOptions = a.openCodeProviderOptions()
+		box := a.openCode.modelProviderBox
+		v.ModelProviderLeft, v.ModelProviderTop, v.ModelProviderWidth = box[0], box[1], box[2]
 	}
 }
 
@@ -196,6 +199,10 @@ func (a *App) dismissOpenCodeDropdowns(box ownframe.Box) {
 	// The approval-mode choices close on any click that is not on them.
 	if a.openCode.modeMenuOpen && !strings.HasPrefix(box.Action, "opencode-panel-mode-") {
 		a.openCode.modeMenuOpen = false
+		a.refresh()
+	}
+	if a.openCode.modelProviderOpen && box.ID != "opencode-provider-menu" && !strings.HasPrefix(box.Action, openCodeModelProviderAction) {
+		a.openCode.modelProviderOpen = false
 		a.refresh()
 	}
 	if !a.openCode.historyOpen && !a.openCode.modelMenuOpen {
@@ -253,6 +260,12 @@ func (a *App) openCodeChromeAction(action string) error {
 		a.openCode.modelMenuX, a.openCode.modelMenuY, a.openCode.modelMenuW, a.openCode.modelMenuH = 0, 0, 0, 0
 		a.focusOpenCodeModelFilter()
 		a.refresh()
+		return nil
+	case action == openCodeModelProviderAction:
+		a.toggleOpenCodeModelProvider()
+		return nil
+	case strings.HasPrefix(action, openCodeModelProviderAction+":"):
+		a.pickOpenCodeModelSubscription(strings.TrimPrefix(action, openCodeModelProviderAction+":"))
 		return nil
 	case action == "opencode-panel-model-refresh":
 		a.reloadOpenCodeModels()

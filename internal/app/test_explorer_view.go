@@ -407,6 +407,7 @@ func (a *App) testViewState() testView {
 	case t.discovering && len(t.catalog.Modules) > 0:
 		v.Note = "Discovering…"
 	}
+	v.Note = shortPath(v.Note)
 
 	height := a.viewportH
 	if height <= 0 {
@@ -505,7 +506,7 @@ func (a *App) testRow(n *testNode) testRowView {
 	}
 	open := len(n.kids) > 0 && (a.tests.filter != "" || a.testOpen(n))
 	return testRowView{
-		Key: n.key, Label: n.label, Title: n.title + " · " + testStatusName(n.status),
+		Key: n.key, Label: n.label, Title: shortPath(n.title) + " · " + testStatusName(n.status),
 		Glyph: testGlyphs[n.status], Status: firstNonEmpty(string(n.status), "none"), Meta: strings.Join(meta, " "),
 		Indent: 6 + 10*n.depth, Expandable: len(n.kids) > 0, Open: open, Selected: n.key == a.tests.selected,
 	}
@@ -515,7 +516,7 @@ func (a *App) testDetail(n *testNode, height int) testDetailView {
 	t := &a.tests
 	r := t.results[n.result]
 	d := testDetailView{
-		Show: true, Height: height, Title: n.title, Glyph: testGlyphs[n.status],
+		Show: true, Height: height, Title: shortPath(n.title), Glyph: testGlyphs[n.status],
 		Class: firstNonEmpty(string(n.status), "none"), Status: testStatusName(n.status),
 	}
 	if r.Status != "" && r.Status != testexplorer.StatusRunning {
@@ -567,6 +568,9 @@ func (a *App) testDetail(n *testNode, height int) testDetailView {
 	}
 	if n.status == testexplorer.StatusStale {
 		lines = append([]string{"Sources changed since this ran."}, lines...)
+	}
+	for i := range lines {
+		lines[i] = shortPath(lines[i])
 	}
 	room := max(1, (height-a.zx(testDetailHead))/a.zx(testLineH))
 	t.detailOffset = max(0, min(t.detailOffset, len(lines)-room))

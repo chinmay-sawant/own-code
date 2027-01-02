@@ -97,10 +97,7 @@ func scanDirEntriesContext(ctx context.Context, dir, rel string, depthBase int, 
 			continue
 		}
 
-		if strings.HasPrefix(name, ".") && name != ".gitignore" && name != ".env.example" {
-			continue
-		}
-		if skipExt(name) {
+		if !parentIgnored && unlisted(name) {
 			continue
 		}
 		info, infoErr := entry.Info()

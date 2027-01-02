@@ -152,7 +152,7 @@ func (a *App) paletteRows() []paletteRow {
 					break
 				}
 
-				if seen[file.Path] {
+				if seen[file.Path] || file.Ignored && unlisted(file.Name) {
 					continue
 				}
 
@@ -200,7 +200,7 @@ func (a *App) paletteRows() []paletteRow {
 
 	if a.ws != nil {
 		for _, file := range a.ws.Files {
-			if seen[file.Path] {
+			if seen[file.Path] || file.Ignored && unlisted(file.Name) {
 				continue
 			}
 			seen[file.Path] = true
@@ -337,9 +337,10 @@ func (a *App) paletteView() paletteView {
 
 	for i := range rows {
 		rows[i].Active = i == a.paletteIndex
+		rows[i].Name, rows[i].Dir = shortPath(rows[i].Name), shortPath(rows[i].Dir)
 		// File rows show the folder's name, not its root ID.
 		if a.ws != nil && a.ws.composite() && rows[i].Cmd == "" && (out.Mode == paletteModeFiles || out.Mode == paletteModeRecent) {
-			rows[i].Dir = a.displayPath(rows[i].Dir)
+			rows[i].Dir = shortPath(a.displayPath(rows[i].Dir))
 		}
 	}
 

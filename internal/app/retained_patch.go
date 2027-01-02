@@ -18,7 +18,7 @@ func (a *App) patchHoverPath(ctx context.Context, nextPath string) bool {
 	var nextEmpty bool
 	a.hoverPath = nextPath
 	// The path gets only the room the status bar has left for it.
-	text := clipPathHead(nextPath, a.view.StatusBar.PathRunes)
+	text := clipPathHead(shortPath(nextPath), a.view.StatusBar.PathRunes)
 	nextEmpty = text == ""
 	a.view.HoverPath = text
 
@@ -185,6 +185,8 @@ func canPatchOpenCodePanel(prev, next openCodePanelView) bool {
 		prev.ModelState != next.ModelState ||
 		prev.ModelNote != next.ModelNote ||
 		prev.ModelNoMatch != next.ModelNoMatch ||
+		prev.ModelProviderLabel != next.ModelProviderLabel ||
+		!slices.Equal(prev.ModelProviderOptions, next.ModelProviderOptions) ||
 		prev.ModelReloading != next.ModelReloading ||
 		prev.ModelMenuTarget != next.ModelMenuTarget ||
 		prev.SubagentEnabled != next.SubagentEnabled ||

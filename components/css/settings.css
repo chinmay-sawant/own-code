@@ -8,7 +8,8 @@
 .settings-body { display: flex; align-items: stretch; min-height: 0; }
 .settings-nav { width: 192px; flex: 0 0 192px; padding: 12px 8px; display: flex; flex-direction: column; gap: var(--sp-1); background-color: var(--panel-2); border-right: 1px solid var(--line-soft); }
 /* Nav item geometry lives in buttons.css (.btn.nav alias). */
-.settings-nav .btn.nav { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); }
+/* A fixed height: with vertical padding the row content sits low. */
+.settings-nav .btn.nav { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); height: 34px; padding-top: 0; padding-bottom: 0; line-height: 1; }
 /* !important: the glass skins restyle button fills and edges with it. */
 .settings-nav .btn.nav.on { border-color: var(--accent) !important; background-color: var(--accent-soft) !important; }
 .settings-nav .btn.nav.on svg { stroke: var(--accent); }
@@ -23,7 +24,7 @@
    drops an empty thumb's background. */
 .settings-scroll { position: relative; padding-bottom: 22px; }
 .settings-rail { position: fixed; z-index: 61; width: 8px; display: block; padding: 0; border: 0; background-color: transparent; color: var(--thumb); }
-.settings-thumb { position: absolute; left: 1px; width: 6px; min-height: 18px; display: block; border-radius: var(--radius-sm); background-color: var(--thumb); color: var(--thumb); }
+.settings-thumb { position: absolute; left: 1px; width: 6px; min-height: 18px; display: block; border-radius: var(--radius-sm); background-color: var(--muted); color: var(--muted); }
 .settings-title { color: var(--text); font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; margin: 22px 0 6px; }
 .settings-title:first-child { margin-top: 0; }
 .settings-caption { color: var(--muted); font-size: var(--fs-base); line-height: 1.55; margin: 0 0 14px; }
@@ -92,7 +93,7 @@
 #keymap-import-file:focus { outline: 0; border-color: var(--accent); }
 .keymap-import-face { margin-top: -28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: var(--fs-base); pointer-events: none; }
 .settings-conflict { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--amber); border-radius: var(--radius-xl); margin: 8px 0; color: var(--text); background-color: var(--amber-soft); line-height: 1.5; }
-.settings-area { width: 100%; display: block; box-sizing: border-box; background-color: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-base); line-height: 1.6; resize: vertical; margin: 0; }
+.settings-area { width: 100%; display: block; box-sizing: border-box; background-color: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-base); line-height: 1.6; resize: vertical; margin: 0; overflow-wrap: break-word; }
 #excludes-scan { height: 95px; }
 #excludes-search { height: 76px; }
 .settings-area:focus { outline: 0; border-color: var(--accent); box-shadow: none; }

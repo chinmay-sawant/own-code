@@ -117,6 +117,8 @@ func searchWorkspaceOptsFilteredProgress(ctx context.Context, ws *workspace, que
 		if filter != nil {
 			excluded = filter.excludedBySearch(ws.relInRoot(meta.Path), meta.Ignored)
 		}
+		// Listed only to show an ignored folder's contents; never searched.
+		excluded = excluded || meta.Ignored && unlisted(meta.Name)
 		candidates[i] = search.FileCandidate{
 			Path:      meta.Path,
 			Excluded:  excluded,

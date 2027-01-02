@@ -60,12 +60,7 @@ func (a *App) askFromLineCardWith(question string) {
 		fail("A chat is still being created. Try again.")
 		return
 	}
-	settings := openCodeSettingsValue(a.settings.OpenCode)
-	_, _, modelOK := a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID))
-	if !modelOK && a.maybeAutoSelectDefaultModel() {
-		settings = openCodeSettingsValue(a.settings.OpenCode)
-		_, _, modelOK = a.findOpenCodeModel(openCodeModelSelection(settings.ProviderID, settings.ModelID))
-	}
+	_, _, modelOK := a.findOpenCodeModel(openCodeModelSelection(a.effectiveParentModel()))
 	if !modelOK {
 		fail("Choose an available model in the chat first.")
 		return

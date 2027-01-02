@@ -553,10 +553,9 @@ func loadDiskWorkspaceInnerContext(ctx context.Context, root string, limit int, 
 
 // scanIgnoredDirs descends into ignored directories the main pass skipped
 // (such as dist or temp) and adds their files, so an ignored folder expands
-// like a normal one. Files follow the same rules as the main pass: dotfiles,
-// skipExt extensions, and symlinks stay out, and the walk stops at the file
-// budget. Version-control metadata (.git, .hg, .svn) is never descended into.
-// A directory with no scannable content adds nothing here, so addIgnoredDirs
+// like a normal one. Every file is listed, dotfiles and binaries included;
+// symlinks stay out, and the walk stops at the file budget. Version-control metadata (.git, .hg, .svn) is never descended into.
+// A directory with no files adds nothing here, so addIgnoredDirs
 // still keeps one placeholder row for it.
 func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 	if len(ignored) == 0 {
@@ -629,7 +628,7 @@ func (w *workspace) scanIgnoredDirs(root string, ignored map[string]bool) {
 	}
 }
 
-// walkIgnoredDir adds the scannable files under one ignored directory. The
+// walkIgnoredDir adds the files under one ignored directory. The
 // whole subtree is git ignored, so every subdirectory is descended into; only
 // version-control metadata and the depth cap stop the descent.
 func (w *workspace) walkIgnoredDir(root, dir string) {
@@ -671,14 +670,6 @@ func (w *workspace) walkIgnoredDir(root, dir string) {
 				return fs.SkipDir
 			}
 
-			return nil
-		}
-
-		if strings.HasPrefix(name, ".") && name != ".gitignore" && name != ".env.example" {
-			return nil
-		}
-
-		if skipExt(name) {
 			return nil
 		}
 
@@ -1212,10 +1203,7 @@ func (n *fileNode) loadChildren(root string) error {
 				n.Children = append(n.Children, child)
 			}
 		} else {
-			if strings.HasPrefix(name, ".") && name != ".gitignore" && name != ".env.example" {
-				continue
-			}
-			if skipExt(name) {
+			if !n.Ignored && unlisted(name) {
 				continue
 			}
 			info, err := entry.Info()
@@ -1342,10 +1330,7 @@ func (w *workspace) loadNode(node *fileNode) error {
 				node.Children = append(node.Children, child)
 			}
 		} else {
-			if strings.HasPrefix(name, ".") && name != ".gitignore" && name != ".env.example" {
-				continue
-			}
-			if skipExt(name) {
+			if !node.Ignored && unlisted(name) {
 				continue
 			}
 			if w.scanFilter != nil && w.scanFilter.excludedByScan(w.relInRoot(rel), false) {
@@ -1435,6 +1420,12 @@ func skipDir(name string) bool {
 	}
 
 	return strings.HasPrefix(name, ".") && name != ".github"
+}
+
+// unlisted reports whether a file is left out of the tree. Inside an ignored
+// folder nothing is: the folder shows what is really on disk.
+func unlisted(name string) bool {
+	return strings.HasPrefix(name, ".") && name != ".gitignore" && name != ".env.example" || skipExt(name)
 }
 
 // skipExt reports whether a file is binary or an archive. Supported images
@@ -1681,6 +1672,12 @@ func (w *workspace) openDoc(path string) *fileDoc {
 	}
 
 	doc := &fileDoc{Path: path, Lang: meta.Lang, ByteSize: meta.Size}
+
+	// Listed inside an ignored folder: say it is binary without reading it.
+	if meta.Ignored && skipExt(path) {
+		doc.Err, doc.Binary = errBinaryFile.Error(), true
+		return doc
+	}
 
 	// Images bypass readLines: the text size cap and binary probe would
 	// reject every valid encoded image.

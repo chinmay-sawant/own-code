@@ -356,6 +356,7 @@ type keymapRow struct {
 type recentRootRow struct {
 	Path   string
 	Name   string
+	Title  string // Path as shown to the user
 	Active bool
 }
 

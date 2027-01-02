@@ -421,7 +421,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 
 	if doc != nil {
 		v.Active = doc.Path
-		v.ActiveDir = dirName(doc.Path)
+		v.ActiveDir = shortPath(dirName(doc.Path))
 		v.ActiveName = baseName(doc.Path)
 		v.Lang = doc.Lang
 		v.LangLabel = languageInfo(doc.Lang).Label
@@ -446,7 +446,7 @@ func (a *App) fillDiffFile(v *View, d *diffView, file *changedFile) {
 		// viewing its diff. Populate header/status metadata from the diff
 		// and workspace index instead.
 		v.Active = file.Path
-		v.ActiveDir = d.Dir
+		v.ActiveDir = shortPath(d.Dir)
 		v.ActiveName = d.Name
 		v.Lang = d.Lang
 		v.LangLabel = languageInfo(d.Lang).Label

@@ -887,8 +887,7 @@ func (a *App) openCodeSessionModel(sessionID string) (string, string) {
 			return p, m
 		}
 	}
-	st := openCodeSettingsValue(a.settings.OpenCode)
-	return st.ProviderID, st.ModelID
+	return a.effectiveParentModel()
 }
 
 func openCodeHistoryText(m agentstore.HistoryMessage) string {

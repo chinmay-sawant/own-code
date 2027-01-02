@@ -61,6 +61,9 @@ type openCodeRuntime struct {
 	modelMenuDragAt            int
 	modelMenuDragScale         float64
 	modelFilter                string // text in the model menu's filter box
+	modelSubscription          string // backend the model menu is narrowed to; "" is all
+	modelProviderOpen          bool   // the subscription dropdown is showing
+	modelProviderBox           [3]int // its left, top and width, under the button
 	dockWidth                  int    // base px; 0 = default
 	dockDrag                   bool
 	dockDragStart              int
@@ -275,9 +278,6 @@ func (a *App) receiveOpenCode(ctx context.Context) bool {
 				a.openCode.consoleClient = reply.consoleClient
 				a.openCode.consoleModels = append([]opencode.ConsoleModel(nil), reply.consoleModels...)
 				a.openCode.connected = reply.consoleClient != nil
-				if reply.operation == openCodeOperationCheck {
-					a.maybeAutoSelectDefaultModel()
-				}
 				a.openCode.status = reply.safeStatus
 				if a.openCode.status == "" {
 					if a.openCode.connected {

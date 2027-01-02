@@ -64,19 +64,22 @@ func TestOpenCodeProvidersAggregateAndAutoSelectDeepSeek(t *testing.T) {
 	if !a.anyOpenCodeConnected() {
 		t.Fatal("expected connected when Claude CLI has eligible models")
 	}
-	// Non-DeepSeek catalog should not auto-select a parent model.
-	if st := a.openCodeSettingsView(); st.ModelID != "" {
-		t.Fatalf("unexpected auto-select for non-DeepSeek catalog: %+v", st)
+	// Non-DeepSeek catalog has no default parent model.
+	if p, m := a.openCodeSelectedModel(); m != "" {
+		t.Fatalf("unexpected default for non-DeepSeek catalog: %s/%s", p, m)
 	}
 
-	// Connecting Codex with DeepSeek auto-selects DeepSeek when no model is saved yet.
+	// Connecting Codex with DeepSeek defaults to DeepSeek without saving it.
 	a.applyProviderUpdate(&openCodeProviderReply{
 		backendID: agent.BackendCodex,
 		auth:      agent.AuthStatus{Installed: true, SignedIn: true},
 		models:    []opencode.ConsoleModel{codexModel, dsModel},
 	})
-	if st := a.openCodeSettingsView(); st.ProviderID != "deepseek" || st.ModelID != "deepseek-v4-flash" {
-		t.Fatalf("expected DeepSeek auto-select, got %+v", st)
+	if p, m := a.openCodeSelectedModel(); p != "deepseek" || m != "deepseek-v4-flash" {
+		t.Fatalf("expected DeepSeek default, got %s/%s", p, m)
+	}
+	if st := a.openCodeSettingsView(); st.ProviderID != "" || st.ModelID != "" {
+		t.Fatalf("automatic pick was saved: %+v", st)
 	}
 
 	// Console models come first, then claude, codex, antigravity, deduplicated.
@@ -333,7 +336,7 @@ func TestCardExplainUsesDefaultPromptAndCLIProvider(t *testing.T) {
 			cliTestModel(agent.BackendClaude, "claude-cli", "Claude Code", "deepseek-v4-flash", "DeepSeek V4 Flash", agent.ProtocolCLIClaude),
 		},
 	})
-	// Clear saved model to verify explainFromLineCard auto-selects DeepSeek.
+	// Clear saved model to verify explainFromLineCard defaults to DeepSeek.
 	a.settings.OpenCode = nil
 
 	ctx := context.Background()
@@ -610,4 +613,27 @@ func TestScreenshotMultiProviderAndSubagentUI(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeShot(t, a, "multi-provider-settings-scrolled")
+}
+
+func TestAutomaticParentModelYieldsToEmberAndUserChoice(t *testing.T) {
+	a := newRunTestApp(t)
+	ds := menuModel("deepseek", "DeepSeek", "deepseek-v4-flash", true)
+	ember := menuModel(agent.DefaultModelProvider, "OpenCode Go", agent.DefaultModelID, true)
+	want := func(provider, model string) {
+		t.Helper()
+		if p, m := a.openCodeSelectedModel(); p != provider || m != model {
+			t.Fatalf("selected = %s/%s, want %s/%s", p, m, provider, model)
+		}
+	}
+
+	a.openCode.consoleModels = []opencode.ConsoleModel{ds}
+	want("deepseek", "deepseek-v4-flash")
+	// Ember arriving later replaces the fallback, which was never saved.
+	a.openCode.consoleModels = []opencode.ConsoleModel{ds, ember}
+	want(agent.DefaultModelProvider, agent.DefaultModelID)
+
+	if err := a.pickOpenCodeModel("deepseek/deepseek-v4-flash"); err != nil {
+		t.Fatal(err)
+	}
+	want("deepseek", "deepseek-v4-flash")
 }

@@ -120,18 +120,8 @@ func (a *App) treeRows() ([]treeRow, int, int, bool) {
 	}
 
 	total := countTreeOpenWithState(a.ws.Tree, a.folders) + a.explorerEditRows()
-	for range 3 {
-		visible := a.treeVisibleRows()
-		before := a.treeOffset
-		a.clampTreeOffset(total, visible)
-
-		if a.treeOffset == before {
-			break
-		}
-	}
-
+	a.clampTreeOffset(total)
 	visible := a.treeVisibleRows()
-	a.clampTreeOffset(total, visible)
 
 	rows := make([]treeRow, 0, min(total, visible))
 	index := 0
@@ -288,7 +278,7 @@ func (a *App) filteredRows() ([]treeRow, int, int, bool) {
 		})
 	}
 
-	a.clampTreeOffset(len(all), visible)
+	a.clampTreeOffset(len(all))
 	from := min(a.treeOffset, len(all))
 	to := min(from+visible, len(all))
 
@@ -300,20 +290,28 @@ func (a *App) filteredRows() ([]treeRow, int, int, bool) {
 	return all[from:to], len(all), len(a.ws.Files), true
 }
 
+// maxTreeOffset is the first offset whose window reaches the last row. The
+// pinned folders depend on the offset and take rows from the window, so a
+// limit worked out from the current offset moves as the list scrolls and the
+// end flickers.
+func (a *App) maxTreeOffset(total int) int {
+	current := a.treeOffset
+	defer func() { a.treeOffset = current }()
+
+	offset := max(0, total-a.treeCapacity())
+	for ; offset < total-1; offset++ {
+		a.treeOffset = offset
+		if total-offset <= a.treeVisibleRows() {
+			break
+		}
+	}
+
+	return offset
+}
+
 // clampTreeOffset keeps the first visible row inside the list.
-func (a *App) clampTreeOffset(total, visible int) {
-	maxOffset := total - visible
-	if maxOffset < 0 {
-		maxOffset = 0
-	}
-
-	if a.treeOffset > maxOffset {
-		a.treeOffset = maxOffset
-	}
-
-	if a.treeOffset < 0 {
-		a.treeOffset = 0
-	}
+func (a *App) clampTreeOffset(total int) {
+	a.treeOffset = max(0, min(a.treeOffset, a.maxTreeOffset(total)))
 }
 
 // fillTreeScroll publishes the scrollbar thumb geometry.
@@ -401,7 +399,7 @@ func (a *App) revealTreeFolder(path string) {
 		a.treeOffset = index
 	}
 
-	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders), visible)
+	a.clampTreeOffset(countTreeOpen(a.ws.Tree, a.folders))
 }
 
 // treeRowIndex finds the row index of one path in the current fold state.

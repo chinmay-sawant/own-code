@@ -339,3 +339,87 @@ func (a *App) scrollToPatched(ctx context.Context, y int) error {
 	a.persistSession()
 	return a.page.Redraw(ctx)
 }
+
+// renderTreeRowsHTML is the markup inside #tree-rows.
+func renderTreeRowsHTML(v *View) string {
+	var b bytes.Buffer
+	renderRenderAppBodySub_TreeRows(&b, v)
+
+	return b.String()
+}
+
+// renderTreeStickyHTML is the markup inside #tree-sticky-host.
+func renderTreeStickyHTML(v *View) string {
+	var b bytes.Buffer
+	renderRenderAppBodySub_TreeSticky(&b, v)
+
+	return b.String()
+}
+
+// renderTreeThumbHTML is the markup inside #tree-thumb.
+func renderTreeThumbHTML(v *View) string {
+	var b bytes.Buffer
+	renderRenderAppBodySub_TreeThumb(&b, v)
+
+	return b.String()
+}
+
+// canPatchTreeScroll reports that next differs from prev only in what an
+// explorer scroll step changes.
+func canPatchTreeScroll(prev, next *View) bool {
+	p, n := *prev, *next
+	for _, v := range []*View{&p, &n} {
+		v.Tree, v.StickyTree = nil, nil
+		v.TreeStart, v.TreeVisible = 0, 0
+		v.TreeTrackH, v.TreeThumbTop, v.TreeThumbH = 0, 0, 0
+	}
+
+	return prev.Mode == "explorer" && reflect.DeepEqual(p, n)
+}
+
+// showTreeScroll draws a new explorer offset. It replaces only the file list,
+// so the editor and the side panels are not laid out again; anything else
+// that changed redraws the page.
+func (a *App) showTreeScroll(ctx context.Context) error {
+	next := a.buildView()
+	if scrollPatchOn && a.treeShowsView() && canPatchTreeScroll(&a.view, &next) {
+		rows := renderTreeRowsHTML(&next)
+		patches := []ownframe.ElementPatch{{ID: "tree-rows", Edits: []ownframe.ElementEdit{{InnerHTML: &rows}}}}
+		if !reflect.DeepEqual(a.view.StickyTree, next.StickyTree) {
+			sticky := renderTreeStickyHTML(&next)
+			patches = append(patches, ownframe.ElementPatch{
+				ID:    "tree-sticky-host",
+				Edits: []ownframe.ElementEdit{{InnerHTML: &sticky}},
+			})
+		}
+		if next.TreeScroll {
+			style := "top:" + strconv.Itoa(next.TreeThumbTop) + "px;height:" + strconv.Itoa(next.TreeThumbH) + "px"
+			edits := []ownframe.ElementEdit{{Attribute: "style", Value: style}}
+			// The pinned rows take height from the list, which resizes the bar.
+			if a.view.TreeThumbH != next.TreeThumbH {
+				svg := renderTreeThumbHTML(&next)
+				edits = append(edits, ownframe.ElementEdit{InnerHTML: &svg})
+			}
+			patches = append(patches, ownframe.ElementPatch{ID: "tree-thumb", Edits: edits})
+			if a.view.TreeTrackH != next.TreeTrackH {
+				patches = append(patches, ownframe.ElementPatch{
+					ID:    "tree-scroll",
+					Edits: []ownframe.ElementEdit{{Attribute: "style", Value: "height:" + strconv.Itoa(next.TreeTrackH) + "px"}},
+				})
+			}
+		}
+		if a.page.PatchElements(ctx, patches) == nil {
+			a.view = next
+			a.persistSession()
+
+			return nil
+		}
+	}
+
+	a.view = next
+	a.publishPreviewImages()
+	a.publishView()
+	a.persistSession()
+
+	return a.page.Redraw(ctx)
+}

@@ -696,7 +696,7 @@ func (a *App) terminalView() terminalView {
 		}
 	}
 	if a.termNote != "" && view.Note == "" {
-		view.Note = a.termNote
+		view.Note = shortPath(a.termNote)
 	}
 
 	if a.termSel.text != "" {

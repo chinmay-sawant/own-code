@@ -302,32 +302,20 @@ func (a *App) applyProviderUpdate(u *openCodeProviderReply) {
 	if st.Status == "" {
 		st.Status = cliProviderStatusText(u.auth, st.Models, u.err)
 	}
-	if st.Connected {
-		a.maybeAutoSelectDefaultModel()
-	}
 }
 
-// maybeAutoSelectDefaultModel selects the default model when no
-// parent model is saved yet and an eligible default model is available.
-func (a *App) maybeAutoSelectDefaultModel() bool {
-	if a == nil {
-		return false
-	}
-	st := openCodeSettingsValue(a.settings.OpenCode)
-	if _, _, ok := a.findOpenCodeModel(openCodeModelSelection(st.ProviderID, st.ModelID)); ok {
-		return false
-	}
+// effectiveParentModel returns the saved parent model, or the preferred
+// default when none is saved. The default is never written to settings, so it
+// is not mistaken for the user's choice.
+func (a *App) effectiveParentModel() (providerID, modelID string) {
+	st := a.openCodeSettingsView()
 	if st.ProviderID != "" && st.ModelID != "" {
-		return false
+		return st.ProviderID, st.ModelID
 	}
-	chosen, ok := agent.PreferredDefaultModel(a.allOpenCodeModels())
-	if !ok {
-		return false
+	if m, ok := agent.PreferredDefaultModel(a.allOpenCodeModels()); ok {
+		return m.ProviderID, m.ID
 	}
-	st.ProviderID = chosen.ProviderID
-	st.ModelID = chosen.ID
-	a.settings.OpenCode = &st
-	return true
+	return "", ""
 }
 
 // effectiveSubagentModel returns the resolved default model for subagents,
