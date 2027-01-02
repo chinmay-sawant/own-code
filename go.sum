@@ -30,8 +30,8 @@ github.com/benoitkugler/textprocessing v0.0.6 h1:obkMyj62GEPg3xUVYqROlCN22z1Oleu
 github.com/benoitkugler/textprocessing v0.0.6/go.mod h1:Io0gN08/PXEzrSOWFa88xHx2Xv3VjvLMY7H76YoI23A=
 github.com/chinmay-sawant/blinkless v0.2.5-0.20270102044046-f465d849a152 h1:R3ODNfRjTX/e+YCR54SieJQ8OBQjkLGz/4JYBjmLWqY=
 github.com/chinmay-sawant/blinkless v0.2.5-0.20270102044046-f465d849a152/go.mod h1:gdsizt01elwGaucZrwF8Zj/kTCzD0zGikYIYnhVpVQY=
-github.com/chinmay-sawant/ownframe v0.0.20-0.20270102141303-c6fa142c2c5d h1:bpG0HliA1IhULg9Mu/6hc/VlfK4LAGHWjSnHkBKcPyM=
-github.com/chinmay-sawant/ownframe v0.0.20-0.20270102141303-c6fa142c2c5d/go.mod h1:YaMo2aJOqiPQQy6M5ShAQ6o18jH5GfoYcmTn/y7jg5s=
+github.com/chinmay-sawant/ownframe v0.0.20-0.20270102150050-0481d1846ce7 h1:vownYcqDZ3cfi8DPiIEHaSBmHVuA5YenqsekunKuWIE=
+github.com/chinmay-sawant/ownframe v0.0.20-0.20270102150050-0481d1846ce7/go.mod h1:YaMo2aJOqiPQQy6M5ShAQ6o18jH5GfoYcmTn/y7jg5s=
 github.com/chinmay-sawant/skialess v0.2.3-0.20270102141017-079bcda761e7 h1:bX3OGTrpGdMxmkqC0rUT15fwYRZ9wCA1UHMemgTfQxg=
 github.com/chinmay-sawant/skialess v0.2.3-0.20270102141017-079bcda761e7/go.mod h1:bc5i4zSkSKYumhN3NE0T3lqbOo0AM3CKiHkYQdurWo0=
 github.com/chinmay-sawant/skialess/ebiten v0.2.2-0.20270102141017-079bcda761e7 h1:CDaqWbDQ9GeegKFsF64wlbS8iP/1GTiNQqHCIQ+Ey2o=
