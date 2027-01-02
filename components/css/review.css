@@ -29,7 +29,9 @@
 .review-note, .review-problem { overflow-wrap: break-word; }
 .review-problem { color: var(--red); }
 .review-agents, .review-counts { display: flex; flex-direction: column; gap: var(--sp-1); }
-.review-agent { display: flex; gap: var(--sp-4); }
+.review-agent { display: flex; gap: var(--sp-4); padding: 2px 6px; border-radius: var(--radius-md); cursor: pointer; }
+.review-agent:hover, .review-agent:focus-visible { background-color: var(--accent-soft); }
+.review-agent-detail { display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 6px 4px 12px; overflow-wrap: break-word; }
 .review-agent b { min-width: 0; flex: 1; font-weight: 400; }
 .review-agent.running span { color: var(--accent); }
 .review-agent.completed span { color: var(--green); }

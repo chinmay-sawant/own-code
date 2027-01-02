@@ -170,6 +170,10 @@ type JobEvent struct {
 	Detail     string    `json:"detail,omitempty"`
 	Steps      int       `json:"steps,omitempty"`
 	ToolCalls  int       `json:"tool_calls,omitempty"`
+	// Activity says what a tool call did, such as "read dir/file.go".
+	Activity string `json:"activity,omitempty"`
+	// Summary is the job's answer, set on the event that ends it.
+	Summary string `json:"summary,omitempty"`
 }
 
 // SpawnSpec describes a parent request to spawn a subagent job.

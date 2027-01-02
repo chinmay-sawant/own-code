@@ -94,9 +94,11 @@
       {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
     {{end}}
     {{if .Review.Problem}}<p class="review-problem" id="review-problem" role="alert">{{.Review.Problem}}</p>{{end}}
+    {{if .Review.Progress}}<p class="review-note" id="review-progress">{{.Review.Progress}}</p>{{end}}
     {{if .Review.Agents}}
     <div class="review-agents" id="review-agents">
-      {{range .Review.Agents}}<div class="review-agent {{.Class}}"><b>{{.Name}}</b><span>{{.State}}</span></div>{{end}}
+      {{range .Review.Agents}}<div class="review-agent {{.Class}}" id="review-agent-{{.Index}}" data-action="review-agent:{{.Index}}" role="button"><b>{{.Name}}</b><span>{{.State}}</span></div>
+      {{if .Open}}<div class="review-agent-detail">{{range .Lines}}<p class="review-note">{{.}}</p>{{end}}{{range .Findings}}<div class="review-past" id="review-peek-{{.ID}}" data-action="review-peek:{{.ID}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{range .Lines}}<p class="review-note">{{.}}</p>{{end}}{{end}}</div>{{end}}{{end}}
     </div>
     {{end}}
     {{if .Review.Running}}

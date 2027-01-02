@@ -13,6 +13,7 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/codereview"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/subagent"
 )
 
 // reviewProvider answers every reviewer; only the concurrency one finds
@@ -465,5 +466,46 @@ func TestCodeReviewPickedCommit(t *testing.T) {
 	clickReview(t, a, "review-history")
 	if !a.review.listing {
 		t.Fatal("no way back to the choices")
+	}
+}
+
+func TestCodeReviewRowShowsActivityAndFindings(t *testing.T) {
+	ctx := context.Background()
+	a := newReviewApp(t, reviewProvider{})
+	r := &a.review
+	// A running review, driven by hand: no reviewer is started.
+	r.open, r.running, r.dir, r.scope = true, true, a.gitDir(), codereview.ScopeStaged
+	r.changes.Files = []codereview.FileDiff{{Path: "counter.go"}, {Path: "other.go"}}
+	r.opened = map[string]bool{}
+	for i, lens := range codereview.Lenses(nil)[:2] {
+		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued", Index: i, lens: lens, opened: map[string]bool{}})
+	}
+	if err := a.opencodePanelAction(ctx, "opencode-panel-open"); err != nil {
+		t.Fatal(err)
+	}
+	a.applyReviewJob(subagent.JobEvent{Name: "Concurrency", Status: subagent.StatusRunning, ToolCalls: 1, Activity: "read counter.go"})
+	if got := r.agents[0].State; got != "reading · 1 of 2 files · 1 calls" {
+		t.Fatalf("state = %q", got)
+	}
+	clickReview(t, a, "review-agent-0")
+	if lines := a.reviewViewState().Agents[0].Lines; len(lines) != 2 || lines[0] != "read counter.go" {
+		t.Fatalf("activity = %q", lines)
+	}
+	shot(t, a, "review-row-running")
+
+	answer, _ := reviewProvider{}.Stream(ctx, agent.Request{Messages: []agent.Message{{Content: "Your concern: Concurrency"}}}, nil)
+	a.applyReviewJob(subagent.JobEvent{Name: "Concurrency", Status: subagent.StatusCompleted, Summary: answer.Text})
+	view := a.reviewViewState()
+	if !view.Running || len(view.Agents[0].Findings) != 1 || view.Progress != "1 of 2 reviewers done · 1 of 2 changed files opened" {
+		t.Fatalf("view = %+v", view)
+	}
+	clickReview(t, a, "review-peek-0-0")
+	if a.mode != "changes" || a.diffPath != "counter.go" {
+		t.Fatalf("finding showed mode=%s path=%q", a.mode, a.diffPath)
+	}
+	shot(t, a, "review-row-findings")
+	clickReview(t, a, "review-agent-0")
+	if a.reviewViewState().Agents[0].Open {
+		t.Fatal("the row did not fold")
 	}
 }

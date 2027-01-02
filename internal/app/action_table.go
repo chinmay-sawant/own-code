@@ -1343,6 +1343,15 @@ func buildPrefixClickActions() []clickPrefixSpec {
 			}
 			return nil
 		}},
+		{Prefix: "review-agent:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if idx, ok := actionIndex(s, ""); ok {
+				a.toggleReviewAgent(idx)
+			}
+			return nil
+		}},
+		{Prefix: "review-peek:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			return a.peekReview(ctx, s)
+		}},
 		{Prefix: "review-count:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			if idx, ok := actionIndex(s, ""); ok {
 				return a.inspectReview(ctx, idx)
