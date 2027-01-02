@@ -57,19 +57,9 @@ func (a *App) allReviewers(dir string) []codereview.Reviewer {
 func (a *App) reviewLenses(dir string) ([]codereview.Lens, error) {
 	a.reloadReviewers()
 	home, _ := os.UserHomeDir()
-	var lenses []codereview.Lens
-	for _, r := range a.allReviewers(dir) {
-		if !r.On {
-			continue
-		}
-		extra := ""
-		if r.Custom.File != "" {
-			var err error
-			if extra, err = codereview.ReadInstructions(dir, home, r.Custom.File); err != nil {
-				return nil, fmt.Errorf("reviewer %s: %w", r.Name, err)
-			}
-		}
-		lenses = append(lenses, r.Configured(extra))
+	lenses, err := a.review.reviewers.Enabled(defaultReviewers(dir), dir, home)
+	if err != nil {
+		return nil, err
 	}
 	return lenses, nil
 }

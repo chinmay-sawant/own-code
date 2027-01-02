@@ -9,15 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/chinmay-sawant/own-code/internal/codereview"
-)
-
-const (
-	reviewersFileName = "reviewers.json"
-	reviewersVersion  = 1
 )
 
 // reviewersPath is empty in an app without a config folder, as in tests that
@@ -26,30 +20,7 @@ func (a *App) reviewersPath() string {
 	if a.settingsPath == "" || !a.sessionReady && a.sessionPath == "" {
 		return ""
 	}
-	return filepath.Join(filepath.Dir(a.settingsPath), reviewersFileName)
-}
-
-// readReviewers reads the saved reviewers. Until the first change they come
-// from settings.json, where older versions kept them.
-func (a *App) readReviewers(path string) (codereview.Settings, error) {
-	var s codereview.Settings
-	data, err := os.ReadFile(path) //nolint:gosec // beside the settings file
-	if errors.Is(err, os.ErrNotExist) {
-		if old, err := loadSettings(a.settingsPath); err == nil && old.Review != nil {
-			s = *old.Review
-		}
-		return s, nil
-	}
-	if err != nil {
-		return s, fmt.Errorf("the saved reviewers could not be read: %w", err)
-	}
-	if err := json.Unmarshal(data, &s); err != nil {
-		return codereview.Settings{}, fmt.Errorf("%s is damaged (%w). It was left as it is: fix or delete it, then reopen Code reviews", path, err)
-	}
-	if s.Version > reviewersVersion {
-		return codereview.Settings{}, fmt.Errorf("%s was saved by a newer own-code and was left as it is", path)
-	}
-	return s, nil
+	return filepath.Join(filepath.Dir(a.settingsPath), codereview.SettingsFile)
 }
 
 // reloadReviewers picks up what another window saved. When the file cannot be
@@ -60,7 +31,7 @@ func (a *App) reloadReviewers() {
 	if path == "" {
 		return
 	}
-	s, err := a.readReviewers(path)
+	s, err := codereview.ReadSettings(filepath.Dir(path))
 	if err != nil {
 		r.reviewersProblem = "Your reviewers were not loaded: " + err.Error() + "."
 		if !r.full { // the layout shows it beside the reviewers
@@ -81,7 +52,7 @@ func (a *App) updateReviewers(change func(*codereview.Settings) error) error {
 			return errors.New("this window does not save settings, because its session file could not be used")
 		}
 		var err error
-		if s, err = a.readReviewers(path); err != nil {
+		if s, err = codereview.ReadSettings(filepath.Dir(path)); err != nil {
 			return err
 		}
 	}
@@ -89,7 +60,7 @@ func (a *App) updateReviewers(change func(*codereview.Settings) error) error {
 		return err
 	}
 	if path != "" {
-		s.Version = reviewersVersion
+		s.Version = codereview.SettingsVersion
 		data, err := json.MarshalIndent(s, "", "  ")
 		if err == nil {
 			err = writeConfigFile(path, append(data, '\n'))

@@ -89,7 +89,8 @@ The reviewers are saved for every project in `reviewers.json`, beside `settings.
 - Older versions kept the reviewers under `review` in `settings.json`. That is read until
   `reviewers.json` exists.
 
-The `review_changes` tool of the MCP server always uses the built-in reviewers as they come.
+The `review_changes` tool of the MCP server uses the same saved reviewers, installed skills included.
+The calling agent does the review, so long checklists are shortened to leave room for the diff.
 
 A review started with a button first asks for confirmation, showing the files and reviewers. Typing
 `/review` starts at once.
