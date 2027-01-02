@@ -111,7 +111,7 @@ func (a *App) breadcrumbMenuItems() []ownframe.MenuItem {
 			return []ownframe.MenuItem{{Label: "Loading folder…", Enabled: false}}
 		}
 		if node.LoadErr != "" {
-			return []ownframe.MenuItem{{Label: node.LoadErr, Enabled: false}}
+			return []ownframe.MenuItem{{Label: shortPath(node.LoadErr), Enabled: false}}
 		}
 		children = node.Children
 	}

@@ -247,7 +247,7 @@ type zoomFont struct {
 var zoomTypeScale = []zoomFont{
 	{"fs-3xs", 7.5}, {"fs-2xs", 8}, {"fs-xs", 8.5}, {"fs-sm", 9},
 	{"fs-caption", 9.5}, {"fs-md", 10}, {"fs-sub", 10.5}, {"fs-lg", 11},
-	{"fs-base", 12}, {"fs-xl", 13}, {"fs-2xl", 14},
+	{"fs-base", 12}, {"fs-xl", 13}, {"fs-2xl", 14}, {"fs-3xl", 18},
 }
 
 // zoomFontTable covers the fixed text the layout zoom rescales. Everything
@@ -286,6 +286,7 @@ func zoomFontTable() []zoomFont {
 		{".cmdbar", 10.5},
 		{".cmd-key", 9},
 		{".file-item, .project-input", 11},
+		{".file-key, .file-heading, .recent-path", 9},
 		{".locations-label", 9},
 		{".browse-path", 10},
 		{".browse-filter-input", 11},

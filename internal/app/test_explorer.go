@@ -269,6 +269,7 @@ func (a *App) rediscoverTests() {
 }
 
 func (a *App) openTests(ctx context.Context) {
+	a.review.full = false
 	if a.mode != "explorer" {
 		a.setMode(ctx, "explorer")
 		if a.mode != "explorer" {

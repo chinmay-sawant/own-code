@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/codereview"
 )
 
 // Settings persist roaming defaults beside the per-workspace sessions.
@@ -102,6 +104,9 @@ type globalSettings struct {
 	// OpenCode stores the selected provider and model. Console API keys live in
 	// the dedicated secret store and are never added to this schema.
 	OpenCode *opencodeSettings `json:"opencode,omitempty"`
+	// Review is where the reviewers were saved before reviewers.json. It is
+	// only read, while that file does not exist; see review_store.go.
+	Review *codereview.Settings `json:"review,omitempty"`
 }
 
 // defaultSettingsPath returns the global file beside the per-workspace
@@ -167,6 +172,11 @@ func loadSettings(path string) (globalSettings, error) {
 			if json.Unmarshal(value, &l) == nil {
 				s.LSP = &l
 			}
+		case "review":
+			var r codereview.Settings
+			if json.Unmarshal(value, &r) == nil {
+				s.Review = &r
+			}
 		case "opencode":
 			var o opencodeSettings
 			if json.Unmarshal(value, &o) == nil {
@@ -189,32 +199,40 @@ func saveSettings(path string, s globalSettings) error {
 	if err != nil {
 		return fmt.Errorf("settings: encode %s: %w", path, err)
 	}
-	data = append(data, '\n')
+	if err := writeConfigFile(path, append(data, '\n')); err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+	return nil
+}
+
+// writeConfigFile replaces a file in the user's config folder whole, so a
+// crash or a full disk leaves the old one.
+func writeConfigFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, sessionDirMode); err != nil {
-		return fmt.Errorf("settings: create %s: %w", dir, err)
+		return fmt.Errorf("create %s: %w", dir, err)
 	}
-	tmp, err := os.CreateTemp(dir, ".settings-*.tmp")
+	tmp, err := os.CreateTemp(dir, "."+strings.TrimSuffix(filepath.Base(path), ".json")+"-*.tmp")
 	if err != nil {
-		return fmt.Errorf("settings: temp in %s: %w", dir, err)
+		return fmt.Errorf("temp in %s: %w", dir, err)
 	}
 	name := tmp.Name()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: write %s: %w", name, err)
+		return fmt.Errorf("write %s: %w", name, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: close %s: %w", name, err)
+		return fmt.Errorf("close %s: %w", name, err)
 	}
 	if err := os.Chmod(name, sessionFileMode); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: chmod %s: %w", name, err)
+		return fmt.Errorf("chmod %s: %w", name, err)
 	}
 	if err := os.Rename(name, path); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: replace %s: %w", path, err)
+		return fmt.Errorf("replace %s: %w", path, err)
 	}
 	return nil
 }
@@ -652,6 +670,8 @@ type keymapEntry struct {
 // chords are marked Fixed in the UI.
 func keymapCatalog() []keymapEntry {
 	return []keymapEntry{
+		{"new-window", "New window", "Ctrl+N", false},
+		{"select-project", "Select project", "Ctrl+O", false},
 		{"zoom-in", "Zoom in", "Ctrl+=", false},
 		{"zoom-out", "Zoom out", "Ctrl+-", false},
 		{"zoom-reset", "Reset zoom", "Ctrl+0", false},
@@ -835,6 +855,7 @@ func (a *App) settingsSnapshot() globalSettings {
 		s.Keymap = keymap
 	}
 	s.LSP = a.settings.LSP
+	s.Review = a.settings.Review
 	if a.settings.OpenCode != nil {
 		openCode := *a.settings.OpenCode
 		s.OpenCode = &openCode
@@ -999,6 +1020,10 @@ func (a *App) dispatchCustomKeymap(ctx context.Context, key string) (bool, error
 // mode, readiness) mirror the home branches.
 func (a *App) runKeymapAction(ctx context.Context, action string) error {
 	switch action {
+	case "new-window":
+		return a.openNewWindow()
+	case "select-project":
+		return a.openFolderBrowser(ctx)
 	case "zoom-in":
 		return a.zoomIn(ctx)
 	case "zoom-out":

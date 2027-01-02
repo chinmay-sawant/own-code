@@ -113,7 +113,7 @@
 {{end}}
 {{if .MCPRows}}<div class="settings-foot"><button class="btn" id="mcp-reconnect" data-action="mcp-reconnect" type="button">Reconnect</button><span class="settings-foot-note">Restarts the servers that are switched on.</span></div>{{end}}
 <div class="settings-sub">Add a preset</div>
-<div class="settings-desc">Presets are added switched off. Playwright and Context7 need Node.js (npx downloads the package when first started); GitHub needs github-mcp-server on PATH and a token in its env.</div>
+<div class="settings-desc">Playwright, Context7, GitHub and own-code are set up and switched on at first start. A preset you add here starts switched off. Playwright and Context7 need Node.js (npx downloads the package when first started); GitHub needs github-mcp-server on PATH and a token in its env.</div>
 <div class="settings-foot"><button class="btn" id="mcp-preset-playwright" data-action="mcp-preset:playwright" type="button">Playwright</button><button class="btn" id="mcp-preset-context7" data-action="mcp-preset:context7" type="button">Context7</button><button class="btn" id="mcp-preset-github" data-action="mcp-preset:github" type="button">GitHub</button><button class="btn" id="mcp-preset-own-code" data-action="mcp-preset:own-code" type="button">own-code</button></div>
 <div class="settings-sub">Add your own</div>
 <label class="settings-field" for="mcp-name"><span>Name</span><input class="settings-input" id="mcp-name" type="text" maxlength="32" autocomplete="off" spellcheck="false" aria-label="MCP server name" placeholder="my-server" /></label>

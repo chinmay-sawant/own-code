@@ -6,9 +6,12 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/agentbridge"
@@ -20,7 +23,6 @@ import (
 
 const (
 	reviewCommand     = "/review"
-	reviewMaxSteps    = 50
 	reviewPromptLimit = 11000
 	reviewTaskTitle   = "Code review"
 )
@@ -33,11 +35,14 @@ type codeReviewState struct {
 	open, running, inspecting, stale bool
 	dir                              string
 	scope                            codereview.Scope
-	base                             string
+	base, head, subject              string
+	commits                          []codereview.Commit
 	changes                          codereview.Changes
 	report                           codereview.Report
 	fix                              changeSet
 	agents                           []reviewAgentRow
+	openAgent                        string          // the reviewer row shown unfolded
+	opened                           map[string]bool // changed files any reviewer read
 	sums                             map[string]string
 	fixStale                         bool
 
@@ -46,9 +51,23 @@ type codeReviewState struct {
 	dragging, listing, historyLoaded bool
 	scroll                           int
 	history                          []reviewRecord
+	shownAt                          time.Time // when the saved review on screen was made
 	index, taskID                    int
-	problem                          string
-	unsaved                          int
+	// full is the dedicated review layout; form* is its reviewer editor.
+	full, formOpen                bool
+	formOld                       string // the reviewer being edited, empty for a new one
+	formOwn                       bool   // one the user added, or is adding
+	formName, formFocus, formFile string
+	formStart                     [3]string // the fields as they were opened
+	formProblem                   string
+	sideScroll                    int
+	// reviewers is what the user changed about them; see review_store.go.
+	reviewers        codereview.Settings
+	reviewersProblem string
+
+	ask     *reviewAsk
+	problem string
+	unsaved int
 
 	// reviewed holds repository+file-change hashes a review has covered.
 	reviewed map[string]bool
@@ -73,11 +92,39 @@ type reviewEvent struct {
 	err    error
 }
 
-type reviewAgentRow struct{ Name, State, Class string }
+type reviewAgentRow struct {
+	Name, State, Class string
 
-type reviewCountRow struct {
 	Index int
-	Label string
+	// Filled for the unfolded row only.
+	Open     bool
+	Lines    []string
+	Findings []reviewPeekView
+
+	lens     codereview.Lens
+	opened   map[string]bool
+	activity []string
+	findings []codereview.Finding
+}
+
+// reviewPeekView is a finding of one reviewer, shown before the others finish.
+type reviewPeekView struct {
+	ID, Title, Meta string
+	Lines           []string
+}
+
+const reviewActivityLimit = 6
+
+// reviewCountRow is one kind of problem: "2" and "missing test cases".
+type reviewCountRow struct {
+	Index, N int
+	Label    string
+}
+
+// reviewItemRow is one finding in the full layout's list.
+type reviewItemRow struct {
+	Index                 int
+	Severity, Title, Meta string
 }
 
 type reviewFindingView struct {
@@ -92,12 +139,27 @@ type reviewView struct {
 	Listing, HasHistory             bool
 	Height, Top                     int
 	Dragging                        bool
+	Choices                         []reviewChoiceRow
 	History                         []reviewHistoryRow
 	Title, Status, Problem          string
+	Progress                        string
 	Notes                           []string
 	Agents                          []reviewAgentRow
 	Counts                          []reviewCountRow
+	Items                           []reviewItemRow
+	Calls                           string
 	Finding                         *reviewFindingView
+	// The dedicated layout.
+	Full             bool
+	Form             reviewerForm
+	ReviewersProblem string
+	ReviewersOn      int
+	// A review waiting to be confirmed.
+	Ask, AskReviewers string
+	AskFiles          []string
+	Reviewers         []reviewerRow
+	Past              []reviewHistoryRow
+	SideTop           int
 }
 
 type reviewReminderView struct {
@@ -111,24 +173,24 @@ func (a *App) reviewGit(dir string) codereview.Git {
 	}
 }
 
-// collectReview picks the staged changes, or every uncommitted change when
-// nothing is staged. A base reviews what was committed since it.
-func collectReview(ctx context.Context, dir, base string, git codereview.Git) (codereview.Scope, codereview.Changes, error) {
-	if base != "" {
-		changes, err := codereview.Collect(ctx, dir, codereview.ScopeCommitted, base, git)
-		return codereview.ScopeCommitted, changes, err
-	}
-	changes, err := codereview.Collect(ctx, dir, codereview.ScopeStaged, "", git)
-	if err != nil || len(changes.Files) > 0 || len(changes.Skipped) > 0 {
-		return codereview.ScopeStaged, changes, err
-	}
-	changes, err = codereview.Collect(ctx, dir, codereview.ScopeWorking, "", git)
-	return codereview.ScopeWorking, changes, err
+// startCodeReview reviews the staged or uncommitted changes, or with a base
+// what was committed since it. request is what the developer typed after
+// /review, if anything.
+func (a *App) startCodeReview(ctx context.Context, request, base string) error {
+	return a.startSelectedReview(ctx, request, reviewSince(base))
 }
 
-// startCodeReview opens the card and launches the reviewers. request is what
-// the developer typed after /review, if anything.
-func (a *App) startCodeReview(ctx context.Context, request, base string) error {
+// reviewSince is what was committed since base, or the automatic choice
+// without one.
+func reviewSince(base string) codereview.Selection {
+	if base == "" {
+		return codereview.Selection{}
+	}
+	return codereview.Selection{Scope: codereview.ScopeCommitted, Base: base}
+}
+
+// startSelectedReview opens the card and launches the reviewers on one diff.
+func (a *App) startSelectedReview(ctx context.Context, request string, sel codereview.Selection) error {
 	r := &a.review
 	if r.running {
 		r.open, r.inspecting, r.listing, r.scroll = true, false, false, 0
@@ -148,10 +210,13 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 		a.closeCommitDialog()
 	}
 	r.gen++
+	r.ask = nil
 	r.open, r.inspecting, r.stale, r.running = true, false, false, false
 	r.listing, r.scroll, r.sums, r.fixStale = false, 0, nil, false
-	r.dir, r.base, r.index, r.problem = dir, base, 0, ""
+	r.dir, r.index, r.problem, r.shownAt = dir, 0, "", time.Time{}
+	r.scope, r.base, r.head, r.subject = sel.Scope, sel.Base, sel.Head, sel.Subject
 	r.report, r.agents, r.changes = codereview.Report{}, nil, codereview.Changes{}
+	r.openAgent, r.opened = "", map[string]bool{}
 	fail := func(msg string) error {
 		r.problem = msg
 		a.refresh()
@@ -160,31 +225,42 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 
 	gctx, cancel := context.WithTimeout(ctx, 2*gitTimeout)
 	defer cancel()
-	scope, changes, err := collectReview(gctx, dir, base, a.reviewGit(dir))
+	// An automatic choice is made again afterwards, so staging or unstaging
+	// during the review counts as a change.
+	asked := sel
+	sel, changes, err := codereview.CollectSelection(gctx, dir, sel, a.reviewGit(dir))
 	if err != nil {
 		return fail(err.Error())
 	}
-	r.scope, r.changes = scope, changes
+	r.scope, r.changes = sel.Scope, changes
 	if len(changes.Files) == 0 {
 		return fail("There are no text changes to review.")
 	}
 	if !a.anyOpenCodeConnected() {
 		return fail("Connect a provider in Settings to run a review.")
 	}
-	mgr, root, err := a.newReviewManager(dir, r.gen)
+	lenses, err := a.reviewLenses(dir)
+	if err != nil {
+		return fail(err.Error())
+	}
+	applicable, skipped := codereview.Applicable(lenses, changes)
+	if len(applicable) == 0 {
+		return fail("No enabled reviewer applies to this change. Turn some on in the Code reviews view.")
+	}
+	mgr, root, err := a.newReviewManager(dir, r.gen, codereview.ToolBudget(changes))
 	if err != nil {
 		return fail(err.Error())
 	}
 	r.unsaved = len(a.dirtyRelPaths(root))
-
-	home, _ := os.UserHomeDir()
-	lenses := codereview.Lenses(codereview.ReviewSkills(codereview.SkillDirs(dir, home)))
-	for _, lens := range lenses {
-		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued"})
+	for _, lens := range applicable {
+		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued", Index: len(r.agents), lens: lens, opened: map[string]bool{}})
+	}
+	for _, name := range skipped {
+		r.agents = append(r.agents, reviewAgentRow{Name: name, State: "skipped: no code changed", Class: "skipped", Index: len(r.agents)})
 	}
 	r.running = true
 	runCtx, stop := context.WithCancel(a.openCode.lifeCtx)
-	r.taskID = a.startActivityTask(reviewTaskTitle, fmt.Sprintf("%d reviewers on %s", len(lenses), filesLabel(len(changes.Files))), stop)
+	r.taskID = a.startActivityTask(reviewTaskTitle, fmt.Sprintf("%d reviewers on %s", len(applicable), filesLabel(len(changes.Files))), stop)
 
 	gen, events, page, git, life := r.gen, r.events, a.page, a.reviewGit(dir), a.openCode.lifeCtx
 	go func() {
@@ -194,7 +270,7 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 		ev.report, ev.err = codereview.Run(runCtx, mgr, lenses, changes, request)
 		if ev.err == nil {
 			cctx, done := context.WithTimeout(runCtx, 2*gitTimeout)
-			_, now, err := collectReview(cctx, dir, base, git)
+			_, now, err := codereview.CollectSelection(cctx, dir, asked, git)
 			done()
 			ev.stale = err == nil && !sameChanges(changes, now)
 		}
@@ -212,12 +288,14 @@ func (a *App) startCodeReview(ctx context.Context, request, base string) error {
 
 // newReviewManager builds a read-only subagent manager for one review, using
 // the configured subagent model.
-func (a *App) newReviewManager(dir string, gen int) (*subagent.Manager, string, error) {
+func (a *App) newReviewManager(dir string, gen, toolBudget int) (*subagent.Manager, string, error) {
 	root, err := remote.EvalSymlinks(dir)
 	if err != nil {
 		return nil, "", fmt.Errorf("could not resolve the repository folder")
 	}
-	tools, err := agentbridge.NewRegistryWith(root)
+	// Reviewers only read one set of changes: one ignored-files listing is
+	// enough for the whole run.
+	tools, err := agentbridge.NewRegistryWith(root, agenttools.WithIgnoredSnapshot())
 	if err != nil {
 		return nil, "", fmt.Errorf("reviewer tools could not be prepared")
 	}
@@ -233,13 +311,15 @@ func (a *App) newReviewManager(dir string, gen int) (*subagent.Manager, string, 
 	cfg := subagent.Config{
 		Enabled:       true,
 		MaxConcurrent: st.SubagentMaxConcurrent,
-		MaxSteps:      reviewMaxSteps,
-		Catalog:       models,
-		DefaultModel:  agent.PreferredDefaultModel,
-		ParentTarget:  parent,
-		WorktreeRoot:  root,
-		BindContext:   agentbridge.BindContext,
-		Approver:      agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), nil),
+		// A step makes at least one call, so the spare steps are for answering.
+		MaxSteps:     toolBudget + 4,
+		MaxToolCalls: toolBudget,
+		Catalog:      models,
+		DefaultModel: agent.PreferredDefaultModel,
+		ParentTarget: parent,
+		WorktreeRoot: root,
+		BindContext:  agentbridge.BindContext,
+		Approver:     agentbridge.NewPolicyApprover(agenttools.DefaultPolicy(), nil),
 		BuildTools: func(role subagent.RoleSpec) (agent.ToolRegistry, error) {
 			return subagent.FilteredToolRegistry(tools, role.AllowedTools), nil
 		},
@@ -305,19 +385,17 @@ func (a *App) receiveCodeReview(ctx context.Context) bool {
 }
 
 func (a *App) applyReviewJob(ev subagent.JobEvent) {
+	// A late event must not bring a finished or cancelled row back to life.
+	if !a.review.running {
+		return
+	}
 	done := 0
 	for i := range a.review.agents {
 		row := &a.review.agents[i]
 		if row.Name == ev.Name {
-			row.Class, row.State = string(ev.Status), string(ev.Status)
-			if ev.Status == subagent.StatusFailed {
-				row.State, _ = reviewFailure(ev.Detail)
-			}
-			if ev.Status == subagent.StatusRunning && ev.ToolCalls > 0 {
-				row.State = fmt.Sprintf("reading · %d calls", ev.ToolCalls)
-			}
+			a.applyReviewRow(row, ev)
 		}
-		if subagent.JobStatus(row.Class).IsTerminal() {
+		if row.Class == "skipped" || subagent.JobStatus(row.Class).IsTerminal() {
 			done++
 		}
 	}
@@ -326,17 +404,121 @@ func (a *App) applyReviewJob(ev subagent.JobEvent) {
 	}
 }
 
+func (a *App) applyReviewRow(row *reviewAgentRow, ev subagent.JobEvent) {
+	r := &a.review
+	row.Class, row.State = string(ev.Status), string(ev.Status)
+	if ev.Activity != "" {
+		row.activity = append(row.activity, ev.Activity)
+		row.activity = row.activity[max(len(row.activity)-reviewActivityLimit, 0):]
+		if path, ok := strings.CutPrefix(ev.Activity, "read "); ok && slices.ContainsFunc(r.changes.Files, func(f codereview.FileDiff) bool { return f.Path == path }) {
+			row.opened[path], r.opened[path] = true, true
+		}
+	}
+	switch {
+	case ev.Status == subagent.StatusFailed:
+		row.State, _ = reviewFailure(ev.Detail)
+	case ev.Status == subagent.StatusRunning && ev.ToolCalls > 0:
+		row.State = fmt.Sprintf("reading · %d of %d files · %d calls", len(row.opened), len(r.changes.Files), ev.ToolCalls)
+	case ev.Status == subagent.StatusCompleted:
+		findings, err := codereview.ParseFindings(ev.Summary, row.lens)
+		if err != nil {
+			row.Class = string(subagent.StatusFailed)
+			row.State, _ = reviewFailure(err.Error())
+			return
+		}
+		row.findings, row.State = findings, findingsLabel(len(findings))
+		// Remember the files as they are now, so a recommendation opened
+		// before the end is not drawn over later edits.
+		if r.sums == nil {
+			r.sums = map[string]string{}
+		}
+		for path, sum := range a.reviewSums(nil, findings) {
+			if _, known := r.sums[path]; !known {
+				r.sums[path] = sum
+			}
+		}
+	}
+}
+
+// reviewAgentRows is the reviewer list, with the unfolded row's details.
+func (a *App) reviewAgentRows() []reviewAgentRow {
+	rows := slices.Clone(a.review.agents)
+	for i := range rows {
+		row := &rows[i]
+		if row.Name != a.review.openAgent {
+			continue
+		}
+		row.Open = true
+		switch subagent.JobStatus(row.Class) {
+		case subagent.StatusQueued:
+			row.Lines = []string{"Waiting for a free reviewer slot."}
+		case subagent.StatusRunning:
+			row.Lines = append(slices.Clone(row.activity), "Waiting for the model…")
+		case subagent.StatusCompleted:
+			if len(row.findings) == 0 {
+				row.Lines = []string{"No problems found."}
+			}
+		default:
+			row.Lines = []string{"This reviewer did not finish."}
+		}
+		for n, f := range row.findings {
+			row.Findings = append(row.Findings, reviewPeekView{
+				ID: fmt.Sprintf("%d-%d", i, n), Title: f.Title, Meta: f.Severity + " · " + findingLocation(f),
+				Lines: append(textLines(f.Reasoning), textLines(f.Suggestion)...),
+			})
+		}
+	}
+	return rows
+}
+
+// toggleReviewAgent unfolds one reviewer's row, or folds it again.
+func (a *App) toggleReviewAgent(index int) {
+	r := &a.review
+	if index < 0 || index >= len(r.agents) {
+		return
+	}
+	if name := r.agents[index].Name; r.openAgent != name {
+		r.openAgent = name
+	} else {
+		r.openAgent = ""
+	}
+	a.refresh()
+}
+
+// peekReview shows the code of a finding listed under its reviewer. id is
+// "<reviewer>-<finding>".
+func (a *App) peekReview(ctx context.Context, id string) error {
+	r := &a.review
+	var i, n int
+	if _, err := fmt.Sscanf(id, "%d-%d", &i, &n); err != nil || i < 0 || i >= len(r.agents) || n < 0 || n >= len(r.agents[i].findings) {
+		return nil
+	}
+	// The full layout hides the editor: showing the code leaves it.
+	r.full = false
+	err := a.showReviewFinding(ctx, r.agents[i].findings[n])
+	a.refresh()
+	return err
+}
+
 func (a *App) finishCodeReview(ev reviewEvent) {
 	r := &a.review
 	r.running = false
 	a.discardActivityTask(r.taskID)
 	if ev.err != nil {
 		r.problem = "The review was cancelled."
+		// A reviewer that never finished must not keep reading.
+		for i := range r.agents {
+			if row := &r.agents[i]; row.Class != "skipped" && !subagent.JobStatus(row.Class).IsTerminal() {
+				row.Class, row.State = string(subagent.StatusCanceled), "cancelled"
+			}
+		}
 		a.recordNotification("info", reviewTaskTitle, r.problem)
 		return
 	}
 	r.report, r.stale = ev.report, ev.stale
-	r.sums = a.reviewSums(r.report.Findings)
+	seen := r.sums
+	r.sums = a.reviewSums(r.changes.Files, r.report.Findings)
+	maps.Copy(r.sums, seen) // the earlier hash wins
 	for _, failed := range r.report.Failed {
 		name, why, _ := strings.Cut(failed, ": ")
 		for i := range r.agents {
@@ -355,7 +537,7 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	kind := "success"
 	if len(r.report.Failed) > 0 {
 		kind = "info"
-		summary += fmt.Sprintf(" · %d of %d reviewers did not finish", len(r.report.Failed), len(r.agents))
+		summary += fmt.Sprintf(" · %d of %d reviewers did not finish", len(r.report.Failed), len(r.agents)-len(r.report.Skipped))
 	}
 	a.recordNotification(kind, "Code review finished", summary)
 	a.showToast(kind, "Code review finished", summary)
@@ -370,9 +552,20 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	for _, file := range r.changes.Files {
 		r.reviewed[r.dir+"\x00"+file.Hash] = true
 	}
-	if r.reminder != nil && r.reminder.dir == r.dir && r.reminder.base == r.base {
+	// An older commit picked by hand does not cover the ones after it.
+	if r.reminder != nil && r.reminder.dir == r.dir && r.reminder.base == r.base && a.reviewReachesHead() {
 		r.reminder = nil
 	}
+}
+
+func (a *App) reviewReachesHead() bool {
+	if a.review.head == "" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(a.openCode.lifeCtx, gitTimeout)
+	defer cancel()
+	head, err := gitText(ctx, a.review.dir, "rev-parse", "--verify", "-q", "HEAD")
+	return err == nil && head == a.review.head
 }
 
 // unreviewedStaged returns the staged changes no review has covered, as a key
@@ -462,21 +655,45 @@ func (a *App) reviewReminderViewState() reviewReminderView {
 
 func (a *App) reviewViewState() reviewView {
 	r := &a.review
+	if r.full {
+		return a.reviewFullView()
+	}
 	if !r.open || r.dir != a.gitDir() {
 		return reviewView{}
 	}
-	v := reviewView{Show: true, Running: r.running, Problem: r.problem, Agents: r.agents,
+	return a.reviewCardView()
+}
+
+// reviewCardView is the review card, in the chat panel or the full layout.
+func (a *App) reviewCardView() reviewView {
+	r := &a.review
+	v := reviewView{Show: true, Running: r.running, Problem: r.problem, Agents: a.reviewAgentRows(),
 		Height: a.reviewHeight(), Top: -r.scroll, Dragging: r.dragging}
+	if ask := r.ask; ask != nil && !r.running {
+		return reviewView{Show: true, Title: "Start code review?", Status: ask.scope, Height: v.Height, Dragging: v.Dragging,
+			Ask: ask.summary, AskFiles: ask.files, AskReviewers: ask.reviewers}
+	}
 	if r.listing && !r.running {
 		v.Listing, v.Agents, v.Problem = true, nil, ""
-		v.Title, v.Status = "Code reviews", "Newest first"
+		v.Title, v.Status = "Code reviews", "Pick a diff or a past review"
+		v.Choices = a.reviewChoices()
 		v.History = a.reviewHistoryRows()
 		return v
 	}
-	v.HasHistory = !r.running && len(a.reviewHistory()) > 0
+	v.HasHistory = !r.running
 	v.Title = "Review of " + filesLabel(len(r.changes.Files))
-	v.Status = reviewScopeLabel(r.scope)
+	v.Status = r.selection().Label()
 	if r.running {
+		done, total := 0, 0
+		for _, row := range r.agents {
+			if row.Class != "skipped" {
+				total++
+			}
+			if subagent.JobStatus(row.Class).IsTerminal() {
+				done++
+			}
+		}
+		v.Progress = fmt.Sprintf("%d of %d reviewers done · %d of %d changed files opened", done, total, len(r.opened), len(r.changes.Files))
 		return v
 	}
 	if r.stale {
@@ -494,6 +711,7 @@ func (a *App) reviewViewState() reviewView {
 		}
 	}
 	v.Notes = append(v.Notes, failureNotes(r.report.Failed)...)
+	v.Calls = reviewCallsNote(r.report)
 	if r.report.Completed == 0 {
 		return v
 	}
@@ -504,8 +722,14 @@ func (a *App) reviewViewState() reviewView {
 		for j < len(findings) && findings[j].Category == findings[i].Category {
 			j++
 		}
-		v.Counts = append(v.Counts, reviewCountRow{Index: i, Label: fmt.Sprintf("%d %s", j-i, codereview.CategoryLabel(findings[i].Category, j-i))})
+		v.Counts = append(v.Counts, reviewCountRow{Index: i, N: j - i, Label: codereview.CategoryLabel(findings[i].Category, j-i)})
 		i = j
+	}
+	if r.full {
+		for i, f := range findings {
+			v.Items = append(v.Items, reviewItemRow{Index: i, Severity: f.Severity, Title: f.Title,
+				Meta: strings.Trim(findingLocation(f)+" · "+f.Reviewer, " ·")})
+		}
 	}
 	if !r.inspecting || len(findings) == 0 {
 		return v
@@ -513,13 +737,9 @@ func (a *App) reviewViewState() reviewView {
 	v.Inspecting = true
 	i := min(max(r.index, 0), len(findings)-1)
 	f := findings[i]
-	location := f.Path
-	if f.Line > 0 {
-		location = fmt.Sprintf("%s:%d", f.Path, f.Line)
-	}
 	v.Finding = &reviewFindingView{
 		Position: fmt.Sprintf("%d of %d", i+1, len(findings)), Title: f.Title, Severity: f.Severity,
-		Category: codereview.CategoryLabel(f.Category, 1), Reviewer: f.Reviewer, Location: location,
+		Category: codereview.CategoryLabel(f.Category, 1), Reviewer: f.Reviewer, Location: findingLocation(f),
 		Reasoning: textLines(f.Reasoning), Suggestion: textLines(f.Suggestion),
 		HasCode:  strings.TrimSpace(f.Replacement) != "",
 		FixStale: r.fixStale,
@@ -534,7 +754,11 @@ func (a *App) inspectReview(ctx context.Context, index int) error {
 	r := &a.review
 	r.inspecting, r.scroll, r.fixStale = true, 0, false
 	r.index = min(max(index, 0), max(len(r.report.Findings)-1, 0))
-	err := a.showReviewCode(ctx)
+	var err error
+	// The full layout hides the editor: "Show the code" leaves it.
+	if !r.full {
+		err = a.showReviewCode(ctx)
+	}
 	a.refresh()
 	return err
 }
@@ -543,10 +767,16 @@ func (a *App) inspectReview(ctx context.Context, index int) error {
 // A line the diff does not show opens in the file's own tab instead.
 func (a *App) showReviewCode(ctx context.Context) error {
 	r := &a.review
-	if r.index < 0 || r.index >= len(r.report.Findings) || r.dir != a.gitDir() {
+	if r.index < 0 || r.index >= len(r.report.Findings) {
 		return nil
 	}
-	f := r.report.Findings[r.index]
+	return a.showReviewFinding(ctx, r.report.Findings[r.index])
+}
+
+func (a *App) showReviewFinding(ctx context.Context, f codereview.Finding) error {
+	if a.review.dir != a.gitDir() {
+		return nil
+	}
 	if a.showReviewFix(f) {
 		return nil
 	}
@@ -584,6 +814,9 @@ func (a *App) showReviewDiff(ctx context.Context, path string) bool {
 		return true
 	}
 	compare := [2]string{r.base, "HEAD"}
+	if r.head != "" {
+		compare[1] = r.head
+	}
 	if a.diffSource != "branch" || a.palx.compare != compare {
 		a.palx.compareFiles = [2]string{}
 		a.mode = "changes"
@@ -653,7 +886,7 @@ func (a *App) followUpReview(testsOnly bool) error {
 		}
 		b.WriteString(line)
 	}
-	r.inspecting = false
+	r.inspecting, r.full = false, false
 	return a.submitOpenCodePrompt(b.String())
 }
 
@@ -736,6 +969,13 @@ func textLines(text string) []string {
 		}
 	}
 	return out
+}
+
+func findingLocation(f codereview.Finding) string {
+	if f.Line > 0 {
+		return fmt.Sprintf("%s:%d", f.Path, f.Line)
+	}
+	return f.Path
 }
 
 func filesLabel(n int) string {

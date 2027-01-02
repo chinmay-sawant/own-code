@@ -50,6 +50,8 @@ type FileDiff struct {
 	// Hash identifies the added and removed lines of this file.
 	Hash      string
 	Truncated bool
+	// Lines counts the added and removed lines.
+	Lines int
 }
 
 // Changes is what one review looks at.
@@ -57,17 +59,28 @@ type Changes struct {
 	Files []FileDiff
 	// Skipped lists files left out of the review, with the reason.
 	Skipped []string
+	// Note is extra context for the reviewers about where the diff comes from.
+	Note string
 }
 
 // Collect reads the changes of scope. base is used by ScopeCommitted only.
 func Collect(ctx context.Context, dir string, scope Scope, base string, git Git) (Changes, error) {
+	return collect(ctx, dir, Selection{Scope: scope, Base: base}, git)
+}
+
+func collect(ctx context.Context, dir string, sel Selection, git Git) (Changes, error) {
 	var out Changes
+	scope := sel.Scope
 	args := []string{"diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative"}
 	switch scope {
 	case ScopeStaged:
 		args = append(args, "--cached")
 	case ScopeCommitted:
-		args = append(args, base, "HEAD")
+		head := sel.Head
+		if head == "" {
+			head = "HEAD"
+		}
+		args = append(args, sel.Base, head)
 	default:
 		if _, err := git(ctx, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
 			args = append(args, EmptyTree)
@@ -81,13 +94,21 @@ func Collect(ctx context.Context, dir string, scope Scope, base string, git Git)
 		return out, fmt.Errorf("could not read the changed files: %w", err)
 	}
 	total := 0
-	add := func(path, body string) {
+	// add takes the plain diff of a file, and optionally one with the
+	// surrounding code, which saves reviewers from reading it themselves.
+	add := func(path, body string, wide ...string) {
 		if len(out.Files) >= maxFiles || total >= maxTotalBytes {
 			out.Skipped = append(out.Skipped, path+" (review size limit)")
 			return
 		}
-		file := FileDiff{Path: path, Hash: hashChange(path, body)}
+		file := FileDiff{Path: path, Hash: hashChange(path, body), Lines: changedLines(body)}
 		file.Patch = annotate(body)
+		// Only while there is room: context must not push a file out.
+		if len(wide) > 0 {
+			if more := annotate(wide[0]); len(more) <= maxFileBytes && total+len(more) <= maxTotalBytes/2 {
+				file.Patch = more
+			}
+		}
 		if limit := min(maxFileBytes, maxTotalBytes-total); len(file.Patch) > limit {
 			file.Patch = strings.ToValidUTF8(file.Patch[:limit], "") + "\n[diff truncated]"
 			file.Truncated = true
@@ -114,7 +135,11 @@ func Collect(ctx context.Context, dir string, scope Scope, base string, git Git)
 			return out, fmt.Errorf("could not read the diff of %s: %w", path, err)
 		}
 		if body := string(patch); strings.Contains(body, "\n@@") {
-			add(path, body)
+			wide, err := git(ctx, append(args[:len(args):len(args)], "--unified=20", "--function-context", "--", ":(literal)"+path)...)
+			if err != nil {
+				wide = patch
+			}
+			add(path, body, string(wide))
 		} else {
 			out.Skipped = append(out.Skipped, path+" (binary or no text change)")
 		}
@@ -160,6 +185,19 @@ func newFilePatch(full string) (string, bool) {
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	return fmt.Sprintf("new file\n@@ -0,0 +1,%d @@\n+%s", len(lines), strings.Join(lines, "\n+")), true
+}
+
+// changedLines counts the added and removed lines of one file's diff.
+func changedLines(body string) int {
+	n, inHunk := 0, false
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, "@@") {
+			inHunk = true
+		} else if inHunk && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-")) {
+			n++
+		}
+	}
+	return n
 }
 
 // hashChange ignores headers and context, so the same edit hashes the same

@@ -50,6 +50,7 @@ var textFieldIDs = map[string]bool{
 	"opencode-prompt": true, "opencode-inline-instruction": true, "opencode-rename": true,
 	"inline-card-input": true, "opencode-model-filter": true,
 	"opencode-api-key": true, "mcp-name": true, "mcp-command": true, "debug-eval-input": true,
+	"reviewer-name": true, "reviewer-focus": true, "reviewer-file": true,
 }
 
 // textFieldFocused reports whether id names a text field.

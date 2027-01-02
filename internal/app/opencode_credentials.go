@@ -13,7 +13,7 @@ var openCodeEnvKeyNames = []string{"OPENCODE_API_KEY", "OPENCODE_ZEN_API_KEY"}
 
 func isOpenCodeTextFocus(id string) bool {
 	switch id {
-	case "opencode-prompt", "opencode-inline-instruction", "opencode-rename", openCodeModelFilterID:
+	case "opencode-prompt", "opencode-inline-instruction", "opencode-rename", openCodeModelFilterID, "reviewer-name", "reviewer-focus", "reviewer-file":
 		return true
 	default:
 		return false

@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/chinmay-sawant/own-code/internal/codereview"
 	"github.com/chinmay-sawant/ownframe"
 
 	"github.com/chinmay-sawant/own-code/internal/testexplorer"
-	"github.com/chinmay-sawant/own-code/internal/wsl"
 )
 
 // actionSpec declares one catalog or editor command handler in the central
@@ -93,8 +93,28 @@ func guardNotOpenCodeTextFocus(a *App, _ string) bool {
 	return a.page == nil || !isOpenCodeTextFocus(a.page.Form().FocusID())
 }
 
+// guardDefaultChord yields to a dialog, and to another action the user bound
+// to the same chord before this default existed.
+func guardDefaultChord(action string) func(a *App, key string) bool {
+	return func(a *App, key string) bool {
+		if a.confirmOpen || a.commitDialogOpen {
+			return false
+		}
+		chord := chordFromEvent(a.ctrl, a.shift, key)
+		for other := range a.keymapDiffs() {
+			if other != action && a.keymapChord(other) == chord {
+				return false
+			}
+		}
+
+		return guardNotOpenCodeTextFocus(a, key)
+	}
+}
+
 func buildActionRegistry() map[string]actionSpec {
 	specs := []actionSpec{
+		{ID: "new-window", Handler: func(a *App, _ context.Context) error { return a.openNewWindow() }},
+		{ID: "select-project", Handler: func(a *App, ctx context.Context) error { return a.openFolderBrowser(ctx) }},
 		{ID: "zoom-in", Handler: func(a *App, ctx context.Context) error { return a.zoomIn(ctx) }},
 		{ID: "zoom-out", Handler: func(a *App, ctx context.Context) error { return a.zoomOut(ctx) }},
 		{ID: "zoom-reset", Handler: func(a *App, ctx context.Context) error { return a.resetZoom(ctx) }},
@@ -372,6 +392,8 @@ func buildKeyStageTables() map[keyStage][]keyBindingSpec {
 			{Keys: []string{"backslash"}, Mod: keyModCtrlShift, CatalogAction: actionSwapEditors, Guard: guardNotOpenCodeTextFocus, ActionID: actionSwapEditors},
 			{Keys: []string{"n"}, Mod: keyModCtrlShift, CatalogAction: actionToggleLineNumbers, Guard: guardNotOpenCodeTextFocus, ActionID: actionToggleLineNumbers},
 			{Keys: []string{"b"}, Mod: keyModCtrlShift, CatalogAction: actionToggleWhitespace, Guard: guardNotOpenCodeTextFocus, ActionID: actionToggleWhitespace},
+			{Keys: []string{"n"}, Mod: keyModCtrlNoShift, CatalogAction: "new-window", Guard: guardDefaultChord("new-window"), ActionID: "new-window"},
+			{Keys: []string{"o"}, Mod: keyModCtrlNoShift, CatalogAction: "select-project", Guard: guardDefaultChord("select-project"), ActionID: "select-project"},
 		},
 		keyStageNormalPreLSP: {
 			{
@@ -753,47 +775,21 @@ func (a *App) dispatchOverlayAndFocusKeys(ctx context.Context, key string) (bool
 }
 
 func (a *App) handleBrowseFilterKey(ctx context.Context, key string) error {
+	total := len(a.browseFilteredEntries())
 	switch key {
 	case "arrowdown":
-		a.browseList.scrollBy(1, len(a.browseFilteredEntries()))
-		a.refresh()
-		return a.page.Redraw(ctx)
+		a.browseList.move(1, total)
 	case "arrowup":
-		a.browseList.scrollBy(-1, len(a.browseFilteredEntries()))
-		a.refresh()
-		return a.page.Redraw(ctx)
+		a.browseList.move(-1, total)
 	case "pagedown":
-		a.browseList.scrollBy(browseListVisible-1, len(a.browseFilteredEntries()))
-		a.refresh()
-		return a.page.Redraw(ctx)
+		a.browseList.move(browseListVisible-1, total)
 	case "pageup":
-		a.browseList.scrollBy(-(browseListVisible - 1), len(a.browseFilteredEntries()))
-		a.refresh()
-		return a.page.Redraw(ctx)
+		a.browseList.move(-(browseListVisible - 1), total)
 	case "home":
-		a.browseList.Offset = 0
-		a.refresh()
-		return a.page.Redraw(ctx)
+		a.browseList.move(-total, total)
 	case "end":
-		total := len(a.browseFilteredEntries())
-		a.browseList.Offset = browseClampOffset(total, total)
-		a.refresh()
-		return a.page.Redraw(ctx)
-	case "enter":
-		rows := a.browseFilteredEntries()
-		if len(rows) > 0 {
-			idx := a.browseList.Offset
-			if idx < 0 || idx >= len(rows) {
-				idx = 0
-			}
-			path := rows[idx].Path
-			if wsl.IsWSLDistrosRoot(path) || wsl.IsWSLDistroRoot(path) || isDir(path) {
-				a.setBrowseRoot(path)
-				a.refresh()
-				return a.page.Redraw(ctx)
-			}
-		}
-		return a.page.Redraw(ctx)
+		a.browseList.move(total, total)
+	// Enter is not handled here: the window also sends it as a Submit.
 	case "escape":
 		if a.browseFilter != "" {
 			a.browseFilter = ""
@@ -806,6 +802,8 @@ func (a *App) handleBrowseFilterKey(ctx context.Context, key string) error {
 	default:
 		return nil
 	}
+	a.refresh()
+	return a.page.Redraw(ctx)
 }
 
 func (a *App) handleHistoryDividerKey(ctx context.Context, key string) (bool, error) {
@@ -1077,15 +1075,29 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.openDiscardConfirm("discard-all", a.workingAllPaths())
 			return nil
 		}},
-		"commit-dialog":  {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
-		"review-start":   {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.startCodeReview(ctx, "", "") }},
-		"reviews-toggle": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
-		"review-history": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
-			a.review.listing, a.review.scroll = true, 0
+		"commit-dialog": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.openCommitDialog(ctx) }},
+		"review-start": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			return a.askReview(ctx, codereview.Selection{})
+		}},
+		"review-confirm":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.confirmReview(ctx) }},
+		"review-ask-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.cancelReviewAsk(); return nil }},
+		"reviews-toggle":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
+		"review-history": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			if !a.reviewerFormBlocks() {
+				a.showReviewList(ctx)
+			}
+			return nil
+		}},
+		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
+			a.review.open, a.review.full, a.review.ask = false, false, nil
 			a.refresh()
 			return nil
 		}},
-		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.review.open = false; a.refresh(); return nil }},
+		"reviewer-add":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.editReviewer(ctx, -1) }},
+		"reviewer-save":   {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.saveReviewer(); return nil }},
+		"reviewer-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeReviewerForm(); return nil }},
+		"reviewer-reset":  {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.resetReviewer(); return nil }},
+		"reviewer-remove": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.removeReviewer(); return nil }},
 		"review-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.cancelActivityTask(a.review.taskID)
 			return nil
@@ -1096,15 +1108,18 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.refresh()
 			return nil
 		}},
-		"review-prev":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index-1) }},
-		"review-next":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index+1) }},
-		"review-open":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.showReviewCode(ctx) }},
+		"review-prev": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index-1) }},
+		"review-next": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.inspectReview(ctx, a.review.index+1) }},
+		"review-open": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
+			a.review.full = false
+			return a.showReviewCode(ctx)
+		}},
 		"review-tests": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(true) }},
 		"review-fix":   {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { return a.followUpReview(false) }},
 		"review-reminder-run": {KeepFocus: true, Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
 			a.closeNotificationCenter()
 			if m := a.review.reminder; m != nil {
-				return a.startCodeReview(ctx, "", m.base)
+				return a.askReview(ctx, reviewSince(m.base))
 			}
 			return nil
 		}},
@@ -1334,12 +1349,36 @@ func buildPrefixClickActions() []clickPrefixSpec {
 			a.openBlameCommit(ctx, s)
 			return nil
 		}},
+		{Prefix: "review-diff:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			return a.reviewChoice(ctx, s)
+		}},
+		{Prefix: "reviewer-toggle:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if i, ok := actionIndex(s, ""); ok {
+				a.toggleReviewer(i)
+			}
+			return nil
+		}},
+		{Prefix: "reviewer-edit:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			if i, ok := actionIndex(s, ""); ok {
+				return a.editReviewer(ctx, i)
+			}
+			return nil
+		}},
 		{Prefix: "review-past:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
 			index, err := strconv.Atoi(s)
 			if err == nil {
 				a.openPastReview(index)
 			}
 			return nil
+		}},
+		{Prefix: "review-agent:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
+			if idx, ok := actionIndex(s, ""); ok {
+				a.toggleReviewAgent(idx)
+			}
+			return nil
+		}},
+		{Prefix: "review-peek:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
+			return a.peekReview(ctx, s)
 		}},
 		{Prefix: "review-count:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			if idx, ok := actionIndex(s, ""); ok {

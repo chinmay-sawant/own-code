@@ -13,6 +13,7 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/codereview"
 	"github.com/chinmay-sawant/own-code/internal/opencode"
+	"github.com/chinmay-sawant/own-code/internal/subagent"
 )
 
 // reviewProvider answers every reviewer; only the concurrency one finds
@@ -135,6 +136,7 @@ func TestCodeReviewReminderAndFindings(t *testing.T) {
 	clickReview(t, a, "sb-notifications")
 	shot(t, a, "review-activity")
 	clickReview(t, a, "activity-review-run")
+	clickReview(t, a, "review-confirm")
 	if !a.review.running {
 		t.Fatalf("Review now did not start: %q", a.review.problem)
 	}
@@ -345,9 +347,10 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 	}
 	shot(t, a, "review-panel")
 
+	clickReview(t, a, "act-reviews") // the full layout
 	clickReview(t, a, "act-reviews") // hide
-	if a.review.open {
-		t.Fatal("the rail button did not hide the panel")
+	if a.review.open || a.review.full {
+		t.Fatal("the rail button did not hide the review")
 	}
 	// A fresh app state reads the saved list back.
 	a.review.history, a.review.historyLoaded, a.review.report = nil, false, codereview.Report{}
@@ -356,7 +359,7 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 		t.Fatalf("listing=%v rows=%d", a.review.listing, len(a.reviewHistoryRows()))
 	}
 	shot(t, a, "review-list")
-	clickReview(t, a, "review-past-0")
+	clickReview(t, a, "reviews-past-0")
 	if a.review.listing || len(a.review.report.Findings) == 0 {
 		t.Fatal("the saved review did not open")
 	}
@@ -364,7 +367,17 @@ func TestReviewPanelResizeScrollAndHistory(t *testing.T) {
 	if !a.review.listing {
 		t.Fatal("History did not return to the list")
 	}
-	clickReview(t, a, "review-new")
+	clickReview(t, a, "reviews-new")
+	if a.review.running || a.reviewViewState().Ask == "" {
+		t.Fatal("the button started a review without asking")
+	}
+	clickReview(t, a, "review-ask-cancel")
+	if a.review.running || a.review.ask != nil || !a.review.listing {
+		t.Fatal("cancel did not return to the list")
+	}
+	clickReview(t, a, "reviews-new")
+	shot(t, a, "review-ask")
+	clickReview(t, a, "review-confirm")
 	if a.review.listing || !a.review.running {
 		t.Fatalf("Review changes in the list did not start: listing=%v running=%v", a.review.listing, a.review.running)
 	}
@@ -406,5 +419,106 @@ func TestCodeReviewDismissAndPartialFailure(t *testing.T) {
 	}
 	if _, ok := reviewRequest("/reviewer"); ok {
 		t.Fatal("/reviewer is not the command")
+	}
+}
+
+func TestCodeReviewPickedCommit(t *testing.T) {
+	ctx := context.Background()
+	a := newReviewApp(t, reviewProvider{})
+	a.sessionPath = filepath.Join(t.TempDir(), "s.json")
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", a.ws.Root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("commit", "-q", "-m", "add counter")
+	if err := os.WriteFile(filepath.Join(a.ws.Root, "other.go"), []byte("package counter\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "other.go")
+	git("commit", "-q", "-m", "add other")
+	a.refreshAfterSCMMutation(ctx)
+
+	clickReview(t, a, "act-reviews")
+	shot(t, a, "review-choices")
+	clickReview(t, a, "review-diff-1")
+	clickReview(t, a, "review-confirm")
+	waitReview(t, a)
+	if got := a.reviewViewState().Status; !strings.HasPrefix(got, "commit ") || !strings.HasSuffix(got, " add counter") {
+		t.Fatalf("status = %q (%s)", got, a.review.problem)
+	}
+	if files := a.review.changes.Files; len(files) != 1 || files[0].Path != "counter.go" {
+		t.Fatalf("reviewed %+v", files)
+	}
+	a.clearToast()
+	shot(t, a, "review-commit-result")
+	clickReview(t, a, "review-inspect")
+	a.review.report.Findings[0].Replacement = ""
+	clickReview(t, a, "review-open")
+	if a.diffSource != "branch" || a.branchPath != "counter.go" || a.palx.compare[1] != a.review.head {
+		t.Fatalf("finding showed source=%s path=%q compare=%v", a.diffSource, a.branchPath, a.palx.compare)
+	}
+
+	// The first commit of the repository (an empty one before it) still diffs
+	// against the empty tree, and the saved list names each diff.
+	if _, err := loadRefsChanges(ctx, a.ws.Root, codereview.EmptyTree, "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	a.review.history, a.review.historyLoaded = nil, false
+	clickReview(t, a, "review-history")
+	if rows := a.reviewHistoryRows(); len(rows) != 1 || !strings.Contains(rows[0].Meta, "add counter") {
+		t.Fatalf("rows = %+v", rows)
+	}
+	shot(t, a, "review-choices-history")
+
+	clickReview(t, a, "review-diff-staged")
+	if !strings.Contains(a.review.problem, "no text changes") || a.reviewViewState().Status != "staged changes" {
+		t.Fatalf("staged: %q", a.review.problem)
+	}
+	clickReview(t, a, "review-history")
+	if !a.review.listing {
+		t.Fatal("no way back to the choices")
+	}
+}
+
+func TestCodeReviewRowShowsActivityAndFindings(t *testing.T) {
+	ctx := context.Background()
+	a := newReviewApp(t, reviewProvider{})
+	r := &a.review
+	// A running review, driven by hand: no reviewer is started.
+	r.open, r.running, r.dir, r.scope = true, true, a.gitDir(), codereview.ScopeStaged
+	r.changes.Files = []codereview.FileDiff{{Path: "counter.go"}, {Path: "other.go"}}
+	r.opened = map[string]bool{}
+	for i, lens := range codereview.Lenses(nil)[:2] {
+		r.agents = append(r.agents, reviewAgentRow{Name: lens.Name, State: "queued", Class: "queued", Index: i, lens: lens, opened: map[string]bool{}})
+	}
+	if err := a.opencodePanelAction(ctx, "opencode-panel-open"); err != nil {
+		t.Fatal(err)
+	}
+	a.applyReviewJob(subagent.JobEvent{Name: "Concurrency", Status: subagent.StatusRunning, ToolCalls: 1, Activity: "read counter.go"})
+	if got := r.agents[0].State; got != "reading · 1 of 2 files · 1 calls" {
+		t.Fatalf("state = %q", got)
+	}
+	clickReview(t, a, "review-agent-0")
+	if lines := a.reviewViewState().Agents[0].Lines; len(lines) != 2 || lines[0] != "read counter.go" {
+		t.Fatalf("activity = %q", lines)
+	}
+	shot(t, a, "review-row-running")
+
+	answer, _ := reviewProvider{}.Stream(ctx, agent.Request{Messages: []agent.Message{{Content: "Your concern: Concurrency"}}}, nil)
+	a.applyReviewJob(subagent.JobEvent{Name: "Concurrency", Status: subagent.StatusCompleted, Summary: answer.Text})
+	view := a.reviewViewState()
+	if !view.Running || len(view.Agents[0].Findings) != 1 || view.Progress != "1 of 2 reviewers done · 1 of 2 changed files opened" {
+		t.Fatalf("view = %+v", view)
+	}
+	clickReview(t, a, "review-peek-0-0")
+	if a.mode != "changes" || a.diffPath != "counter.go" {
+		t.Fatalf("finding showed mode=%s path=%q", a.mode, a.diffPath)
+	}
+	shot(t, a, "review-row-findings")
+	clickReview(t, a, "review-agent-0")
+	if a.reviewViewState().Agents[0].Open {
+		t.Fatal("the row did not fold")
 	}
 }

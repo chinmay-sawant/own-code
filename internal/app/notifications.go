@@ -74,6 +74,7 @@ func (a *App) notificationCenterView() notificationCenterView {
 }
 
 func (a *App) recordNotification(kind, title, message string) {
+	title, message = shortPath(title), shortPath(message)
 	a.notificationHistory = append(a.notificationHistory, notificationRecord{
 		Kind: kind, Title: title, Message: message, At: time.Now(),
 	})

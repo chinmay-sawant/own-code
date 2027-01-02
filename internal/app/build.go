@@ -1,6 +1,6 @@
 package app
 
-//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/test_explorer.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/nav_panel.html,../../components/html/graph_panel.html,../../components/html/commit_dialog.html,../../components/html/file_menu.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/notifications.html,../../components/html/context_menu.html
+//go:generate go run github.com/chinmay-sawant/ownframe/cmd/ownframegen -bind View -bind-dir . -pkg app -func RenderAppBody -out view_render_gen.go -in ../../components/html/titlebar.html,../../components/html/activity.html,../../components/html/sidebar.html,../../components/html/test_explorer.html,../../components/html/editor.html,../../components/html/details.html,../../components/html/statusbar.html,../../components/html/file_nav.html,../../components/html/commit_tip.html,../../components/html/inline_card.html,../../components/html/palette.html,../../components/html/settings.html,../../components/html/confirm.html,../../components/html/popup.html,../../components/html/nav_panel.html,../../components/html/graph_panel.html,../../components/html/commit_dialog.html,../../components/html/terminal.html,../../components/html/problems.html,../../components/html/opencode_panel.html,../../components/html/reviews.html,../../components/html/file_menu.html,../../components/html/notifications.html,../../components/html/context_menu.html
 
 import (
 	"bytes"
@@ -16,7 +16,7 @@ const shellHead = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Code Review</title><style>`
 
 // shellBody opens the app shell after the styles.
-const shellBody = `</style></head><body class="mode-{{.Mode}}{{if .Details}} with-details{{end}}{{if or .Terminal.Open .LSP.Open}} term-open{{end}}" style="--term-h:{{.Terminal.Height}}px;--agent-w:{{.OpenCodePanel.DockWidth}}px"><div class="app" id="app-shell">`
+const shellBody = `</style></head><body class="mode-{{.Mode}}{{if .Details}} with-details{{end}}{{if or .Terminal.Open .LSP.Open}} term-open{{end}}{{if .Review.Full}} reviews-full{{end}}" style="--term-h:{{.Terminal.Height}}px;--agent-w:{{.OpenCodePanel.DockWidth}}px"><div class="app" id="app-shell">`
 
 var (
 	shellHeadCSSOnce sync.Once
@@ -74,6 +74,9 @@ func writeAppPageBuf(b *bytes.Buffer, v *View) {
 	if v.Terminal.Open || v.LSP.Open {
 		b.WriteString(` term-open`)
 	}
+	if v.Review.Full {
+		b.WriteString(` reviews-full`)
+	}
 	b.WriteString(`" style="--term-h:`)
 	b.Write(strconv.AppendInt(numBuf[:0], int64(v.Terminal.Height), 10))
 	b.WriteString(`px;--agent-w:`)
@@ -114,10 +117,12 @@ func buildHTML() string {
 	b.WriteString(file("components/html/nav_panel.html"))
 	b.WriteString(file("components/html/graph_panel.html"))
 	b.WriteString(file("components/html/commit_dialog.html"))
-	b.WriteString(file("components/html/file_menu.html"))
 	b.WriteString(file("components/html/terminal.html"))
 	b.WriteString(file("components/html/problems.html"))
 	b.WriteString(file("components/html/opencode_panel.html"))
+	b.WriteString(file("components/html/reviews.html"))
+	// After the side panels: a click goes to the last box in the document.
+	b.WriteString(file("components/html/file_menu.html"))
 	b.WriteString(file("components/html/notifications.html"))
 	// Last: a click goes to the last box in the document, and the menu opens
 	// over the terminal and the chat panel.

@@ -118,6 +118,7 @@ func (a *App) openFileIn(group int, path string) { a.openFileAt(group, path, tru
 // openFileAt is the shared file opener. Recorded opens push the file onto the
 // back/forward history; history jumps reuse the same layout without recording.
 func (a *App) openFileAt(group int, path string, record bool) {
+	a.review.full = false
 	if a.ws == nil {
 		a.showToast("error", "Not in workspace", path+" is not part of this workspace.")
 		a.refresh()

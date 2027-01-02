@@ -85,7 +85,6 @@ func (a *App) buildView() View {
 		FileMenu:                      a.fileMenu,
 		ProjectOpen:                   a.projectOpen,
 		ProjectQuery:                  clampFieldLen(a.projectQuery),
-		RecentOpen:                    a.recentOpen,
 		BrowseOpen:                    a.browseOpen,
 		IsWSL:                         isWSL(),
 		IsWindows:                     runtime.GOOS == "windows",
@@ -110,6 +109,9 @@ func (a *App) buildView() View {
 		Review:                        a.reviewViewState(),
 		OpenCodePrompt:                a.openCode.composer.text,
 		ModelFilter:                   a.openCodeModelFilter(),
+		ReviewerName:                  a.review.formName,
+		ReviewerFocus:                 a.review.formFocus,
+		ReviewerFile:                  a.review.formFile,
 		OpenCodeConnected:             a.anyOpenCodeConnected(),
 		OpenCodeStatus:                a.openCode.status,
 		OpenCodeAutopilot:             !opencodeSettings.ManualApprovals,
@@ -154,9 +156,9 @@ func (a *App) buildView() View {
 		FocusGroup:                    a.focusGroup,
 		FocusedPane:                   0,
 	}
-	if a.fileMenu || a.projectOpen || a.recentOpen {
-		v.RecentFlyX = a.recentFlyoutX()
-		v.RecentFlyY = a.recentFlyoutY()
+	if a.fileMenu || a.projectOpen {
+		v.NewWindowKey = a.keymapChord("new-window")
+		v.SelectProjectKey = a.keymapChord("select-project")
 		v.RecentRoots = titleRows(a.recentRootRows())
 		v.QuickRoots = titleRows(a.quickRootRows())
 	}
@@ -164,7 +166,7 @@ func (a *App) buildView() View {
 		v.BrowseRoot = shortPath(a.browseRoot)
 		v.BrowseName = clipBrowsePath(winW, shortPath(a.browseDisplayName()))
 		v.BrowseQuery = clampFieldLen(a.browseFilter)
-		v.BrowseEntries = titleRows(a.browseWindowedEntries())
+		v.BrowseEntries = a.browseRows()
 		v.BrowseTotal = len(a.browseFilteredEntries())
 	}
 	if a.settingsOpen {
@@ -415,6 +417,7 @@ func (a *App) buildView() View {
 	v.SpaceHeight = a.contentHeight()
 	a.fillDrawer(&v)
 	a.fillDebug(&v)
+	shortViewPaths(&v)
 	a.fitStatusBar(&v)
 	a.fitTitleBar(&v)
 

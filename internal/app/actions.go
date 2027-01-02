@@ -161,7 +161,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 			!strings.HasPrefix(box.ID, "browse-") && !strings.HasPrefix(box.ID, "quick-") {
 			a.fileMenu = false
 			a.projectOpen = false
-			a.recentOpen = false
 			a.refresh()
 		}
 
@@ -264,7 +263,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.fileMenu = !a.fileMenu
 		if !a.fileMenu {
 			a.projectOpen = false
-			a.recentOpen = false
 			a.browseOpen = false
 		}
 		a.paletteOpen = false
@@ -274,14 +272,13 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.refresh()
 
 		if a.fileMenu {
-			return a.focusAfterLayout(ctx, "project-toggle")
+			return a.focusAfterLayout(ctx, "file-new-window")
 		}
 
 		return a.page.Form().Focus(ctx, "")
 	case action == "file-menu-close":
 		a.fileMenu = false
 		a.projectOpen = false
-		a.recentOpen = false
 		a.browseOpen = false
 		a.fileAlert = ""
 		a.refresh()
@@ -303,10 +300,6 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.projectOpen = false
 		a.refresh()
 		return a.page.Form().Focus(ctx, "")
-	case action == "recent-toggle":
-		a.recentOpen = !a.recentOpen
-		a.refresh()
-		return nil
 	case action == "project-submit":
 		root := strings.TrimSpace(a.projectQuery)
 		if root == "" {
@@ -341,12 +334,7 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		a.browseOpen = false
 		return a.switchProject(ctx, root)
 	case action == "browse-open":
-		a.fileMenu = false
-		a.projectOpen = false
-		a.recentOpen = false
-		a.startBrowse()
-		a.refresh()
-		return a.focusAfterLayout(ctx, "browse-filter")
+		return a.openFolderBrowser(ctx)
 	case action == "browse-close", action == "browse-backdrop":
 		a.browseOpen = false
 		a.refresh()
@@ -588,6 +576,12 @@ func (a *App) onChange(ctx context.Context, box ownframe.Box) error {
 		a.cardDraft = a.view.CardDraft
 	case "opencode-prompt":
 		a.onOpenCodePromptChange(a.view.OpenCodePrompt)
+	case "reviewer-name":
+		a.review.formName = clampFieldLen(a.view.ReviewerName)
+	case "reviewer-focus":
+		a.review.formFocus = a.view.ReviewerFocus
+	case "reviewer-file":
+		a.review.formFile = clampFieldLen(a.view.ReviewerFile)
 	case openCodeModelFilterID:
 		a.onOpenCodeModelFilterChange(a.view.ModelFilter)
 	case "palette":
@@ -1288,6 +1282,7 @@ var dialogFields = map[string]bool{
 	"opencode-subagent-model": true, "opencode-explore-model": true,
 	"workspace-search": true, "workspace-replace": true, "palette": true,
 	"commit-message": true, "browse-filter": true, "project-path": true,
+	"reviewer-name": true, "reviewer-focus": true, "reviewer-file": true,
 }
 
 // dialogPress is a press on a dialog button or backdrop that the app took.
@@ -1974,11 +1969,16 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 	switch key {
 	case "enter", "numpadenter", "ctrl+enter", "ctrl+numpadenter":
 		a.enterTaken = a.fieldOwnsKeys() || a.popup.open && a.popup.isList() && len(a.popup.matches) > 0
+		a.submitTaken = false
 	}
 
 	if a.notificationOpen && key == "escape" {
 		a.closeNotificationCenter()
 		return a.page.Redraw(ctx)
+	}
+
+	if handled, err := a.fileMenuKeyDown(ctx, key); handled || err != nil {
+		return err
 	}
 
 	if a.graphKeyDown(key) {
@@ -2178,8 +2178,7 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 			return a.page.Redraw(ctx)
 		}
-		if a.recentOpen || a.projectOpen {
-			a.recentOpen = false
+		if a.projectOpen {
 			a.projectOpen = false
 			a.refresh()
 
@@ -2188,10 +2187,12 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 
 		a.fileMenu = false
 		a.projectOpen = false
-		a.recentOpen = false
 		a.refresh()
+		if err := a.page.Redraw(ctx); err != nil {
+			return err
+		}
 
-		return a.page.Redraw(ctx)
+		return a.page.Form().Focus(ctx, "file-menu")
 	}
 
 	switch key {
@@ -2216,6 +2217,9 @@ func (a *App) onKeyDown(ctx context.Context, key string) error {
 				// Space on explorer rows belongs to treeKeyDown; test rows
 				// are handled by testKeyDown and the submit that follows.
 			} else if box, ok := findBoxID(a.page.Boxes(), id); ok {
+				// This Enter belongs to the button: the Submit that follows
+				// must not also act on whatever the click focused.
+				a.submitTaken = key == "enter" && (a.fileMenu || a.browseOpen)
 				if err := a.onClick(ctx, box); err != nil {
 					return err
 				}
@@ -2386,6 +2390,12 @@ func (a *App) onKeyUp(ctx context.Context, key string) error {
 // onSubmit opens the selected palette row or advances find. Enter and
 // NumpadEnter arrive here.
 func (a *App) onSubmit(ctx context.Context) error {
+	if a.submitTaken {
+		a.submitTaken = false
+
+		return nil
+	}
+
 	if a.graphShowing() {
 		return nil
 	}
@@ -2437,22 +2447,7 @@ func (a *App) onSubmit(ctx context.Context) error {
 	}
 
 	if a.browseOpen && a.page.Form().FocusID() == "browse-filter" {
-		rows := a.browseFilteredEntries()
-		if len(rows) > 0 {
-			idx := a.browseList.Offset
-			if idx < 0 || idx >= len(rows) {
-				idx = 0
-			}
-			path := rows[idx].Path
-			if wsl.IsWSLDistrosRoot(path) || wsl.IsWSLDistroRoot(path) || isDir(path) {
-				a.setBrowseRoot(path)
-				a.refresh()
-
-				return a.page.Redraw(ctx)
-			}
-		}
-
-		return nil
+		return a.enterSelectedFolder(ctx)
 	}
 
 	if (a.fileMenu || a.browseOpen) && (a.page.Form().FocusID() == "project-path" ||

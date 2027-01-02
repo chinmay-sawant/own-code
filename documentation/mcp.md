@@ -5,13 +5,21 @@ own-code works with MCP in two directions: its agent can use tools from MCP serv
 
 ## Use MCP servers in own-code
 
-Open **Settings → MCP**. Add a preset, or type a name and a command line and choose **Add server**.
-Presets are added switched off; your own entry is started at once.
+own-code sets up the four servers below on its first start, switched on, and starts them when a
+local folder is open. Switching one off or removing it in **Settings → MCP** is remembered. A server
+with the same name that you already had is left as it is.
+
+To add one back, choose its preset; to add another, type a name and a command line and choose
+**Add server**. Presets are added switched off; your own entry is started at once.
+
+Playwright and Context7 are run by `npx`, which **downloads the pinned package from npm on first
+start without asking**. A server that lacks a requirement shows it in its status and does not block
+startup or chat.
 
 | Preset | Command | Needs |
 |---|---|---|
-| Playwright | `npx @playwright/mcp@latest` | Node.js; downloads on first start |
-| Context7 | `npx -y @upstash/context7-mcp` | Node.js; downloads on first start |
+| Playwright | `npx -y @playwright/mcp@0.0.88` | Node.js; downloads on first start |
+| Context7 | `npx -y @upstash/context7-mcp@4.9.22` | Node.js; downloads on first start |
 | GitHub | `github-mcp-server stdio` | the binary on `PATH` and a token in `env` |
 | own-code | `<own-code binary> mcp -root .` | nothing |
 
@@ -79,10 +87,16 @@ or runs project code.
 |---|---|
 | `list_changes` | changed files with line counts (working, staged or committed) |
 | `get_diff` | diff with new-side line numbers |
+| `review_changes` | code review: picks the diff and returns it with review instructions |
 | `search_code` | text or regex search |
 | `read_file` | a text file with line numbers |
 | `go_symbols` | Go declarations by name |
 | `list_go_tests` | Go tests, benchmarks, fuzz targets and examples |
+
+`review_changes` does not call a model: the agent that asked does the review. With no arguments it
+takes the staged changes, or all uncommitted changes when nothing is staged, as `/review` does. Give
+`scope` or `base` (reviews `base..HEAD`) to choose another diff, and `path` to narrow it. A diff too
+large for one answer names the files left out.
 
 A typical client entry:
 

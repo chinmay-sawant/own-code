@@ -50,12 +50,14 @@ func zoomWindowControlCSS(b *strings.Builder, px func(int) string) {
 		{".win-btn", []string{" width:", " !important;"}, []int{46}},
 		{".win-btn svg", []string{" width:", " !important; height:", " !important;"}, []int{11, 11}},
 		// File drawer and flyouts.
-		{".file-drawer", []string{" left:", " !important; width:", " !important; padding:", " !important; border-radius:", " !important;"}, []int{14, 280, 6, 8}},
+		{".file-drawer", []string{" left:", " !important; width:", " !important; padding:", " !important; border-radius:", " !important;"}, []int{14, 320, 6, 8}},
 		{".file-item", []string{" min-height:", " !important; height:", " !important; line-height:", " !important; padding:0 ", " !important; border-radius:", " !important;"}, []int{30, 30, 30, 10, 6}},
 		{".project-input", []string{" height:", " !important; line-height:", " !important; padding:0 ", " !important;"}, []int{28, 28, 8}},
 		{".locations-label", []string{" height:", " !important; line-height:", " !important;"}, []int{22, 22}},
 		{".locations-list", []string{" max-height:", " !important;"}, []int{180}},
-		{".recent-flyout", []string{" width:", " !important; padding:", " !important; border-radius:", " !important; max-height:", " !important;"}, []int{260, 6, 8, 220}},
+		{".file-item.recent-item", []string{" min-height:", " !important; height:", " !important;"}, []int{42, 42}},
+		{".recent-name, .recent-path", []string{" height:", " !important; line-height:", " !important;"}, []int{16, 16}},
+		{".file-heading", []string{" height:", " !important; line-height:", " !important;"}, []int{22, 22}},
 		// Browse panel.
 		{".browse-panel", []string{" top:", " !important; width:", " !important; margin-left:-", " !important; padding:", " !important; border-radius:", " !important;"}, []int{70, 560, 280, 10, 10}},
 		{"#browse-panel", []string{" left:calc(50% - ", ") !important;"}, []int{280}},

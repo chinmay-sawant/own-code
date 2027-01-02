@@ -2,17 +2,14 @@
 <div class="file-layer" id="file-layer">
   <button class="file-backdrop" id="file-backdrop" data-action="file-menu-close" type="button" aria-label="Close file menu"></button>
   <div class="file-drawer" id="file-drawer" role="menu" aria-label="File">
-    <button class="file-item" id="file-new-window" data-action="file-new-window" type="button">New window</button>
-    <button class="file-item" id="project-toggle" data-action="browse-open" type="button">Select project</button>
-    <button class="file-item recent-toggle" id="recent-toggle" data-action="recent-toggle" type="button" aria-expanded="{{if .RecentOpen}}true{{else}}false{{end}}">Recently opened projects</button>
-    {{if .RecentOpen}}
-    <div class="recent-flyout" id="recent-flyout" role="menu" aria-label="Recently opened projects" style="left:{{.RecentFlyX}}px;top:{{.RecentFlyY}}px">
-      {{range .RecentRoots}}
-      <button class="file-item recent-item{{if .Active}} on{{end}}" id="recent-{{.Path}}" data-action="project-open-path:{{.Path}}" type="button" title="{{.Title}}">{{.Name}}</button>
-      {{else}}
-      <span class="recent-empty">No recent projects</span>
-      {{end}}
-    </div>
+    <button class="file-item" id="file-new-window" data-action="file-new-window" type="button" role="menuitem"><svg class="file-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2zM2 6h12"/></svg><span class="file-text">New window</span><span class="file-key">{{.NewWindowKey}}</span></button>
+    <button class="file-item" id="project-toggle" data-action="browse-open" type="button" role="menuitem"><svg class="file-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 12.5v-9h4l1.5 1.8H14v7.2z"/></svg><span class="file-text">Select project</span><span class="file-key">{{.SelectProjectKey}}</span></button>
+    <div class="file-sep"></div>
+    <span class="file-heading">Recent projects</span>
+    {{range .RecentRoots}}
+    <button class="file-item recent-item{{if .Active}} on{{end}}" id="recent-{{.Path}}" data-action="project-open-path:{{.Path}}" type="button" role="menuitem" title="{{.Title}}"><svg class="file-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 12.5v-9h4l1.5 1.8H14v7.2z"/></svg><span class="recent-text"><span class="recent-name">{{.Name}}</span><span class="recent-path">{{.Short}}</span></span>{{if .Active}}<span class="file-key">current</span>{{end}}</button>
+    {{else}}
+    <span class="recent-empty">No recent projects</span>
     {{end}}
   </div>
 </div>
@@ -21,6 +18,7 @@
 <div class="browse-layer" id="browse-layer">
   <div class="browse-backdrop" id="browse-backdrop" data-action="browse-backdrop"></div>
   <div class="browse-panel" id="browse-panel" role="dialog" aria-modal="true" aria-label="Browse folders">
+    <span class="file-heading">Select project</span>
     <div class="browse-head">
       <button class="file-item" id="browse-up" data-action="browse-up" type="button">Up</button>
       <span class="browse-path" title="{{.BrowseRoot}}">{{.BrowseName}}</span>
@@ -41,7 +39,7 @@
     <div class="browse-list-wrap">
       <div class="browse-list" id="browse-list">
       {{range .BrowseEntries}}
-      <button class="file-item browse-item" id="browse-{{.Path}}" data-action="browse-enter:{{.Path}}" type="button" title="{{.Title}}">{{.Name}}</button>
+      <button class="file-item browse-item{{if .Active}} sel{{end}}" id="browse-{{.Path}}" data-action="browse-enter:{{.Path}}" type="button" title="{{.Title}}"><svg class="file-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 12.5v-9h4l1.5 1.8H14v7.2z"/></svg><span class="file-text">{{.Name}}</span></button>
       {{else}}
       {{if .BrowseQuery}}<span class="recent-empty">No matching folders</span>{{else}}<span class="recent-empty">No subfolders</span>{{end}}
       {{end}}
@@ -54,6 +52,7 @@
     </div>
     {{if .BrowseQuery}}<div class="browse-meta"><span>{{.BrowseTotal}} matching</span></div>{{else if .BrowseScroll}}<div class="browse-meta"><span>{{.BrowseTotal}} folders</span></div>{{end}}
     <input id="project-path" class="project-input" type="text" data-bind="ProjectQuery" placeholder="Absolute path to project" autocomplete="off" spellcheck="false" aria-label="Project path" maxlength="255">
+    <div class="file-sep"></div>
     <div class="browse-actions">
       <button class="file-item file-open" id="browse-select" data-action="browse-select" type="button">Open this folder</button>
       <button class="file-item file-open" id="browse-submit" data-action="project-submit" type="button">Open typed path</button>

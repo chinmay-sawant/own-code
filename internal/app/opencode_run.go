@@ -1028,7 +1028,7 @@ func openCodePanelApprovalFor(run *openCodeRun) *openCodePanelApproval {
 	req := run.approval.req
 	view := &openCodePanelApproval{
 		CallID: req.CallID, Tool: req.Name, Command: req.Summary,
-		Directory: req.WorktreeRoot, Notice: openCodeApprovalNotice,
+		Directory: shortPath(req.WorktreeRoot), Notice: openCodeApprovalNotice,
 	}
 	if mcptools.IsMCPTool(req.Name) {
 		view.Tool, view.Notice = mcpApprovalTitle(req.Name), mcpApprovalNotice

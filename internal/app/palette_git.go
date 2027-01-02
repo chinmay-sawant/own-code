@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/codereview"
 )
 
 // runExtraPaletteCommand handles the commands defined in palette_commands.go.
@@ -86,7 +88,7 @@ func (a *App) runExtraPaletteCommand(ctx context.Context, id string) (bool, erro
 	case strings.HasPrefix(id, paletteCmdEOLPfx):
 		a.setFileFormat(ctx, "", strings.TrimPrefix(id, paletteCmdEOLPfx))
 	case id == paletteCmdReview:
-		return true, a.startCodeReview(ctx, "", "")
+		return true, a.askReview(ctx, codereview.Selection{})
 	case id == paletteCmdAmend:
 		a.setSCMMode()
 
@@ -330,7 +332,11 @@ func loadRefsChanges(ctx context.Context, root, left, right string) (changeSet, 
 	var tips [2]string
 
 	for i, ref := range []string{left, right} {
-		tip, err := gitText(ctx, root, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+		kind := "^{commit}"
+		if ref == codereview.EmptyTree { // the base of a first commit
+			kind = "^{tree}"
+		}
+		tip, err := gitText(ctx, root, "rev-parse", "--verify", "--end-of-options", ref+kind)
 		if err != nil {
 			return changeSet{}, fmt.Errorf("resolve %s: %w", ref, err)
 		}

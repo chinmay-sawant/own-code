@@ -734,7 +734,7 @@ func (a *App) tickWatch(ctx context.Context) error {
 		}
 	}
 
-	if a.openCode.panelOpen && a.review.open && a.clampReviewScroll() {
+	if (a.openCode.panelOpen || a.review.full) && a.review.open && a.clampReviewScroll() {
 		_ = a.page.Redraw(ctx)
 	}
 	if a.openCode.panelOpen && a.updateOpenCodeTranscriptMetrics() {

@@ -28,6 +28,7 @@ const (
 type browseListWindow struct {
 	Offset int
 	Accum  float64
+	Sel    int // row that Enter opens, an index into the whole list
 }
 
 // windowed pins Offset to the scrollable range and returns the visible
@@ -48,6 +49,13 @@ func (w *browseListWindow) windowed(entries []recentRootRow) []recentRootRow {
 // end of the list, and pins the result to the scrollable range.
 func (w *browseListWindow) scrollBy(rows, total int) {
 	w.Offset = browseClampOffset(w.Offset+rows, total)
+	w.Sel = max(w.Offset, min(w.Sel, w.Offset+browseListVisible-1))
+}
+
+// move steps the selection and scrolls just enough to keep it visible.
+func (w *browseListWindow) move(rows, total int) {
+	w.Sel = max(0, min(w.Sel+rows, total-1))
+	w.Offset = browseClampOffset(max(w.Sel-browseListVisible+1, min(w.Offset, w.Sel)), total)
 }
 
 // wheelRows turns a wheel delta measured in rows into whole rows to scroll,
@@ -67,6 +75,7 @@ func (w *browseListWindow) wheelRows(delta float64) int {
 func (w *browseListWindow) reset() {
 	w.Offset = 0
 	w.Accum = 0
+	w.Sel = 0
 }
 
 // browseClampOffset pins offset between the first row and the last full
@@ -86,6 +95,15 @@ func browseClampOffset(offset, total int) int {
 // the full list, so clicks keep working.
 func (a *App) browseWindowedEntries() []recentRootRow {
 	return a.browseList.windowed(a.browseFilteredEntries())
+}
+
+// browseRows is the visible window with the selected row marked.
+func (a *App) browseRows() []recentRootRow {
+	rows := titleRows(a.browseWindowedEntries())
+	if i := a.browseList.Sel - a.browseList.Offset; i >= 0 && i < len(rows) {
+		rows[i].Active = true
+	}
+	return rows
 }
 
 // fillBrowseScroll publishes the browse list scrollbar thumb geometry, the

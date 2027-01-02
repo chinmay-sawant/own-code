@@ -198,7 +198,7 @@ func (a *App) walkTree(nodes []*fileNode, depth int, parentIgnored bool, rows *[
 			if node.Loading && !node.Loaded {
 				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…", "Loading…", depth+1, true, "", false, 0)
 			} else if node.LoadErr != "" {
-				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…retry", "Retry: "+node.LoadErr, depth+1, false, node.LoadErr, false, 0)
+				a.emitTreePlaceholder(rows, index, start, end, node.Path+"/…retry", "Retry: "+shortPath(node.LoadErr), depth+1, false, shortPath(node.LoadErr), false, 0)
 			}
 			if a.explorerNewRowIn(node.Path) {
 				a.emitEditNewRow(rows, index, start, end, depth+1)

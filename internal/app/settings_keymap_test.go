@@ -47,8 +47,8 @@ func TestKeymapResolveAndReserved(t *testing.T) {
 		t.Fatalf("resolve Ctrl+P = %v", got)
 	}
 
-	custom := map[string]string{"quick-open": "Ctrl+O"}
-	if got := resolveChord(custom, "Ctrl+O"); len(got) != 1 || got[0] != "quick-open" {
+	custom := map[string]string{"quick-open": "Ctrl+U"}
+	if got := resolveChord(custom, "Ctrl+U"); len(got) != 1 || got[0] != "quick-open" {
 		t.Fatalf("resolve rebound = %v", got)
 	}
 

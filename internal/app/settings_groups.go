@@ -14,7 +14,7 @@ var keymapGroups = []struct {
 	{"View", []string{"zoom-in", "zoom-out", "zoom-reset", "toggle-terminal", "toggle-split", actionSwapEditors,
 		actionToggleLineNumbers, actionToggleWhitespace, "focus-left", "focus-right", "cycle-pane", "toggle-preview",
 		"toggle-preview-key", "toggle-details", "toggle-wrap", "toggle-blame", "toggle-sticky", actionAgentChat}},
-	{"Files", []string{"quick-open", "previous-file", "save-file", "reload-file", "close-tab", "mode-explorer",
+	{"Files", []string{"new-window", "select-project", "quick-open", "previous-file", "save-file", "reload-file", "close-tab", "mode-explorer",
 		"focus-filter", "select-all-files", "copy-path", "cut-path", "paste-explorer"}},
 	{"Search and navigation", []string{"find-in-file", "replace-in-file", "workspace-search", "workspace-replace",
 		"goto-definition", "history-back", "history-forward"}},

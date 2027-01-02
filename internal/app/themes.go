@@ -24,6 +24,10 @@ func themeCatalog() []theme {
 		{"glass-light", "Liquid Glass Light", "Clear chrome over a cool neutral canvas", "#f2f5f9", "#ffffff", "#eef2f7", "#e5ebf3", "rgba(31,55,86,0.14)", "#1c2737", "#536276", "#5c6b80", "#0a84ff", "#a34479", "#1267b2", "#167346", "#96501e", "#805a13", "#77869a", "#365f9a", "#17263b", "rgba(10,132,255,0.18)"},
 		{"ember", "Ember", "A warm, retro charcoal-brown editor lit by gruvbox orange", "#241b14", "#1e1712", "#2b231c", "#342b23", "#463a2e", "#ecdfc9", "#b3a48d", "#96877a", "#fe8019", "#fe8019", "#fabd2f", "#8fb9de", "#b8bb26", "#d3869b", "#928374", "#74c3ae", "#f5e9d2", "rgba(254,128,25,0.22)"},
 		{"ember-light", "Ember Light", "Warm parchment and burnt orange, the light twin of Ember", "#f8efdd", "#eee2cd", "#e5d8c1", "#d9cbb2", "#c4b49c", "#3a2f23", "#66594a", "#5f5343", "#af3a03", "#af3a03", "#8a5f00", "#356a78", "#5f5f06", "#8f3f71", "#6f6254", "#34694c", "#2e251d", "rgba(175,58,3,0.16)"},
+		{"mono", "Mono", "Quiet neutral greys with a few muted hues", "#161616", "#121212", "#1a1a1a", "#232323", "#303030", "#d4d4d4", "#a6a6a6", "#8a8a8a", "#9fb4c9", "#9fb4c9", "#c4c4c4", "#ececec", "#a8bd9a", "#c9b08a", "#858585", "#a6a6a6", "#d4d4d4", "#384654"},
+		{"mono-light", "Mono Light", "Off-white and ink, the light twin of Mono", "#fbfbfa", "#f2f2f0", "#ececea", "#e2e2df", "#d2d2ce", "#262626", "#525252", "#636363", "#3d5a75", "#3d5a75", "#4a4a4a", "#0d0d0d", "#46602f", "#7a561c", "#6b6b68", "#525252", "#262626", "#cbd8e5"},
+		{"tide", "Tide", "Deep sea teal with aqua, sand and coral", "#0f1d22", "#0b171b", "#132429", "#1a2e34", "#27424a", "#d8e6e3", "#9db5b3", "#84a09f", "#4fd1c5", "#4fd1c5", "#f2cc8f", "#82b8f0", "#a7d98b", "#f29e7e", "#7e999c", "#8fd9e8", "#eef6f3", "rgba(79,209,197,0.22)"},
+		{"tide-light", "Tide Light", "Sea mist and deep teal, the light twin of Tide", "#f3f8f6", "#e6f0ed", "#dde9e6", "#d1e0dd", "#b7ccc8", "#1f3437", "#466063", "#526a6e", "#006b66", "#006b66", "#7a5300", "#1f5f99", "#37661d", "#9d3f24", "#566c6f", "#1f6473", "#14282b", "rgba(0,107,102,0.16)"},
 	}
 }
 
@@ -80,6 +84,22 @@ func themeCSS(id string) string {
 			continue
 		}
 		semantic := "--green:#3ddc84; --red:#f0606a; --amber:#f0b75a; --purple:#c792ea;"
+		if id == "mono" {
+			semantic = "--green:#8fbf8f; --red:#dd8a86; --amber:#d2ac6a; --purple:#b3a3c2;" +
+				washCSS("143,191,143", "221,138,134", "210,172,106", "159,180,201", false)
+		}
+		if id == "mono-light" {
+			semantic = "--green:#2f6b3a; --red:#a83a38; --amber:#7d5800; --purple:#6a4a80;" +
+				washCSS("47,107,58", "168,58,56", "125,88,0", "61,90,117", true)
+		}
+		if id == "tide" {
+			semantic = "--green:#72d69a; --red:#f47a7a; --amber:#f2c063; --purple:#c3a6e8;" +
+				washCSS("114,214,154", "244,122,122", "242,192,99", "79,209,197", false)
+		}
+		if id == "tide-light" {
+			semantic = "--green:#1d7044; --red:#b0343c; --amber:#7d5600; --purple:#6d4590;" +
+				washCSS("29,112,68", "176,52,60", "125,86,0", "0,107,102", true)
+		}
 		if id == "light" || id == "solarized" {
 			semantic = "--green:#176b35; --red:#b32930; --amber:#865400; --purple:#733d96;"
 		}
@@ -124,7 +144,7 @@ func themeCSS(id string) string {
 			--red-gutter:rgba(176,58,48,0.07); --amber-soft:rgba(128,84,0,0.10);`
 		}
 		icons := ""
-		if id == "light" || id == "solarized" || id == "glass-light" {
+		if id == "light" || id == "solarized" || id == "glass-light" || id == "mono-light" || id == "tide-light" {
 			icons = `
 .commit-tip-float, .inline-card { box-shadow:none !important; }
 .lang-go { background:#d5eef2 !important; color:#075c70 !important; }
@@ -189,6 +209,14 @@ func thumbColorFor(id string) string {
 		return "#d3c6b2"
 	case "ember-light":
 		return "#a5947c"
+	case "mono":
+		return "#c4c4c4"
+	case "mono-light":
+		return "#9a9a97"
+	case "tide":
+		return "#c3d8d6"
+	case "tide-light":
+		return "#8aa5a2"
 	default: // midnight
 		return "#c5c9d1"
 	}
@@ -229,16 +257,28 @@ func accentStrongFor(id string) string {
 		return "rgba(254,128,25,0.38)"
 	case "ember-light":
 		return "rgba(175,58,3,0.30)"
+	case "mono":
+		return "rgba(159,180,201,0.36)"
+	case "mono-light":
+		return "rgba(61,90,117,0.28)"
+	case "tide":
+		return "rgba(79,209,197,0.38)"
+	case "tide-light":
+		return "rgba(0,107,102,0.30)"
 	default: // midnight
 		return "rgba(122,162,247,0.40)"
 	}
 }
 
 // glassCSS uses OwnFrame's backdrop blur and edge refraction for glass surfaces.
+//
+// background-origin:border-box makes each gradient one tile. With the default
+// padding-box origin it repeats under the border, and blinkless decodes and
+// re-encodes a PNG for every cropped edge tile on every layout (#47).
 func glassCSS(id string) string {
 	if id == "glass" {
 		return `
-.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(18,27,42,0.15) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.018) 42%, rgba(118,186,255,0.03)) !important; backdrop-filter:blur(34px) saturate(1.35) refract(8px) !important; border-color:#334055 !important; border-radius:16px !important; }
+.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float { background-color:rgba(18,27,42,0.15) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.018) 42%, rgba(118,186,255,0.03)) !important; backdrop-filter:blur(34px) saturate(1.35) refract(8px) !important; border-color:#334055 !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(3,8,16,0.26) !important; }
 #settings-layer .palette-back { background-color:rgba(3,8,16,0.02) !important; backdrop-filter:blur(6px) saturate(1) !important; }
 .sidebar, .tabstrip { background-color:rgba(16,23,35,0.78) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important; border-color:#334055 !important; }
@@ -257,13 +297,14 @@ func glassCSS(id string) string {
 .set-toggle:hover, .set-toggle:focus-visible, .btn.toggle:hover, .btn.toggle:focus-visible, .settings-toggle:hover, .settings-toggle:focus-visible { background-color:rgba(118,186,255,0.08) !important; background-image:linear-gradient(115deg, rgba(255,255,255,0.06), rgba(118,186,255,0.04)) !important; }
 .settings-theme.selected, .palette-row.on, .tab.on { border-color:#3d78ab !important; }
 * { box-shadow:none !important; }
+* { background-origin:border-box !important; }
 .editor.focus { border-top:1px solid var(--line-soft) !important; }
 .drawer-grip { background-color:var(--line-soft); }
 .term-body.focus { outline:1px solid #3d78ab !important; outline-offset:-1px; }
 .merge-actions.current { border-left:2px solid var(--red) !important; }`
 	}
 	return `
-.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float, .recent-flyout { background-color:rgba(245,248,252,0.17) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.19), rgba(255,255,255,0.045) 42%, rgba(10,132,255,0.018)) !important; backdrop-filter:blur(34px) saturate(1.2) refract(8px) !important; border-color:#cdd5df !important; border-radius:16px !important; }
+.palette, .settings-panel, .confirm-panel, .inline-card, .commit-tip-float { background-color:rgba(245,248,252,0.17) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.19), rgba(255,255,255,0.045) 42%, rgba(10,132,255,0.018)) !important; backdrop-filter:blur(34px) saturate(1.2) refract(8px) !important; border-color:#cdd5df !important; border-radius:16px !important; }
 .palette-back, .confirm-backdrop { background-color:rgba(28,43,64,0.16) !important; }
 #settings-layer .palette-back { background-color:rgba(28,43,64,0.015) !important; backdrop-filter:blur(6px) saturate(1) !important; }
 .sidebar, .tabstrip { background-color:rgba(239,244,250,0.72) !important; background-image:linear-gradient(180deg, rgba(255,255,255,0.76), rgba(255,255,255,0.16)) !important; border-color:#c3ccd8 !important; }
@@ -282,6 +323,7 @@ func glassCSS(id string) string {
 .set-toggle:hover, .set-toggle:focus-visible, .btn.toggle:hover, .btn.toggle:focus-visible, .settings-toggle:hover, .settings-toggle:focus-visible { background-color:rgba(10,132,255,0.06) !important; background-image:linear-gradient(115deg, rgba(255,255,255,0.20), rgba(10,132,255,0.045)) !important; }
 .settings-theme.selected, .palette-row.on, .tab.on { border-color:#69aef0 !important; }
 * { box-shadow:none !important; }
+* { background-origin:border-box !important; }
 .editor.focus { border-top:1px solid var(--line-soft) !important; }
 .drawer-grip { background-color:var(--line-soft); }
 .term-body.focus { outline:1px solid #69aef0 !important; outline-offset:-1px; }
@@ -361,6 +403,34 @@ func termPaletteFor(id string) termPalette {
 			"#7d7162", "#c8483a", "#2e8a47", "#a57608",
 			"#3f7a96", "#a34f88", "#3f8262", "#241b14",
 		}}
+	case "mono":
+		return termPalette{"#101010", [16]string{
+			"#1c1c1c", "#dd8a86", "#8fbf8f", "#d2ac6a",
+			"#9fb4c9", "#b3a3c2", "#99bdbd", "#c9c9c9",
+			"#5c5c5c", "#eaa19d", "#a8d1a8", "#e3c388",
+			"#b9cbdc", "#c9bbd6", "#b4d3d3", "#f0f0f0",
+		}}
+	case "mono-light":
+		return termPalette{"#f4f4f2", [16]string{
+			"#262626", "#a83a38", "#2f6b3a", "#7d5800",
+			"#3d5a75", "#6a4a80", "#2f6666", "#5c5c5c",
+			"#6e6e6b", "#b8423f", "#37773f", "#8a6200",
+			"#496b8a", "#7a5892", "#367474", "#0d0d0d",
+		}}
+	case "tide":
+		return termPalette{"#0a1519", [16]string{
+			"#16262b", "#f47a7a", "#72d69a", "#f2c063",
+			"#82b8f0", "#c3a6e8", "#4fd1c5", "#c9dbd8",
+			"#55737a", "#ff9494", "#93e6b3", "#ffd68a",
+			"#a5cdfa", "#d7c0f5", "#7fe5db", "#f0f8f6",
+		}}
+	case "tide-light":
+		return termPalette{"#eaf3f0", [16]string{
+			"#1f3437", "#b0343c", "#1d7044", "#7d5600",
+			"#1f5f99", "#6d4590", "#006b66", "#4d6467",
+			"#60787b", "#c23f47", "#237d4d", "#8c6200",
+			"#2a6fae", "#7c52a0", "#007a74", "#0d2023",
+		}}
 	default:
 		return termPalette{"#080a10", [16]string{
 			"#1b1f27", "#f07178", "#c3e88d", "#ffcb6b",
@@ -386,6 +456,21 @@ func termCSS(id string) string {
 	b.WriteString(" }")
 
 	return b.String()
+}
+
+// washCSS derives the accent, diff and amber washes from a theme's own
+// semantic colors, each "r,g,b". Light themes use lower alphas.
+func washCSS(green, red, amber, accent string, light bool) string {
+	soft, bg, word, active, gutter := "0.13", "0.10", "0.25", "0.17", "0.08"
+	if light {
+		soft, bg, word, active, gutter = "0.10", "0.08", "0.20", "0.14", "0.07"
+	}
+
+	rgba := func(rgb, a string) string { return "rgba(" + rgb + "," + a + ")" }
+
+	return fmt.Sprintf(" --accent-soft:%s; --amber-soft:%s; --green-bg:%s; --green-word:%s; --green-active:%s; --green-gutter:%s; --red-bg:%s; --red-word:%s; --red-active:%s; --red-gutter:%s;",
+		rgba(accent, soft), rgba(amber, soft), rgba(green, bg), rgba(green, word), rgba(green, active), rgba(green, gutter),
+		rgba(red, bg), rgba(red, word), rgba(red, active), rgba(red, gutter))
 }
 
 // glassSkin holds the per-theme literals the shared glass surface rules use.

@@ -136,10 +136,13 @@ const (
 
 // Config configures a subagent Manager for a parent turn or session.
 type Config struct {
-	Enabled           bool
-	MaxConcurrent     int
-	MaxQueued         int
-	MaxSteps          int
+	Enabled       bool
+	MaxConcurrent int
+	MaxQueued     int
+	MaxSteps      int
+	// MaxToolCalls, when above zero, refuses further tool calls of a job and
+	// tells it to answer.
+	MaxToolCalls      int
 	Timeout           time.Duration
 	DefaultProviderID string
 	DefaultModelID    string
@@ -170,6 +173,10 @@ type JobEvent struct {
 	Detail     string    `json:"detail,omitempty"`
 	Steps      int       `json:"steps,omitempty"`
 	ToolCalls  int       `json:"tool_calls,omitempty"`
+	// Activity says what a tool call did, such as "read dir/file.go".
+	Activity string `json:"activity,omitempty"`
+	// Summary is the job's answer, set on the event that ends it.
+	Summary string `json:"summary,omitempty"`
 }
 
 // SpawnSpec describes a parent request to spawn a subagent job.

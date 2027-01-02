@@ -154,3 +154,50 @@ func TestCollectKeepsSensitiveLinesOutAfterTypeChange(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentCommitsAndSelections(t *testing.T) {
+	ctx := context.Background()
+	dir, git := repo(t)
+	if _, err := RecentCommits(ctx, 3, git); err == nil {
+		t.Fatal("no commits yet, but no error")
+	}
+	for i, text := range []string{"one\n", "two\n", "three\n", "four\n"} {
+		write(t, dir, "a.txt", text)
+		for _, args := range [][]string{{"add", "-A"}, {"commit", "-qm", []string{"first", "second", "third", "fourth"}[i]}} {
+			if _, err := git(ctx, args...); err != nil {
+				t.Fatal(args, err)
+			}
+		}
+	}
+	commits, err := RecentCommits(ctx, 3, git)
+	if err != nil || len(commits) != 3 || commits[0].Subject != "fourth" || commits[2].Subject != "second" {
+		t.Fatalf("commits = %+v, %v", commits, err)
+	}
+
+	// An older commit is reviewed alone, without the ones after it.
+	sel, changes, err := CollectSelection(ctx, dir, commits[1].Selection(), git)
+	if err != nil || len(changes.Files) != 1 {
+		t.Fatalf("%+v %v", changes, err)
+	}
+	if patch := changes.Files[0].Patch; !strings.Contains(patch, "+three") || !strings.Contains(patch, "-two") || strings.Contains(patch, "four") {
+		t.Fatalf("patch = %q", patch)
+	}
+	if !strings.HasSuffix(sel.Label(), " third") || !strings.Contains(Prompt(Lens{}, changes, ""), "past commit "+Short(commits[1].Hash)) {
+		t.Fatalf("label = %q", sel.Label())
+	}
+
+	// The first commit has no parent.
+	all, err := RecentCommits(ctx, 9, git)
+	if err != nil || len(all) != 4 {
+		t.Fatal(all, err)
+	}
+	if _, changes, err = CollectSelection(ctx, dir, all[3].Selection(), git); err != nil || len(changes.Files) != 1 || !strings.Contains(changes.Files[0].Patch, "+one") {
+		t.Fatalf("%+v %v", changes, err)
+	}
+
+	// Automatic: uncommitted changes when nothing is staged.
+	write(t, dir, "a.txt", "five\n")
+	if sel, _, err = CollectSelection(ctx, dir, Selection{}, git); err != nil || sel.Scope != ScopeWorking {
+		t.Fatal(sel, err)
+	}
+}
