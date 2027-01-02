@@ -200,7 +200,7 @@ func (a *App) reviewWheelAt(x, y, dy float64) bool {
 	if a.reviewSideWheelAt(x, y, dy) {
 		return true
 	}
-	if !(a.openCode.panelOpen || a.review.full) || !a.review.open || dy == 0 {
+	if !a.openCode.panelOpen && !a.review.full || !a.review.open || dy == 0 {
 		return false
 	}
 	vp, ok := a.page.BoxByID(reviewViewportID)
