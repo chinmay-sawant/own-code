@@ -271,6 +271,10 @@ func accentStrongFor(id string) string {
 }
 
 // glassCSS uses OwnFrame's backdrop blur and edge refraction for glass surfaces.
+//
+// background-origin:border-box makes each gradient one tile. With the default
+// padding-box origin it repeats under the border, and blinkless decodes and
+// re-encodes a PNG for every cropped edge tile on every layout (#47).
 func glassCSS(id string) string {
 	if id == "glass" {
 		return `
@@ -293,6 +297,7 @@ func glassCSS(id string) string {
 .set-toggle:hover, .set-toggle:focus-visible, .btn.toggle:hover, .btn.toggle:focus-visible, .settings-toggle:hover, .settings-toggle:focus-visible { background-color:rgba(118,186,255,0.08) !important; background-image:linear-gradient(115deg, rgba(255,255,255,0.06), rgba(118,186,255,0.04)) !important; }
 .settings-theme.selected, .palette-row.on, .tab.on { border-color:#3d78ab !important; }
 * { box-shadow:none !important; }
+* { background-origin:border-box !important; }
 .editor.focus { border-top:1px solid var(--line-soft) !important; }
 .drawer-grip { background-color:var(--line-soft); }
 .term-body.focus { outline:1px solid #3d78ab !important; outline-offset:-1px; }
@@ -318,6 +323,7 @@ func glassCSS(id string) string {
 .set-toggle:hover, .set-toggle:focus-visible, .btn.toggle:hover, .btn.toggle:focus-visible, .settings-toggle:hover, .settings-toggle:focus-visible { background-color:rgba(10,132,255,0.06) !important; background-image:linear-gradient(115deg, rgba(255,255,255,0.20), rgba(10,132,255,0.045)) !important; }
 .settings-theme.selected, .palette-row.on, .tab.on { border-color:#69aef0 !important; }
 * { box-shadow:none !important; }
+* { background-origin:border-box !important; }
 .editor.focus { border-top:1px solid var(--line-soft) !important; }
 .drawer-grip { background-color:var(--line-soft); }
 .term-body.focus { outline:1px solid #69aef0 !important; outline-offset:-1px; }
