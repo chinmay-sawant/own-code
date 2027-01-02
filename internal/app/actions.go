@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"math"
 	"runtime"
 	"strconv"
 	"strings"
@@ -134,7 +135,8 @@ func (a *App) onClick(ctx context.Context, box ownframe.Box) error {
 		if box.ID == "filter" || box.ID == "palette" || box.ID == "find" || box.ID == "find-replace" || box.ID == "branch-filter" ||
 			box.ID == "workspace-search" || box.ID == "workspace-replace" || box.ID == "editor" || box.ID == "edit-surface" || box.ID == "project-path" ||
 			box.ID == "drawer-path" || box.ID == "browse-filter" || box.ID == "commit-message" || box.ID == "explorer-input" || box.ID == "test-filter" ||
-			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" || box.ID == openCodeModelFilterID {
+			box.ID == "opencode-prompt" || box.ID == "opencode-inline-instruction" || box.ID == "opencode-rename" || box.ID == openCodeModelFilterID ||
+			dialogFields[box.ID] {
 			return nil
 		}
 
@@ -1274,9 +1276,34 @@ var dialogThumbs = map[string]bool{
 	"browse-scroll": true, "settings-thumb": true, "settings-rail": true,
 }
 
+// dialogFields are the text fields inside dialogs. The box under a press on
+// one can be a plain span, so the tag alone does not identify them.
+var dialogFields = map[string]bool{
+	"keymap-import-file": true, "excludes-scan": true, "excludes-search": true,
+	"opencode-api-key": true, "opencode-model": true, "mcp-name": true, "mcp-command": true,
+	"opencode-subagent-model": true, "opencode-explore-model": true,
+	"workspace-search": true, "workspace-replace": true, "palette": true,
+	"commit-message": true, "browse-filter": true, "project-path": true,
+}
+
+// dialogPress is a press on a dialog button or backdrop that the app took.
+// The window clicks it itself while the pointer stays within windowSlop of the
+// start. Past that it does not, so the app clicks a press that only wobbled,
+// as a touchpad tap does.
+type dialogPress struct {
+	box       ownframe.Box
+	x, y, far float64
+}
+
+const (
+	windowSlop = 8  // ownframe's touchSlop
+	wobbleSlop = 32 // a press that went further was a drag
+)
+
 // onDragStart claims the history divider or the explorer thumb.
 func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 	a.editorPressClaimed = false
+	a.dialogPress = dialogPress{}
 	a.editorPressHandled = false
 	a.thumbDy = 0
 	if a.termSel.text != "" && !a.menuOpen && !keepsTerminalSelection(box.ID) {
@@ -1288,10 +1315,15 @@ func (a *App) onDragStart(ctx context.Context, box ownframe.Box) (bool, error) {
 		}
 	}
 	if a.dialogOpen() && !dialogThumbs[box.ID] {
-		// Taking the press stops every app drag and the page text selection,
-		// which can reach text behind the dialog. A press that does not move
-		// still clicks. Fields are left alone for their own caret drag.
-		return box.Tag != "input" && box.Tag != "textarea", nil
+		// Returning here stops every app drag. Taking the press also stops
+		// the page text selection, which can reach text behind the dialog.
+		// A label inside a button has no action of its own, so buttons are
+		// taken too. Fields are left for their own caret drag.
+		field := dialogFields[box.ID] || box.Tag == "input" || box.Tag == "textarea"
+		if !field {
+			a.dialogPress = dialogPress{box: box}
+		}
+		return !field, nil
 	}
 	// The inline card roams by its header in every direction. Buttons inside
 	// carry their own ids, so they never reach this branch.
@@ -1515,6 +1547,10 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 	// need the total travelled: accumulate it here, reset on drag start and end.
 	a.thumbDy += dy
 	travel := a.thumbDy
+	if d := &a.dialogPress; d.box.ID != "" {
+		d.x, d.y = d.x+dx, d.y+dy
+		d.far = max(d.far, math.Abs(d.x), math.Abs(d.y))
+	}
 	if a.explDrag != nil {
 		if a.moveTreeDrag(dx, dy) {
 			a.refresh()
@@ -1773,6 +1809,11 @@ func (a *App) onDragMove(ctx context.Context, dx, dy float64) error {
 // onDragEnd releases the history divider.
 func (a *App) onDragEnd(ctx context.Context) error {
 	a.thumbDy = 0
+	press := a.dialogPress
+	a.dialogPress = dialogPress{}
+	if press.far > windowSlop && press.far <= wobbleSlop {
+		return a.onClick(ctx, press.box)
+	}
 	if a.termSel.dragging {
 		a.termSel.dragging = false
 		a.focusTerminal(ctx)
@@ -2382,6 +2423,13 @@ func (a *App) onSubmit(ctx context.Context) error {
 	if a.inlineCard.Show && a.page.Form().FocusID() == cardAskInput {
 		a.askFromLineCard()
 		return a.page.Redraw(ctx)
+	}
+
+	// The window sends Enter as a submit, so a multi-line field gets its new
+	// line here.
+	switch a.page.Form().FocusID() {
+	case "excludes-scan", "excludes-search", "commit-message":
+		return a.page.Edit().Paste(ctx, "\n")
 	}
 
 	if a.editing && (!a.paletteOpen || a.page.Form().FocusID() != "palette") {

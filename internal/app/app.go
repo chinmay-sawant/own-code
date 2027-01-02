@@ -246,6 +246,7 @@ type App struct {
 	// A claimed editor gesture receives a press on mouse-down and may replay
 	// that press as a tap on release. Only the first delivery edits selection.
 	editorPressClaimed bool
+	dialogPress        dialogPress
 	editorPressHandled bool
 
 	selX      float64
