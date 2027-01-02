@@ -15,10 +15,10 @@ import (
 	"github.com/chinmay-sawant/own-code/internal/sensitive"
 )
 
-// Custom is a reviewer the user wrote: its name and what it looks for.
+// Custom is what the user wrote for a reviewer: its name and what it looks for.
 type Custom struct {
 	Name  string `json:"name"`
-	Focus string `json:"focus"`
+	Focus string `json:"focus,omitempty"`
 	// File holds more instructions, read when a review runs.
 	File string `json:"file,omitempty"`
 }
@@ -29,10 +29,80 @@ const MaxInstructionBytes = 32 << 10
 // shortFocus is the longest text that still reads as one line of the prompt.
 const shortFocus = 300
 
-// Lens is the reviewer for c. extra is the content of c.File, if it was read.
-func (c Custom) Lens(extra string) Lens {
-	l := Lens{Name: c.Name, Category: CategoryQuality, Focus: c.Focus}
-	text := strings.TrimSpace(c.Focus + "\n\n" + extra)
+// Settings is what the user changed about the reviewers.
+type Settings struct {
+	Version int `json:"version,omitempty"`
+	// Disabled names the reviewers that are off.
+	Disabled []string `json:"disabled,omitempty"`
+	// Edited holds the user's instructions for built-in and skill reviewers, by
+	// name. An empty Focus keeps the reviewer's own text.
+	Edited []Custom `json:"edited,omitempty"`
+	// Custom holds the reviewers the user added.
+	Custom []Custom `json:"custom,omitempty"`
+}
+
+// Reviewer is one reviewer with the user's settings beside its defaults.
+type Reviewer struct {
+	Lens          // as it comes, before the user's changes
+	Custom Custom // what the user wrote, if anything
+
+	Own, Edited, On bool
+}
+
+// Reviewers is every reviewer, off ones included: the defaults, then the
+// user's own. Results are matched by name, so an own reviewer hides a skill
+// of the same name that was installed later.
+func (s Settings) Reviewers(defaults []Lens) []Reviewer {
+	out := make([]Reviewer, 0, len(defaults)+len(s.Custom))
+	for _, lens := range defaults {
+		if slices.ContainsFunc(s.Custom, func(c Custom) bool { return strings.EqualFold(c.Name, lens.Name) }) {
+			continue
+		}
+		r := Reviewer{Lens: lens}
+		if i := IndexCustom(s.Edited, lens.Name); i >= 0 {
+			r.Custom, r.Edited = s.Edited[i], true
+		}
+		out = append(out, r)
+	}
+	for _, c := range s.Custom {
+		out = append(out, Reviewer{Lens: Lens{Name: c.Name, Category: CategoryQuality}, Custom: c, Own: true})
+	}
+	for i := range out {
+		out[i].On = !slices.Contains(s.Disabled, out[i].Name)
+	}
+	return out
+}
+
+// IndexCustom finds name in list, or returns -1.
+func IndexCustom(list []Custom, name string) int {
+	return slices.IndexFunc(list, func(c Custom) bool { return c.Name == name })
+}
+
+// Default is the reviewer's own text: the skill's checklist, or the built-in
+// line.
+func (l Lens) Default() string {
+	if l.Skill != "" {
+		return strings.TrimSpace(strings.ReplaceAll(l.Skill, "\r\n", "\n"))
+	}
+	return l.Focus
+}
+
+// Instructions is what the reviewer is told to look for, without its file.
+func (r Reviewer) Instructions() string {
+	if r.Own || r.Custom.Focus != "" {
+		return r.Custom.Focus
+	}
+	return r.Default()
+}
+
+// Configured is the lens to run. extra is the content of r.Custom.File, if it
+// was read.
+func (r Reviewer) Configured(extra string) Lens {
+	if !r.Own && !r.Edited {
+		return r.Lens
+	}
+	l := Lens{Name: r.Name, Category: r.Category, Focus: r.Instructions()}
+	text := strings.TrimSpace(l.Focus + "\n\n" + extra)
 	if extra != "" || len(text) > shortFocus || strings.Contains(text, "\n") {
 		l.Focus, l.Skill = "follow the checklist below", text
 	}
@@ -75,14 +145,6 @@ func ReadInstructions(root, home, file string) (string, error) {
 		return "", errors.New("the instructions file has no readable text")
 	}
 	return string(data), nil
-}
-
-// Configure appends the custom reviewers to lenses and drops the disabled ones.
-func Configure(lenses []Lens, disabled []string, custom []Custom) []Lens {
-	for _, c := range custom {
-		lenses = append(lenses, c.Lens(""))
-	}
-	return slices.DeleteFunc(lenses, func(l Lens) bool { return slices.Contains(disabled, l.Name) })
 }
 
 // Applicable splits lenses into those worth running on changes and the names

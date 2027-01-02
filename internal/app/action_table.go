@@ -1083,7 +1083,9 @@ func buildExactClickActions() map[string]clickActionSpec {
 		"review-ask-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.cancelReviewAsk(); return nil }},
 		"reviews-toggle":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.toggleReviews(ctx) }},
 		"review-history": {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error {
-			a.showReviewList(ctx)
+			if !a.reviewerFormBlocks() {
+				a.showReviewList(ctx)
+			}
 			return nil
 		}},
 		"review-close": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
@@ -1091,13 +1093,11 @@ func buildExactClickActions() map[string]clickActionSpec {
 			a.refresh()
 			return nil
 		}},
-		"reviewer-add":  {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.editReviewer(ctx, -1) }},
-		"reviewer-save": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.saveReviewer(); return nil }},
-		"reviewer-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
-			a.review.formOpen = false
-			a.refresh()
-			return nil
-		}},
+		"reviewer-add":    {Handler: func(a *App, ctx context.Context, _ ownframe.Box) error { return a.editReviewer(ctx, -1) }},
+		"reviewer-save":   {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.saveReviewer(); return nil }},
+		"reviewer-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.closeReviewerForm(); return nil }},
+		"reviewer-reset":  {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.resetReviewer(); return nil }},
+		"reviewer-remove": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error { a.removeReviewer(); return nil }},
 		"review-cancel": {Handler: func(a *App, _ context.Context, _ ownframe.Box) error {
 			a.cancelActivityTask(a.review.taskID)
 			return nil
@@ -1361,12 +1361,6 @@ func buildPrefixClickActions() []clickPrefixSpec {
 		{Prefix: "reviewer-edit:", Handler: func(a *App, ctx context.Context, _ ownframe.Box, s string) error {
 			if i, ok := actionIndex(s, ""); ok {
 				return a.editReviewer(ctx, i)
-			}
-			return nil
-		}},
-		{Prefix: "reviewer-remove:", Handler: func(a *App, _ context.Context, _ ownframe.Box, s string) error {
-			if i, ok := actionIndex(s, ""); ok {
-				a.removeReviewer(i)
 			}
 			return nil
 		}},

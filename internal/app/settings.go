@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/chinmay-sawant/own-code/internal/codereview"
 )
 
 // Settings persist roaming defaults beside the per-workspace sessions.
@@ -102,8 +104,9 @@ type globalSettings struct {
 	// OpenCode stores the selected provider and model. Console API keys live in
 	// the dedicated secret store and are never added to this schema.
 	OpenCode *opencodeSettings `json:"opencode,omitempty"`
-	// Review configures the code reviewers; see review_layout.go.
-	Review *reviewSettings `json:"review,omitempty"`
+	// Review is where the reviewers were saved before reviewers.json. It is
+	// only read, while that file does not exist; see review_store.go.
+	Review *codereview.Settings `json:"review,omitempty"`
 }
 
 // defaultSettingsPath returns the global file beside the per-workspace
@@ -170,7 +173,7 @@ func loadSettings(path string) (globalSettings, error) {
 				s.LSP = &l
 			}
 		case "review":
-			var r reviewSettings
+			var r codereview.Settings
 			if json.Unmarshal(value, &r) == nil {
 				s.Review = &r
 			}
@@ -196,32 +199,40 @@ func saveSettings(path string, s globalSettings) error {
 	if err != nil {
 		return fmt.Errorf("settings: encode %s: %w", path, err)
 	}
-	data = append(data, '\n')
+	if err := writeConfigFile(path, append(data, '\n')); err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+	return nil
+}
+
+// writeConfigFile replaces a file in the user's config folder whole, so a
+// crash or a full disk leaves the old one.
+func writeConfigFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, sessionDirMode); err != nil {
-		return fmt.Errorf("settings: create %s: %w", dir, err)
+		return fmt.Errorf("create %s: %w", dir, err)
 	}
-	tmp, err := os.CreateTemp(dir, ".settings-*.tmp")
+	tmp, err := os.CreateTemp(dir, "."+strings.TrimSuffix(filepath.Base(path), ".json")+"-*.tmp")
 	if err != nil {
-		return fmt.Errorf("settings: temp in %s: %w", dir, err)
+		return fmt.Errorf("temp in %s: %w", dir, err)
 	}
 	name := tmp.Name()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: write %s: %w", name, err)
+		return fmt.Errorf("write %s: %w", name, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: close %s: %w", name, err)
+		return fmt.Errorf("close %s: %w", name, err)
 	}
 	if err := os.Chmod(name, sessionFileMode); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: chmod %s: %w", name, err)
+		return fmt.Errorf("chmod %s: %w", name, err)
 	}
 	if err := os.Rename(name, path); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("settings: replace %s: %w", path, err)
+		return fmt.Errorf("replace %s: %w", path, err)
 	}
 	return nil
 }

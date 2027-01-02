@@ -75,14 +75,22 @@
   <section class="review-card" id="review-card" aria-label="Code review" style="height:{{.Review.Height}}px">
     <div class="review-head">
       <span class="review-title"><b>{{.Review.Title}}</b><span>{{.Review.Status}}</span></span>
-      {{if .Review.HasHistory}}<button class="term-tool review-head-btn" id="review-history" data-action="review-history" type="button" title="Pick a diff to review, or open a past review" aria-label="Choose a diff or a past review">Choose diff</button>{{end}}
-      <button class="term-tool" id="review-close" data-action="review-close" type="button" title="Hide the review" aria-label="Hide the review">&times;</button>
+      {{if .Review.Full}}{{if .Review.Done}}{{if .Review.Counts}}
+    <div class="review-actions">
+      {{if not .Review.Inspecting}}<button class="btn primary" id="review-inspect" data-action="review-inspect" type="button">Inspect findings</button>{{end}}
+      <button class="btn" id="review-tests" data-action="review-tests" type="button">Generate tests</button>
+      <button class="btn" id="review-fix" data-action="review-fix" type="button">Propose fixes</button>
+    </div>
+{{end}}{{end}}{{end}}
+      {{if .Review.HasHistory}}<button class="btn" id="review-history" data-action="review-history" type="button" title="Pick a diff to review, or open a past review" aria-label="Choose a diff or a past review">Choose diff</button>{{end}}
+      <button class="term-tool review-x" id="review-close" data-action="review-close" type="button" title="Hide the review" aria-label="Hide the review">&times;</button>
     </div>
     {{if .Review.Inspecting}}{{with .Review.Finding}}
     <div class="review-actions">
-      <button class="btn" id="review-prev" data-action="review-prev" type="button"{{if not .HasPrev}} disabled{{end}}>Prev</button>
+      {{if $.Review.Full}}<button class="btn" id="review-summary" data-action="review-summary" type="button">All findings</button>{{end}}
+      <button class="btn" id="review-prev" data-action="review-prev" type="button"{{if not .HasPrev}} disabled{{end}}>Previous</button>
       <button class="btn" id="review-next" data-action="review-next" type="button"{{if not .HasNext}} disabled{{end}}>Next</button>
-      <button class="btn" id="review-summary" data-action="review-summary" type="button">Summary</button>
+      {{if not $.Review.Full}}<button class="btn" id="review-summary" data-action="review-summary" type="button">Summary</button>{{end}}
     </div>
     {{end}}{{end}}
     <div class="review-body" id="review-body">
@@ -90,9 +98,9 @@
     {{if .Review.Listing}}
       {{if not .Review.Full}}<div class="review-actions"><button class="btn primary" id="review-new" data-action="review-start" type="button">Review changes</button></div>{{end}}
       <p class="review-label">Review one diff</p>
-      {{range .Review.Choices}}<div class="review-past" id="review-diff-{{.Key}}" data-action="review-diff:{{.Key}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{end}}
-      {{if not .Review.Full}}<p class="review-label">Past reviews</p>{{end}}
-      {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}{{if not $.Review.Full}}<p class="review-note">No reviews yet for this repository.</p>{{end}}{{end}}
+      <div class="review-list">{{range .Review.Choices}}<div class="review-past" id="review-diff-{{.Key}}" data-action="review-diff:{{.Key}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{end}}</div>
+      {{if not .Review.Full}}<p class="review-label">Past reviews</p>
+      {{range .Review.History}}<div class="review-past" id="review-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}{{end}}
     {{end}}
     {{if .Review.Ask}}
       <div class="review-ask" id="review-ask">
@@ -115,34 +123,37 @@
     {{if .Review.Running}}
     <div class="review-actions"><button class="btn" id="review-cancel" data-action="review-cancel" type="button">Cancel review</button></div>
     {{end}}
-    {{range .Review.Notes}}<p class="review-note">{{.}}</p>{{end}}
+    {{range .Review.Notes}}<p class="review-note review-warn">{{.}}</p>{{end}}
     {{if .Review.Done}}
       {{if .Review.Inspecting}}{{with .Review.Finding}}
       <div class="review-finding" id="review-finding">
-        <span class="review-meta">{{.Position}} · {{.Severity}} · {{.Category}} · {{.Reviewer}}</span>
+        <div class="review-tags">{{if .Severity}}<span class="review-sev {{.Severity}}">{{.Severity}}</span>{{end}}<span class="review-meta">{{.Position}} · {{.Category}} · {{.Reviewer}}</span></div>
         <p class="review-finding-title">{{.Title}}</p>
         {{if .Linkable}}<div class="review-link" id="review-open" data-action="review-open" role="button" title="Show the code">{{.Location}}</div>{{end}}
-        <p class="review-note">{{if .FixStale}}The file changed since this review, so the recommended code is not shown.{{else}}{{if .HasCode}}The recommended code is in the editor tab.{{else}}No code was recommended for this one.{{end}}{{end}}</p>
+        <p class="review-note">{{if .FixStale}}The file changed since this review, so the recommended code is not shown.{{else}}{{if .HasCode}}{{if $.Review.Full}}Open the file to see the recommended code in the editor.{{else}}The recommended code is in the editor tab.{{end}}{{else}}No code was recommended for this one.{{end}}{{end}}</p>
         <div class="review-reason">
           {{range .Reasoning}}<p>{{.}}</p>{{end}}
-          {{if .Suggestion}}<p class="review-label">Suggested fix</p>{{range .Suggestion}}<p>{{.}}</p>{{end}}{{end}}
         </div>
+        {{if .Suggestion}}<div class="review-fix"><p class="review-label">Suggested fix</p>{{range .Suggestion}}<p>{{.}}</p>{{end}}</div>{{end}}
       </div>
       {{end}}{{else}}
       <div class="review-counts" id="review-counts">
-        {{range .Review.Counts}}<div class="review-count" id="review-count-{{.Index}}" data-action="review-count:{{.Index}}" role="button">{{.Label}}</div>{{else}}<p class="review-note">No problems found.</p>{{end}}
+        {{range .Review.Counts}}<div class="review-count" id="review-count-{{.Index}}" data-action="review-count:{{.Index}}" role="button"><b>{{.N}}</b><span>{{.Label}}</span></div>{{else}}<p class="review-note">No problems found.</p>{{end}}
       </div>
+      {{if .Review.Items}}<p class="review-label">Findings</p>
+      <div class="review-list">{{range .Review.Items}}<div class="review-item" id="review-item-{{.Index}}" data-action="review-count:{{.Index}}" role="button">{{if .Severity}}<span class="review-sev {{.Severity}}">{{.Severity}}</span>{{end}}<span class="review-item-text"><b>{{.Title}}</b><span>{{.Meta}}</span></span></div>{{end}}</div>{{end}}
       {{end}}
+      {{if not .Review.Inspecting}}{{if .Review.Calls}}<p class="review-note">{{.Review.Calls}}</p>{{end}}{{end}}
     {{end}}
      </div>
     </div>
-    {{if .Review.Done}}{{if .Review.Counts}}
+    {{if not .Review.Full}}{{if .Review.Done}}{{if .Review.Counts}}
     <div class="review-actions">
-      {{if not .Review.Inspecting}}<button class="btn primary" id="review-inspect" data-action="review-inspect" type="button">Inspect Findings</button>{{end}}
-      <button class="btn" id="review-tests" data-action="review-tests" type="button">Generate Tests</button>
-      <button class="btn" id="review-fix" data-action="review-fix" type="button">Propose Fixes</button>
+      {{if not .Review.Inspecting}}<button class="btn primary" id="review-inspect" data-action="review-inspect" type="button">Inspect findings</button>{{end}}
+      <button class="btn" id="review-tests" data-action="review-tests" type="button">Generate tests</button>
+      <button class="btn" id="review-fix" data-action="review-fix" type="button">Propose fixes</button>
     </div>
-    {{end}}{{end}}
+{{end}}{{end}}{{end}}
   </section>
   {{end}}
   {{end}}

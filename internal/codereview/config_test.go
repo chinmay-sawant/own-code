@@ -8,7 +8,12 @@ import (
 )
 
 func TestConfigureSkipAndBudget(t *testing.T) {
-	lenses := Configure(Lenses(nil), []string{"Tests"}, []Custom{{Name: "Mine", Focus: "naming"}})
+	var lenses []Lens
+	for _, r := range (Settings{Disabled: []string{"Tests"}, Custom: []Custom{{Name: "Mine", Focus: "naming"}}}).Reviewers(Lenses(nil)) {
+		if r.On {
+			lenses = append(lenses, r.Configured(""))
+		}
+	}
 	deps := Changes{Files: []FileDiff{{Path: "go.mod", Lines: 2}, {Path: "go.sum", Lines: 4}}}
 	run, skipped := Applicable(slices.Clone(lenses), deps)
 	var names []string
@@ -23,6 +28,35 @@ func TestConfigureSkipAndBudget(t *testing.T) {
 	}
 	if small, big := ToolBudget(deps), ToolBudget(Changes{Files: []FileDiff{{Lines: 100000}}}); small > 6 || big != 24 {
 		t.Fatalf("budgets %d %d", small, big)
+	}
+}
+
+func TestEditedReviewers(t *testing.T) {
+	defaults := Lenses([]Skill{{Name: "my-review", Body: "- one\r\n- two\n"}, {Name: "Mine", Body: "hidden"}})
+	s := Settings{
+		Edited: []Custom{{Name: "Concurrency", Focus: "only channels"}, {Name: "Tests", File: "t.md"}, {Name: "gone-review", Focus: "x"}},
+		Custom: []Custom{{Name: "mine", Focus: "naming"}},
+	}
+	got := map[string]Reviewer{}
+	for _, r := range s.Reviewers(defaults) {
+		got[r.Name] = r
+	}
+	if len(got) != 7 {
+		t.Fatalf("reviewers = %v", got)
+	}
+	// An edit changes the text and nothing else.
+	if l := got["Concurrency"].Configured(""); l.Focus != "only channels" || l.Category != CategoryConcurrency || l.Skill != "" {
+		t.Errorf("edited = %+v", l)
+	}
+	// A file adds to the default text.
+	if l := got["Tests"].Configured("from the file"); !strings.Contains(l.Skill, "changed behaviour") || !strings.Contains(l.Skill, "from the file") {
+		t.Errorf("with a file = %+v", l)
+	}
+	if r := got["my-review"]; r.Edited || r.Instructions() != "- one\n- two" || r.Configured("").Skill != defaults[5].Skill {
+		t.Errorf("unedited skill = %+v", r)
+	}
+	if r := got["mine"]; !r.Own || r.Instructions() != "naming" {
+		t.Errorf("own = %+v", r)
 	}
 }
 

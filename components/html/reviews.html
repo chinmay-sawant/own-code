@@ -2,30 +2,41 @@
 <main class="reviews-page" id="reviews-page" aria-label="Code reviews">
   <aside class="reviews-side" id="reviews-side">
    <div class="reviews-side-inner" id="reviews-side-inner" style="top:{{.Review.SideTop}}px">
-    <div class="review-actions"><button class="btn primary" id="reviews-new" data-action="review-start" type="button">Review changes</button></div>
-    <p class="review-label">Previous reviews</p>
-    {{range .Review.Past}}<div class="review-past" id="reviews-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
-    <p class="review-label">Reviewers</p>
-    {{range .Review.Reviewers}}<div class="reviewer-row">
-      <button class="reviewer-name{{if not .On}} off{{end}}" id="reviewer-{{.Index}}" data-action="reviewer-toggle:{{.Index}}" type="button" title="{{.Title}}" aria-pressed="{{if .On}}true{{else}}false{{end}}"><i>{{if .On}}On{{else}}Off{{end}}</i>{{.Name}}</button>
-      {{if .Custom}}<button class="opencode-mini" id="reviewer-edit-{{.Index}}" data-action="reviewer-edit:{{.Index}}" type="button">Edit</button><button class="opencode-mini" id="reviewer-remove-{{.Index}}" data-action="reviewer-remove:{{.Index}}" type="button">Remove</button>{{end}}
+    <button class="btn primary reviews-start" id="reviews-new" data-action="review-start" type="button">Review changes</button>
+    <div class="reviews-section"><b>Reviewers</b><span>{{.Review.ReviewersOn}} of {{len .Review.Reviewers}} on</span><button class="btn" id="reviewer-add" data-action="reviewer-add" type="button">Add</button></div>
+    {{if .Review.ReviewersProblem}}<p class="review-problem" id="reviewers-problem" role="alert">{{.Review.ReviewersProblem}}</p>{{end}}
+    {{range .Review.Reviewers}}<div class="reviewer-row{{if .Editing}} on{{end}}">
+      <button class="reviewer-name{{if not .On}} off{{end}}" id="reviewer-{{.Index}}" data-action="reviewer-toggle:{{.Index}}" type="button" title="Turn {{.Title}} {{if .On}}off{{else}}on{{end}}" aria-pressed="{{if .On}}true{{else}}false{{end}}"><span class="reviewer-check">{{if .On}}✓{{end}}</span><span class="reviewer-text"><b>{{.Name}}</b><span>{{.Meta}}</span></span></button>
+      <button class="btn" id="reviewer-edit-{{.Index}}" data-action="reviewer-edit:{{.Index}}" type="button" aria-label="Edit {{.Title}}">Edit</button>
     </div>{{end}}
-    {{if .Review.FormOpen}}
-    <div class="reviewer-form">
-      <input class="reviewer-input" id="reviewer-name" type="text" data-bind="ReviewerName" value="{{.ReviewerName}}" placeholder="Reviewer name" aria-label="Reviewer name" maxlength="60" autocomplete="off" spellcheck="false">
-      <p class="review-label">What it looks for</p>
-      <textarea class="reviewer-input reviewer-focus" id="reviewer-focus" data-bind="ReviewerFocus" rows="12" maxlength="20000" aria-label="What it looks for" placeholder="Write the instructions. Long checklists are fine.">{{.ReviewerFocus}}</textarea>
-      <p class="review-label">Instructions file (optional)</p>
-      <input class="reviewer-input" id="reviewer-file" type="text" data-bind="ReviewerFile" value="{{.ReviewerFile}}" placeholder="docs/review.md or ~/checklist.md" aria-label="Instructions file path" autocomplete="off" spellcheck="false">
-      <p class="review-note">Read each time a review runs, up to 32 KB.</p>
-      {{if .Review.FormProblem}}<p class="review-problem" role="alert">{{.Review.FormProblem}}</p>{{end}}
-      <div class="review-actions"><button class="btn primary" id="reviewer-save" data-action="reviewer-save" type="button">Save</button><button class="btn" id="reviewer-cancel" data-action="reviewer-cancel" type="button">Cancel</button></div>
-    </div>
-    {{else}}
-    <div class="review-actions"><button class="btn" id="reviewer-add" data-action="reviewer-add" type="button">Add reviewer</button></div>
-    {{end}}
+    <div class="reviews-section"><b>Previous reviews</b></div>
+    {{range .Review.Past}}<div class="review-past{{if .On}} on{{end}}" id="reviews-past-{{.Index}}" data-action="review-past:{{.Index}}" role="button"><b>{{.Title}}</b><span>{{.Meta}}</span></div>{{else}}<p class="review-note">No reviews yet for this repository.</p>{{end}}
    </div>
   </aside>
-  <div class="reviews-main">{{template "review-card" .}}</div>
+  <div class="reviews-main">
+  {{if .Review.Form.Open}}{{with .Review.Form}}
+  <section class="review-card" id="reviewer-form" aria-label="{{.Title}}">
+    <div class="review-head"><span class="review-title"><b>{{.Title}}</b><span>{{.Hint}}</span></span></div>
+    <div class="review-body" id="review-body">
+     <div class="review-inner reviewer-form" id="review-inner" style="top:{{$.Review.Top}}px">
+      {{if .Own}}<p class="reviewer-label">Name</p>
+      <input class="reviewer-input" id="reviewer-name" type="text" data-bind="ReviewerName" value="{{$.ReviewerName}}" placeholder="For example: Naming" aria-label="Reviewer name" maxlength="60" autocomplete="off" spellcheck="false">{{end}}
+      <p class="reviewer-label">What it looks for</p>
+      <textarea class="reviewer-input reviewer-focus" id="reviewer-focus" data-bind="ReviewerFocus" rows="12" maxlength="20000" aria-label="What it looks for" placeholder="Write the instructions. Long checklists are fine." style="height:{{.Height}}px">{{$.ReviewerFocus}}</textarea>
+      <p class="reviewer-label">Instructions file (optional)</p>
+      <input class="reviewer-input" id="reviewer-file" type="text" data-bind="ReviewerFile" value="{{$.ReviewerFile}}" placeholder="docs/review.md or ~/checklist.md" aria-label="Instructions file path" autocomplete="off" spellcheck="false">
+      <p class="review-note">{{.FileNote}}</p>
+      {{if .Problem}}<p class="review-problem" id="reviewer-problem" role="alert">{{.Problem}}</p>{{end}}
+      <div class="review-actions">
+        <button class="btn primary" id="reviewer-save" data-action="reviewer-save" type="button">Save</button>
+        <button class="btn" id="reviewer-cancel" data-action="reviewer-cancel" type="button">Cancel</button>
+        {{if .Edited}}<button class="btn" id="reviewer-reset" data-action="reviewer-reset" type="button">Reset to default</button>{{end}}
+        {{if .Own}}{{if not .New}}<button class="btn danger" id="reviewer-remove" data-action="reviewer-remove" type="button">Remove reviewer</button>{{end}}{{end}}
+      </div>
+     </div>
+    </div>
+  </section>
+  {{end}}{{else}}{{template "review-card" .}}{{end}}
+  </div>
 </main>
 {{end}}

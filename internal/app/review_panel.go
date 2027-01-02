@@ -110,6 +110,7 @@ func (a *App) reviewChoice(ctx context.Context, key string) error {
 type reviewHistoryRow struct {
 	Index       int
 	Title, Meta string
+	On          bool // the one on screen
 }
 
 func (a *App) reviewHeight() int {
@@ -249,6 +250,7 @@ func (a *App) rememberReview() {
 	for _, file := range r.changes.Files {
 		record.Files = append(record.Files, file.Path)
 	}
+	r.shownAt = record.At
 	history := append([]reviewRecord{record}, a.reviewHistory()...)
 	r.history = history[:min(len(history), reviewHistoryLimit)]
 	path := a.reviewHistoryPath()
@@ -272,11 +274,12 @@ func (a *App) rememberReview() {
 func (a *App) openPastReview(index int) {
 	r := &a.review
 	history := a.reviewHistory()
-	if r.running || index < 0 || index >= len(history) || history[index].Dir != a.gitDir() {
+	if r.running || index < 0 || index >= len(history) || history[index].Dir != a.gitDir() || a.reviewerFormBlocks() {
 		return
 	}
 	r.ask = nil
 	record := history[index]
+	r.shownAt = record.At
 	r.dir, r.scope, r.base, r.report, r.sums = record.Dir, record.Scope, record.Base, record.Report, record.Sums
 	r.head, r.subject = record.Head, record.Subject
 	r.changes = codereview.Changes{}
@@ -306,6 +309,7 @@ func (a *App) reviewHistoryRows() []reviewHistoryRow {
 			Index: i,
 			Title: when + " · " + findingsLabel(len(record.Report.Findings)),
 			Meta:  fmt.Sprintf("%s · %s", filesLabel(len(record.Files)), record.selection().Label()),
+			On:    a.review.shownAt.Equal(record.At) && !a.review.listing && a.review.ask == nil,
 		})
 	}
 	return rows

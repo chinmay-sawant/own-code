@@ -67,11 +67,29 @@ Models without tool support or a supported API family cannot run agent turns. Ex
 ## Code review
 
 The **Code reviews** icon in the activity bar opens a full layout: the current review, the previous
-ones (newest first, kept across restarts, up to 20) and the reviewers. Each reviewer can be turned
-on or off, and you can add, edit and remove your own: a name, instructions of any length up to
-20,000 characters, and optionally a file with more instructions (up to 32 KB, relative to the project
-or starting with `~/`, read each time a review runs; files that look like secrets are refused). This
-is saved in `settings.json`. The same review card also appears in the chat panel for `/review`.
+ones (newest first, kept across restarts, up to 20) and the reviewers. The same review card also
+appears in the chat panel for `/review`.
+
+Every reviewer can be turned on or off and edited: the built-in ones, the ones that come from an
+installed review skill, and your own. An edit holds instructions of up to 20,000 characters and
+optionally a file with more (up to 32 KB, relative to the project or starting with `~/`, read each time
+a review runs and added after the instructions; files that look like secrets are refused). Built-in and
+skill reviewers keep their name and the kind of problem they report; **Reset to default** gives them
+their own text back. You can add up to 10 reviewers of your own, rename them and remove them.
+
+The reviewers are saved for every project in `reviewers.json`, beside `settings.json` (on Linux
+`~/.config/ownframe/code-view/`):
+
+- It is written only when you change a reviewer, through a temporary file that then replaces it.
+- Each change first reads the file again and touches one reviewer, by name. A second own-code window,
+  or saving another setting, does not undo it. The file is also read again when the layout opens and
+  when a review starts.
+- If a change cannot be saved, own-code says so and keeps the text you typed.
+- A damaged file is reported and never written over. Fix or delete it, then reopen the layout.
+- Older versions kept the reviewers under `review` in `settings.json`. That is read until
+  `reviewers.json` exists.
+
+The `review_changes` tool of the MCP server always uses the built-in reviewers as they come.
 
 A review started with a button first asks for confirmation, showing the files and reviewers. Typing
 `/review` starts at once.

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/chinmay-sawant/own-code/internal/agent"
 	"github.com/chinmay-sawant/own-code/internal/agentbridge"
@@ -50,17 +51,23 @@ type codeReviewState struct {
 	dragging, listing, historyLoaded bool
 	scroll                           int
 	history                          []reviewRecord
+	shownAt                          time.Time // when the saved review on screen was made
 	index, taskID                    int
 	// full is the dedicated review layout; form* is its reviewer editor.
-	full, formOpen      bool
-	formIndex           int
-	formName, formFocus string
-	formFile            string
-	ask                 *reviewAsk
-	formProblem         string
-	sideScroll          int
-	problem             string
-	unsaved             int
+	full, formOpen                bool
+	formOld                       string // the reviewer being edited, empty for a new one
+	formOwn                       bool   // one the user added, or is adding
+	formName, formFocus, formFile string
+	formStart                     [3]string // the fields as they were opened
+	formProblem                   string
+	sideScroll                    int
+	// reviewers is what the user changed about them; see review_store.go.
+	reviewers        codereview.Settings
+	reviewersProblem string
+
+	ask     *reviewAsk
+	problem string
+	unsaved int
 
 	// reviewed holds repository+file-change hashes a review has covered.
 	reviewed map[string]bool
@@ -108,9 +115,16 @@ type reviewPeekView struct {
 
 const reviewActivityLimit = 6
 
+// reviewCountRow is one kind of problem: "2" and "missing test cases".
 type reviewCountRow struct {
-	Index int
-	Label string
+	Index, N int
+	Label    string
+}
+
+// reviewItemRow is one finding in the full layout's list.
+type reviewItemRow struct {
+	Index                 int
+	Severity, Title, Meta string
 }
 
 type reviewFindingView struct {
@@ -132,13 +146,17 @@ type reviewView struct {
 	Notes                           []string
 	Agents                          []reviewAgentRow
 	Counts                          []reviewCountRow
+	Items                           []reviewItemRow
+	Calls                           string
 	Finding                         *reviewFindingView
 	// The dedicated layout.
-	Full, FormOpen bool
+	Full             bool
+	Form             reviewerForm
+	ReviewersProblem string
+	ReviewersOn      int
 	// A review waiting to be confirmed.
 	Ask, AskReviewers string
 	AskFiles          []string
-	FormProblem       string
 	Reviewers         []reviewerRow
 	Past              []reviewHistoryRow
 	SideTop           int
@@ -195,7 +213,7 @@ func (a *App) startSelectedReview(ctx context.Context, request string, sel coder
 	r.ask = nil
 	r.open, r.inspecting, r.stale, r.running = true, false, false, false
 	r.listing, r.scroll, r.sums, r.fixStale = false, 0, nil, false
-	r.dir, r.index, r.problem = dir, 0, ""
+	r.dir, r.index, r.problem, r.shownAt = dir, 0, "", time.Time{}
 	r.scope, r.base, r.head, r.subject = sel.Scope, sel.Base, sel.Head, sel.Subject
 	r.report, r.agents, r.changes = codereview.Report{}, nil, codereview.Changes{}
 	r.openAgent, r.opened = "", map[string]bool{}
@@ -444,12 +462,8 @@ func (a *App) reviewAgentRows() []reviewAgentRow {
 			row.Lines = []string{"This reviewer did not finish."}
 		}
 		for n, f := range row.findings {
-			location := f.Path
-			if f.Line > 0 {
-				location = fmt.Sprintf("%s:%d", f.Path, f.Line)
-			}
 			row.Findings = append(row.Findings, reviewPeekView{
-				ID: fmt.Sprintf("%d-%d", i, n), Title: f.Title, Meta: f.Severity + " · " + location,
+				ID: fmt.Sprintf("%d-%d", i, n), Title: f.Title, Meta: f.Severity + " · " + findingLocation(f),
 				Lines: append(textLines(f.Reasoning), textLines(f.Suggestion)...),
 			})
 		}
@@ -697,9 +711,7 @@ func (a *App) reviewCardView() reviewView {
 		}
 	}
 	v.Notes = append(v.Notes, failureNotes(r.report.Failed)...)
-	if note := reviewCallsNote(r.report); note != "" {
-		v.Notes = append(v.Notes, note)
-	}
+	v.Calls = reviewCallsNote(r.report)
 	if r.report.Completed == 0 {
 		return v
 	}
@@ -710,8 +722,14 @@ func (a *App) reviewCardView() reviewView {
 		for j < len(findings) && findings[j].Category == findings[i].Category {
 			j++
 		}
-		v.Counts = append(v.Counts, reviewCountRow{Index: i, Label: fmt.Sprintf("%d %s", j-i, codereview.CategoryLabel(findings[i].Category, j-i))})
+		v.Counts = append(v.Counts, reviewCountRow{Index: i, N: j - i, Label: codereview.CategoryLabel(findings[i].Category, j-i)})
 		i = j
+	}
+	if r.full {
+		for i, f := range findings {
+			v.Items = append(v.Items, reviewItemRow{Index: i, Severity: f.Severity, Title: f.Title,
+				Meta: strings.Trim(findingLocation(f)+" · "+f.Reviewer, " ·")})
+		}
 	}
 	if !r.inspecting || len(findings) == 0 {
 		return v
@@ -719,13 +737,9 @@ func (a *App) reviewCardView() reviewView {
 	v.Inspecting = true
 	i := min(max(r.index, 0), len(findings)-1)
 	f := findings[i]
-	location := f.Path
-	if f.Line > 0 {
-		location = fmt.Sprintf("%s:%d", f.Path, f.Line)
-	}
 	v.Finding = &reviewFindingView{
 		Position: fmt.Sprintf("%d of %d", i+1, len(findings)), Title: f.Title, Severity: f.Severity,
-		Category: codereview.CategoryLabel(f.Category, 1), Reviewer: f.Reviewer, Location: location,
+		Category: codereview.CategoryLabel(f.Category, 1), Reviewer: f.Reviewer, Location: findingLocation(f),
 		Reasoning: textLines(f.Reasoning), Suggestion: textLines(f.Suggestion),
 		HasCode:  strings.TrimSpace(f.Replacement) != "",
 		FixStale: r.fixStale,
@@ -955,6 +969,13 @@ func textLines(text string) []string {
 		}
 	}
 	return out
+}
+
+func findingLocation(f codereview.Finding) string {
+	if f.Line > 0 {
+		return fmt.Sprintf("%s:%d", f.Path, f.Line)
+	}
+	return f.Path
 }
 
 func filesLabel(n int) string {

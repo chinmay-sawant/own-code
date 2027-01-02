@@ -25,6 +25,9 @@ type reviewAsk struct {
 // from starting is reported at once instead.
 func (a *App) askReview(ctx context.Context, sel codereview.Selection) error {
 	r := &a.review
+	if a.reviewerFormBlocks() {
+		return nil
+	}
 	dir := a.gitDir()
 	if r.running || dir == "" {
 		return a.startSelectedReview(ctx, "", sel)

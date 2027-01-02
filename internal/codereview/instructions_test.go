@@ -21,7 +21,7 @@ func TestReviewerInstructions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lens := Custom{Name: "Naming", Focus: "names"}.Lens(text)
+	lens := Reviewer{Lens: Lens{Name: "Naming"}, Custom: Custom{Focus: "names"}, Own: true}.Configured(text)
 	if !strings.Contains(lens.Skill, "names") || !strings.Contains(lens.Skill, "check names") {
 		t.Fatalf("lens = %+v", lens)
 	}
