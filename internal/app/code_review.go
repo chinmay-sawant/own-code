@@ -367,6 +367,10 @@ func (a *App) receiveCodeReview(ctx context.Context) bool {
 }
 
 func (a *App) applyReviewJob(ev subagent.JobEvent) {
+	// A late event must not bring a finished or cancelled row back to life.
+	if !a.review.running {
+		return
+	}
 	done := 0
 	for i := range a.review.agents {
 		row := &a.review.agents[i]
@@ -488,6 +492,12 @@ func (a *App) finishCodeReview(ev reviewEvent) {
 	a.discardActivityTask(r.taskID)
 	if ev.err != nil {
 		r.problem = "The review was cancelled."
+		// A reviewer that never finished must not keep reading.
+		for i := range r.agents {
+			if row := &r.agents[i]; row.Class != "skipped" && !subagent.JobStatus(row.Class).IsTerminal() {
+				row.Class, row.State = string(subagent.StatusCanceled), "cancelled"
+			}
+		}
 		a.recordNotification("info", reviewTaskTitle, r.problem)
 		return
 	}

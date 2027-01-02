@@ -24,7 +24,8 @@
 .review-past span { color: var(--muted); font-size: var(--fs-sm); }
 .review-past:hover, .review-past:focus-visible { background-color: var(--accent-soft); }
 .review-head { display: flex; align-items: center; gap: var(--sp-4); }
-.review-title { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.review-title { min-width: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.review-title b, .review-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .review-title span, .review-meta, .review-note, .review-agent span { color: var(--muted); font-size: var(--fs-sm); }
 .review-note, .review-problem { overflow-wrap: break-word; }
 .review-problem { color: var(--red); }
