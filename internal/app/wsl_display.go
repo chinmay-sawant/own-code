@@ -25,6 +25,26 @@ func shortPath(text string) string {
 	})
 }
 
+// shortViewPaths shortens the messages of a frame that can quote a path, such
+// as errors. File content and values that actions read back are left alone.
+func shortViewPaths(v *View) {
+	for _, s := range []*string{
+		&v.Alert, &v.WatchNote, &v.DirLoadNote, &v.DevNote, &v.FindError,
+		&v.ExplorerInputError, &v.EmptyBody, &v.Second.EmptyBody, &v.CardNote,
+		&v.SettingsFile, &v.SettingsNote, &v.OpenCodeStatus, &v.Review.Problem,
+		&v.Diff.Note, &v.History.Note, &v.Merge.Note, &v.Merge.NoteShort,
+		&v.Confirm.Title, &v.Confirm.Message, &v.Confirm.CompareNote,
+		&v.CommitDialog.Note, &v.CommitDialog.Error,
+		&v.Search.Note, &v.Search.Error, &v.Nav.Note, &v.Graph.Note, &v.LSP.Root.Note,
+		&v.Debug.Path, &v.Debug.LastError, &v.Debug.EvalError,
+	} {
+		*s = shortPath(*s)
+	}
+	for i := range v.ExtraPanes {
+		v.ExtraPanes[i].EmptyBody = shortPath(v.ExtraPanes[i].EmptyBody)
+	}
+}
+
 // titleRows fills the tooltip of each folder row. Path stays as it is: the
 // row's action opens it.
 func titleRows(rows []recentRootRow) []recentRootRow {

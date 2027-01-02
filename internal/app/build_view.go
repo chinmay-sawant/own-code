@@ -415,6 +415,7 @@ func (a *App) buildView() View {
 	v.SpaceHeight = a.contentHeight()
 	a.fillDrawer(&v)
 	a.fillDebug(&v)
+	shortViewPaths(&v)
 	a.fitStatusBar(&v)
 	a.fitTitleBar(&v)
 

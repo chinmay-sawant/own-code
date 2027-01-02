@@ -364,8 +364,8 @@ func (a *App) lspViewData() lspView {
 			Name:  clipProblemText(p.Path, pathLimit),
 			Path:  p.Path,
 			Where: fmt.Sprintf("%d:%d", p.Line+1, p.Col+1),
-			Text:  clipProblemText(p.Message, messageLimit),
-			Full:  p.Message,
+			Text:  clipProblemText(shortPath(p.Message), messageLimit),
+			Full:  shortPath(p.Message),
 			Class: diagClass(p.Severity),
 			Mark:  mark,
 		})

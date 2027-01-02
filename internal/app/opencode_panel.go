@@ -270,6 +270,9 @@ func (a *App) openCodePanelView() openCodePanelView {
 			continue
 		}
 		displayText := message.Text
+		if message.Role == "tool" {
+			displayText = shortPath(displayText)
+		}
 		note := message.Note
 		if message.Role == "user" {
 			if summary := openCodeAttachmentSummary(displayText); summary != "" {
