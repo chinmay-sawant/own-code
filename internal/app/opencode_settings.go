@@ -42,9 +42,9 @@ type opencodeSettings struct {
 	SubagentMaxSteps int `json:"subagentMaxSteps,omitempty"`
 	// MCPDefaults names the default servers already added once, so that one the
 	// user removed does not come back.
-	MCPDefaults []string           `json:"mcpDefaults,omitempty"`
+	MCPDefaults []string `json:"mcpDefaults,omitempty"`
 	// MCPServers are the configured Model Context Protocol servers.
-	MCPServers  []mcp.ServerConfig `json:"mcpServers,omitempty"`
+	MCPServers []mcp.ServerConfig `json:"mcpServers,omitempty"`
 }
 
 // stepLimitPresets are the stepper values offered in Settings (ending with
