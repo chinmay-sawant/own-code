@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows
 - Peek Definition, call hierarchy, find implementations, code graph and Go package graph.
 - Explorer rows: Open in Integrated Terminal and Run Tests in File or Folder.
 - Four color themes: Mono and Mono Light (quiet, minimal) and Tide and Tide Light (deep sea teal).
+- `own-code mcp` has a `review_changes` tool: it picks the staged or uncommitted diff and hands it to the calling agent with review instructions.
 
 ### Changed
 - "Copy Path" is now "Copy Relative Path" and "Go to Package" is now "Go to Import".

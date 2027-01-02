@@ -87,10 +87,16 @@ or runs project code.
 |---|---|
 | `list_changes` | changed files with line counts (working, staged or committed) |
 | `get_diff` | diff with new-side line numbers |
+| `review_changes` | code review: picks the diff and returns it with review instructions |
 | `search_code` | text or regex search |
 | `read_file` | a text file with line numbers |
 | `go_symbols` | Go declarations by name |
 | `list_go_tests` | Go tests, benchmarks, fuzz targets and examples |
+
+`review_changes` does not call a model: the agent that asked does the review. With no arguments it
+takes the staged changes, or all uncommitted changes when nothing is staged, as `/review` does. Give
+`scope` or `base` (reviews `base..HEAD`) to choose another diff, and `path` to narrow it. A diff too
+large for one answer names the files left out.
 
 A typical client entry:
 

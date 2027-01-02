@@ -236,6 +236,42 @@ func TestTools(t *testing.T) {
 	}
 }
 
+func TestReviewChanges(t *testing.T) {
+	dir := repo(t)
+	c := start(t, dir)
+	review := func(args map[string]any, want, not []string) {
+		t.Helper()
+		text, isError := c.call("review_changes", args)
+		if isError || strings.Contains(text, leak) {
+			t.Errorf("%v: %s", args, text)
+		}
+		for _, w := range want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%v: missing %q in:\n%s", args, w, text)
+			}
+		}
+		for _, n := range not {
+			if strings.Contains(text, n) {
+				t.Errorf("%v: unwanted %q in:\n%s", args, n, text)
+			}
+		}
+	}
+	// Nothing staged: every uncommitted change, with the instructions.
+	review(nil, []string{"yourself: uncommitted changes", "- Concurrency:", "return y + x", "+brand new"}, nil)
+	git(t, dir, "add", "zz.txt")
+	review(nil, []string{"yourself: staged changes", `=== "zz.txt"`}, []string{"return y + x"})
+	review(map[string]any{"scope": "working"}, []string{"return y + x"}, nil)
+	git(t, dir, "commit", "-qm", "two")
+	review(map[string]any{"base": "HEAD~1"}, []string{"..HEAD", `=== "zz.txt"`}, []string{"return y + x"})
+	review(map[string]any{"scope": "staged"}, []string{"Nothing to review"}, []string{"Check for"})
+	// Files that do not fit are named instead of cut off.
+	for _, name := range []string{"big1.txt", "big2.txt"} {
+		write(t, dir, name, strings.Repeat("a line of text\n", 4000))
+	}
+	git(t, dir, "add", "big1.txt", "big2.txt")
+	review(nil, []string{`=== "big1.txt"`, `ask for each with path: "big2.txt"]`}, []string{"output truncated"})
+}
+
 func TestRefusedPaths(t *testing.T) {
 	dir := repo(t)
 	c := start(t, dir)
@@ -247,7 +283,7 @@ func TestRefusedPaths(t *testing.T) {
 			t.Errorf("read_file %q allowed: %s", p, text)
 		}
 	}
-	for _, tool := range []string{"search_code", "go_symbols", "list_go_tests", "get_diff"} {
+	for _, tool := range []string{"search_code", "go_symbols", "list_go_tests", "get_diff", "review_changes"} {
 		args := map[string]any{"path": "../"}
 		if tool == "search_code" {
 			args["query"] = "x"
@@ -282,7 +318,7 @@ func TestRepositoryConfigRunsNothing(t *testing.T) {
 		git(t, dir, "config", key, value)
 	}
 	c := start(t, dir)
-	for _, name := range []string{"list_changes", "get_diff", "go_symbols"} {
+	for _, name := range []string{"list_changes", "get_diff", "review_changes", "go_symbols"} {
 		if text, isError := c.call(name, nil); isError {
 			t.Errorf("%s: %s", name, text)
 		}
