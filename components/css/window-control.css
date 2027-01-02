@@ -248,7 +248,7 @@
   text-overflow: ellipsis;
 }
 
-.browse-filter-input[data-ownframe-field][data-ownframe-focus="1"] { border: 1px solid var(--muted); outline: 0; }
+.browse-filter-input[data-ownframe-field][data-ownframe-focus="1"] { border: 0; outline: 0; }
 
 /* List plus rail: the rail sits on the list's right edge like the tree. */
 .browse-list-wrap { position: relative; display: flex; align-items: stretch; }
